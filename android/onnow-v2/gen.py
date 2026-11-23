@@ -170,21 +170,45 @@ for d in ("mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi"):
 banner = Image.open(VRES / "drawable-xhdpi" / "tv_banner.png").convert("RGBA")
 for f in RES.glob("drawable-*/reborn_tv_banner.png"):
     banner.resize(Image.open(f).size, Image.LANCZOS).save(f)
-# The tile sits on black: turn the black into transparency so it floats on the app background.
-rgb = banner.convert("RGB")
-glow = Image.eval(Image.merge("RGB", rgb.split()).convert("L", (0.5, 0.5, 1.0, 0)), lambda v: min(255, v * 3))
-tile = banner.copy()
-tile.putalpha(glow)
-tile = tile.crop((12, 12, 352, 352))
-font_path = RES / "font" / "geist_bold.ttf"
+# The customer's "ON NOW TV V2" logo: black turned into transparency so it floats on any screen.
+import numpy as np
+src = np.asarray(Image.open(HERE / "art" / "logo.png").convert("RGB")).astype(np.float32)
+alpha = src.max(axis=2)
+rgb = np.clip(src * 255.0 / np.maximum(alpha, 1.0)[..., None], 0, 255)
+logo = Image.fromarray(np.dstack([rgb, alpha]).astype(np.uint8), "RGBA").crop((57, 229, 1917, 561))
 for f in RES.glob("drawable-*/reborn_banner.png"):
-    w, h = Image.open(f).size
-    img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    img.alpha_composite(tile.resize((h, h), Image.LANCZOS), (0, 0))
-    ImageDraw.Draw(img).text((int(h * 1.12), h // 2), "ON NOW TV", font=ImageFont.truetype(str(font_path), int(h * 0.50)), fill=(245, 247, 250, 255), anchor="lm")
-    img.save(f)
+    h = Image.open(f).size[1]
+    logo.resize((int(logo.width * h / logo.height), h), Image.LANCZOS).save(f)
+pill = logo.crop((0, 0, 580, 332))
 for f in RES.glob("drawable-*/reborn_mark.png"):
-    tile.resize(Image.open(f).size, Image.LANCZOS).save(f)
+    s = Image.open(f).size[0]
+    m = Image.new("RGBA", (s, s), (0, 0, 0, 0)); p = pill.resize((int(s * 0.9), int(s * 0.9 * 332 / 580)), Image.LANCZOS)
+    m.alpha_composite(p, ((s - p.width) // 2, (s - p.height) // 2)); m.save(f)
+for f in RES.glob("drawable-*/reborn_tv_banner.png"):
+    w, h = Image.open(f).size
+    b = Image.new("RGBA", (w, h), (6, 8, 15, 255)); p = logo.resize((int(w * 0.9), int(w * 0.9 * logo.height / logo.width)), Image.LANCZOS)
+    b.alpha_composite(p, ((w - p.width) // 2, (h - p.height) // 2)); b.convert("RGB").save(f)
+(RES / "drawable-nodpi").mkdir(exist_ok=True)
+shutil.copy(HERE / "art" / "login_bg.webp", RES / "drawable-nodpi" / "v2_login_bg.webp")
+
+# ---- original V2 colours + sign-in screen (artwork behind, glass card) -------------------------------
+U = SRC / "Ui.kt"
+patch(U, "val Bg0 = Color(0xFF0A1222)", "val Bg0 = Color(0xFF06080F)")
+patch(U, "val Bg1 = Color(0xFF0F1A2E)", "val Bg1 = Color(0xFF0A0E1A)")
+patch(U, "val Bg2 = Color(0xFF172540)", "val Bg2 = Color(0xFF111827)")
+L = SRC / "LoginScreen.kt"
+patch(L, "        ScreenBackdrop()\n", "        V2LoginBackdrop()\n")
+patch(L, ".background(Bg1.copy(alpha = 0.88f)).border(1.dp, Line, RoundedCornerShape(18.dp))",
+      ".background(Brush.linearGradient(listOf(Color(0xC70E162A), Color(0xE6060A16)))).border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(18.dp))")
+patch(L, "listOf(if (f) BlueBright else Blue, Color(0xFF3FB0F0))", "listOf(if (f) BlueBright else Blue, Color(0xFF2EA8E8))")
+
+# ---- player: logo top-left whenever the controls are up (pause) --------------------------------------
+patch(PO, "        // v2.16.42 — Settings cog (top-LEFT, per operator request).\n",
+      "        AnimatedVisibility(visible = !inParty && !showFullLoader && dockVisible && sheet == SheetKind.None && PlayerDockSkin.dock != null, enter = fadeIn(tween(220)), exit = fadeOut(tween(280)),\n"
+      "            modifier = Modifier.align(Alignment.TopStart).padding(top = 34.dp, start = 48.dp).zIndex(3f)) {\n"
+      "            androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.reborn_banner), null, Modifier.height(40.dp), contentScale = androidx.compose.ui.layout.ContentScale.FillHeight)\n"
+      "        }\n"
+      "        // v2.16.42 — Settings cog (top-LEFT, per operator request).\n")
 
 left = [str(p.relative_to(OUT)) + ":" + ln.strip()[:110] for p in SRC.glob("*.kt") for ln in p.read_text(encoding="utf-8").splitlines()
         if re.search(r'"[^"]*\bReborn\b[^"]*"', ln) and "Log." not in ln and "User-Agent" not in ln and "UserAgent" not in ln]

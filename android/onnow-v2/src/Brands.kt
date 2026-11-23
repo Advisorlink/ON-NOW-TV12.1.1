@@ -1,5 +1,6 @@
 package tv.rebornplay
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -44,4 +45,14 @@ fun BrandScreen(kind: String, slug: String, name: String, onOpen: (Item) -> Unit
         }
         TitleGrid(list, first, onOpen)
     }
+}
+
+/** Sign-in background: the original V2 artwork, darkened on the left and along the bottom so the words stay readable. */
+@Composable
+fun V2LoginBackdrop() {
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(Bg0))
+    androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(tv.vesper.app.R.drawable.v2_login_bg), null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+    val k = androidx.compose.ui.graphics.Color(0xFF05080F)
+    Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.horizontalGradient(0f to k.copy(alpha = 0.90f), 0.42f to k.copy(alpha = 0.62f), 1f to k.copy(alpha = 0.55f))))
+    Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(0f to k.copy(alpha = 0.35f), 0.30f to androidx.compose.ui.graphics.Color.Transparent, 0.62f to androidx.compose.ui.graphics.Color.Transparent, 1f to k.copy(alpha = 0.75f))))
 }
