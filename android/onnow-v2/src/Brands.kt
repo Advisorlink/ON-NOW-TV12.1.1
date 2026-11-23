@@ -2,6 +2,8 @@ package tv.rebornplay
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -16,6 +18,7 @@ import kotlinx.coroutines.withContext
 /** Home row of rectangle tiles: the streaming networks or the studios. */
 @Composable
 fun V2BrandRow(kind: String, row: Int, rowNav: RowNav?, onOpen: (Brand) -> Unit) {
+    if (rowNav != null) DisposableEffect(row) { onDispose { rowNav.forget(row) } }
     var list by remember(kind) { mutableStateOf(Gorilla.brandsReady(kind)) }
     LaunchedEffect(kind) {
         if (list.isEmpty()) {
@@ -28,29 +31,58 @@ fun V2BrandRow(kind: String, row: Int, rowNav: RowNav?, onOpen: (Brand) -> Unit)
     BrandShelf(if (kind == "networks") "Networks" else "Studios", if (kind == "networks") "networks" else "collections", list, row, rowNav, onOpen)
 }
 
-/** Everything from one network or studio, as a poster grid. */
+private suspend fun brandPages(kind: String, slug: String, type: String, pages: Int, onMore: (List<Item>) -> Unit) {
+    val all = ArrayList<Item>()
+    for (page in 1..pages) {
+        val more = withContext(Dispatchers.IO) { runCatching { Gorilla.brandTitles(kind, slug, type, page) }.getOrDefault(emptyList()) }
+        if (more.isEmpty()) break
+        all += more.filter { it.poster != null }; onMore(all.distinctBy { it.id })
+    }
+    if (all.isEmpty()) onMore(emptyList())
+}
+
+/** One network (TV shows / Movies switch + grid) or one studio (side-scrolling rows), under a banner in the brand's colour. */
 @Composable
 fun BrandScreen(kind: String, slug: String, name: String, onOpen: (Item) -> Unit) {
-    var items by remember { mutableStateOf<List<Item>?>(null) }
+    val network = kind == "networks"
+    val colours = NETWORKS[slug]?.gradient ?: listOf(androidx.compose.ui.graphics.Color(0xFF070A12), androidx.compose.ui.graphics.Color(0xFF0D1424), BlueDim.copy(alpha = 0.55f))
     val first = remember { FocusRequester() }
-    LaunchedEffect(slug) {
-        val all = ArrayList<Item>()
-        for (page in 1..6) {
-            val more = withContext(Dispatchers.IO) { runCatching { Gorilla.brandTitles(kind, slug, page) }.getOrDefault(emptyList()) }
-            if (more.isEmpty()) break
-            all += more.filter { it.poster != null }; items = all.distinctBy { it.id }
+    LocalRowNav.current?.fallback = first
+    Column(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxWidth().height(168.dp).background(androidx.compose.ui.graphics.Brush.linearGradient(colours))) {
+            Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(0.35f to androidx.compose.ui.graphics.Color.Transparent, 1f to Bg0)))
+            Column(Modifier.align(Alignment.BottomStart).padding(start = 64.dp, bottom = 14.dp)) {
+                Mono(if (network) "Network" else "Studio", 10.sp, androidx.compose.ui.graphics.Color.White.copy(alpha = 0.78f))
+                Text(name, color = Txt, fontFamily = Geist, fontWeight = FontWeight.Bold, fontSize = 34.sp)
+            }
         }
-        if (items == null) items = emptyList()
-    }
-    val list = items ?: run { Spinner("Loading $name"); return }
-    if (list.isNotEmpty()) FocusOnShow(first, slug)
-    Column(Modifier.fillMaxSize().padding(top = 80.dp)) {
-        Row(Modifier.padding(start = 64.dp, bottom = 4.dp), verticalAlignment = Alignment.Bottom) {
-            Eyebrow(if (kind == "networks") "Network" else "Studio", Modifier.padding(bottom = 7.dp)); Spacer(Modifier.width(14.dp))
-            Text(name, color = Txt, fontFamily = Geist, fontWeight = FontWeight.SemiBold, fontSize = 26.sp)
-            Spacer(Modifier.width(18.dp)); Mono("${list.size} titles", 10.sp, Txt3, modifier = Modifier.padding(bottom = 8.dp))
+        if (network) {
+            var tab by remember(slug) { mutableStateOf("tv") }
+            var items by remember(slug, tab) { mutableStateOf<List<Item>?>(null) }
+            LaunchedEffect(slug, tab) { brandPages(kind, slug, tab, 6) { items = it } }
+            FocusOnShow(first, slug)
+            Row(Modifier.padding(start = 64.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Pill("TV Shows", white = tab == "tv", height = 38.dp, fontSize = 13.sp, requester = first) { tab = "tv" }
+                Spacer(Modifier.width(12.dp))
+                Pill("Movies", white = tab == "movie", height = 38.dp, fontSize = 13.sp) { tab = "movie" }
+                Spacer(Modifier.width(18.dp)); items?.let { Mono("${it.size} titles", 10.sp, Txt3) }
+            }
+            val list = items
+            if (list == null) Spinner("Loading $name") else TitleGrid(list, null, onOpen)
+        } else {
+            var movies by remember(slug) { mutableStateOf<List<Item>?>(null) }
+            var series by remember(slug) { mutableStateOf<List<Item>>(emptyList()) }
+            LaunchedEffect(slug) { brandPages(kind, slug, "movie", 3) { movies = it } }
+            LaunchedEffect(slug) { brandPages(kind, slug, "series", 2) { series = it } }
+            val m = movies
+            if (m == null) { Spinner("Loading $name"); return@Column }
+            if (m.isNotEmpty() || series.isNotEmpty()) FocusOnShow(first, slug, m.isEmpty())
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 18.dp, bottom = 40.dp)) {
+                if (m.isEmpty() && series.isEmpty()) Mono("Nothing here yet", 12.sp, Txt3, modifier = Modifier.padding(start = 64.dp))
+                PosterShelf(name, "Movies", m, firstRequester = first, onOpen = onOpen)
+                PosterShelf(name, "TV Shows", series, firstRequester = if (m.isEmpty()) first else null, onOpen = onOpen)
+            }
         }
-        TitleGrid(list, first, onOpen)
     }
 }
 

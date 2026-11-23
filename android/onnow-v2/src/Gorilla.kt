@@ -227,8 +227,9 @@ object Gorilla {
         d.keys().asSequence().mapNotNull { k -> val o = d.optJSONObject(k) ?: return@mapNotNull null
             if (kind != "networks" && o.optString("group") != "studio") null else Brand(k, o.optString("name", k), s(o, "logo"), s(o, "backdrop")) }.toList().also { if (it.isNotEmpty()) brandCache[kind] = it }
     }
-    fun brandTitles(kind: String, slug: String, page: Int): List<Item> {
-        val a = data(get(if (kind == "networks") "/api/networks/$slug?page=$page" else "/api/collections/$slug?type=movie&region=US&page=$page")).optJSONArray("results") ?: JSONArray()
+    /** type: "tv" / "movie" for a network, "movie" / "series" for a studio. */
+    fun brandTitles(kind: String, slug: String, type: String, page: Int): List<Item> {
+        val a = data(get(if (kind == "networks") "/api/networks/$slug?type=$type&page=$page" else "/api/collections/$slug?type=$type&region=US&page=$page")).optJSONArray("results") ?: JSONArray()
         return (0 until a.length()).mapNotNull { i -> tmdbListItem(a.getJSONObject(i), null, null, 0)?.let { byTmdb["${it.type}:${it.tmdbId}"] ?: it } }
     }
 

@@ -147,6 +147,9 @@ patch(N, "    object Calendar : Route()\n", "    object Calendar : Route()\n    
 patch(N, "r is Route.Actor || r is Route.Calendar", "r is Route.Actor || r is Route.Calendar || r is Route.Brand")
 patch(R, "                    is Route.Calendar -> CalendarScreen(", "                    is Route.Brand -> key(cur.slug) { BrandScreen(cur.kind, cur.slug, cur.name) { nav.go(Route.Detail(it)) } }\n                    is Route.Calendar -> CalendarScreen(")
 
+# Home keeps to the V2 set of rows: the provider's own categories stay on the Movies / TV Shows tabs.
+patch(H, "    for (i in 0 until maxOf(mRows.size, sRows.size)) { mRows.getOrNull(i)?.let { rows += it }; sRows.getOrNull(i)?.let { rows += it } }\n", "")
+
 # ---- Home Live TV row opens on Entertainment unless the customer picks another category ------------
 for f in (H, SRC / "SettingsScreen.kt"):
     patch(f, 'cats.firstOrNull { it.name.contains("sky sports", true) }' if f == H else 'cs.firstOrNull { it.name.contains("sky sports", true) }',
