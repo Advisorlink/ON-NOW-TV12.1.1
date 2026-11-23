@@ -1,0 +1,144 @@
+#!/usr/bin/env python3
+"""Builds the ON NOW TV V2 project from the Reborn Play sources without touching them.
+
+Reborn Play (android/onnow-one) stays the single source for every screen. This copies it (plus the shared
+vesper-tv and Live TV sources) to OUT, swaps the content source / cloud / kill switch files for the V2 ones in
+./src, and applies a short list of exact text patches. Every patch must match, otherwise the build stops.
+"""
+import re
+import shutil
+import sys
+from pathlib import Path
+
+from PIL import Image, ImageDraw, ImageFont
+
+HERE = Path(__file__).resolve().parent
+ANDROID = HERE.parent
+OUT = Path(sys.argv[1] if len(sys.argv) > 1 else "/tmp/v2gen")
+PKG_OLD, PKG_NEW, LABEL = "tv.onnowtv.one", "tv.onnowtv.v2one", "ON NOW TV V2"
+
+if OUT.exists():
+    shutil.rmtree(OUT)
+skip = shutil.ignore_patterns("build", ".gradle", "test-artifacts", "*.apk", "web", "installer", "test", "androidTest")
+shutil.copytree(ANDROID / "onnow-one", OUT / "onnow-one", ignore=skip)
+shutil.copytree(ANDROID / "vesper-tv" / "app", OUT / "vesper-tv" / "app", ignore=skip)
+shutil.copytree(ANDROID / "onnowtv-livetv" / "app", OUT / "onnowtv-livetv" / "app", ignore=skip)
+
+APP = OUT / "onnow-one" / "app" / "src" / "main"
+SRC = APP / "java" / "tv" / "rebornplay"
+for f in (HERE / "src").glob("*.kt"):
+    shutil.copy(f, SRC / f.name)
+
+# ---- wording + package, everywhere -----------------------------------------------------------------
+WORDS = [
+    (PKG_OLD, PKG_NEW),
+    ("REBORN PLAY SPORTS HUB", "V2 SPORTS HUB"),
+    ("REBORN PLAY", "ON NOW TV V2"),
+    ("Reborn Play", LABEL),
+    ('"RP"', '"V2"'),
+    ('text = "REBORN"', 'text = "ON NOW"'),
+    ("New on Reborn", "New on ON NOW TV"),
+    ("for your Reborn subscription", "for your ON NOW TV account"),
+]
+for f in OUT.rglob("*"):
+    if f.suffix not in (".kt", ".kts", ".xml", ".java") or not f.is_file():
+        continue
+    t = f.read_text(encoding="utf-8")
+    n = t
+    for a, b in WORDS:
+        n = n.replace(a, b)
+    if n != t:
+        f.write_text(n, encoding="utf-8")
+
+
+def patch(path: Path, old: str, new: str, count: int = 1, regex: bool = False):
+    t = path.read_text(encoding="utf-8")
+    found = len(re.findall(old, t, flags=re.M)) if regex else t.count(old)
+    if found != count:
+        sys.exit(f"PATCH FAILED {path.name}: expected {count} match(es), found {found}: {old[:90]!r}")
+    path.write_text(re.sub(old, lambda _m: new, t, flags=re.M) if regex else t.replace(old, new), encoding="utf-8")
+
+
+def mask(s: str) -> str:
+    return ", ".join("0x%02X" % (ord(c) ^ 0x45) for c in s)
+
+
+# ---- project files ---------------------------------------------------------------------------------
+patch(OUT / "onnow-one" / "settings.gradle.kts", 'include(":app", ":livetv", ":installer")', 'include(":app", ":livetv")')
+patch(OUT / "onnow-one" / "build.gradle.kts", "/tmp/one-build/", "/tmp/v2-build/")
+patch(OUT / "onnow-one" / "app" / "build.gradle.kts", "/tmp/one-lint-app.txt", "/tmp/v2-lint-app.txt")
+patch(APP / "res" / "values" / "livetv_reskin.xml", r'^\s*<string name="brand_[a-z0-9_]+">.*</string>\n', "", count=4, regex=True)
+
+# ---- tamper guards know the new app ----------------------------------------------------------------
+patch(SRC / "Lockdown.kt", r"private val n = intArrayOf\([^)]*\)", f"private val n = intArrayOf({mask(LABEL)})", regex=True)
+patch(SRC / "Lockdown.kt", r"private val p = intArrayOf\([^)]*\)", f"private val p = intArrayOf({mask(PKG_NEW)})", regex=True)
+patch(OUT / "vesper-tv/app/src/main/java/tv/vesper/app/security/IntegrityGuard.kt",
+      "running != expected && running != expectedOnePackage()", f'running != expected && running != expectedOnePackage() && running != "{PKG_NEW}"')
+
+# ---- sign-in: the Live TV line can be mapped to a different login on the V2 server -----------------
+patch(SRC / "RebornActivity.kt", "tv.onnowtv.livetv.data.AuthStore.saveCredentials(ctx, user, pass)", "Gorilla.saveLive(ctx, user, pass)")
+
+# An account whose Live TV line isn't working still signs in and gets movies & shows.
+R = SRC / "RebornActivity.kt"
+patch(R, 'if (it is LiveLoader.BadLogin) { signOutQuiet(ctx); token = null; toast = it.message; stage = "login" }', 'android.util.Log.w("OnNowV2", "live tv: ${it.message}")')
+patch(R, "if (it is LiveLoader.BadLogin) loadError = it.message else liveReady = true", "liveReady = true")
+
+# ---- playback: streams are looked up when Play is pressed, every option goes to Swap stream ---------
+D = SRC / "DetailScreen.kt"
+patch(D, "startAtMs: Long = 0L) {\n    TrailerPlayer.halt(); HomePip.close()",
+      'startAtMs: Long = 0L) {\n    if (url.startsWith("v2://")) { Gorilla.resolveThenPlay(activity, meta, title, url, cwId, startAtMs); return }\n    TrailerPlayer.halt(); HomePip.close()')
+patch(D, '.ifBlank { meta.runtime ?: "" }, url)', '.ifBlank { meta.runtime ?: "" }, Gorilla.stableUrl(url))')
+patch(D, r"^    val one = JSONArray\(\)\.put\(.*\)\.toString\(\)$", "    val one = Gorilla.sourcesJson(url)", regex=True)
+
+# ---- every TMDB title is playable (nothing is "not on your service") --------------------------------
+E = SRC / "Extras.kt"
+patch(E, "fun find(t: Item, hdOnly: Boolean = false) = find(t.type, t.name, t.yearInt, hdOnly)",
+      'fun find(t: Item, hdOnly: Boolean = false): Item? = if (t.id.startsWith("tmdb:")) Gorilla.fromTmdb(t) else find(t.type, t.name, t.yearInt, hdOnly)')
+patch(E, 'Match.find(if (o.optString("media_type") == "tv") "series" else "movie", o.optString("title", o.optString("name")), o.optString("year").take(4).toIntOrNull() ?: 0)',
+      "Match.find(item(o))")
+patch(SRC / "LibraryScreens.kt", "Match.find(c.type, c.title, c.year?.toIntOrNull() ?: 0)",
+      'Match.find(Item("tmdb:${c.tmdbId}", c.type, c.title, c.poster, null, year = c.year, tmdbId = c.tmdbId))')
+patch(SRC / "BoxSets.kt", "films[s.slug] = match(fetchFilms(s.slug), index)", "films[s.slug] = fetchFilms(s.slug).mapNotNull { Match.find(it) }")
+
+G = SRC / "Grids.kt"
+patch(G, "    var more by remember { mutableStateOf<List<Item>>(emptyList()) }\n",
+      "    var more by remember { mutableStateOf<List<Item>>(emptyList()) }\n    var extra by remember { mutableStateOf<List<Item>>(emptyList()) }\n")
+patch(G, "        more = emptyList()\n", "        more = emptyList(); extra = emptyList()\n")
+patch(G, "more = Tmdb.search(q.trim()).filter { it.poster != null && Match.find(it, hdOnly = true) == null }.distinctBy { it.id }.take(14)",
+      "val found = Tmdb.search(q.trim()).filter { it.poster != null }.distinctBy { it.id }; more = found.filter { Match.find(it, hdOnly = true) == null }.take(14); extra = found.mapNotNull { Match.find(it) }")
+patch(G, "val shown = remember(results) { results.distinctBy { it.id } }",
+      'val shown = remember(results, extra) { (results + extra).distinctBy { it.type + ":" + Match.norm(it.name) + ":" + it.yearInt }.distinctBy { it.id } }')
+patch(G, "results.isEmpty() && channels.isEmpty() && more.isEmpty()", "results.isEmpty() && extra.isEmpty() && channels.isEmpty() && more.isEmpty()")
+
+# ---- artwork: the V2 tile + "ON NOW TV" wordmark under the names the screens already use ------------
+VRES = ANDROID / "vesper-tv" / "app" / "src" / "main" / "res"
+RES = APP / "res"
+for d in ("mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi"):
+    for a, b in (("ic_launcher.png", "reborn_icon.png"), ("ic_launcher_round.png", "reborn_icon_round.png")):
+        if (VRES / f"mipmap-{d}" / a).exists() and (RES / f"mipmap-{d}").is_dir():
+            shutil.copy(VRES / f"mipmap-{d}" / a, RES / f"mipmap-{d}" / b)
+banner = Image.open(VRES / "drawable-xhdpi" / "tv_banner.png").convert("RGBA")
+for f in RES.glob("drawable-*/reborn_tv_banner.png"):
+    banner.resize(Image.open(f).size, Image.LANCZOS).save(f)
+# The tile sits on black: turn the black into transparency so it floats on the app background.
+rgb = banner.convert("RGB")
+glow = Image.eval(Image.merge("RGB", rgb.split()).convert("L", (0.5, 0.5, 1.0, 0)), lambda v: min(255, v * 3))
+tile = banner.copy()
+tile.putalpha(glow)
+tile = tile.crop((12, 12, 352, 352))
+font_path = RES / "font" / "geist_bold.ttf"
+for f in RES.glob("drawable-*/reborn_banner.png"):
+    w, h = Image.open(f).size
+    img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    img.alpha_composite(tile.resize((h, h), Image.LANCZOS), (0, 0))
+    ImageDraw.Draw(img).text((int(h * 1.12), h // 2), "ON NOW TV", font=ImageFont.truetype(str(font_path), int(h * 0.50)), fill=(245, 247, 250, 255), anchor="lm")
+    img.save(f)
+for f in RES.glob("drawable-*/reborn_mark.png"):
+    tile.resize(Image.open(f).size, Image.LANCZOS).save(f)
+
+left = [str(p.relative_to(OUT)) + ":" + ln.strip()[:110] for p in SRC.glob("*.kt") for ln in p.read_text(encoding="utf-8").splitlines()
+        if re.search(r'"[^"]*\bReborn\b[^"]*"', ln) and "Log." not in ln and "User-Agent" not in ln and "UserAgent" not in ln]
+print("GENERATED", OUT)
+print("leftover Reborn wording:", len(left))
+for x in left:
+    print("  ", x)

@@ -1536,3 +1536,11 @@ Recording: https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/
 - KillSwitch.check now polls hardcoded https://rebrand-app-5.emergent.host/api/reborn/status (the deployed Emergent backend, verified live) via plain HttpURLConnection, independent of RebornApi.BASE.
 - Admin page: https://rebrand-app-5.emergent.host/api/reborn/kill. Covers this build + all FUTURE Reborn builds. Builds already installed (≤128) poll onnowhub.com and remain uncovered until onnowhub.com serves /api/reborn/status.
 - 3.9.92-131: kill check reverted to onnowhub.com (RebornApi.BASE) — single source of truth once user pushes to GitHub + deploys onnowhub. Admin page = https://onnowhub.com/api/reborn/kill. Covers all builds polling onnowhub.
+
+## 2026-11-23 — ON NOW TV V2 (second app, same screens as Reborn Play, V2 server)
+- New separate app `tv.onnowtv.v2one`, label "ON NOW TV V2", **no kill switch**. Reborn Play sources are NOT modified.
+- How it is built: `android/onnow-v2/gen.py` copies onnow-one + vesper-tv + onnowtv-livetv to `/tmp/v2gen`, swaps `Gorilla.kt` / `Cloud.kt` / `KillSwitch.kt` / `Rebrand.kt` for the V2 versions in `android/onnow-v2/src/`, applies exact text patches (build stops if one no longer matches) and draws V2 artwork. Build: `VC=n VN=x.y.z bash /app/android/onnow-v2/build.sh` (log `/tmp/v2_build.log`), APK in `android/onnow-v2/test-artifacts/`, download `/api/dl/v2one/<code>`.
+- V2 data layer: Vesper login (`/api/auth/login`, Live TV line from the `iptv` block), catalogue from Cinemeta lists + networks + studios (cached on the box), every TMDB title playable, streams looked up when Play is pressed (`v2://` play URLs), order ON NOW TV Direct → Torrentio nearest 2 GB 1080p → MediaFusion → EasyNews → rest, all options passed to Swap stream.
+- Vesper cloud: one-time READ-ONLY import of profiles, My Library favourites and Continue Watching at first sign-in. No write-back yet. Profile PINs are not carried (Reborn screens have no PIN).
+- Status: builds and signs (1.0.2-3); NOT yet run on a TV. Kill switch password on Contabo now set from GitHub secret `REBORN_KILL_ADMIN_KEY` by `deploy-backend.yml`.
+- Next: user TV test; two-way Vesper cloud sync; profile PINs; loading indicator while streams are found; older backlog (jerky trailer during CD spin, Fix no audio button, player layout variants, V2 settings port).
