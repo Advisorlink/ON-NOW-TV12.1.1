@@ -150,6 +150,9 @@ patch(R, "                    is Route.Calendar -> CalendarScreen(", "          
 # Home keeps to the V2 set of rows: the provider's own categories stay on the Movies / TV Shows tabs.
 patch(H, "    for (i in 0 until maxOf(mRows.size, sRows.size)) { mRows.getOrNull(i)?.let { rows += it }; sRows.getOrNull(i)?.let { rows += it } }\n", "")
 
+# Rows move like the actors row: the highlight walks across the screen and the row only slides at the edges.
+patch(SRC / "Shelves.kt", "    CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides spec) { content() }", "    content()")
+
 # ---- Home Live TV row opens on Entertainment unless the customer picks another category ------------
 for f in (H, SRC / "SettingsScreen.kt"):
     patch(f, 'cats.firstOrNull { it.name.contains("sky sports", true) }' if f == H else 'cs.firstOrNull { it.name.contains("sky sports", true) }',
