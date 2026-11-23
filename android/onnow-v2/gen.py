@@ -130,8 +130,14 @@ patch(G, "results.isEmpty() && channels.isEmpty() && more.isEmpty()", "results.i
 
 # ---- Home: Networks + Studios as rectangle tiles (like V2), each opening its own grid ----------------
 H = SRC / "HomeScreen.kt"
-patch(H, '    rows += "new_series" to Triple("Series", "New series", newSeries.take(40))\n',
-      '    rows += "networks" to Triple("Browse", "Networks", emptyList())\n    rows += "new_series" to Triple("Series", "New series", newSeries.take(40))\n    rows += "studios" to Triple("Browse", "Studios", emptyList())\n')
+# Same order as the V2 home: Continue Watching, Networks, Studios, then the shelves, Coming Soon last.
+patch(H, '    rows += "calendar" to Triple("From your calendar", "Coming Up", emptyList())',
+      '    rows += "networks" to Triple("Browse", "Networks", emptyList())\n    rows += "studios" to Triple("Browse", "Studios", emptyList())\n    rows += "calendar" to Triple("From your calendar", "Coming Up", emptyList())')
+patch(H, 'if (NotifyScan.coming.isNotEmpty()) rows.add(minOf(2, rows.size), "coming_soon" to', 'val soonRow = if (NotifyScan.coming.isEmpty()) null else ("coming_soon" to')
+patch(H, 'Triple("Coming soon · Press OK to be reminded", "Coming Soon", NotifyScan.coming))', 'Triple("Coming soon · Press OK to be reminded", "Coming Soon", NotifyScan.coming))')
+patch(H, "    return rows\n}", "    soonRow?.let { rows += it }\n    return rows\n}")
+patch(SRC / "Store.kt", "known.take(1) + soon + known.drop(1) + unknown.filter { it.first != \"live\" && it.first != \"coming_soon\" && it.first != \"calendar\" }",
+      "known + unknown.filter { it.first != \"live\" && it.first != \"coming_soon\" && it.first != \"calendar\" } + soon")
 patch(H, 'key == "live" -> LiveRow(1 + i, rowNav, 200.dp, onChannel)',
       'key == "networks" || key == "studios" -> V2BrandRow(key, 1 + i, rowNav) { b -> nav.go(Route.Brand(key, b.slug, b.name)) }\n                    key == "live" -> LiveRow(1 + i, rowNav, 200.dp, onChannel)')
 patch(H, 'key == "live" -> LiveRow(1 + i, rowNav, tileH, onChannel)',

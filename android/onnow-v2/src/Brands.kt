@@ -16,8 +16,15 @@ import kotlinx.coroutines.withContext
 /** Home row of rectangle tiles: the streaming networks or the studios. */
 @Composable
 fun V2BrandRow(kind: String, row: Int, rowNav: RowNav?, onOpen: (Brand) -> Unit) {
-    var list by remember(kind) { mutableStateOf<List<Brand>>(emptyList()) }
-    LaunchedEffect(kind) { list = withContext(Dispatchers.IO) { runCatching { Gorilla.brands(kind) }.getOrDefault(emptyList()) } }
+    var list by remember(kind) { mutableStateOf(Gorilla.brandsReady(kind)) }
+    LaunchedEffect(kind) {
+        if (list.isEmpty()) {
+            list = withContext(Dispatchers.IO) { runCatching { Gorilla.brands(kind) }.getOrDefault(emptyList()) }
+            // The row was opened before its tiles arrived: give it the highlight now.
+            if (list.isNotEmpty() && rowNav != null && (rowNav.current == row || (rowNav.paged && rowNav.page == row - 1 && (rowNav.current ?: 0) >= 0))) { withFrameNanos { }; withFrameNanos { }; rowNav.focusPending() }
+        }
+    }
+    if (list.isEmpty()) { Box(Modifier.fillMaxWidth().height(170.dp)); return }
     BrandShelf(if (kind == "networks") "Networks" else "Studios", if (kind == "networks") "networks" else "collections", list, row, rowNav, onOpen)
 }
 

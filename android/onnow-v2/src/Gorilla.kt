@@ -156,6 +156,7 @@ object Gorilla {
 
     private val refreshing = java.util.concurrent.atomic.AtomicBoolean(false)
     suspend fun loadCatalog(ctx: Context, force: Boolean = false): Catalog = withContext(Dispatchers.IO) {
+        MainScope().launch(Dispatchers.IO) { runCatching { brands("networks"); brands("studios") } }
         if (!force) catalog?.let { return@withContext it }
         if (force) clearCache(ctx)
         val app = ctx.applicationContext
@@ -220,6 +221,7 @@ object Gorilla {
 
     // ---- networks + studios (the rectangle tiles on Home) ------------------------------------------
     private val brandCache = java.util.concurrent.ConcurrentHashMap<String, List<Brand>>()
+    fun brandsReady(kind: String): List<Brand> = brandCache[kind] ?: emptyList()
     fun brands(kind: String): List<Brand> = brandCache[kind] ?: run {
         val d = data(get(if (kind == "networks") "/api/networks/logos" else "/api/collections/logos"))
         d.keys().asSequence().mapNotNull { k -> val o = d.optJSONObject(k) ?: return@mapNotNull null
