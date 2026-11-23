@@ -26,8 +26,10 @@ shutil.copytree(ANDROID / "onnowtv-livetv" / "app", OUT / "onnowtv-livetv" / "ap
 
 APP = OUT / "onnow-one" / "app" / "src" / "main"
 SRC = APP / "java" / "tv" / "rebornplay"
+XT = (SRC / "Gorilla.kt").read_text(encoding="utf-8")
 for f in (HERE / "src").glob("*.kt"):
     shutil.copy(f, SRC / f.name)
+(SRC / "Xt.kt").write_text(XT, encoding="utf-8")
 
 # ---- wording + package, everywhere -----------------------------------------------------------------
 WORDS = [
@@ -63,6 +65,22 @@ def mask(s: str) -> str:
     return ", ".join("0x%02X" % (ord(c) ^ 0x45) for c in s)
 
 
+# ---- Xt = Reborn's own line catalogue reader (all movies + series on the ON NOW TV line), pointed at the V2 line ----
+X = SRC / "Xt.kt"
+patch(X, "object Gorilla {", "object Xt {")
+patch(X, 'const val SCHEME = "https"; const val HOST = "gorillaposition.xyz"; const val PORT = "443"\n    const val BASE = "$SCHEME://$HOST:$PORT"',
+      'val BASE: String get() = "${Gorilla.SCHEME}://${Gorilla.HOST}:${Gorilla.PORT}"')
+patch(X, "    class Catalog(val movies: List<Item>, val series: List<Item>, val movieCats: List<Pair<String, String>>, val seriesCats: List<Pair<String, String>>)\n    @Volatile var catalog: Catalog? = null\n",
+      "    var catalog: Gorilla.Catalog?\n        get() = Gorilla.catalog\n        set(value) { Gorilla.catalog = value }\n")
+_x = X.read_text(encoding="utf-8")
+_x = re.sub(r"(?<![.\w])Catalog\(", "Gorilla.Catalog(", _x).replace("): Catalog =", "): Gorilla.Catalog =")
+X.write_text(_x, encoding="utf-8")
+patch(X, '"RebornPlay/2.5 Android"', '"ONNowTV/1.0"')
+patch(X, "var backdrop: String? = null; var direct = \"\"; var trailer = \"\"", "var backdrop: String? = null; var direct = \"\"; var trailer = \"\"; var tmdb = \"\"")
+patch(X, '                        "youtube_trailer" -> trailer = str(r)\n', '                        "youtube_trailer" -> trailer = str(r)\n                        "tmdb", "tmdb_id" -> tmdb = str(r)\n')
+patch(X, "category = catNames[catId], categoryId = catId, added = if (added > 0) added else lastMod, playUrl = playUrl,", "category = catNames[catId], categoryId = catId, added = if (added > 0) added else lastMod, playUrl = playUrl, tmdbId = tmdb.trim().toLongOrNull()?.takeIf { it > 0 },")
+patch(X, "            poster = info.optString(\"movie_image\")", "            tmdbId = item.tmdbId ?: info.optString(\"tmdb_id\").trim().toLongOrNull()?.takeIf { it > 0 },\n            poster = info.optString(\"movie_image\")")
+
 # ---- project files ---------------------------------------------------------------------------------
 patch(OUT / "onnow-one" / "settings.gradle.kts", 'include(":app", ":livetv", ":installer")', 'include(":app", ":livetv")')
 patch(OUT / "onnow-one" / "build.gradle.kts", "/tmp/one-build/", "/tmp/v2-build/")
@@ -86,14 +104,14 @@ patch(R, "if (it is LiveLoader.BadLogin) loadError = it.message else liveReady =
 # ---- playback: streams are looked up when Play is pressed, every option goes to Swap stream ---------
 D = SRC / "DetailScreen.kt"
 patch(D, "startAtMs: Long = 0L) {\n    TrailerPlayer.halt(); HomePip.close()",
-      'startAtMs: Long = 0L) {\n    if (url.startsWith("v2://")) { Gorilla.resolveThenPlay(activity, meta, title, url, cwId, startAtMs); return }\n    TrailerPlayer.halt(); HomePip.close()')
+      'startAtMs: Long = 0L) {\n    if (Gorilla.needsLookup(meta, url)) { Gorilla.resolveThenPlay(activity, meta, title, url, cwId, startAtMs); return }\n    TrailerPlayer.halt(); HomePip.close()')
 patch(D, '.ifBlank { meta.runtime ?: "" }, url)', '.ifBlank { meta.runtime ?: "" }, Gorilla.stableUrl(url))')
 patch(D, r"^    val one = JSONArray\(\)\.put\(.*\)\.toString\(\)$", "    val one = Gorilla.sourcesJson(url)", regex=True)
 
 # ---- every TMDB title is playable (nothing is "not on your service") --------------------------------
 E = SRC / "Extras.kt"
 patch(E, "fun find(t: Item, hdOnly: Boolean = false) = find(t.type, t.name, t.yearInt, hdOnly)",
-      'fun find(t: Item, hdOnly: Boolean = false): Item? = if (t.id.startsWith("tmdb:")) Gorilla.fromTmdb(t) else find(t.type, t.name, t.yearInt, hdOnly)')
+      'fun find(t: Item, hdOnly: Boolean = false): Item? = if (t.id.startsWith("tmdb:")) (if (Gorilla.catalog?.movies?.firstOrNull()?.id?.startsWith("movie:") == true) find(t.type, t.name, t.yearInt, hdOnly) else null) ?: Gorilla.fromTmdb(t) else find(t.type, t.name, t.yearInt, hdOnly)')
 patch(E, 'Match.find(if (o.optString("media_type") == "tv") "series" else "movie", o.optString("title", o.optString("name")), o.optString("year").take(4).toIntOrNull() ?: 0)',
       "Match.find(item(o))")
 patch(SRC / "LibraryScreens.kt", "Match.find(c.type, c.title, c.year?.toIntOrNull() ?: 0)",
@@ -134,6 +152,13 @@ patch(PO, "val onNextEp: () -> Unit, val onActivity: () -> Unit,\n)", "val onNex
 patch(PO, "onNextEp = { bump(); onNextEpisode() }, onActivity = bump,\n", "onNextEp = { bump(); onNextEpisode() }, onActivity = bump, onStream = { bump(); sheet = SheetKind.Stream },\n")
 patch(SRC / "PlayerDock.kt", '                Pill(Icons.Outlined.ClosedCaption, "Subs", u, st.onSubs)\n',
       '                if (st.streams.size > 1) { Pill(Icons.Filled.SwapHoriz, "Swap stream", u, st.onStream); Spacer(Modifier.width(d(12f))) }\n                Pill(Icons.Outlined.ClosedCaption, "Subs", u, st.onSubs)\n')
+
+# ---- Player buttons: blue-tinted frosted glass, white ring on the highlighted one --------------------
+PD = SRC / "PlayerDock.kt"
+patch(PD, ".background(Color(0x59060B14))\n    .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.30f), Color.White.copy(alpha = 0.10f), Color.White.copy(alpha = 0.03f))))",
+      ".background(Color(0x7A0B2A5E))\n    .background(Brush.verticalGradient(listOf(Color(0xFFA9D2FF).copy(alpha = 0.42f), Color(0xFF4F9BFF).copy(alpha = 0.20f), Color(0xFF1B55D0).copy(alpha = 0.16f))))")
+patch(PD, "Modifier.border((4f * u).dp, Blue, CircleShape) else Modifier.border((2f * u).dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.75f), Color.White.copy(alpha = 0.18f))), CircleShape)",
+      "Modifier.border((4f * u).dp, Color.White, CircleShape) else Modifier.border((2f * u).dp, Brush.verticalGradient(listOf(Color(0xFFD6EAFF).copy(alpha = 0.85f), Color(0xFF5AA2FF).copy(alpha = 0.30f))), CircleShape)")
 
 # ---- artwork: the V2 tile + "ON NOW TV" wordmark under the names the screens already use ------------
 VRES = ANDROID / "vesper-tv" / "app" / "src" / "main" / "res"

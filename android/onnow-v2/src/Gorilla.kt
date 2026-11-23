@@ -131,7 +131,7 @@ object Gorilla {
 
     // ---- catalogue (cached on the box) ----------------------------------------------------------
     private fun cacheFile(ctx: Context) = File(ctx.filesDir, "gorilla_v2cat2.json")
-    fun hasCache(ctx: Context) = cacheFile(ctx).let { it.exists() && it.length() > 2 }
+    fun hasCache(ctx: Context) = Xt.hasCache(ctx) || cacheFile(ctx).let { it.exists() && it.length() > 2 }
     fun clearCache(ctx: Context) { ctx.filesDir.listFiles { _, n -> n.startsWith("gorilla_") }?.forEach { it.delete() }; catalog = null }
 
     private fun toJson(i: Item) = JSONObject().put("id", i.id).put("type", i.type).put("name", i.name).put("poster", i.poster).put("background", i.background).put("logo", i.logo)
@@ -159,6 +159,9 @@ object Gorilla {
         if (!force) catalog?.let { return@withContext it }
         if (force) clearCache(ctx)
         val app = ctx.applicationContext
+        // Everything on the account's own ON NOW TV line (all movies + series). Accounts without a working line get the browse lists instead.
+        runCatching { Xt.loadCatalog(app, false) }.onFailure { Log.w(TAG, "line catalogue: ${it.message}") }.getOrNull()
+            ?.takeIf { it.movies.isNotEmpty() || it.series.isNotEmpty() }?.let { catalog = it; return@withContext it }
         val f = cacheFile(app)
         val cached = if (f.exists()) read(app) else null
         if (cached != null) {
@@ -240,8 +243,10 @@ object Gorilla {
     }
 
     /** Focus-time enrichment (backdrop + trailer key) for tiles, hero and trailer player — never looks up streams. */
+    private fun fromLine(item: Item) = item.id.startsWith("movie:") || item.id.startsWith("series:")
     suspend fun enrich(ctx: Context, item: Item): Item {
         if (item.id.startsWith("tmdb:")) return item
+        if (fromLine(item)) return Xt.enrich(ctx, item)
         infoCache[item.id]?.let { return it }
         if (item.trailerYt != null && item.background != null) return item
         val t = item.tmdbId ?: return item
@@ -255,6 +260,7 @@ object Gorilla {
         genres = m.genres.ifEmpty { item.genres }, tmdbId = item.tmdbId ?: m.tmdbMediaId, poster = item.poster ?: m.poster, playUrl = playUrl(item.type, item.id))
 
     suspend fun movieInfo(ctx: Context, item: Item): Item = withContext(Dispatchers.IO) {
+        if (fromLine(item)) return@withContext Xt.movieInfo(ctx, item)
         infoCache[item.id]?.takeIf { it.description != null }?.let { return@withContext it }
         val imdb = imdbOf(item) ?: return@withContext item.copy(playUrl = playUrl("movie", item.id))
         val m = runCatching { RebornApi.meta(token(), "movie", imdb).first }.getOrNull() ?: return@withContext item.copy(playUrl = playUrl("movie", item.id))
@@ -262,6 +268,7 @@ object Gorilla {
     }
 
     suspend fun seriesInfo(ctx: Context, item: Item): Pair<Item, List<Episode>> = withContext(Dispatchers.IO) {
+        if (fromLine(item)) return@withContext Xt.seriesInfo(ctx, item)
         val imdb = imdbOf(item) ?: return@withContext item to emptyList()
         val (m, eps) = runCatching { RebornApi.meta(token(), "series", imdb) }.getOrNull() ?: return@withContext item to emptyList()
         val now = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.UK).format(java.util.Date())
@@ -317,6 +324,21 @@ object Gorilla {
             .thenBy { if (it.rank == 0 || it.english) 0 else 1 }.thenBy { if (it.rank == 0) 0.0 else it.off }.thenBy { it.order })
     }
 
+    private val ready: MutableSet<String> = java.util.Collections.synchronizedSet(HashSet())
+    /** True when Play should first look up the stream list (a title from the server, or a film on the line that can also offer alternatives). */
+    fun needsLookup(meta: Item, url: String): Boolean = url.startsWith(SCHEMA) || (meta.type == "movie" && fromLine(meta) && url.startsWith("http") && !ready.remove(url))
+
+    /** A film on the line: Direct is always first; the other sources are added when they can be found within a few seconds. */
+    private suspend fun lineFirst(activity: Activity, meta: Item, url: String): List<Src2> {
+        val direct = Src2(url, "ON NOW TV Direct", "ON NOW TV Direct", "HD", true, true, "", 0, 0, 0, 0.0, -1)
+        val more = MainScope().async(Dispatchers.IO) { runCatching {
+            val t = meta.tmdbId ?: Xt.movieInfo(activity.applicationContext, meta).tmdbId
+            val imdb = t?.let { imdbOf("tm:movie:$it", "movie", it) }
+            if (imdb == null) emptyList() else ranked("movie", imdb).filter { it.rank != 0 }
+        }.getOrDefault(emptyList()) }
+        return listOf(direct) + (kotlinx.coroutines.withTimeoutOrNull(5000) { more.await() } ?: emptyList())
+    }
+
     @Volatile private var resolving = false
     /** Play button → find the streams for this title, pick the best one, hand every option to the player's Swap stream list. */
     fun resolveThenPlay(activity: Activity, meta: Item, title: String, url: String, cwId: String, startAtMs: Long) {
@@ -324,7 +346,7 @@ object Gorilla {
         resolving = true
         Toast.makeText(activity, "Finding the best stream…", Toast.LENGTH_SHORT).show()
         MainScope().launch {
-            val found = withContext(Dispatchers.IO) { runCatching {
+            val found = if (!url.startsWith(SCHEMA)) Result.success(lineFirst(activity, meta, url)) else withContext(Dispatchers.IO) { runCatching {
                 val rest = url.removePrefix(SCHEMA); val type = rest.substringBefore('/'); val key = rest.substringAfter('/')
                 val id = if (key.startsWith("tt")) key else imdbOf(key, type, null) ?: throw IllegalStateException("This title isn't available yet")
                 ranked(type, id)
@@ -335,7 +357,7 @@ object Gorilla {
             if (activity.isFinishing || activity.isDestroyed) return@launch
             val best = list.first()
             sources[best.url] = JSONArray().apply { list.take(40).forEach { x -> put(JSONObject().put("url", x.url).put("label", x.label).put("addonSource", x.source).put("quality", x.quality).put("pmCached", x.cached).put("isEnglish", x.english).put("size", x.size)) } }.toString()
-            stable[best.url] = url
+            if (url.startsWith(SCHEMA)) stable[best.url] = url else ready.add(best.url)
             launchPlayer(activity, meta, title, best.url, cwId, startAtMs)
         }
     }
