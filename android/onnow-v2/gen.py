@@ -110,6 +110,31 @@ patch(G, "val shown = remember(results) { results.distinctBy { it.id } }",
       'val shown = remember(results, extra) { (results + extra).distinctBy { it.type + ":" + Match.norm(it.name) + ":" + it.yearInt }.distinctBy { it.id } }')
 patch(G, "results.isEmpty() && channels.isEmpty() && more.isEmpty()", "results.isEmpty() && extra.isEmpty() && channels.isEmpty() && more.isEmpty()")
 
+# ---- Home: Networks + Studios as rectangle tiles (like V2), each opening its own grid ----------------
+H = SRC / "HomeScreen.kt"
+patch(H, '    rows += "new_series" to Triple("Series", "New series", newSeries.take(40))\n',
+      '    rows += "networks" to Triple("Browse", "Networks", emptyList())\n    rows += "new_series" to Triple("Series", "New series", newSeries.take(40))\n    rows += "studios" to Triple("Browse", "Studios", emptyList())\n')
+patch(H, 'key == "live" -> LiveRow(1 + i, rowNav, 200.dp, onChannel)',
+      'key == "networks" || key == "studios" -> V2BrandRow(key, 1 + i, rowNav) { b -> nav.go(Route.Brand(key, b.slug, b.name)) }\n                    key == "live" -> LiveRow(1 + i, rowNav, 200.dp, onChannel)')
+patch(H, 'key == "live" -> LiveRow(1 + i, rowNav, tileH, onChannel)',
+      'key == "networks" || key == "studios" -> V2BrandRow(key, 1 + i, rowNav) { b -> nav.go(Route.Brand(key, b.slug, b.name)) }\n                            key == "live" -> LiveRow(1 + i, rowNav, tileH, onChannel)')
+N = SRC / "Nav.kt"
+patch(N, "    object Calendar : Route()\n", "    object Calendar : Route()\n    data class Brand(val kind: String, val slug: String, val name: String) : Route()\n")
+patch(N, "r is Route.Actor || r is Route.Calendar", "r is Route.Actor || r is Route.Calendar || r is Route.Brand")
+patch(R, "                    is Route.Calendar -> CalendarScreen(", "                    is Route.Brand -> key(cur.slug) { BrandScreen(cur.kind, cur.slug, cur.name) { nav.go(Route.Detail(it)) } }\n                    is Route.Calendar -> CalendarScreen(")
+
+# ---- Home Live TV row opens on Entertainment unless the customer picks another category ------------
+for f in (H, SRC / "SettingsScreen.kt"):
+    patch(f, 'cats.firstOrNull { it.name.contains("sky sports", true) }' if f == H else 'cs.firstOrNull { it.name.contains("sky sports", true) }',
+          ('cats' if f == H else 'cs') + '.firstOrNull { it.name.contains("entertainment", true) }')
+
+# ---- Player bar: Swap stream button (opens the list of every stream found for the title) ------------
+PO = OUT / "vesper-tv/app/src/main/java/tv/vesper/app/PlayerOverlay.kt"
+patch(PO, "val onNextEp: () -> Unit, val onActivity: () -> Unit,\n)", "val onNextEp: () -> Unit, val onActivity: () -> Unit, val onStream: () -> Unit = {},\n)")
+patch(PO, "onNextEp = { bump(); onNextEpisode() }, onActivity = bump,\n", "onNextEp = { bump(); onNextEpisode() }, onActivity = bump, onStream = { bump(); sheet = SheetKind.Stream },\n")
+patch(SRC / "PlayerDock.kt", '                Pill(Icons.Outlined.ClosedCaption, "Subs", u, st.onSubs)\n',
+      '                if (st.streams.size > 1) { Pill(Icons.Filled.SwapHoriz, "Swap stream", u, st.onStream); Spacer(Modifier.width(d(12f))) }\n                Pill(Icons.Outlined.ClosedCaption, "Subs", u, st.onSubs)\n')
+
 # ---- artwork: the V2 tile + "ON NOW TV" wordmark under the names the screens already use ------------
 VRES = ANDROID / "vesper-tv" / "app" / "src" / "main" / "res"
 RES = APP / "res"

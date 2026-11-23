@@ -130,7 +130,7 @@ object Gorilla {
     }
 
     // ---- catalogue (cached on the box) ----------------------------------------------------------
-    private fun cacheFile(ctx: Context) = File(ctx.filesDir, "gorilla_v2cat.json")
+    private fun cacheFile(ctx: Context) = File(ctx.filesDir, "gorilla_v2cat2.json")
     fun hasCache(ctx: Context) = cacheFile(ctx).let { it.exists() && it.length() > 2 }
     fun clearCache(ctx: Context) { ctx.filesDir.listFiles { _, n -> n.startsWith("gorilla_") }?.forEach { it.delete() }; catalog = null }
 
@@ -172,50 +172,59 @@ object Gorilla {
         catch (t: Throwable) { Log.e(TAG, "catalogue load failed", t); throw IllegalStateException(t.message?.takeIf { it.isNotBlank() } ?: "Can't reach the service", t) }
     }
 
-    private class Src(val catId: String, val name: String, val added: Long, val fetch: () -> List<Item>)
+    private class Src(val catId: String, val name: String, val added: Long, val row: Boolean, val fetch: () -> List<Item>)
     private const val CINEMETA = "/api/addons/com.linvo.cinemeta/catalog"
+    private val GENRES = listOf("Action", "Adventure", "Animation", "Comedy", "Crime", "Documentary", "Drama", "Family", "Fantasy", "History", "Horror", "Mystery", "Romance", "Sci-Fi", "Sport", "Thriller", "War", "Western", "Biography")
     private suspend fun build(): Catalog = coroutineScope {
-        fun cinemeta(type: String, cat: String, catId: String, name: String, added: Long) = Src(catId, name, added) {
-            val a = data(get("$CINEMETA/$type/$cat")).optJSONArray("metas") ?: JSONArray()
-            (0 until a.length()).mapNotNull { i -> metaItem(a.getJSONObject(i), type, catId, name, added - i) }
-        }
-        fun tmdbPages(path: String, pages: Int, catId: String, name: String, added: Long) = Src(catId, name, added) {
-            (1..pages).flatMap { p ->
-                val a = runCatching { data(get(path + (if (path.contains("?")) "&" else "?") + "page=$p")).optJSONArray("results") }.getOrNull() ?: JSONArray()
-                (0 until a.length()).mapNotNull { i -> tmdbListItem(a.getJSONObject(i), catId, name, added - (p - 1) * 20 - i) }
+        val sources = ArrayList<Src>()
+        fun cinemeta(type: String, cat: String, catId: String, name: String, added: Long, genre: String? = null, pages: Int = 1, row: Boolean = true) {
+            for (p in 0 until pages) sources += Src(catId, name, added, row) {
+                val q = listOfNotNull(genre?.let { "genre=" + java.net.URLEncoder.encode(it, "UTF-8") }, if (p > 0) "skip=${p * 50}" else null).joinToString("&")
+                val a = data(get("$CINEMETA/$type/$cat" + if (q.isEmpty()) "" else "?$q")).optJSONArray("metas") ?: JSONArray()
+                (0 until a.length()).mapNotNull { i -> metaItem(a.getJSONObject(i), type, catId, name, added - p * 50 - i) }
             }
         }
-        val sources = ArrayList<Src>()
-        sources += cinemeta("movie", "year", "cm:m:new", "New releases", 2_000_000)
-        sources += cinemeta("series", "year", "cm:s:new", "New releases", 2_000_000)
-        sources += cinemeta("movie", "top", "cm:m:top", "Popular movies", 1_900_000)
-        sources += cinemeta("series", "top", "cm:s:top", "Popular series", 1_900_000)
-        sources += cinemeta("movie", "imdbRating", "cm:m:rated", "Top rated movies", 1_800_000)
-        sources += cinemeta("series", "imdbRating", "cm:s:rated", "Top rated series", 1_800_000)
-        var base = 1_500_000L
-        runCatching { data(get("/api/networks/logos")) }.getOrNull()?.let { d -> d.keys().forEach { k -> base -= 1000; sources += tmdbPages("/api/networks/$k", 2, "net:$k", d.optJSONObject(k)?.optString("name")?.takeIf { it.isNotBlank() } ?: k, base) } }
-        runCatching { data(get("/api/collections/logos")) }.getOrNull()?.let { d -> d.keys().forEach { k ->
-            val o = d.optJSONObject(k) ?: return@forEach
-            if (o.optString("group") == "studio") { base -= 1000; sources += tmdbPages("/api/collections/$k?type=movie&region=US", 1, "st:$k", o.optString("name", k), base) }
-        } }
+        val year = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
+        for (type in listOf("movie", "series")) {
+            val k = if (type == "movie") "m" else "s"; val word = if (type == "movie") "movies" else "series"
+            cinemeta(type, "year", "cm:$k:new", "New releases", 2_000_000, row = false)
+            cinemeta(type, "top", "cm:$k:top", "Popular $word", 1_900_000)
+            cinemeta(type, "imdbRating", "cm:$k:rated", "Top rated $word", 1_800_000)
+            var base = 1_700_000L
+            (GENRES + if (type == "series") listOf("Reality-TV") else emptyList()).forEach { g -> base -= 1000; cinemeta(type, "top", "g:$k:$g", g, base, genre = g, pages = 3) }
+            base -= 1000; cinemeta(type, "top", "more:$k", "More", base, pages = 10, row = false)
+            for (y in year - 1 downTo year - 15) { base -= 1000; cinemeta(type, "year", "y:$k:$y", "$y", base, genre = "$y", pages = if (type == "movie") 2 else 1, row = false) }
+        }
         val gate = Semaphore(8)
         val lists = sources.map { src -> async(Dispatchers.IO) { gate.withPermit { runCatching { src.fetch() }.onFailure { Log.w(TAG, "${src.catId}: ${it.message}") }.getOrDefault(emptyList()) } } }.awaitAll()
-        if (lists.take(6).all { it.isEmpty() }) throw IllegalStateException("Can't reach the service right now")
+        if (lists.all { it.isEmpty() }) throw IllegalStateException("Can't reach the service right now")
         // One tile per title: the first list that carries it keeps it.
         val seenId = HashSet<String>(); val seenTmdb = HashSet<String>()
         val movies = ArrayList<Item>(); val series = ArrayList<Item>()
         val mCats = ArrayList<Pair<String, String>>(); val sCats = ArrayList<Pair<String, String>>()
+        val mCount = HashMap<String, Int>(); val sCount = HashMap<String, Int>()
         sources.forEachIndexed { n, src ->
-            var m = 0; var sr = 0
             lists[n].forEach { it ->
                 val tk = it.tmdbId?.let { x -> "${it.type}:$x" }
                 if (!seenId.add(it.id) || (tk != null && !seenTmdb.add(tk))) return@forEach
-                if (it.type == "movie") { movies += it; m++ } else { series += it; sr++ }
+                if (it.type == "movie") { movies += it; mCount[src.catId] = (mCount[src.catId] ?: 0) + 1 } else { series += it; sCount[src.catId] = (sCount[src.catId] ?: 0) + 1 }
             }
-            if (!src.catId.endsWith(":new")) { if (m >= 4) mCats += src.catId to src.name; if (sr >= 4) sCats += src.catId to src.name }
         }
+        sources.filter { it.row }.distinctBy { it.catId }.forEach { src -> if ((mCount[src.catId] ?: 0) >= 4) mCats += src.catId to src.name; if ((sCount[src.catId] ?: 0) >= 4) sCats += src.catId to src.name }
         Log.i(TAG, "catalogue: ${movies.size} movies, ${series.size} series, ${mCats.size + sCats.size} rows")
         Catalog(movies, series, mCats, sCats)
+    }
+
+    // ---- networks + studios (the rectangle tiles on Home) ------------------------------------------
+    private val brandCache = java.util.concurrent.ConcurrentHashMap<String, List<Brand>>()
+    fun brands(kind: String): List<Brand> = brandCache[kind] ?: run {
+        val d = data(get(if (kind == "networks") "/api/networks/logos" else "/api/collections/logos"))
+        d.keys().asSequence().mapNotNull { k -> val o = d.optJSONObject(k) ?: return@mapNotNull null
+            if (kind != "networks" && o.optString("group") != "studio") null else Brand(k, o.optString("name", k), s(o, "logo"), s(o, "backdrop")) }.toList().also { if (it.isNotEmpty()) brandCache[kind] = it }
+    }
+    fun brandTitles(kind: String, slug: String, page: Int): List<Item> {
+        val a = data(get(if (kind == "networks") "/api/networks/$slug?page=$page" else "/api/collections/$slug?type=movie&region=US&page=$page")).optJSONArray("results") ?: JSONArray()
+        return (0 until a.length()).mapNotNull { i -> tmdbListItem(a.getJSONObject(i), null, null, 0)?.let { byTmdb["${it.type}:${it.tmdbId}"] ?: it } }
     }
 
     // ---- title details ---------------------------------------------------------------------------
