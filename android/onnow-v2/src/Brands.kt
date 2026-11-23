@@ -1,6 +1,8 @@
 package tv.rebornplay
 
 import androidx.compose.foundation.background
+import com.composables.icons.lucide.*
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -69,19 +71,48 @@ fun BrandScreen(kind: String, slug: String, name: String, onOpen: (Item) -> Unit
             }
             val list = items
             if (list == null) Spinner("Loading $name") else TitleGrid(list, null, onOpen)
-        } else {
-            var movies by remember(slug) { mutableStateOf<List<Item>?>(null) }
-            var series by remember(slug) { mutableStateOf<List<Item>>(emptyList()) }
-            LaunchedEffect(slug) { brandPages(kind, slug, "movie", 3) { movies = it } }
-            LaunchedEffect(slug) { brandPages(kind, slug, "series", 2) { series = it } }
-            val m = movies
-            if (m == null) { Spinner("Loading $name"); return@Column }
-            if (m.isNotEmpty() || series.isNotEmpty()) FocusOnShow(first, slug, m.isEmpty())
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 18.dp, bottom = 40.dp)) {
-                if (m.isEmpty() && series.isEmpty()) Mono("Nothing here yet", 12.sp, Txt3, modifier = Modifier.padding(start = 64.dp))
-                PosterShelf(name, "Movies", m, firstRequester = first, onOpen = onOpen)
-                PosterShelf(name, "TV Shows", series, firstRequester = if (m.isEmpty()) first else null, onOpen = onOpen)
+        }
+    }
+}
+
+/** A studio, laid out like V2: the billboard follows the highlighted cover and the titles run along the bottom. */
+@Composable
+fun StudioScreen(slug: String, name: String, onBack: () -> Unit, onOpen: (Item) -> Unit, onPlay: (Item) -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var movies by remember(slug) { mutableStateOf<List<Item>?>(null) }
+    var series by remember(slug) { mutableStateOf<List<Item>>(emptyList()) }
+    var tab by remember(slug) { mutableStateOf("movie") }
+    LaunchedEffect(slug) { brandPages("studios", slug, "movie", 3) { movies = it } }
+    LaunchedEffect(slug) { brandPages("studios", slug, "series", 2) { series = it } }
+    val first = remember { FocusRequester() }
+    var preview by remember { mutableStateOf<Item?>(null) }
+    val inset = safeInset()
+    val m = movies
+    if (m == null) { Spinner("Loading $name"); return }
+    val list = if (tab == "series" || m.isEmpty()) series else m
+    if (list.isEmpty()) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Column(horizontalAlignment = Alignment.CenterHorizontally) { Text("Nothing in $name yet.", color = Txt2, fontFamily = Geist, fontSize = 15.sp); Spacer(Modifier.height(16.dp)); Pill("Back", requester = first, onClick = onBack) } }; FocusOnShow(first, slug); return }
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+        val total = maxHeight
+        val bottomPad = total * 0.05f
+        val scale by Prefs.cardScaleState(ctx)
+        val tileH = ((total - total * 0.52f - bottomPad - 56.dp) * scale).coerceIn(120.dp, total * 0.58f)
+        val heroH = total - bottomPad - 56.dp - tileH
+        var bg by remember { mutableStateOf<Item?>(null) }
+        FullBleedBackdrop(bg)
+        Column(Modifier.fillMaxSize()) {
+            key(tab) { HeroBillboard(listOf(Hero(list.first(), list.first().tmdbId ?: 0L)), "Studio · $name", null, height = heroH, preview = preview, onPlay = { onPlay(it.item) }, onInfo = { onOpen(it.item) }, onHero = { bg = it }) }
+            Box(Modifier.fillMaxWidth().weight(1f).padding(bottom = bottomPad), contentAlignment = Alignment.BottomStart) {
+                key(tab) { PosterShelf("Studio", "$name · " + if (list === series) "TV Shows" else "Movies", list, firstRequester = first, onFocusItem = { preview = it }, tileH = tileH, bottomPad = 0.dp, onOpen = onOpen) }
             }
+        }
+        FocusOnShow(first, list.size, tab)
+        Row(Modifier.padding(top = 14.dp + inset / 2, start = 64.dp + inset), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Pill("Back", icon = Lucide.ArrowLeft, mono = true, height = 40.dp, onClick = onBack)
+            if (m.isNotEmpty() && series.isNotEmpty()) {
+                Pill("Movies", white = tab == "movie", mono = true, height = 40.dp) { preview = null; tab = "movie" }
+                Pill("TV Shows", white = tab == "series", mono = true, height = 40.dp) { preview = null; tab = "series" }
+            }
+            Mono("Studio · $name", 11.sp, BlueBright, 0.26f)
         }
     }
 }

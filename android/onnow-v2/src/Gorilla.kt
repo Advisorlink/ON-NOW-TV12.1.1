@@ -331,25 +331,39 @@ object Gorilla {
     /** True when Play should first look up the stream list (a title from the server, or a film on the line that can also offer alternatives). */
     fun needsLookup(meta: Item, url: String): Boolean = url.startsWith(SCHEMA) || (meta.type == "movie" && fromLine(meta) && url.startsWith("http") && !ready.remove(url))
 
-    /** A film on the line: Direct is always first; the other sources are added when they can be found within a few seconds. */
-    private suspend fun lineFirst(activity: Activity, meta: Item, url: String): List<Src2> {
-        val direct = Src2(url, "ON NOW TV Direct", "ON NOW TV Direct", "HD", true, true, "", 0, 0, 0, 0.0, -1)
-        val more = MainScope().async(Dispatchers.IO) { runCatching {
-            val t = meta.tmdbId ?: Xt.movieInfo(activity.applicationContext, meta).tmdbId
-            val imdb = t?.let { imdbOf("tm:movie:$it", "movie", it) }
-            if (imdb == null) emptyList() else ranked("movie", imdb).filter { it.rank != 0 }
-        }.getOrDefault(emptyList()) }
-        return listOf(direct) + (kotlinx.coroutines.withTimeoutOrNull(5000) { more.await() } ?: emptyList())
+    private val alts = java.util.concurrent.ConcurrentHashMap<String, List<Src2>>()
+    private val warming: MutableSet<String> = java.util.Collections.synchronizedSet(HashSet())
+    /** Title page opened: quietly collect the other sources for a film on the line, ready for Swap stream. */
+    fun prewarm(ctx: Context, meta: Item) {
+        if (meta.type != "movie" || !fromLine(meta) || alts.containsKey(meta.id) || !warming.add(meta.id)) return
+        val app = ctx.applicationContext
+        MainScope().launch(Dispatchers.IO) {
+            runCatching {
+                val t = meta.tmdbId ?: Xt.movieInfo(app, meta).tmdbId
+                val imdb = t?.let { imdbOf("tm:movie:$it", "movie", it) }
+                if (imdb != null) alts[meta.id] = ranked("movie", imdb).filter { it.rank != 0 }
+            }
+            warming.remove(meta.id)
+        }
     }
+
+    /** A film on the line: Direct starts straight away; whatever other sources are already known go to Swap stream. */
+    private fun lineFirst(meta: Item, url: String): List<Src2> =
+        listOf(Src2(url, "ON NOW TV Direct", "ON NOW TV Direct", "HD", true, true, "", 0, 0, 0, 0.0, -1)) + (alts[meta.id] ?: emptyList())
 
     @Volatile private var resolving = false
     /** Play button → find the streams for this title, pick the best one, hand every option to the player's Swap stream list. */
     fun resolveThenPlay(activity: Activity, meta: Item, title: String, url: String, cwId: String, startAtMs: Long) {
+        if (!url.startsWith(SCHEMA)) {
+            val list = lineFirst(meta, url)
+            sources[url] = JSONArray().apply { list.take(40).forEach { x -> put(JSONObject().put("url", x.url).put("label", x.label).put("addonSource", x.source).put("quality", x.quality).put("pmCached", x.cached).put("isEnglish", x.english).put("size", x.size)) } }.toString()
+            ready.add(url); launchPlayer(activity, meta, title, url, cwId, startAtMs); return
+        }
         if (resolving) return
         resolving = true
         Toast.makeText(activity, "Finding the best stream…", Toast.LENGTH_SHORT).show()
         MainScope().launch {
-            val found = if (!url.startsWith(SCHEMA)) Result.success(lineFirst(activity, meta, url)) else withContext(Dispatchers.IO) { runCatching {
+            val found = withContext(Dispatchers.IO) { runCatching {
                 val rest = url.removePrefix(SCHEMA); val type = rest.substringBefore('/'); val key = rest.substringAfter('/')
                 val id = if (key.startsWith("tt")) key else imdbOf(key, type, null) ?: throw IllegalStateException("This title isn't available yet")
                 ranked(type, id)

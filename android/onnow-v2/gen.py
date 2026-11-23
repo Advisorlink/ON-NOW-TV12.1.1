@@ -108,6 +108,9 @@ patch(D, "startAtMs: Long = 0L) {\n    TrailerPlayer.halt(); HomePip.close()",
 patch(D, '.ifBlank { meta.runtime ?: "" }, url)', '.ifBlank { meta.runtime ?: "" }, Gorilla.stableUrl(url))')
 patch(D, r"^    val one = JSONArray\(\)\.put\(.*\)\.toString\(\)$", "    val one = Gorilla.sourcesJson(url)", regex=True)
 
+# Opening a title's page starts looking for its alternative streams, so Play never has to wait for them.
+patch(D, r"^(fun DetailScreen\(activity: Activity, initial: Item,.*\{)$", "fun DetailScreen(activity: Activity, initial: Item, onBack: () -> Unit, onHome: () -> Unit, onActor: (CastMember) -> Unit = {}) {\n    LaunchedEffect(initial.id) { Gorilla.prewarm(activity, initial) }", regex=True)
+
 # ---- every TMDB title is playable (nothing is "not on your service") --------------------------------
 E = SRC / "Extras.kt"
 patch(E, "fun find(t: Item, hdOnly: Boolean = false) = find(t.type, t.name, t.yearInt, hdOnly)",
@@ -145,7 +148,7 @@ patch(H, 'key == "live" -> LiveRow(1 + i, rowNav, tileH, onChannel)',
 N = SRC / "Nav.kt"
 patch(N, "    object Calendar : Route()\n", "    object Calendar : Route()\n    data class Brand(val kind: String, val slug: String, val name: String) : Route()\n")
 patch(N, "r is Route.Actor || r is Route.Calendar", "r is Route.Actor || r is Route.Calendar || r is Route.Brand")
-patch(R, "                    is Route.Calendar -> CalendarScreen(", "                    is Route.Brand -> key(cur.slug) { BrandScreen(cur.kind, cur.slug, cur.name) { nav.go(Route.Detail(it)) } }\n                    is Route.Calendar -> CalendarScreen(")
+patch(R, "                    is Route.Calendar -> CalendarScreen(", "                    is Route.Brand -> key(cur.slug) { if (cur.kind == \"studios\") StudioScreen(cur.slug, cur.name, onBack = { nav.back() }, onOpen = { nav.go(Route.Detail(it)) }, onPlay = { it.playUrl?.let { url -> launchPlayer(activity, it, it.name, url, it.id) } ?: nav.go(Route.Detail(it)) }) else BrandScreen(cur.kind, cur.slug, cur.name) { nav.go(Route.Detail(it)) } }\n                    is Route.Calendar -> CalendarScreen(")
 
 # Home keeps to the V2 set of rows: the provider's own categories stay on the Movies / TV Shows tabs.
 patch(H, "    for (i in 0 until maxOf(mRows.size, sRows.size)) { mRows.getOrNull(i)?.let { rows += it }; sRows.getOrNull(i)?.let { rows += it } }\n", "")
