@@ -100,8 +100,9 @@ class Board(private val ctx: Context, private val hub: Hub) : GLSurfaceView.Rend
     private val rnd = java.util.Random()
     // where each trap piece stands: x, z, size, hover height
     // The trap pieces stand around the board in the order the chain reaction runs: x, z, size, sprite cell. The last one is the cage post.
-    private val parts = arrayOf(floatArrayOf(-0.52f, 0.5f, 0.56f, 0f), floatArrayOf(0f, 0.62f, 0.54f, 1f), floatArrayOf(0.52f, 0.5f, 0.56f, 2f),
-        floatArrayOf(0.5f, -0.12f, 0.6f, 3f), floatArrayOf(-0.04f, 0f, 0.54f, 4f), floatArrayOf(-0.5f, -0.2f, 0.62f, 11f))
+    // One assembled trap cut into its six real pieces: uv rect (4), then x, z, width, height on the board. Built in chain order.
+    private val parts = arrayOf(floatArrayOf(0.0020f, 0.0039f, 0.1616f, 0.4668f, -0.4902f, -0.0976f, 0.6158f, 0.8893f), floatArrayOf(0.1675f, 0.0039f, 0.1338f, 0.3096f, -0.0800f, -0.4332f, 0.5098f, 0.5898f), floatArrayOf(0.3052f, 0.0039f, 0.1113f, 0.3945f, 0.4056f, -0.1120f, 0.4242f, 0.7516f), floatArrayOf(0.4204f, 0.0039f, 0.1982f, 0.2910f, 0.0577f, 0.2352f, 0.7553f, 0.5544f), floatArrayOf(0.6226f, 0.0039f, 0.1606f, 0.2012f, -0.4865f, 0.4985f, 0.6121f, 0.3833f), floatArrayOf(0.7871f, 0.0039f, 0.2085f, 0.5029f, 0.4009f, 0.7444f, 0.7944f, 0.9581f))
+    private var texTrap = 0
 
     private fun cell(c: Int) = floatArrayOf((c % 4) / 4f, (c / 4) / 4f, 0.25f, 0.25f)
     private fun shader(type: Int, src: String) = GLES20.glCreateShader(type).also { GLES20.glShaderSource(it, src); GLES20.glCompileShader(it) }
@@ -126,6 +127,7 @@ class Board(private val ctx: Context, private val hub: Hub) : GLSurfaceView.Rend
         val bg = ctx.assets.open("bg.jpg").use { BitmapFactory.decodeStream(it) }
         val pot = Bitmap.createScaledBitmap(bg, 2048, 1024, true); if (pot !== bg) bg.recycle()
         texBg = texture(pot, false); texBoard = texture(Art.board(), true); texDice = texture(Art.dice(), false); texGlow = texture(Art.glow(), false)
+        texTrap = texture(ctx.assets.open("trap.png").use { BitmapFactory.decodeStream(it) }, true)
         texSpr = texture(ctx.assets.open("sprites.png").use { BitmapFactory.decodeStream(it) }, true)
         GLES20.glDisable(GLES20.GL_DEPTH_TEST); GLES20.glDisable(GLES20.GL_CULL_FACE)
         GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA)
@@ -180,12 +182,12 @@ class Board(private val ctx: Context, private val hub: Hub) : GLSurfaceView.Rend
         val list = ArrayList<Spr>()
         val trapT = if (e is Ev.Trap) t * 6300f else -1f
         for (k in 0 until built) {
-            val p = parts[k]; var size = p[2]; var drop = 0f
+            val p = parts[k]; var size = 1f; var drop = 0f
             if (e is Ev.Build && e.part == k) { val u = minOf(1f, t * 2.2f); size *= u * (1f + 0.3f * sin(u * Math.PI).toFloat()); drop = (1f - u) * 0.8f }
             if (trapT >= 0f && k < 5 && trapT in (k * 800f - 150f)..(k * 800f + 650f)) size *= 1f + 0.14f * abs(sin((trapT - k * 800f) / 120.0)).toFloat()
-            if (size > 0.01f) list += Spr(texSpr, cell(p[3].toInt()), p[0], drop, p[1], size, 1f)
+            if (size > 0.01f) list += Spr(texTrap, floatArrayOf(p[0], p[1], p[2], p[3]), p[4], drop, p[5], p[6] * size, 1f, p[7] * size)
             if (k == 5 && (trapT >= 0f || caged.none { it })) {
-                var x = p[0]; var y = 0.485f * p[2] / 0.7f + drop; var z = p[1] - 0.12f * p[2] / 0.7f; var cs = 0.32f * size / p[2]; var key = p[1] + 0.01f
+                var x = 0.74f; var y = 0.74f + drop; var z = 0.565f; var cs = 0.34f * size; var key = p[5] + 0.01f
                 if (trapT > 4000f) { val tr = e as Ev.Trap; val who = (tr.caught + tr.missed).firstOrNull() ?: 0; val w = spot(who, n, pos[who].toFloat())
                     val d = ((trapT - 4000f) / 700f).coerceIn(0f, 1f); val back = if (tr.caught.isEmpty()) ((trapT - 5200f) / 900f).coerceIn(0f, 1f) else 0f; val g = d * d * (1f - back)
                     x += (w[0] - x) * g; z += (w[1] + 0.02f - z) * g; y *= 1f - g; cs += 0.14f * g; key = 9f }
@@ -206,7 +208,7 @@ class Board(private val ctx: Context, private val hub: Hub) : GLSurfaceView.Rend
 
         if (trapT in 0f..4000f) {
             val seg = minOf(4, (trapT / 800f).toInt()); val f = trapT / 800f - seg; val a = parts[seg]; val b = parts[seg + 1]
-            val hy = 0.28f + 0.26f * sin(Math.PI * f).toFloat(); val bx = a[0] + (b[0] - a[0]) * f; val bz = a[1] + (b[1] - a[1]) * f
+            val hy = 0.28f + 0.26f * sin(Math.PI * f).toFloat(); val bx = a[4] + (b[4] - a[4]) * f; val bz = a[5] + (b[5] - a[5]) * f
             tint(0, 0.35f); flat(texGlow, full, bx, bz, 0.2f, 0.12f)
             stand(Spr(texGlow, full, bx, hy - 0.1f, bz, 0.3f, 0.5f)); stand(Spr(texGlow, full, bx, hy, bz, 0.11f, 1f))
         }
