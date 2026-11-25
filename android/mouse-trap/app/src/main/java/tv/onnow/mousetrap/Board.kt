@@ -99,17 +99,9 @@ class Board(private val ctx: Context, private val hub: Hub) : GLSurfaceView.Rend
     private val pos = IntArray(4); private val caged = BooleanArray(4); private var built = 0
     private val rnd = java.util.Random()
     // where each trap piece stands: x, z, size, hover height
-    // The trap is one connected machine painted as a single picture standing across the middle of the board; it is built left to right in five sections, then the cage goes on its post.
-    private val MX = 0f; private val MZ = 0.5f; private val MW = 1.8f; private val MH = 1.8f * 680f / 1224f
-    private val cuts = floatArrayOf(0f, 0.229f, 0.408f, 0.613f, 0.809f, 1f)
-    private val small = arrayOf(floatArrayOf(.306f, .431f), floatArrayOf(.36f, .62f), floatArrayOf(.413f, .551f), floatArrayOf(.523f, .36f), floatArrayOf(.629f, .43f))
-    private val big = arrayOf(floatArrayOf(.784f, .574f), floatArrayOf(.788f, .397f), floatArrayOf(.809f, .162f), floatArrayOf(.89f, .2f), floatArrayOf(.938f, .3f))
-    private var texMach = 0
-    private fun along(path: Array<FloatArray>, f: Float): FloatArray {
-        val s = (f * (path.size - 1)).coerceIn(0f, path.size - 1.001f); val i = s.toInt(); val g = s - i
-        val u = path[i][0] + (path[i + 1][0] - path[i][0]) * g; val v = (path[i][1] + (path[i + 1][1] - path[i][1]) * g) * MH + 0.07f * abs(sin(g * Math.PI)).toFloat()
-        return floatArrayOf(MX + (u - 0.5f) * MW, v * 0.97f, MZ - v * 0.242f)
-    }
+    // The trap pieces stand around the board in the order the chain reaction runs: x, z, size, sprite cell. The last one is the cage post.
+    private val parts = arrayOf(floatArrayOf(-0.62f, 0.62f, 0.62f, 0f), floatArrayOf(-0.62f, 0.1f, 0.6f, 1f), floatArrayOf(-0.2f, -0.3f, 0.85f, 2f),
+        floatArrayOf(0.45f, -0.2f, 0.66f, 3f), floatArrayOf(0.55f, 0.4f, 0.62f, 4f), floatArrayOf(0.02f, 0.52f, 0.7f, 11f))
 
     private fun cell(c: Int) = floatArrayOf((c % 4) / 4f, (c / 4) / 4f, 0.25f, 0.25f)
     private fun shader(type: Int, src: String) = GLES20.glCreateShader(type).also { GLES20.glShaderSource(it, src); GLES20.glCompileShader(it) }
@@ -134,7 +126,6 @@ class Board(private val ctx: Context, private val hub: Hub) : GLSurfaceView.Rend
         val bg = ctx.assets.open("bg.jpg").use { BitmapFactory.decodeStream(it) }
         val pot = Bitmap.createScaledBitmap(bg, 2048, 1024, true); if (pot !== bg) bg.recycle()
         texBg = texture(pot, false); texBoard = texture(Art.board(), true); texDice = texture(Art.dice(), false); texGlow = texture(Art.glow(), false)
-        texMach = texture(ctx.assets.open("machine.png").use { BitmapFactory.decodeStream(it) }, true)
         texSpr = texture(ctx.assets.open("sprites.png").use { BitmapFactory.decodeStream(it) }, true)
         GLES20.glDisable(GLES20.GL_DEPTH_TEST); GLES20.glDisable(GLES20.GL_CULL_FACE)
         GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA)
@@ -188,18 +179,18 @@ class Board(private val ctx: Context, private val hub: Hub) : GLSurfaceView.Rend
 
         val list = ArrayList<Spr>()
         val trapT = if (e is Ev.Trap) t * 6300f else -1f
-        for (k in 0 until minOf(built, 5)) {
-            val u0 = cuts[k]; val u1 = cuts[k + 1]; var f = 1f; var drop = 0f
-            if (e is Ev.Build && e.part == k) { val u = minOf(1f, t * 2.2f); f = u * (1f + 0.25f * sin(u * Math.PI).toFloat()); drop = (1f - u) * 0.8f }
-            if (f > 0.02f) list += Spr(texMach, floatArrayOf(u0, 0f, u1 - u0, 1f), MX + ((u0 + u1) / 2 - 0.5f) * MW, drop, MZ, (u1 - u0) * MW * f, 1f, MH * f)
-        }
-        if (built > 5 && (trapT >= 0f || caged.none { it })) {
-            var x = MX + (0.938f - 0.5f) * MW; var y = 0.656f; var z = MZ - 0.164f; var size = 0.32f; var key = MZ + 0.01f
-            if (e is Ev.Build && e.part == 5) { val u = minOf(1f, t * 2.2f); size *= u; y += (1f - u) * 0.6f }
-            if (trapT > 4000f) { val tr = e as Ev.Trap; val who = (tr.caught + tr.missed).firstOrNull() ?: 0; val w = spot(who, n, pos[who].toFloat())
-                val d = ((trapT - 4000f) / 700f).coerceIn(0f, 1f); val back = if (tr.caught.isEmpty()) ((trapT - 5200f) / 900f).coerceIn(0f, 1f) else 0f; val g = d * d * (1f - back)
-                x += (w[0] - x) * g; z += (w[1] + 0.02f - z) * g; y *= 1f - g; size += 0.16f * g; key = 9f }
-            if (size > 0.01f) list += Spr(texSpr, cell(5), x, y, z, size, 1f, size, key)
+        for (k in 0 until built) {
+            val p = parts[k]; var size = p[2]; var drop = 0f
+            if (e is Ev.Build && e.part == k) { val u = minOf(1f, t * 2.2f); size *= u * (1f + 0.3f * sin(u * Math.PI).toFloat()); drop = (1f - u) * 0.8f }
+            if (trapT >= 0f && k < 5 && trapT in (k * 800f - 150f)..(k * 800f + 650f)) size *= 1f + 0.14f * abs(sin((trapT - k * 800f) / 120.0)).toFloat()
+            if (size > 0.01f) list += Spr(texSpr, cell(p[3].toInt()), p[0], drop, p[1], size, 1f)
+            if (k == 5 && (trapT >= 0f || caged.none { it })) {
+                var x = p[0]; var y = 0.485f + drop; var z = p[1] - 0.12f; var cs = 0.32f * size / p[2]; var key = p[1] + 0.01f
+                if (trapT > 4000f) { val tr = e as Ev.Trap; val who = (tr.caught + tr.missed).firstOrNull() ?: 0; val w = spot(who, n, pos[who].toFloat())
+                    val d = ((trapT - 4000f) / 700f).coerceIn(0f, 1f); val back = if (tr.caught.isEmpty()) ((trapT - 5200f) / 900f).coerceIn(0f, 1f) else 0f; val g = d * d * (1f - back)
+                    x += (w[0] - x) * g; z += (w[1] + 0.02f - z) * g; y *= 1f - g; cs += 0.14f * g; key = 9f }
+                if (cs > 0.01f) list += Spr(texSpr, cell(5), x, y, z, cs, 1f, cs, key)
+            }
         }
         for (i in 0 until minOf(4, n)) {
             val v = s.seats[i]; var tile = pos[i].toFloat(); var y = 0f; var w: FloatArray
@@ -214,9 +205,10 @@ class Board(private val ctx: Context, private val hub: Hub) : GLSurfaceView.Rend
         for (sp in list) { if (sp.size < 0.01f) { tint(0, 0.45f); flat(texGlow, full, sp.x, sp.z - 0.03f, 0.3f, 0.18f) } else stand(sp) }
 
         if (trapT in 0f..4000f) {
-            val first = trapT < 2000f; val w = if (first) along(small, trapT / 2000f) else along(big, (trapT - 2000f) / 2000f); val sz = if (first) 0.07f else 0.13f
-            tint(0xFFE9A0, 0.9f); stand(Spr(texGlow, full, w[0], w[1] - sz * 0.5f, w[2], sz * 2.4f, 0.55f))
-            stand(Spr(texGlow, full, w[0], w[1] - sz * 0.25f, w[2], sz, 1f))
+            val seg = minOf(4, (trapT / 800f).toInt()); val f = trapT / 800f - seg; val a = parts[seg]; val b = parts[seg + 1]
+            val hy = 0.28f + 0.26f * sin(Math.PI * f).toFloat(); val bx = a[0] + (b[0] - a[0]) * f; val bz = a[1] + (b[1] - a[1]) * f
+            tint(0, 0.35f); flat(texGlow, full, bx, bz, 0.2f, 0.12f)
+            stand(Spr(texGlow, full, bx, hy - 0.1f, bz, 0.3f, 0.5f)); stand(Spr(texGlow, full, bx, hy, bz, 0.11f, 1f))
         }
         if (e is Ev.Roll) {
             val face = if (t < 0.6f) 1 + rnd.nextInt(6) else e.n; val drop = if (t < 0.6f) abs(cos(t * 9.0)).toFloat() * (0.6f - t) * 1.6f else 0f
