@@ -100,8 +100,8 @@ class Board(private val ctx: Context, private val hub: Hub) : GLSurfaceView.Rend
     private val rnd = java.util.Random()
     // where each trap piece stands: x, z, size, hover height
     // The trap pieces stand around the board in the order the chain reaction runs: x, z, size, sprite cell. The last one is the cage post.
-    private val parts = arrayOf(floatArrayOf(-0.62f, 0.62f, 0.62f, 0f), floatArrayOf(-0.62f, 0.1f, 0.6f, 1f), floatArrayOf(-0.2f, -0.3f, 0.85f, 2f),
-        floatArrayOf(0.45f, -0.2f, 0.66f, 3f), floatArrayOf(0.55f, 0.4f, 0.62f, 4f), floatArrayOf(0.02f, 0.52f, 0.7f, 11f))
+    private val parts = arrayOf(floatArrayOf(-0.52f, 0.5f, 0.56f, 0f), floatArrayOf(0f, 0.62f, 0.54f, 1f), floatArrayOf(0.52f, 0.5f, 0.56f, 2f),
+        floatArrayOf(0.5f, -0.12f, 0.6f, 3f), floatArrayOf(-0.04f, 0f, 0.54f, 4f), floatArrayOf(-0.5f, -0.2f, 0.62f, 11f))
 
     private fun cell(c: Int) = floatArrayOf((c % 4) / 4f, (c / 4) / 4f, 0.25f, 0.25f)
     private fun shader(type: Int, src: String) = GLES20.glCreateShader(type).also { GLES20.glShaderSource(it, src); GLES20.glCompileShader(it) }
@@ -185,7 +185,7 @@ class Board(private val ctx: Context, private val hub: Hub) : GLSurfaceView.Rend
             if (trapT >= 0f && k < 5 && trapT in (k * 800f - 150f)..(k * 800f + 650f)) size *= 1f + 0.14f * abs(sin((trapT - k * 800f) / 120.0)).toFloat()
             if (size > 0.01f) list += Spr(texSpr, cell(p[3].toInt()), p[0], drop, p[1], size, 1f)
             if (k == 5 && (trapT >= 0f || caged.none { it })) {
-                var x = p[0]; var y = 0.485f + drop; var z = p[1] - 0.12f; var cs = 0.32f * size / p[2]; var key = p[1] + 0.01f
+                var x = p[0]; var y = 0.485f * p[2] / 0.7f + drop; var z = p[1] - 0.12f * p[2] / 0.7f; var cs = 0.32f * size / p[2]; var key = p[1] + 0.01f
                 if (trapT > 4000f) { val tr = e as Ev.Trap; val who = (tr.caught + tr.missed).firstOrNull() ?: 0; val w = spot(who, n, pos[who].toFloat())
                     val d = ((trapT - 4000f) / 700f).coerceIn(0f, 1f); val back = if (tr.caught.isEmpty()) ((trapT - 5200f) / 900f).coerceIn(0f, 1f) else 0f; val g = d * d * (1f - back)
                     x += (w[0] - x) * g; z += (w[1] + 0.02f - z) * g; y *= 1f - g; cs += 0.14f * g; key = 9f }
