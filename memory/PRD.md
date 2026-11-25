@@ -1559,3 +1559,10 @@ Recording: https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/
 - Tested here: rules unit tests (420 computer-only games, 2–8 players), real hub + two browser phones played a full round (private hands, host-only start, wild colour pick, reconnect keeps seat). NOT tested: anything on the TV (GL rendering, QR over real Wi-Fi, performance).
 - Environment check: Godot 4.7.2 exports APK here but needs GLES3; Unity not possible; no NDK; Blender 3.4 works.
 - Ideas/backlog: sounds, card flip animation, stacking rule option, score across rounds, table zoom, seat characters drawn at the table.
+
+## 2026-11-25 — Mouse Trap (second TV party game, same architecture as Card Party)
+- User choices: classic rules, painted board with animated pieces, 2–4 real players only (no computer players), named "Mouse Trap" with the logo (Hasbro trademark — user told it is best kept for own use).
+- Code: `/app/android/mouse-trap` (package `tv.onnow.mousetrap`, Kotlin + OpenGL ES 2.0, ~4.5 MB APK, server port 8090). `Game.kt` rules (32 spaces: build/cheese/danger/roll-again; 6 trap pieces; after the trap is built, build spaces are crank spaces; mice on danger spaces get caught 3 times in 4; 2 cheese lures a mouse under the cage; last mouse free wins), `Hub.kt` (phones' socket server, holds prompts while the TV animates), `Board.kt` (GL board, sprite billboards, dice, trap chain-reaction animation), `Hud.kt` (title screen with QR, plates, winner), `assets/web/index.html` phone page, `assets/sprites.png` generated art keyed to transparency.
+- Build: `VC=n VN=x.y.z bash /app/android/mouse-trap/build.sh`, download `/api/dl/mousetrap/<code>`.
+- Tested here: rules unit tests (600 simulated games always end with one mouse, avg 42 turns; lure/crank odds), real hub + three browser phones (join, colour clash, host-only start, build, lure, reconnect). NOT tested: anything on the TV.
+- Backlog ideas: sounds, How to Play screen, computer mice, more trap pieces, marble sprite.

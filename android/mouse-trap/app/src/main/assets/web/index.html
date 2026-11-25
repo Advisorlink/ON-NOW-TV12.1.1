@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#060a24">
+<title>Mouse Trap</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;color:#fff;background:#060a24}
+body{background:
+ radial-gradient(90% 45% at 50% 46%,rgba(40,120,255,.5),transparent 70%),
+ radial-gradient(80% 40% at 0% 0%,rgba(150,60,255,.35),transparent 70%),
+ radial-gradient(80% 40% at 100% 100%,rgba(255,150,30,.22),transparent 70%),
+ linear-gradient(180deg,#0a1140,#050819)}
+#app{height:100%;display:flex;flex-direction:column;padding:max(12px,env(safe-area-inset-top)) 16px max(14px,env(safe-area-inset-bottom))}
+.screen{display:none;flex-direction:column;height:100%;min-height:0}.screen.on{display:flex}
+.logo{display:block;margin:0 auto;width:min(62vw,260px);filter:drop-shadow(0 6px 18px rgba(30,110,255,.7))}
+.glass{background:linear-gradient(180deg,rgba(28,48,130,.75),rgba(8,14,56,.9));border:2px solid rgba(80,150,255,.85);box-shadow:0 0 16px rgba(40,120,255,.5),inset 0 2px 8px rgba(255,255,255,.14)}
+.sub{text-align:center;color:#b9c6ff;font-size:15px;margin:8px 0 12px}
+input{width:100%;font:inherit;font-size:20px;font-weight:800;color:#fff;text-align:center;border-radius:18px;padding:14px;outline:none;user-select:text;-webkit-user-select:text}
+.mice{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:16px 0}
+.mouse{aspect-ratio:1;border-radius:22px;background:rgba(10,20,70,.8) center/78% no-repeat;border:3px solid rgba(90,120,220,.5);transition:transform .15s,box-shadow .15s,border-color .15s}
+.mouse.sel{border-color:#ffd24a;box-shadow:0 0 22px #ffb300;transform:scale(1.08)}
+.mouse.gone{opacity:.25;filter:grayscale(1)}
+button{font:inherit;color:#fff;border:0}
+.gold{width:100%;border-radius:22px;font-size:25px;font-weight:900;padding:19px 10px;color:#3b1c00;background:linear-gradient(180deg,#ffe066,#ffab00 55%,#f08400);border:3px solid #fff3b0;box-shadow:0 0 26px rgba(255,180,20,.85),0 6px 0 #a85a00,inset 0 4px 8px rgba(255,255,255,.55);text-shadow:0 1px 0 rgba(255,255,255,.5);transition:transform .08s,opacity .2s,filter .2s}
+.gold:active{transform:translateY(4px);box-shadow:0 0 26px rgba(255,180,20,.85),0 2px 0 #a85a00,inset 0 4px 8px rgba(255,255,255,.55)}
+.gold[disabled]{opacity:.45;filter:grayscale(.7);box-shadow:0 6px 0 #555}
+#chip{display:flex;align-items:center;gap:12px;border-radius:20px;padding:8px 14px 8px 8px;margin-top:10px}
+#chip .pic{width:60px;height:60px;border-radius:50%;background:#0a1450 center/80% no-repeat;border:3px solid #59a0ff;flex:none}
+#chip b{font-size:21px;display:block}
+#chip small{color:#a9ffb0;font-size:14px;display:flex;align-items:center;gap:6px}
+#chip small:before{content:"";width:10px;height:10px;border-radius:50%;background:#35e04a;box-shadow:0 0 8px #35e04a}
+#chip .cz{margin-left:auto;font-size:24px;font-weight:900;display:flex;align-items:center;gap:6px}
+#chip .cz img{width:34px}
+#stage{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}
+#die{width:min(40vw,150px);aspect-ratio:1;border-radius:22%;background:linear-gradient(145deg,#fff,#dfe6f5);box-shadow:0 14px 30px rgba(0,0,0,.6),inset -8px -10px 18px rgba(120,140,190,.5),0 0 40px rgba(60,140,255,.5);display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:13%;transform:rotate(-12deg);transition:transform .25s}
+#die i{border-radius:50%;margin:3%;background:radial-gradient(circle at 35% 30%,#444,#000)}
+#die i.h{visibility:hidden}
+#die.roll{animation:tumble .9s ease-out}
+@keyframes tumble{0%{transform:rotate(-12deg) scale(1)}30%{transform:rotate(200deg) scale(1.25) translateY(-30px)}60%{transform:rotate(520deg) scale(.95)}100%{transform:rotate(708deg) scale(1)}}
+#say{font-size:22px;font-weight:900;text-align:center;min-height:28px;text-shadow:0 0 14px rgba(60,140,255,.9)}
+#say.me{color:#ffe27a;text-shadow:0 0 16px rgba(255,180,20,.9)}
+#msg{text-align:center;min-height:22px;font-size:15px;font-weight:700;color:#c6d2ff;padding:0 6px}
+#tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:14px}
+.tile{border-radius:20px;padding:12px 4px 10px;text-align:center;font-weight:900;border:3px solid;box-shadow:inset 0 3px 8px rgba(255,255,255,.3)}
+.tile b{display:block;font-size:28px;line-height:1.1}.tile span{font-size:14px}
+.t1{background:linear-gradient(180deg,#3d8bff,#0b3fc4);border-color:#8ec0ff;box-shadow:0 0 18px rgba(40,120,255,.8),inset 0 3px 8px rgba(255,255,255,.3)}
+.t2{background:linear-gradient(180deg,#a45bff,#5a17c9);border-color:#d1a8ff;box-shadow:0 0 18px rgba(150,70,255,.8),inset 0 3px 8px rgba(255,255,255,.3)}
+.t3{background:linear-gradient(180deg,#ff5a4f,#c2121f);border-color:#ffb0a8;box-shadow:0 0 18px rgba(255,60,60,.8),inset 0 3px 8px rgba(255,255,255,.3)}
+#others{display:flex;gap:8px;justify-content:center;margin-top:12px}
+.op{flex:1;max-width:110px;text-align:center;font-size:13px;font-weight:800;border-radius:16px;padding:6px 2px;background:rgba(10,18,60,.7);border:2px solid rgba(80,110,200,.4)}
+.op.t{border-color:#ffd24a;box-shadow:0 0 14px rgba(255,190,40,.7)}
+.op.out{opacity:.4;filter:grayscale(1)}.op.off{opacity:.55}
+.op img{width:38px;display:block;margin:0 auto}
+.op div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.list{flex:1;overflow:auto;margin:10px 0;min-height:0}
+.li{display:flex;align-items:center;gap:12px;padding:8px 14px;border-radius:18px;margin-bottom:8px;font-size:20px;font-weight:800}
+.li img{width:46px}
+.modal{position:fixed;inset:0;background:rgba(3,5,24,.86);display:none;align-items:center;justify-content:center;flex-direction:column;z-index:20;padding:24px;text-align:center}
+.modal.on{display:flex}
+.modal h1{font-size:30px;margin:0 0 6px;text-shadow:0 0 18px #3d8bff}
+.pick{display:flex;align-items:center;gap:12px;width:100%;padding:10px 16px;border-radius:18px;font-size:21px;font-weight:900;margin-top:10px}
+.pick img{width:50px}
+.ghost{background:none;border:2px solid rgba(160,180,255,.5);border-radius:16px;padding:12px 26px;font-size:16px;font-weight:800;margin-top:18px}
+#lost{position:fixed;left:0;right:0;top:0;background:#b3261e;text-align:center;padding:6px;font-weight:800;display:none;z-index:30}
+</style>
+</head>
+<body>
+<div id="lost">Reconnecting to the TV…</div>
+<div id="app">
+ <div class="screen on" id="sJoin">
+  <img class="logo" src="logo.png" alt="Mouse Trap">
+  <div class="sub">Type your name and pick your mouse</div>
+  <input id="name" class="glass" maxlength="12" placeholder="Your name" autocomplete="off">
+  <div class="mice" id="mice"></div>
+  <div style="flex:1"></div>
+  <button class="gold" id="join">Join Game</button>
+ </div>
+ <div class="screen" id="sLobby">
+  <img class="logo" src="logo.png" alt="Mouse Trap">
+  <div class="sub" id="lobbySub"></div>
+  <div class="list" id="lobbyList"></div>
+  <button class="gold" id="start" style="display:none">▶ Play Game</button>
+  <button class="ghost" id="edit" style="width:100%">Change name or mouse</button>
+ </div>
+ <div class="screen" id="sPlay">
+  <img class="logo" src="logo.png" alt="Mouse Trap" style="width:min(44vw,180px)">
+  <div class="glass" id="chip"><div class="pic" id="mePic"></div><div><b id="meName"></b><small>Connected</small></div><div class="cz"><img src="cheese.png" alt=""><span id="meCz"></span></div></div>
+  <div id="stage"><div id="die"></div><div id="say"></div><div id="msg"></div></div>
+  <button class="gold" id="go"></button>
+  <div id="tiles"><div class="tile t1"><b id="tCz"></b><span>Cheese</span></div><div class="tile t2"><b id="tTrap"></b><span>Trap built</span></div><div class="tile t3"><b id="tMice"></b><span>Mice free</span></div></div>
+  <div id="others"></div>
+ </div>
+</div>
+<div class="modal" id="mLure"><h1>Lure a mouse!</h1><div class="sub">Spend 2 cheese to pull a mouse under the cage and turn the crank</div><div id="lureList" style="width:100%"></div><button class="ghost" id="lureNo">Keep my cheese</button></div>
+<div class="modal" id="mOver"><img class="logo" src="logo.png" alt=""><h1 id="overT" style="margin-top:14px"></h1><div class="sub" id="overS"></div><button class="gold" id="again">▶ Play again</button></div>
+<script>
+const $=id=>document.getElementById(id), PIPS={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
+let ws,S=null,joined=false,editing=false,color=+(localStorage.mtCol||Math.floor(Math.random()*4)),lastMsgAt=-1,msgT=0,wasStep=-1,shown=0,rollT=0;
+let id=localStorage.mtId; if(!id){id=Math.random().toString(36).slice(2)+Date.now().toString(36);localStorage.mtId=id}
+$('name').value=localStorage.mtName||'';
+for(let i=0;i<4;i++){const d=document.createElement('div');d.className='mouse'+(i==color?' sel':'');d.style.backgroundImage=`url(m${i}.png)`;d.onclick=()=>{color=i;[...$('mice').children].forEach((x,k)=>x.classList.toggle('sel',k==i))};$('mice').appendChild(d)}
+function die(n){$('die').innerHTML='';for(let i=0;i<9;i++){const p=document.createElement('i');if(!(PIPS[n]||PIPS[1]).includes(i))p.className='h';$('die').appendChild(p)}shown=n}
+die(5);
+function send(o){if(ws&&ws.readyState==1)ws.send(JSON.stringify(o))}
+function join(){send({t:'join',id,name:$('name').value.trim()||'Player',color});joined=true;editing=false}
+function connect(){ws=new WebSocket('ws://'+location.host+'/ws');
+ ws.onopen=()=>{$('lost').style.display='none';if(joined||localStorage.mtName)join()};
+ ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.t=='state'){S=m;render()}};
+ ws.onclose=()=>{$('lost').style.display='block';setTimeout(connect,1200)};
+ ws.onerror=()=>{try{ws.close()}catch(e){}}}
+setInterval(()=>send({t:'ping'}),4000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(!ws||ws.readyState>1))connect()});
+$('join').onclick=()=>{localStorage.mtName=$('name').value.trim()||'Player';localStorage.mtCol=color;join();buzz(20)};
+$('edit').onclick=()=>{editing=true;show('sJoin')};
+$('start').onclick=()=>send({t:'start'});$('again').onclick=()=>send({t:'start'});
+$('go').onclick=()=>{if(!S||S.step<0)return;buzz(30);if(S.step==0){send({t:'roll'});$('die').classList.remove('roll');void $('die').offsetWidth;$('die').classList.add('roll')}else if(S.step<3)send({t:'act'})};
+$('lureNo').onclick=()=>send({t:'lure',seat:-1});
+const buzz=p=>{if(navigator.vibrate)navigator.vibrate(p)};
+function show(s){['sJoin','sLobby','sPlay'].forEach(x=>$(x).classList.toggle('on',x==s))}
+function render(){
+ if(!joined||editing){show('sJoin');return}
+ if(S.me.color!=color&&S.me.color>=0)color=S.me.color;
+ $('mOver').classList.toggle('on',S.phase==2&&!!S.winner);
+ if(S.phase==2&&S.winner){$('overT').textContent=S.won?'You win!':S.winner+' wins!';$('overS').textContent=S.host?'Start the next game when everyone is ready':'Waiting for the host to start the next game';$('again').style.display=S.host?'block':'none'}
+ if(S.phase==0){show('sLobby');
+  $('lobbySub').textContent=S.players.length<2?'Waiting for one more player…':S.host?'Everyone in? Press Play Game':'Waiting for the host to start';
+  $('lobbyList').innerHTML='';S.players.forEach(p=>{const d=document.createElement('div');d.className='li glass';d.innerHTML=`<img src="m${p.color}.png"><span></span>`;d.lastChild.textContent=p.name;$('lobbyList').appendChild(d)});
+  $('start').style.display=S.host?'block':'none';$('start').disabled=S.players.length<2;$('mLure').classList.remove('on');return}
+ show('sPlay');
+ $('mePic').style.backgroundImage=`url(m${S.me.color}.png)`;$('meName').textContent=S.me.name;$('meCz').textContent=S.me.cheese;
+ $('tCz').textContent=S.me.cheese;$('tTrap').textContent=S.built+'/'+S.parts;$('tMice').textContent=S.players.filter(p=>p.alive).length;
+ if(S.die&&S.die!=shown){clearTimeout(rollT);const n=S.die;rollT=setTimeout(()=>die(n),$('die').classList.contains('roll')?450:0)}
+ const cur=S.players.find(p=>p.turn),me=S.step>=0;
+ $('say').className=me?'me':'';
+ $('say').textContent=S.seat<0?'Game in progress — you join the next one':!S.me.alive?'You were trapped! Watch the TV':me?['Your turn!','You landed on a build space','A mouse is under the cage!','Lure a mouse?'][S.step]:S.busy?'Watch the TV…':cur?cur.name+"'s turn":'';
+ $('go').textContent=me?['🎲 Roll Dice','🔧 Build the Trap','⚙ Turn the Crank',''][S.step]:'🎲 Roll Dice';$('go').disabled=!me||S.step==3;
+ if(S.msgAt!=lastMsgAt){if(lastMsgAt!=-1){$('msg').textContent=S.msg;clearTimeout(msgT);msgT=setTimeout(()=>$('msg').textContent='',4500)}lastMsgAt=S.msgAt}
+ $('mLure').classList.toggle('on',S.step==3);
+ if(S.step==3){$('lureList').innerHTML='';(S.targets||[]).forEach(i=>{const p=S.players[i],b=document.createElement('button');b.className='pick glass';b.innerHTML=`<img src="m${p.color}.png"><span></span>`;b.lastChild.textContent=p.name;b.onclick=()=>send({t:'lure',seat:i});$('lureList').appendChild(b)})}
+ const o=$('others');o.innerHTML='';S.players.forEach((p,i)=>{if(i==S.seat)return;const d=document.createElement('div');d.className='op'+(p.turn?' t':'')+(p.alive?'':' out')+(p.on?'':' off');d.innerHTML=`<img src="m${p.color}.png"><div></div>🧀 ${p.cheese}`;d.children[1].textContent=p.name;o.appendChild(d)});
+ if(me&&wasStep<0)buzz([40,60,40]);wasStep=S.step;
+}
+connect();
+</script>
+</body>
+</html>
