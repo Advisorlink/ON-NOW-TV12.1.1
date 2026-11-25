@@ -1566,3 +1566,4 @@ Recording: https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/
 - Build: `VC=n VN=x.y.z bash /app/android/mouse-trap/build.sh`, download `/api/dl/mousetrap/<code>`.
 - Tested here: rules unit tests (600 simulated games always end with one mouse, avg 42 turns; lure/crank odds), real hub + three browser phones (join, colour clash, host-only start, build, lure, reconnect). NOT tested: anything on the TV.
 - Backlog ideas: sounds, How to Play screen, computer mice, more trap pieces, marble sprite.
+- 2026-11-25 (Mouse Trap 1.1.0-4, untested on TV): trap is now ONE connected painted machine (assets/machine.png, keyed from a generated image) standing across the board centre, built left-to-right in 5 sections (Board.kt cuts[]) + cage on its post; marble/ball path animated along the machine; cage still flies from the post to the victim's space (5 red spaces), unlike the real game's single trap space.
