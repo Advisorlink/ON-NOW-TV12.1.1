@@ -1576,3 +1576,8 @@ Recording: https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/
 - `/app/android/five-second/` (package tv.onnow.fivesecond, slug `fivesec`): board edition, 12 spaces spiral to WIN, Pass On + Switch card once per player, host phone judges (next player judges when the host answers), packs `assets/family.txt` (247) + `assets/adults.txt` (80), remote left/right or host phone picks pack.
 - Art built by `/tmp/art/make.py` (not kept in repo): piece atlas `pieces.png` 8x2 cells of 256x384.
 - Tested: unit tests (chess move counts vs known tables, endings, computer games; 5SR turn flow, 200 simulated games), phone pages driven in a browser against the real hub. NOT tested: on a real TV box.
+
+## Chess 1.2.0 (neon lounge look, real 3D)
+- User sent a reference (neon lounge, glossy 3D pieces, phone remote). Board.kt now draws real lit 3D meshes (assets/mesh.bin built by tools/gen_mesh.py; shaders assets/lit.vert/.frag), thick slab with gold edge, mirrored reflections via stencil, blue under-glow. EGL config needs depth 16 + stencil 8.
+- Phone: Remote mode (d-pad + OK moves a cursor shown on the TV) or Board mode; Undo (vs computer), Hint, Draw, Resign. Hub messages: cur, undo, hint.
+- Only previewed with the same meshes/shader in a desktop browser; NOT run on the HK1 box (Mali-450 speed and stencil support unverified).

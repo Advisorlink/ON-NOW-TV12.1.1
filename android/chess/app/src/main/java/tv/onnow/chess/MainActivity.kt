@@ -42,7 +42,7 @@ class MainActivity : Activity() {
         if (h == null) { Toast.makeText(this, "Could not start the game server on this box", Toast.LENGTH_LONG).show(); finish(); return }
         hub = h
         val root = FrameLayout(this)
-        val g = GLSurfaceView(this).apply { setEGLContextClientVersion(2); setEGLConfigChooser(8, 8, 8, 0, 0, 0); preserveEGLContextOnPause = true; setRenderer(Board(this@MainActivity, h)) }
+        val g = GLSurfaceView(this).apply { setEGLContextClientVersion(2); setEGLConfigChooser(8, 8, 8, 0, 16, 8); preserveEGLContextOnPause = true; setRenderer(Board(this@MainActivity, h)) }
         val d = Hud(this, h)
         root.addView(g); root.addView(d)
         setContentView(root)

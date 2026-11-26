@@ -11,7 +11,8 @@ import java.util.Random
 class Person(val id: String, var name: String) { var on = true }
 class Snap(val phase: Int, val board: IntArray, val wName: String, val bName: String, val wOn: Boolean, val bOn: Boolean, val whiteTurn: Boolean,
            val from: Int, val to: Int, val gameId: Int, val check: Int, val sans: List<String>, val title: String, val sub: String,
-           val thinking: Boolean, val lobby: List<String>, val msg: String, val msgAt: Long)
+           val thinking: Boolean, val lobby: List<String>, val msg: String, val msgAt: Long,
+           val cur: Int = -1, val sel: Int = -1, val targets: IntArray = IntArray(0), val hintF: Int = -1, val hintT: Int = -1)
 
 /** Runs the chess game on the TV box, serves the phone page and talks to each phone over its own socket. */
 class Hub(port: Int, private val asset: (String) -> InputStream?) : NanoWSD(port) {
@@ -27,6 +28,8 @@ class Hub(port: Int, private val asset: (String) -> InputStream?) : NanoWSD(port
     private var title = ""; private var sub = ""; private var winner = -1
     private var offer = -1
     private var thinking = false
+    private val hist = ArrayList<Int>()
+    private var cur = -1; private var sel = -1; private var hintF = -1; private var hintT = -1; private var hinting = false
     private var msg = ""; private var msgAt = 0L
     @Volatile var snap = Snap(0, chess.b.clone(), "", "", false, false, true, -1, -1, 0, -1, emptyList(), "", "", false, emptyList(), "", 0)
     @Volatile var onChange: () -> Unit = {}
@@ -41,7 +44,7 @@ class Hub(port: Int, private val asset: (String) -> InputStream?) : NanoWSD(port
         if (phase == 1) return@synchronized
         val people = known.values.filter { it.on }.take(2)
         if (people.isEmpty()) { say("Scan the code with a phone to join"); publish(); return@synchronized }
-        level = lv.coerceIn(0, 2); chess.setFen(Chess.START); sans.clear(); from = -1; to = -1; gameId++; offer = -1; winner = -1; title = ""; sub = ""; phase = 1
+        level = lv.coerceIn(0, 2); chess.setFen(Chess.START); sans.clear(); hist.clear(); cur = -1; sel = -1; hintF = -1; hintT = -1; from = -1; to = -1; gameId++; offer = -1; winner = -1; title = ""; sub = ""; phase = 1
         val firstWhite = when (side) { 0 -> true; 1 -> false; else -> rng.nextBoolean() }
         vsAi = people.size == 1
         val other = people.getOrNull(1)
@@ -63,7 +66,7 @@ class Hub(port: Int, private val asset: (String) -> InputStream?) : NanoWSD(port
 
     private fun apply(m: Int) {
         val mover = nameOf(chess.white)
-        sans += chess.san(m); from = Chess.from(m); to = Chess.dest(m); chess.play(m); offer = -1
+        sans += chess.san(m); hist += m; cur = -1; sel = -1; hintF = -1; hintT = -1; from = Chess.from(m); to = Chess.dest(m); chess.play(m); offer = -1
         when (chess.status()) {
             1 -> end("Checkmate!", "$mover wins", if (chess.white) 1 else 0)
             2 -> end("Stalemate", "No legal move, so it is a draw", -1)
@@ -99,6 +102,21 @@ class Hub(port: Int, private val asset: (String) -> InputStream?) : NanoWSD(port
                 val want = m.optInt("m", 0) and 0x7FFF
                 chess.legal().firstOrNull { it and 0x7FFF == want }?.let { apply(it) }
             }
+            "cur" -> if (phase == 1 && side == (if (chess.white) 0 else 1)) { cur = m.optInt("c", -1).coerceIn(-1, 63); sel = m.optInt("s", -1).coerceIn(-1, 63); publish() }
+            "undo" -> if (phase == 1 && vsAi && !thinking && side == (if (chess.white) 0 else 1) && hist.size >= 2) {
+                val keep = ArrayList(hist.dropLast(2)); val gid = gameId
+                chess.setFen(Chess.START); hist.clear(); sans.clear()
+                for (x in keep) { sans += chess.san(x); hist += x; chess.play(x) }
+                from = keep.lastOrNull()?.let { Chess.from(it) } ?: -1; to = keep.lastOrNull()?.let { Chess.dest(it) } ?: -1
+                cur = -1; sel = -1; hintF = -1; hintT = -1; gameId = gid; say("Move taken back"); publish()
+            }
+            "hint" -> if (phase == 1 && !hinting && side == (if (chess.white) 0 else 1)) {
+                val c = chess.copy(); val gid = gameId; val n = sans.size; hinting = true
+                Thread({
+                    val best = runCatching { c.think(1, rng) }.getOrDefault(0)
+                    synchronized(lock) { hinting = false; if (gameId == gid && sans.size == n && phase == 1 && best != 0) { hintF = Chess.from(best); hintT = Chess.dest(best); publish() } }
+                }, "chess-hint").apply { isDaemon = true; start() }
+            }
             "resign" -> if (phase == 1 && side >= 0) { end("Resigned", "${nameOf(side == 1)} wins", 1 - side); publish() }
             "draw" -> if (phase == 1 && side >= 0 && !vsAi) {
                 if (offer == 1 - side) end("Draw agreed", "Both players shook hands", -1) else { offer = side; say("${p.name} offers a draw") }
@@ -117,11 +135,12 @@ class Hub(port: Int, private val asset: (String) -> InputStream?) : NanoWSD(port
         val playing = phase != 0
         val check = if (playing && chess.inCheck()) (if (chess.white) chess.wk else chess.bk) else -1
         val lobby = known.values.filter { it.on }.map { it.name }
+        val legal = if (phase == 1) chess.legal() else emptyList()
         snap = Snap(phase, chess.b.clone(), if (playing) nameOf(true) else "", if (playing) nameOf(false) else "", wP?.on ?: true, bP?.on ?: true, chess.white,
-            from, to, gameId, check, ArrayList(sans), title, sub, thinking, lobby, msg, msgAt)
+            from, to, gameId, check, ArrayList(sans), title, sub, thinking, lobby, msg, msgAt,
+            if (phase == 1) cur else -1, if (phase == 1) sel else -1, if (phase == 1 && sel >= 0) legal.filter { Chess.from(it) == sel }.map { Chess.dest(it) }.distinct().toIntArray() else IntArray(0), hintF, hintT)
         val board = JSONArray(); chess.b.forEach { board.put(it) }
         val host = known.values.firstOrNull { it.on }
-        val legal = if (phase == 1) chess.legal() else emptyList()
         for ((id, c) in conns) {
             val p = known[id] ?: continue
             val side = if (!playing) -1 else if (p === wP) 0 else if (p === bP) 1 else -1
@@ -129,7 +148,7 @@ class Hub(port: Int, private val asset: (String) -> InputStream?) : NanoWSD(port
             val o = JSONObject().put("t", "state").put("phase", phase).put("host", host === p).put("players", JSONArray(lobby)).put("name", p.name).put("side", side)
                 .put("board", board).put("turn", if (chess.white) 0 else 1).put("mine", mine).put("last", JSONArray().put(from).put(to)).put("check", check)
                 .put("white", snap.wName).put("black", snap.bName).put("vsAi", vsAi).put("level", level).put("offer", side >= 0 && offer == 1 - side).put("offered", side >= 0 && offer == side)
-                .put("thinking", thinking).put("msg", msg).put("msgAt", msgAt).put("n", sans.size)
+                .put("thinking", thinking).put("hint", JSONArray().put(hintF).put(hintT)).put("canUndo", mine && vsAi && hist.size >= 2).put("msg", msg).put("msgAt", msgAt).put("n", sans.size)
             if (mine) o.put("moves", JSONArray(legal.map { it and 0x7FFF }))
             if (phase == 2) o.put("title", title).put("sub", sub).put("won", if (winner < 0 || side < 0) 0 else if (winner == side) 1 else -1)
             c.push(o.toString())
