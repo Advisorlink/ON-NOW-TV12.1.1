@@ -1620,3 +1620,11 @@ Recording: https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/
 - Versions: card-party 1.0.1, mouse-trap 1.4.1, chess 1.2.1, five-second 1.1.1, ludo 1.1.1, snakes 1.0.1, guesswho 1.0.1. Same download links.
 - Tested: loop reproduced then verified fixed on Guess Who in a desktop browser (drop+return, dead socket, silent death, page reload). Other six: same patch, builds + unit tests pass, not driven in a browser. Not tested on real phones.
 - Not done: seat is tied to an id saved in the phone browser; a different browser/private tab joins as a new person mid-game.
+
+## Battleships (Android TV) - 1.0.0
+- Project: /app/android/battleships (cloned from guesswho; Kotlin + OpenGL ES 2.0, phone controller on port 8132+).
+- User choices: two phones or one phone vs computer; ships start shuffled and can be dragged/rotated on the phone; one shot per turn; powers = one radar scan (3x3, shows ship squares on that phone only, uses the turn) and one row strike (whole row) each. Computer does not use powers.
+- TV: blue and red 3D trays with a lettered grid, white/red pegs, ships appear only when sunk (all revealed at game over). Fleets live on the phones.
+- If every seated phone leaves mid-game, any phone (or OK on the remote) can start a new game.
+- APK: android/battleships/test-artifacts/onnow-battleships-1.0.0-1.apk, route /api/dl/battleships/<code>.
+- Tested: 7 unit tests; full two-phone game, powers, reload mid-game, vs-computer start and abandoned-game restart driven in a desktop browser against the real hub; 3D boards previewed in desktop WebGL. TV text overlay and the HK1 box NOT tested.
