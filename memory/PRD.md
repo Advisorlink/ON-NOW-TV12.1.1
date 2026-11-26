@@ -1636,3 +1636,10 @@ Recording: https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/
 - TV: standing 3D picture card with neon rim + deck, team pills with score bars, round bar, answer banner after each card.
 - APK: android/decodables/test-artifacts/onnow-decodables-1.0.0-1.apk, route /api/dl/decodables/<code>.
 - Tested: 5 unit tests; full two-phone game (award, pass, judge reload, judge swap, win, play again) in a desktop browser against the real hub; 3D card previewed in desktop WebGL. TV text overlay and the HK1 box NOT tested.
+
+## Decodables 1.1.0 (animated table, Games Night card backs, new puzzle style)
+- Board.kt rewritten: deck, card flies out of the deck and flips to face the room, bobs while teams guess, then flips and flies to the winning team's pile (or off the table on a pass); spinning arrow ring, team glows pulse; piles grow with the score.
+- Card backs use the user's ON NOW TV Games Night logo. The upload was made public (Art.LOGO url); the app downloads it once to its cache on first run and falls back to the Decodables logo if offline. Not bundled in the APK.
+- puzzles.txt: 110 puzzles, now 2-4 parts mixing pictures and letters (eye + heart + U, man + chest + ER). Format "part part|Answer|hint|fact"; a part that is not a picture name is drawn as letters. Card face is drawn at runtime (Board.face).
+- IMPORTANT: these are NOT the real Spin Master Decodables cards. The real card contents are not published and are copyrighted; the puzzles are original, written in the same style. User asked for "genuine" cards - told them this.
+- Tested: 5 unit tests, build OK; two still frames of the table previewed in desktop WebGL before the final deck position change. Motion, logo download and the HK1 box NOT tested. Phone page unchanged from 1.0.0 and not re-driven.

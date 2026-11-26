@@ -8,7 +8,7 @@ import java.io.IOException
 import java.io.InputStream
 
 class Snap(val phase: Int, val teams: List<List<String>>, val score: IntArray, val target: Int, val round: Int, val card: Int, val cardNo: Int,
-           val a: Int, val b: Int, val step: Int, val award: Int, val stepAt: Long, val answer: String, val judge: String, val judgeColor: Int,
+           val parts: List<String>, val step: Int, val award: Int, val stepAt: Long, val answer: String, val judge: String, val judgeColor: Int,
            val winner: Int, val msg: String, val msgAt: Long, val ev: Int)
 
 /** Runs the game on the TV box, serves the phone page and talks to each phone over its own socket. */
@@ -19,7 +19,7 @@ class Hub(port: Int, private val asset: (String) -> InputStream?) : NanoWSD(port
     private val known = LinkedHashMap<String, Player>()
     private var msg = ""; private var msgAt = 0L; private var stepAt = 0L; private var lastEv = -1
     @Volatile private var running = true
-    @Volatile var snap = Snap(0, listOf(emptyList(), emptyList()), IntArray(2), 10, 1, 1, 0, 0, 1, 0, -1, 0, "", "", -1, -1, "", 0, 0)
+    @Volatile var snap = Snap(0, listOf(emptyList(), emptyList()), IntArray(2), 10, 1, 1, 0, emptyList(), 0, -1, 0, "", "", -1, -1, "", 0, 0)
     @Volatile var onChange: () -> Unit = {}
 
     init {
@@ -76,7 +76,7 @@ class Hub(port: Int, private val asset: (String) -> InputStream?) : NanoWSD(port
         val judge = if (g.phase == 2) g.judge else null
         val pz = if (live) g.puzzle else null
         snap = Snap(g.phase, (0..1).map { c -> seats.filter { it.color == c && it.on }.map { it.name } }, g.score.clone(), g.target, g.round, g.card, g.cardNo,
-            pz?.a ?: 0, pz?.b ?: 1, g.step, g.award, stepAt, if (g.phase == 2 && g.step == 1 || g.phase == 3) pz?.answer.orEmpty() else "", judge?.name.orEmpty(), judge?.color ?: -1,
+            pz?.parts ?: emptyList(), g.step, g.award, stepAt, if (g.phase == 2 && g.step == 1 || g.phase == 3) pz?.answer.orEmpty() else "", judge?.name.orEmpty(), judge?.color ?: -1,
             if (g.phase == 3) g.winner else -1, msg, msgAt, g.ev)
         val list = JSONArray()
         seats.forEach { list.put(JSONObject().put("name", it.name).put("color", it.color).put("on", it.on).put("judge", it === judge)) }

@@ -18,8 +18,9 @@ class GameTest {
         assertEquals("every line parses", text.lines().count { it.contains("|") }, all.size)
         assertTrue(all.size >= 90); assertEquals(80, text.lines().first().split(" ").toSet().size)
         assertEquals(all.size, all.map { it.answer }.toSet().size)
-        all.forEach { assertTrue(it.a in 0..79 && it.b in 0..79); assertEquals(it.answer, 3, it.hints.size); assertTrue(it.hints.all { h -> h.isNotBlank() }) }
-        val p = all.first(); assertEquals("Movie Star", p.answer); assertEquals(0, p.a); assertEquals(1, p.b); assertEquals("2 words, starting with M", p.hints[2])
+        all.forEach { assertTrue(it.answer, it.parts.size in 2..4 && it.parts.any { p -> p in Puzzles.names }); assertEquals(it.answer, 3, it.hints.size); assertTrue(it.hints.all { h -> h.isNotBlank() }) }
+        assertTrue("letters as well as pictures", all.count { it.parts.any { p -> p !in Puzzles.names } } > 60)
+        val p = all.first(); assertEquals("I Love You", p.answer); assertEquals(listOf("eye", "heart", "U"), p.parts); assertEquals("3 words, starting with I", p.hints[2])
     }
 
     @Test fun judging() {

@@ -4,20 +4,20 @@ import java.util.Random
 
 class Player(val id: String, var name: String, var color: Int) { var on = true }
 
-/** Two pictures that say a word or phrase when read together. a and b are picture numbers. */
-class Puzzle(val a: Int, val b: Int, val answer: String, val hints: List<String>)
+/** Pictures and letters that say a word or phrase when read together. A part is a picture name or the letters to show. */
+class Puzzle(val parts: List<String>, val answer: String, val hints: List<String>)
 
 object Puzzles {
-    /** First line names the pictures in sheet order; every other line is "picA picB|Answer|hint|hint". */
+    var names = emptyList<String>(); private set
+    /** First line names the pictures in sheet order; every other line is "part part|Answer|hint|fact". */
     fun parse(text: String): List<Puzzle> {
         val lines = text.lines().map { it.trim() }.filter { it.isNotEmpty() }
-        val names = lines.first().split(" ")
+        names = lines.first().split(" ")
         return lines.drop(1).mapNotNull { l ->
-            val f = l.split("|"); val p = f[0].split(" ")
-            val a = names.indexOf(p.getOrElse(0) { "" }); val b = names.indexOf(p.getOrElse(1) { "" })
-            if (f.size < 2 || a < 0 || b < 0) return@mapNotNull null
+            val f = l.split("|"); val p = f[0].split(" ").filter { it.isNotEmpty() }
+            if (f.size < 2 || p.size !in 2..4 || p.none { it in names }) return@mapNotNull null
             val words = f[1].split(" ").size
-            Puzzle(a, b, f[1], f.drop(2) + "${if (words == 1) "One word" else "$words words"}, starting with ${f[1].first().uppercaseChar()}")
+            Puzzle(p, f[1], f.drop(2) + "${if (words == 1) "One word" else "$words words"}, starting with ${f[1].first().uppercaseChar()}")
         }
     }
 }
