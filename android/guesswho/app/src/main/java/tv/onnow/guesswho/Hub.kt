@@ -44,7 +44,7 @@ class Hub(port: Int, private val asset: (String) -> InputStream?) : NanoWSD(port
     private fun handle(c: Conn, text: String) = synchronized(lock) {
         val m = runCatching { JSONObject(text) }.getOrNull() ?: return@synchronized
         val t = m.optString("t")
-        if (t == "ping") return@synchronized
+        if (t == "ping") { c.push("{\"t\":\"pong\"}"); return@synchronized }
         if (t == "join") {
             val id = m.optString("id").take(40); if (id.length < 6) return@synchronized
             val name = m.optString("name").trim().replace(Regex("[\\p{Cntrl}<>]"), "").take(12).ifBlank { "Player" }

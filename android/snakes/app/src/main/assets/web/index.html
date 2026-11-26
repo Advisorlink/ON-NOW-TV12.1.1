@@ -84,13 +84,19 @@ function paintCols(){const taken=S&&S.phase==0?S.players.filter(p=>p.color!=S.co
 paintCols();
 function send(o){if(ws&&ws.readyState==1)ws.send(JSON.stringify(o))}
 function join(){send({t:'join',id,name:$('name').value.trim()||'Player',color});joined=true;editing=false}
-function connect(){ws=new WebSocket('ws://'+location.host+'/ws');
- ws.onopen=()=>{$('lost').style.display='none';if(joined||localStorage.slName)join()};
- ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.t=='state'){S=m;render()}};
- ws.onclose=()=>{$('lost').style.display='block';setTimeout(connect,1200)};
- ws.onerror=()=>{try{ws.close()}catch(e){}}}
-setInterval(()=>send({t:'ping'}),4000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(!ws||ws.readyState>1))connect()});
+let sock=0,retry=0,lastRx=0;
+function lost(on){$('lost').style.display=on?'block':'none'}
+function connect(){clearTimeout(retry);const n=++sock,old=ws;
+ if(old){old.onopen=old.onmessage=old.onclose=old.onerror=null;try{old.close()}catch(e){}}
+ const s=ws=new WebSocket('ws://'+location.host+'/ws');lastRx=Date.now();
+ s.onopen=()=>{if(n!=sock)return;lastRx=Date.now();lost(false);if(joined||localStorage.slName)join()};
+ s.onmessage=e=>{if(n!=sock)return;lastRx=Date.now();lost(false);const m=JSON.parse(e.data);if(m.t=='state'){S=m;render()}};
+ s.onclose=s.onerror=()=>{if(n!=sock)return;lost(true);clearTimeout(retry);retry=setTimeout(connect,1200)}}
+function check(wake){if(document.hidden)return;const st=ws?ws.readyState:3,quiet=Date.now()-lastRx;
+ if(st>1||quiet>(st==0?5000:wake?4500:9000)){lost(true);connect()}else send({t:'ping'})}
+setInterval(()=>check(false),3000);
+document.addEventListener('visibilitychange',()=>check(true));
+['pageshow','focus','online'].forEach(ev=>window.addEventListener(ev,()=>check(true)));
 const buzz=p=>{if(navigator.vibrate)navigator.vibrate(p)};
 $('join').onclick=()=>{localStorage.slName=$('name').value.trim()||'Player';join();buzz(20)};
 $('edit').onclick=()=>{editing=true;show('sJoin');paintCols()};

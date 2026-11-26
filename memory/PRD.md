@@ -1613,3 +1613,10 @@ Recording: https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/
 - TV: blue and red stepped 3D trays with standing cards that fold down; secret "?" card in front, revealed at game over.
 - APK: android/guesswho/test-artifacts/onnow-guesswho-1.0.0-1.apk, route /api/dl/guesswho/<code>.
 - Tested: 4 unit tests, full two-phone game driven in a browser against the real hub, 3D board previewed in desktop WebGL. TV overlay (pills, banner, lobby, winner panel) and the HK1 box itself NOT tested.
+
+## Phone reconnect fix (all 7 phone-controller games)
+- Bug: after a call / leaving the browser, the phone page could open two sockets (close-retry timer + visibilitychange). The hub closes the older socket for the same id, whose onclose reconnected again -> endless loop, stuck on "Reconnecting". Also no detection of a dead-but-open socket.
+- Fix in every web/index.html: one socket at a time (generation counter, old handlers detached), single retry timer, hub answers ping with {"t":"pong"}, page reconnects if nothing heard for 9 s (4.5 s on return to the page), wake on visibilitychange/pageshow/focus/online.
+- Versions: card-party 1.0.1, mouse-trap 1.4.1, chess 1.2.1, five-second 1.1.1, ludo 1.1.1, snakes 1.0.1, guesswho 1.0.1. Same download links.
+- Tested: loop reproduced then verified fixed on Guess Who in a desktop browser (drop+return, dead socket, silent death, page reload). Other six: same patch, builds + unit tests pass, not driven in a browser. Not tested on real phones.
+- Not done: seat is tied to an id saved in the phone browser; a different browser/private tab joins as a new person mid-game.
