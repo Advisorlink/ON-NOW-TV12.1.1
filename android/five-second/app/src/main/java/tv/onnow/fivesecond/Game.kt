@@ -8,7 +8,13 @@ class Player(val id: String, var name: String, var color: Int) {
 
 /** Board edition: name three things in five seconds to move one space. First piece to the middle wins. */
 class Game(private val rng: Random = Random()) {
-    companion object { const val GOAL = 12; const val READ = 3500L; const val TIME = 5000L; const val SHOW = 2600L }
+    companion object {
+        const val GOAL = 15; const val READ = 3500L; const val TIME = 5000L; const val SHOW = 2600L
+        /** Stand on one of these and miss, and you slide back a space. */
+        val DANGER = setOf(5, 13)
+        fun label(pos: Int) = when { pos <= 0 -> "START"; pos >= GOAL -> "FINISH"; pos in DANGER -> "DANGER"; pos < 5 -> "$pos"; pos < 13 -> "${pos - 1}"; else -> "12" }
+    }
+    var round = 1
     val players = ArrayList<Player>()
     var phase = 0 // 0 lobby, 1 playing, 2 over
     var origin = 0 // whose card this is
@@ -26,7 +32,7 @@ class Game(private val rng: Random = Random()) {
         if (players.size < 2 || topics.isEmpty()) return false
         cards = topics; deck.clear()
         players.forEach { it.pos = 0; it.pass = true; it.swap = true }
-        origin = rng.nextInt(players.size); hot = origin; winner = -1; lastSeat = -1; seen = false; step = 0; stepAt = now; phase = 1
+        origin = rng.nextInt(players.size); hot = origin; round = 1; winner = -1; lastSeat = -1; seen = false; step = 0; stepAt = now; phase = 1
         draw(); emit("${current.name} goes first")
         return true
     }
@@ -58,9 +64,11 @@ class Game(private val rng: Random = Random()) {
     fun resolve(ok: Boolean, now: Long) {
         val p = current; lastOk = ok; lastSeat = hot; results++; stepAt = now
         if (ok) { forward(p, "${p.name} named three! One space forward"); return }
+        val slid = p.pos in DANGER
+        if (slid) p.pos--
         val nx = (hot + 1) % players.size
         if (nx == origin) { val o = players[origin]; lastSeat = origin; forward(o, "Nobody got it, so ${o.name} moves forward") }
-        else { hot = nx; seen = true; step = 0; emit("Not this time! Same card, over to ${current.name}") }
+        else { hot = nx; seen = true; step = 0; emit(if (slid) "Danger Zone! ${p.name} slides back. Over to ${current.name}" else "Not this time! Same card, over to ${current.name}") }
     }
     private fun forward(p: Player, text: String) {
         p.pos++
@@ -76,7 +84,7 @@ class Game(private val rng: Random = Random()) {
             1 -> if (age >= READ) { step = 2; stepAt = now; return true }
             2 -> if (age >= TIME) { step = 3; stepAt = now; return true }
             3 -> if (age > 40000) { resolve(true, now); return true }
-            4 -> if (age >= SHOW) { origin = (origin + 1) % players.size; hot = origin; seen = false; draw(); step = 0; stepAt = now; return true }
+            4 -> if (age >= SHOW) { round++; origin = (origin + 1) % players.size; hot = origin; seen = false; draw(); step = 0; stepAt = now; return true }
         }
         return false
     }

@@ -3,30 +3,33 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#1a0840">
+<meta name="theme-color" content="#060818">
 <title>5 Second Rule</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
-html,body{margin:0;height:100%;overflow:hidden;font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;color:#fff;background:#1a0840}
-body{background:radial-gradient(90% 45% at 50% 0,rgba(255,120,20,.45),transparent 70%),radial-gradient(80% 45% at 0 100%,rgba(255,50,150,.35),transparent 70%),linear-gradient(180deg,#3a0f8c,#150634)}
+html,body{margin:0;height:100%;overflow:hidden;font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;color:#fff;background:#060818}
+body{background:radial-gradient(90% 40% at 50% 0,rgba(30,90,255,.45),transparent 70%),radial-gradient(80% 40% at 50% 100%,rgba(150,40,255,.35),transparent 70%),linear-gradient(180deg,#0a0e30,#04050f)}
 #app{height:100%;display:flex;flex-direction:column;padding:max(12px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom))}
 .screen{display:none;flex-direction:column;height:100%;min-height:0}.screen.on{display:flex}
-.logo{display:block;margin:4px auto 0;width:min(58vw,250px);filter:drop-shadow(0 6px 18px rgba(255,140,20,.5))}
-.glass{background:linear-gradient(180deg,rgba(80,40,170,.75),rgba(30,10,80,.9));border:2px solid rgba(170,120,255,.8);box-shadow:0 0 14px rgba(140,80,255,.4),inset 0 2px 8px rgba(255,255,255,.14)}
-.sub{text-align:center;color:#d6c8ff;font-size:15px;margin:10px 0 12px}
+.logo{display:block;margin:4px auto 0;width:min(58vw,250px);filter:drop-shadow(0 6px 18px rgba(255,60,40,.55))}
+.glass{background:linear-gradient(180deg,rgba(16,22,64,.9),rgba(6,8,30,.95));border:2px solid #2e7bff;box-shadow:0 0 14px rgba(46,123,255,.55),inset 0 2px 8px rgba(255,255,255,.1)}
+.sub{text-align:center;color:#b9c6ff;font-size:15px;margin:10px 0 12px}
 input{width:100%;font:inherit;font-size:20px;font-weight:800;color:#fff;text-align:center;border-radius:18px;padding:14px;outline:none;user-select:text;-webkit-user-select:text}
 button{font:inherit;color:#fff;border:0}
-h3{margin:14px 0 8px;font-size:14px;letter-spacing:1px;color:#ffc94d;text-transform:uppercase}
+h3{margin:14px 0 8px;font-size:14px;letter-spacing:1px;color:#ffd60a;text-transform:uppercase}
 .cols{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
 .col{aspect-ratio:1;border-radius:50%;border:4px solid rgba(255,255,255,.35);box-shadow:inset 0 -8px 12px rgba(0,0,0,.35),inset 0 8px 12px rgba(255,255,255,.35);transition:transform .12s,border-color .12s,box-shadow .12s,opacity .12s}
 .col.sel{border-color:#fff;transform:scale(1.1);box-shadow:0 0 22px rgba(255,255,255,.8),inset 0 -8px 12px rgba(0,0,0,.35),inset 0 8px 12px rgba(255,255,255,.35)}
 .col.off{opacity:.25}
-.gold{width:100%;border-radius:24px;font-size:24px;font-weight:900;padding:18px 10px;color:#3b1c00;background:linear-gradient(180deg,#ffe066,#ffab00 55%,#f08400);border:3px solid #fff3b0;box-shadow:0 0 24px rgba(255,180,20,.75),0 6px 0 #a85a00,inset 0 4px 8px rgba(255,255,255,.55);transition:transform .08s,opacity .2s}
+.gold{width:100%;border-radius:44px;font-size:24px;font-weight:900;padding:18px 10px;color:#fff;background:linear-gradient(180deg,#3ee06a,#0b7a2a);border:3px solid #8dffab;box-shadow:0 0 24px rgba(60,255,120,.7),inset 0 4px 8px rgba(255,255,255,.4);text-shadow:0 2px 3px rgba(0,0,0,.4);transition:transform .08s,opacity .2s}
 .gold:active{transform:translateY(4px)}
-.big{font-size:34px;padding:34px 10px;border-radius:32px;animation:pulse 1.1s infinite}
+.big{font-size:34px;padding:30px 10px;border-radius:60px;animation:pulse 1.1s infinite}
 @keyframes pulse{50%{transform:scale(1.04)}}
-.ghost{background:rgba(30,10,80,.7);border:2px solid rgba(190,160,255,.6);border-radius:18px;padding:14px 8px;font-size:17px;font-weight:800;flex:1;transition:opacity .2s}
-.ghost:active{background:rgba(120,70,230,.7)}.ghost[disabled]{opacity:.35}
+.ghost{background:linear-gradient(180deg,#141a4a,#070920);border:2px solid #2e7bff;border-radius:40px;padding:14px 8px;font-size:17px;font-weight:800;flex:1;transition:opacity .2s}
+.ghost:active{box-shadow:0 0 16px rgba(46,123,255,.8)}
+#tools{flex-direction:column}#tools .ghost{font-size:24px;padding:20px 8px;text-shadow:0 2px 3px rgba(0,0,0,.4)}
+#pass{background:linear-gradient(180deg,#3c8cff,#0f3fc0);border:3px solid #9cc4ff;box-shadow:0 0 22px rgba(60,140,255,.7),inset 0 4px 8px rgba(255,255,255,.35)}
+#swap{background:linear-gradient(180deg,#b65cff,#5a14b8);border:3px solid #dcb0ff;box-shadow:0 0 22px rgba(180,90,255,.7),inset 0 4px 8px rgba(255,255,255,.35)}.ghost[disabled]{opacity:.35}
 .yes{background:linear-gradient(180deg,#5cf07a,#13a43a);border:3px solid #c9ffd4;box-shadow:0 6px 0 #0b6a25;color:#04310f}
 .no{background:linear-gradient(180deg,#ff8a7a,#d8261b);border:3px solid #ffd2cc;box-shadow:0 6px 0 #8a140d}
 .yes,.no{flex:1;border-radius:26px;font-size:26px;font-weight:900;padding:30px 6px}.yes:active,.no:active{transform:translateY(4px)}
@@ -34,24 +37,24 @@ h3{margin:14px 0 8px;font-size:14px;letter-spacing:1px;color:#ffc94d;text-transf
 .list{overflow:auto;margin:4px 0;min-height:0}
 .li{display:flex;align-items:center;gap:12px;padding:9px 14px;border-radius:18px;margin-bottom:8px;font-size:19px;font-weight:800}
 .dot{width:26px;height:26px;border-radius:50%;border:3px solid #fff;flex:none}
-.li small{margin-left:auto;color:#ffe27a;font-size:15px}.li.hot{border-color:#ffd24a;box-shadow:0 0 16px rgba(255,190,40,.7)}
+.li small{margin-left:auto;color:#ffe27a;font-size:15px}
 .seg{display:flex;gap:8px}
-.seg button{flex:1;border-radius:14px;padding:12px 4px;font-weight:800;font-size:15px;background:rgba(30,10,80,.7);border:2px solid rgba(170,120,255,.5);transition:transform .12s,border-color .12s}
+.seg button{flex:1;border-radius:14px;padding:12px 4px;font-weight:800;font-size:15px;background:linear-gradient(180deg,#141a4a,#070920);border:2px solid rgba(46,123,255,.6);border-radius:30px;transition:transform .12s,border-color .12s}
 .seg button.sel{border-color:#ffd24a;box-shadow:0 0 16px rgba(255,180,20,.7);color:#ffe27a;transform:scale(1.03)}
-#card{border-radius:26px;background:#fffdf5;color:#2a0a66;border:5px solid #ff8f00;box-shadow:0 10px 30px rgba(0,0,0,.5),0 0 26px rgba(255,150,20,.5);overflow:hidden;margin:10px 0;text-align:center}
-#card b{display:block;background:#ff8f00;color:#fff;font-size:22px;letter-spacing:2px;padding:8px}
+#card{border-radius:26px;background:#080a24;color:#fff;border:3px solid #ff3b3b;box-shadow:0 0 22px rgba(255,60,60,.6);overflow:hidden;margin:10px 0;text-align:center}
+#card b{display:block;color:#ffd60a;font-size:22px;letter-spacing:2px;padding:10px 8px 6px;border-bottom:2px solid rgba(176,77,255,.5);margin:0 18px}
 #card div{font-size:26px;font-weight:900;padding:22px 16px;line-height:1.25}
-#card.back{background:linear-gradient(135deg,#ff9800,#e65100);color:#fff}#card.back b{background:none}#card.back div{font-size:60px;padding:8px 0 20px}
+#card.back{background:linear-gradient(135deg,#f0362a,#a30d10);border-color:#fff}#card.back b{border:0;color:#fff}#card.back div{font-size:60px;padding:8px 0 20px}
 #who{text-align:center;font-size:22px;font-weight:900;margin:8px 0 2px}#who.me{color:#ffe27a;text-shadow:0 0 14px rgba(255,180,20,.8)}
-#hint{text-align:center;color:#d6c8ff;font-size:15px;min-height:20px}
+#hint{text-align:center;color:#b9c6ff;font-size:15px;min-height:20px}
 #mid{flex:1;display:flex;flex-direction:column;justify-content:center;min-height:0}
 #clock{font-size:140px;font-weight:900;text-align:center;line-height:1;color:#ffe27a;text-shadow:0 0 30px rgba(255,160,20,.9)}
 #clock.red{color:#ff7a6e;text-shadow:0 0 30px rgba(255,60,40,.9)}
 #bar{height:14px;border-radius:8px;background:rgba(0,0,0,.4);overflow:hidden;margin-top:12px}#bar i{display:block;height:100%;background:linear-gradient(90deg,#ff4d3d,#ffb300);width:100%}
 #res{font-size:120px;text-align:center;line-height:1}
-#me{display:flex;align-items:center;gap:10px;border-radius:16px;padding:8px 12px;font-weight:800;font-size:16px;margin-top:10px}
+#me{display:flex;align-items:center;gap:10px;border-radius:30px;padding:8px 12px;font-weight:800;font-size:16px;margin-top:10px}
 #me span:last-child{margin-left:auto;color:#ffe27a}
-.modal{position:fixed;inset:0;background:rgba(10,3,30,.9);display:none;align-items:center;justify-content:center;flex-direction:column;z-index:20;padding:24px;text-align:center}
+.modal{position:fixed;inset:0;background:rgba(4,5,15,.93);display:none;align-items:center;justify-content:center;flex-direction:column;z-index:20;padding:24px;text-align:center}
 .modal.on{display:flex}.modal h1{font-size:34px;margin:14px 0 6px;text-shadow:0 0 18px #ff9d2e}
 #lost{position:fixed;left:0;right:0;top:0;background:#b3261e;text-align:center;padding:6px;font-weight:800;display:none;z-index:30}
 </style>
@@ -63,7 +66,7 @@ h3{margin:14px 0 8px;font-size:14px;letter-spacing:1px;color:#ffc94d;text-transf
   <img class="logo" src="logo.png" alt="5 Second Rule">
   <div class="sub">Type your name and pick your playing piece</div>
   <input id="name" class="glass" maxlength="12" placeholder="Your name" autocomplete="off" data-testid="name-input">
-  <h3>Your piece</h3><div class="cols" id="cols"></div>
+  <h3 style="color:#ffd60a">Your piece</h3><div class="cols" id="cols"></div>
   <div style="flex:1"></div>
   <button class="gold" id="join" data-testid="join-button">Join Game</button>
  </div>
@@ -77,11 +80,11 @@ h3{margin:14px 0 8px;font-size:14px;letter-spacing:1px;color:#ffc94d;text-transf
   <button class="ghost" id="edit" style="margin-top:12px;flex:none" data-testid="change-name-button">Change name or piece</button>
  </div>
  <div class="screen" id="sPlay">
-  <div id="who" data-testid="turn-status"></div><div id="hint" data-testid="turn-hint"></div>
+  <div style="text-align:center;color:#8fb4ff;font-weight:800;font-size:13px;letter-spacing:2px" id="rnd" data-testid="round-label"></div><div id="who" data-testid="turn-status"></div><div id="hint" data-testid="turn-hint"></div>
   <div id="card" data-testid="topic-card"><b>NAME 3</b><div id="cardT"></div></div>
   <div id="mid">
-   <button class="gold big" id="ready" data-testid="ready-button">I'm ready!</button>
-   <div id="tools" class="row"><button class="ghost" id="swap" data-testid="switch-card-button">Switch card</button><button class="ghost" id="pass" data-testid="pass-on-button">Pass it on</button></div>
+   <button class="gold big" id="ready" data-testid="ready-button">&#10004; I'm ready</button>
+   <div id="tools" class="row"><button class="ghost" id="pass" data-testid="pass-on-button">&#10140; Pass On</button><button class="ghost" id="swap" data-testid="switch-card-button">&#8644; Switch</button></div>
    <div id="timer"><div id="clock" data-testid="countdown">5</div><div id="bar"><i id="barI"></i></div></div>
    <div id="rule" class="row"><button class="no" id="no" data-testid="judge-no-button">✘ No</button><button class="yes" id="yes" data-testid="judge-yes-button">✔ Got 3</button></div>
    <div id="res" data-testid="turn-result"></div>
@@ -125,13 +128,13 @@ requestAnimationFrame(tick);
 function render(){
  if(!joined||editing){show('sJoin');paintCols();return}
  $('mOver').classList.toggle('on',S.phase==2);
- if(S.phase==2){$('overT').textContent=S.won?'You win!':(S.winner||'Somebody')+' wins!';$('overS').textContent=S.won?'First to the middle of the board':'Better luck next game';vis('again',S.host);if(S.won&&lastStep!=99)buzz([80,60,80,60,200]);lastStep=99;return}
+ if(S.phase==2){$('overT').textContent=S.won?'You win!':(S.winner||'Somebody')+' wins!';$('overS').textContent=S.won?'First to the FINISH':'Better luck next game';vis('again',S.host);if(S.won&&lastStep!=99)buzz([80,60,80,60,200]);lastStep=99;return}
  if(S.phase==0||S.seat<0){show('sLobby');const n=S.players.length,wait=S.phase==1;
   $('lobbySub').textContent=wait?'A game is being played. You are in for the next one':S.host?(n<2?'Waiting for one more player to scan the code':'Everyone in? Start when you are ready'):'Waiting for '+(S.players[0]?S.players[0].name:'the host')+' to start the game';
-  $('lobbyList').innerHTML='';S.players.forEach(p=>{const d=document.createElement('div');d.className='li glass';d.innerHTML='<i class="dot"></i><span></span><small></small>';d.children[0].style.background=COL[p.color];d.children[1].textContent=p.name;d.children[2].textContent=wait?p.pos+'/'+S.goal:p.wins?'★ '+p.wins:'';$('lobbyList').appendChild(d)});
+  $('lobbyList').innerHTML='';S.players.forEach(p=>{const d=document.createElement('div');d.className='li glass';d.innerHTML='<i class="dot"></i><span></span><small></small>';d.children[0].style.background=COL[p.color];d.children[1].textContent=p.name;d.children[2].textContent=wait?p.where:p.wins?'★ '+p.wins:'';$('lobbyList').appendChild(d)});
   vis('packBox',S.host&&!wait);vis('start',S.host&&!wait);vis('edit',!wait);$('start').disabled=n<2;$('start').style.opacity=n<2?.45:1;
   [...$('pack').children].forEach((b,i)=>b.classList.toggle('sel',i==S.pack));return}
- show('sPlay');const st=S.step,mine=S.mine;
+ show('sPlay');const st=S.step,mine=S.mine;$('rnd').textContent='ROUND '+S.round;
  if(st!=lastStep){if(st==1||st==2){total=st==1?3500:5000;endAt=Date.now()+S.left}
   if(mine&&st==0)buzz([60,50,60]);if(mine&&st==2)buzz(150);if(S.judge&&st==3)buzz([40,40,40]);lastStep=st}
  else if(st==1)endAt=Date.now()+S.left;
@@ -143,7 +146,7 @@ function render(){
  vis('ready',mine&&st==0);vis('tools',mine&&st==1&&(S.canSwap||S.canPass),'flex');$('swap').disabled=!S.canSwap;$('pass').disabled=!S.canPass;
  vis('timer',st==2||(st==1&&!mine)||(st==1&&!(S.canSwap||S.canPass)));vis('clock',st==2);
  vis('rule',st==3&&S.judge,'flex');vis('res',st==4);$('res').textContent=S.ok?'✔':'✘';$('res').style.color=S.ok?'#5cf07a':'#ff7a6e';
- $('meDot').style.background=COL[S.me.color];$('meName').textContent=S.me.name;$('mePos').textContent='Space '+S.me.pos+' of '+S.goal}
+ $('meDot').style.background=COL[S.me.color];$('meName').textContent=S.me.name;$('mePos').textContent=isNaN(S.me.where)?S.me.where:'Space '+S.me.where;$('me').style.borderColor=COL[S.me.color];$('me').style.boxShadow='0 0 16px '+COL[S.me.color]}
 connect();
 </script>
 </body>

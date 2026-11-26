@@ -1581,3 +1581,8 @@ Recording: https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/
 - User sent a reference (neon lounge, glossy 3D pieces, phone remote). Board.kt now draws real lit 3D meshes (assets/mesh.bin built by tools/gen_mesh.py; shaders assets/lit.vert/.frag), thick slab with gold edge, mirrored reflections via stencil, blue under-glow. EGL config needs depth 16 + stencil 8.
 - Phone: Remote mode (d-pad + OK moves a cursor shown on the TV) or Board mode; Undo (vs computer), Hint, Draw, Resign. Hub messages: cur, undo, hint.
 - Only previewed with the same meshes/shader in a desktop browser; NOT run on the HK1 box (Mali-450 speed and stencil support unverified).
+
+## 5 Second Rule 1.1.0 (neon look from user's reference, real 3D)
+- Board.kt: lit 3D meshes (assets/mesh.bin from tools/gen_mesh.py, which also writes TrackData.kt): raised red "5" track with yellow spaces 1-12, two red DANGER ZONE spaces (miss there = slide back one), START/FINISH discs, 3D pawns, spiral marble timer (marble runs down during the 5 s), card deck. Game.GOAL = 15 positions; Game.label() maps to printed labels.
+- Hud.kt: logo top-left, coloured player pills with current space, QUESTION panel bottom-left, ROUND pill top-right, big countdown beside the timer. Phone page restyled (green ready, blue Pass On, purple Switch).
+- Tested: 6 unit tests, phone flow in browser against real hub, 3D previewed in desktop WebGL. NOT run on the HK1 box.

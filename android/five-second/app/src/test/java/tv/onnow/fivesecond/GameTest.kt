@@ -26,6 +26,13 @@ class GameTest {
         assertEquals(1, b.pos); assertEquals(4, g.step); t += Game.SHOW; g.tick(t); assertEquals((o + 1) % 3, g.origin)
     }
 
+    @Test fun dangerZoneSlidesYouBack() {
+        val g = game(3); val a = g.current; a.pos = 5
+        var t = toJudging(g, 0); g.rule(g.judge(), false, t); assertEquals(4, a.pos); assertNotSame(a, g.current)
+        val h = game(3); val b = h.current; b.pos = 5
+        t = toJudging(h, 0); h.rule(h.judge(), true, t); assertEquals(6, b.pos)
+    }
+
     @Test fun passAndSwitchCards() {
         val g = game(3); val a = g.current
         assertFalse("only while reading", g.swap(a, 0)); g.ready(a, 0)
@@ -58,8 +65,9 @@ class GameTest {
             assertTrue("$f has ${l.size}", l.size >= 60); assertEquals(l.size, l.toSet().size); assertTrue(l.all { it.startsWith("Name 3 ") && it.length <= 70 })
         }
         assertEquals(Game.GOAL + 1, Track.pts.size)
-        for (i in 1..Game.GOAL) { val a = Track.pts[i - 1]; val b = Track.pts[i]; val d = Math.hypot((a[0] - b[0]).toDouble(), (a[1] - b[1]).toDouble()); assertTrue("spaces $i apart $d", d > 0.3) }
+        for (i in 1..Game.GOAL) { val a = Track.pts[i - 1]; val b = Track.pts[i]; val d = Math.hypot((a[0] - b[0]).toDouble(), (a[1] - b[1]).toDouble()); assertTrue("spaces $i apart $d", d > 0.2 && d < 0.4) }
         assertTrue(Track.pts.all { Math.abs(it[0]) < 1.05 && Math.abs(it[1]) < 1.05 })
+        assertEquals(listOf("START", "1", "4", "DANGER", "5", "11", "DANGER", "12", "FINISH"), listOf(0, 1, 4, 5, 6, 12, 13, 14, 15).map { Game.label(it) })
     }
 
     /** Not a test: -Dserve=8126 keeps the real hub up so the phone page can be driven from a browser. */

@@ -9,7 +9,7 @@ import java.io.InputStream
 
 class SeatView(val name: String, val color: Int, val pos: Int, val on: Boolean, val wins: Int, val pass: Boolean, val swap: Boolean)
 class Snap(val phase: Int, val seats: List<SeatView>, val origin: Int, val hot: Int, val step: Int, val stepAt: Long, val card: String, val judge: String,
-           val winner: Int, val msg: String, val msgAt: Long, val pack: Int, val lastOk: Boolean, val lastSeat: Int, val results: Int, val waiting: Int)
+           val winner: Int, val msg: String, val msgAt: Long, val pack: Int, val lastOk: Boolean, val lastSeat: Int, val results: Int, val waiting: Int, val round: Int = 1)
 
 /** Runs the game on the TV box, serves the phone page and talks to each phone over its own socket. */
 class Hub(port: Int, private val asset: (String) -> InputStream?) : NanoWSD(port) {
@@ -82,20 +82,20 @@ class Hub(port: Int, private val asset: (String) -> InputStream?) : NanoWSD(port
         val show = g.phase == 1 && (g.step >= 1 || g.seen)
         val judge = if (g.phase == 1) g.judge() else null
         snap = Snap(g.phase, seats.map { SeatView(it.name, it.color, it.pos, it.on, it.wins, it.pass, it.swap) }, g.origin, g.hot, g.step, g.stepAt, if (show) g.card else "",
-            judge?.name.orEmpty(), g.winner, msg, msgAt, pack, g.lastOk, g.lastSeat, g.results, known.values.count { it.on && it !in seats })
+            judge?.name.orEmpty(), g.winner, msg, msgAt, pack, g.lastOk, g.lastSeat, g.results, known.values.count { it.on && it !in seats }, g.round)
         val list = JSONArray()
-        seats.forEachIndexed { i, s -> list.put(JSONObject().put("name", s.name).put("color", s.color).put("pos", s.pos).put("on", s.on).put("hot", g.phase == 1 && i == g.hot).put("wins", s.wins)) }
+        seats.forEachIndexed { i, s -> list.put(JSONObject().put("name", s.name).put("color", s.color).put("pos", s.pos).put("where", Game.label(s.pos)).put("on", s.on).put("hot", g.phase == 1 && i == g.hot).put("wins", s.wins)) }
         val host = known.values.firstOrNull { it.on }
         val left = when (g.step) { 1 -> Game.READ; 2 -> Game.TIME; else -> 0L }.let { if (it == 0L) 0L else maxOf(0L, it - (now - g.stepAt)) }
         for ((id, c) in conns) {
             val p = known[id] ?: continue
             val seat = seats.indexOf(p); val mine = g.phase == 1 && seat == g.hot
-            val o = JSONObject().put("t", "state").put("phase", g.phase).put("players", list).put("seat", seat).put("host", host === p).put("pack", pack).put("goal", Game.GOAL)
+            val o = JSONObject().put("t", "state").put("phase", g.phase).put("players", list).put("seat", seat).put("host", host === p).put("pack", pack).put("goal", Game.GOAL).put("round", g.round)
                 .put("step", if (g.phase == 1) g.step else -1).put("left", left).put("mine", mine).put("card", if (show) g.card else "").put("seen", g.seen)
                 .put("hotName", if (g.phase == 1) g.current.name else "").put("judge", judge === p).put("judgeName", judge?.name.orEmpty())
                 .put("canSwap", mine && g.step == 1 && g.hot == g.origin && p.swap).put("canPass", mine && g.step == 1 && g.hot == g.origin && p.pass)
                 .put("ok", g.lastOk).put("results", g.results).put("msg", msg).put("msgAt", msgAt)
-                .put("me", JSONObject().put("name", p.name).put("color", p.color).put("pos", p.pos).put("pass", p.pass).put("swap", p.swap))
+                .put("me", JSONObject().put("name", p.name).put("color", p.color).put("pos", p.pos).put("where", Game.label(p.pos)).put("pass", p.pass).put("swap", p.swap))
             if (g.phase == 2 && g.winner >= 0) o.put("winner", g.players[g.winner].name).put("won", g.winner == seat)
             c.push(o.toString())
         }
