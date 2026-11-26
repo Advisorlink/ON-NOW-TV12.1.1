@@ -97,6 +97,7 @@ button{font:inherit;color:#fff;border:0}
 <div class="modal" id="mLure"><h1>Lure a mouse!</h1><div class="sub">Spend 2 cheese to pull a mouse under the cage and turn the crank</div><div id="lureList" style="width:100%"></div><button class="ghost" id="lureNo">Keep my cheese</button></div>
 <div class="modal" id="mOver"><img class="logo" src="logo.png" alt=""><h1 id="overT" style="margin-top:14px"></h1><div class="sub" id="overS"></div><button class="gold" id="again">▶ Play again</button></div>
 <script>
+(function(){const q=new URLSearchParams(location.search);if(!q.get('gn'))return;sessionStorage.gn=q.get('gn');if(q.get('name'))localStorage.mtName=q.get('name');try{history.replaceState(null,'','/')}catch(e){}})();
 const $=id=>document.getElementById(id), PIPS={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
 let ws,S=null,joined=false,editing=false,color=+(localStorage.mtCol||Math.floor(Math.random()*4)),lastMsgAt=-1,msgT=0,wasStep=-1,shown=0,rollT=0;
 let id=localStorage.mtId; if(!id){id=Math.random().toString(36).slice(2)+Date.now().toString(36);localStorage.mtId=id}
@@ -107,7 +108,10 @@ die(5);
 function send(o){if(ws&&ws.readyState==1)ws.send(JSON.stringify(o))}
 function join(){send({t:'join',id,name:$('name').value.trim()||'Player',color});joined=true;editing=false}
 let sock=0,retry=0,lastRx=0;
-function lost(on){$('lost').style.display=on?'block':'none'}
+let gnT=0;
+function lost(on){$('lost').style.display=on?'block':'none';if(!sessionStorage.gn)return;
+ if(!on){clearTimeout(gnT);gnT=0}else if(!gnT)gnT=setTimeout(()=>{gnT=0;const u='http://'+location.hostname+':'+sessionStorage.gn+'/';
+  fetch(u+'ping',{mode:'no-cors',cache:'no-store'}).then(()=>location.replace(u)).catch(()=>{})},2500)}
 function connect(){clearTimeout(retry);const n=++sock,old=ws;
  if(old){old.onopen=old.onmessage=old.onclose=old.onerror=null;try{old.close()}catch(e){}}
  const s=ws=new WebSocket('ws://'+location.host+'/ws');lastRx=Date.now();

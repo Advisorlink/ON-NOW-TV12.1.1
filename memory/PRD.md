@@ -1643,3 +1643,14 @@ Recording: https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/
 - puzzles.txt: 110 puzzles, now 2-4 parts mixing pictures and letters (eye + heart + U, man + chest + ER). Format "part part|Answer|hint|fact"; a part that is not a picture name is drawn as letters. Card face is drawn at runtime (Board.face).
 - IMPORTANT: these are NOT the real Spin Master Decodables cards. The real card contents are not published and are copyrighted; the puzzles are original, written in the same style. User asked for "genuine" cards - told them this.
 - Tested: 5 unit tests, build OK; two still frames of the table previewed in desktop WebGL before the final deck position change. Motion, logo download and the HK1 box NOT tested. Phone page unchanged from 1.0.0 and not re-driven.
+
+## ON NOW TV Games Night (home app) - 1.0.0
+- Project: /app/android/gamesnight (package tv.onnow.gamesnight). Canvas home screen (Home.kt): hero banner, Your Room QR + names, Game Library row of 9 tiles, working Home/Games tabs (Games = grid), Play Now opens the highlighted game, Join with Phone shows a big QR. No My Room/Leaderboard/Settings/profile (not built).
+- It is NOT a bundle: it opens the 9 separately installed game apps by package (Intent setClassName pkg.MainActivity); shows "not installed" note otherwise.
+- Room hub on port 8200 (Hub.kt). Phones scan once and type a name once. On launch the app probes the game's known ports on 127.0.0.1 and tells phones to go to http://ip:port/?gn=8200&name=X. On resume it clears the game.
+- All 9 game phone pages patched (/tmp/patch_gn.py logic): read ?gn/&name, auto-join, and when the game connection is lost for 2.5 s they probe http://ip:<gn>/ping and return to the room (which sends them back if the game is still open).
+- Tiles generated in the style of the original games (UNO, Guess Who?, Battleship, Mouse Trap, 5 Second Rule logos) at the user's explicit request; user told the brand names belong to their owners.
+- Logo: user's Games Night upload (public URL) downloaded once to cache on the TV; phone page loads it from the URL.
+- Versions: gamesnight 1.0.0; party 1.0.2, mousetrap 1.4.2, chess 1.2.2, fivesec 1.1.2, ludo 1.1.2, snakes 1.0.2, guesswho 1.0.2, battleships 1.0.1, decodables 1.1.1.
+- Tested: room -> Guess Who -> room round trip with two browser phones (late join, drop, reopening room link mid-game, game closed). Other 8 games got the same patch, not driven. Home screen drawing, app launching, port probing and everything on the HK1 box NOT tested (no Android device here).
+- Known: Decodables puts auto-joined phones on Team Blue until they change team; phones in the room list show as 0 while a game is open.

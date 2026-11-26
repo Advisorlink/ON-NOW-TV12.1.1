@@ -88,6 +88,7 @@ button{font:inherit;color:#fff;border:0}
 <div class="modal" id="mOver"><img class="logo" src="logo.png" alt="Battleships"><h1 id="overT" data-testid="result-title"></h1><div class="sub" id="overS" data-testid="result-detail"></div>
  <button class="go" id="again" data-testid="play-again-button">&#9654; Play again</button><button class="ghost" id="look" style="margin-top:12px" data-testid="view-boards-button">Look at the boards</button></div>
 <script>
+(function(){const q=new URLSearchParams(location.search);if(!q.get('gn'))return;sessionStorage.gn=q.get('gn');if(q.get('name'))localStorage.bsName=q.get('name');try{history.replaceState(null,'','/')}catch(e){}})();
 const $=id=>document.getElementById(id),COL=['#1f7bff','#e5282b'],SZ=[5,4,3,3,2];
 let ws,S=null,joined=false,editing=false,lay=null,drag=null,view='enemy',sel=-1,k=0,lastMine=null,lastEv=-1,wasOver=false,peek=false;
 let id=localStorage.bsId; if(!id){id=Math.random().toString(36).slice(2)+Date.now().toString(36);localStorage.bsId=id}
@@ -97,7 +98,10 @@ for(let i=0;i<100;i++){const d=document.createElement('div');d.className='c';d.s
 function send(o){if(ws&&ws.readyState==1)ws.send(JSON.stringify(o))}
 function join(){send({t:'join',id,name:$('name').value.trim()||'Player'});joined=true;editing=false}
 let sock=0,retry=0,lastRx=0;
-function lost(on){$('lost').style.display=on?'block':'none'}
+let gnT=0;
+function lost(on){$('lost').style.display=on?'block':'none';if(!sessionStorage.gn)return;
+ if(!on){clearTimeout(gnT);gnT=0}else if(!gnT)gnT=setTimeout(()=>{gnT=0;const u='http://'+location.hostname+':'+sessionStorage.gn+'/';
+  fetch(u+'ping',{mode:'no-cors',cache:'no-store'}).then(()=>location.replace(u)).catch(()=>{})},2500)}
 function connect(){clearTimeout(retry);const n=++sock,old=ws;
  if(old){old.onopen=old.onmessage=old.onclose=old.onerror=null;try{old.close()}catch(e){}}
  const s=ws=new WebSocket('ws://'+location.host+'/ws');lastRx=Date.now();

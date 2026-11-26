@@ -1,0 +1,90 @@
+package tv.onnow.gamesnight
+
+import android.app.Activity
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.view.KeyEvent
+import android.view.View
+import android.view.WindowManager
+import android.widget.Toast
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.Inet4Address
+import java.net.NetworkInterface
+import java.net.URL
+
+class MainActivity : Activity() {
+    private var hub: Hub? = null
+    private var home: Home? = null
+    private var port = 0
+    @Volatile private var probe = 0
+    private val ui = Handler(Looper.getMainLooper())
+    private val watchNet = object : Runnable { override fun run() { home?.url = localIp()?.let { "http://$it:$port" }; ui.postDelayed(this, 3000) } }
+
+    private fun localIp(): String? = runCatching {
+        NetworkInterface.getNetworkInterfaces().toList().filter { it.isUp && !it.isLoopback }
+            .sortedBy { n -> if (n.name.startsWith("wlan")) 0 else if (n.name.startsWith("eth")) 1 else 2 }
+            .flatMap { it.inetAddresses.toList() }.firstOrNull { it is Inet4Address && it.isSiteLocalAddress }?.hostAddress
+    }.getOrNull()
+
+    private fun logoFile() = File(cacheDir, "games-night.png")
+    private fun showLogo() {
+        val b = runCatching { BitmapFactory.decodeFile(logoFile().path) }.getOrNull() ?: return
+        val s = Bitmap.createScaledBitmap(b, 940, maxOf(1, 940 * b.height / b.width), true); if (s !== b) b.recycle()
+        home?.logo = s
+    }
+    private fun fetchLogo() = Thread {
+        runCatching {
+            val c = URL(Home.LOGO).openConnection(); c.connectTimeout = 8000; c.readTimeout = 20000
+            val tmp = File(cacheDir, "games-night.tmp"); tmp.writeBytes(c.getInputStream().use { it.readBytes() })
+            if (BitmapFactory.decodeFile(tmp.path) != null && tmp.renameTo(logoFile())) ui.post { showLogo() }
+        }
+    }.apply { isDaemon = true; start() }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        @Suppress("DEPRECATION")
+        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+        var h: Hub? = null
+        for (p in intArrayOf(8200, 8201, 8202, 8300, 9200)) {
+            val t = Hub(p) { path -> runCatching { assets.open(path) }.getOrNull() }
+            if (runCatching { t.start(30000, true) }.isSuccess) { h = t; port = p; break } else t.shutdown()
+        }
+        if (h == null) { Toast.makeText(this, "Could not start the room on this box", Toast.LENGTH_LONG).show(); finish(); return }
+        hub = h
+        val v = Home(this, h); home = v
+        v.onLaunch = { launch(it) }
+        setContentView(v)
+        h.onChange = { v.postInvalidate() }
+        if (logoFile().exists()) showLogo() else fetchLogo()
+    }
+
+    /** Opens the game, then finds which port its phone page came up on and sends every phone there. */
+    private fun launch(g: GameInfo) {
+        val h = hub ?: return
+        try { startActivity(Intent(Intent.ACTION_MAIN).setClassName(g.pkg, g.pkg + ".MainActivity")) }
+        catch (_: Exception) { home?.say("${g.title} is not installed on this box yet"); return }
+        val token = ++probe
+        Thread {
+            val end = System.currentTimeMillis() + 25000
+            while (token == probe && System.currentTimeMillis() < end) {
+                for (p in g.ports) {
+                    val ok = runCatching { val c = URL("http://127.0.0.1:$p/").openConnection() as HttpURLConnection; c.connectTimeout = 300; c.readTimeout = 600; val r = c.responseCode == 200; c.disconnect(); r }.getOrDefault(false)
+                    if (ok && token == probe) { h.setGame(p, g.title); return@Thread }
+                }
+                try { Thread.sleep(350) } catch (_: InterruptedException) {}
+            }
+        }.apply { isDaemon = true; start() }
+    }
+
+    override fun onResume() { super.onResume(); probe++; hub?.let { h -> Thread { h.setGame(0, "") }.start() }; ui.post(watchNet); home?.invalidate() }
+    override fun onPause() { ui.removeCallbacks(watchNet); super.onPause() }
+    override fun onDestroy() { probe++; hub?.shutdown(); super.onDestroy() }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean = if (home?.key(keyCode) == true) true else super.onKeyDown(keyCode, event)
+}

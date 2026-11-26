@@ -1,0 +1,177 @@
+package tv.onnow.gamesnight
+
+import android.content.Context
+import android.graphics.*
+import android.view.KeyEvent
+import android.view.View
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.EncodeHintType
+import com.google.zxing.qrcode.QRCodeWriter
+import kotlin.math.abs
+
+class GameInfo(val slug: String, val title: String, val pkg: String, val ports: IntArray)
+
+/** The home screen: hero banner, the room code, and the game library. Drawn on a 1920 x 1080 grid. */
+class Home(ctx: Context, private val hub: Hub) : View(ctx) {
+    companion object {
+        /** The owner's Games Night logo. Fetched once and kept on the box. */
+        const val LOGO = "https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/artifacts/4ac6e4084e774d08_file_00000000378881fa8283fcdba8042b65.png"
+        val GAMES = listOf(
+            GameInfo("decodables", "Decodables", "tv.onnow.decodables", intArrayOf(8142, 8143, 8144, 8941, 9134)),
+            GameInfo("party", "UNO", "tv.onnow.party", intArrayOf(8080, 8081, 8082, 8888, 9090)),
+            GameInfo("guesswho", "Guess Who?", "tv.onnow.guesswho", intArrayOf(8122, 8123, 8124, 8921, 9114)),
+            GameInfo("fivesec", "5 Second Rule", "tv.onnow.fivesecond", intArrayOf(8096, 8097, 8098, 8900, 9093)),
+            GameInfo("mousetrap", "Mouse Trap", "tv.onnow.mousetrap", intArrayOf(8090, 8091, 8092, 8898, 9091)),
+            GameInfo("battleships", "Battleship", "tv.onnow.battleships", intArrayOf(8132, 8133, 8134, 8931, 9124)),
+            GameInfo("ludo", "Ludo", "tv.onnow.ludo", intArrayOf(8102, 8103, 8104, 8901, 9094)),
+            GameInfo("snakes", "Snakes & Ladders", "tv.onnow.snakes", intArrayOf(8112, 8113, 8114, 8911, 9104)),
+            GameInfo("chess", "Chess", "tv.onnow.chess", intArrayOf(8093, 8094, 8095, 8899, 9092)))
+        const val TW = 354f; const val TH = 221f; const val GAP = 22f
+    }
+    var onLaunch: (GameInfo) -> Unit = {}
+    var url: String? = null
+        set(v) { if (v != field) { field = v; qr = v?.let { makeQr(it) }; invalidate() } }
+    var logo: Bitmap? = null
+        set(v) { field = v; invalidate() }
+    private var qr: Bitmap? = null
+    private var tab = 0; private var row = 2; private var col = 0; private var sel = 0; private var overlay = false
+    private var note = ""; private var noteAt = 0L
+    private val n = GAMES.size
+    private val scale = FloatArray(n) { 1f }; private var scroll = 0f
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val bold = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD); private val italic = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD_ITALIC)
+    private val r = RectF(); private val mx = Matrix()
+    private fun load(name: String) = ctx().assets.open(name).use { BitmapFactory.decodeStream(it) }
+    private fun ctx() = context
+    private val tiles = GAMES.map { load("tiles/${it.slug}.jpg") }
+    private val shaders = tiles.map { BitmapShader(it, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP) }
+    private val hero = load("hero.jpg"); private val heroShader = BitmapShader(hero, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+    private var bg: Bitmap? = null
+    private val navy = 0xF0080A24.toInt(); private val soft = 0xFFB9C6FF.toInt(); private val blue = 0xFF2E9BFF.toInt(); private val cyan = 0xFF6FE0FF.toInt(); private val pink = 0xFFFF2E9A.toInt()
+
+    private fun makeQr(s: String): Bitmap {
+        val m = QRCodeWriter().encode(s, BarcodeFormat.QR_CODE, 0, 0, mapOf(EncodeHintType.MARGIN to 2))
+        val b = Bitmap.createBitmap(m.width, m.height, Bitmap.Config.RGB_565)
+        for (y in 0 until m.height) for (x in 0 until m.width) b.setPixel(x, y, if (m.get(x, y)) Color.BLACK else Color.WHITE)
+        return b
+    }
+    fun say(s: String) { note = s; noteAt = System.currentTimeMillis(); invalidate(); postInvalidateDelayed(3600) }
+
+    /** Returns true when the key was used. Back on the home screen is left alone so it closes the app. */
+    fun key(code: Int): Boolean {
+        val before = tab * 1000 + row * 100 + col * 10 + sel
+        when (code) {
+            KeyEvent.KEYCODE_BACK -> { if (overlay) overlay = false else if (tab == 1) { tab = 0; row = 2 } else return false }
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_BUTTON_A ->
+                if (overlay) overlay = false else if (row == 1 && col == 1) overlay = true else if (row != 0) onLaunch(GAMES[sel])
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> { if (overlay) return true
+                val d = if (code == KeyEvent.KEYCODE_DPAD_LEFT) -1 else 1
+                when (row) { 0 -> { tab = (tab + d).coerceIn(0, 1); col = tab }; 1 -> col = (col + d).coerceIn(0, 1); else -> sel = (sel + d).coerceIn(0, n - 1) } }
+            KeyEvent.KEYCODE_DPAD_UP -> { if (overlay) return true
+                if (row == 2 && tab == 1 && sel >= 5) sel -= 5 else if (row == 2 && tab == 0) { row = 1; col = 0 } else { row = 0; col = tab } }
+            KeyEvent.KEYCODE_DPAD_DOWN -> { if (overlay) return true
+                if (row == 0) { row = if (tab == 0) 1 else 2; col = 0 } else if (row == 1) row = 2 else if (tab == 1 && sel < 5) sel = minOf(n - 1, sel + 5) }
+            else -> return false
+        }
+        if (before != tab * 1000 + row * 100 + col * 10 + sel || true) invalidate()
+        return true
+    }
+
+    private fun text(cv: Canvas, s: String, x: Float, y: Float, size: Float, color: Int = Color.WHITE, align: Paint.Align = Paint.Align.LEFT, max: Float = 0f, face: Typeface = bold) {
+        p.shader = null; p.style = Paint.Style.FILL; p.typeface = face; p.textSize = size; p.color = color; p.textAlign = align
+        var t = s
+        if (max > 0f) while (t.length > 1 && p.measureText(t) > max) t = t.dropLast(2) + "…"
+        cv.drawText(t, x, y - (p.descent() + p.ascent()) / 2, p)
+    }
+    private fun neon(cv: Canvas, l: Float, t: Float, rt: Float, b: Float, rad: Float, fill: Int, line: Int, sw: Float = 4f) {
+        p.shader = null; r.set(l - 6, t - 6, rt + 6, b + 6); p.style = Paint.Style.STROKE; p.strokeWidth = 12f; p.color = (line and 0xFFFFFF) or 0x44000000; cv.drawRoundRect(r, rad + 6, rad + 6, p)
+        r.set(l, t, rt, b)
+        if (fill != 0) { p.style = Paint.Style.FILL; p.color = fill; cv.drawRoundRect(r, rad, rad, p) }
+        p.style = Paint.Style.STROKE; p.strokeWidth = sw; p.color = line; cv.drawRoundRect(r, rad, rad, p); p.style = Paint.Style.FILL
+    }
+    private fun picture(cv: Canvas, s: BitmapShader, b: Bitmap, l: Float, t: Float, w: Float, h: Float, rad: Float) {
+        mx.setScale(w / b.width, h / b.height); mx.postTranslate(l, t); s.setLocalMatrix(mx)
+        p.style = Paint.Style.FILL; p.color = Color.WHITE; p.shader = s; r.set(l, t, l + w, t + h); cv.drawRoundRect(r, rad, rad, p); p.shader = null
+    }
+    private fun tile(cv: Canvas, i: Int, x: Float, y: Float) {
+        val s = scale[i]; val w = TW * s; val h = TH * s; val l = x - (w - TW) / 2; val t = y - (h - TH) / 2
+        picture(cv, shaders[i], tiles[i], l, t, w, h, 26f)
+        if (row == 2 && i == sel) neon(cv, l, t, l + w, t + h, 26f, 0, Color.WHITE, 6f) else neon(cv, l, t, l + w, t + h, 26f, 0, if (i % 2 == 0) blue else pink, 3f)
+    }
+    private fun code(cv: Canvas, l: Float, t: Float, size: Float) {
+        p.shader = null; p.style = Paint.Style.FILL; p.color = Color.WHITE; r.set(l - 12, t - 12, l + size + 12, t + size + 12); cv.drawRoundRect(r, 22f, 22f, p)
+        val q = qr
+        if (q != null) { r.set(l, t, l + size, t + size); p.isFilterBitmap = false; cv.drawBitmap(q, null, r, p); p.isFilterBitmap = true }
+        else { text(cv, "Connect this box", l + size / 2, t + size / 2 - 18, size / 11, 0xFF10143C.toInt(), Paint.Align.CENTER); text(cv, "to Wi-Fi", l + size / 2, t + size / 2 + 18, size / 11, 0xFF10143C.toInt(), Paint.Align.CENTER) }
+    }
+    private fun brand(cv: Canvas, l: Float, t: Float, w: Float) {
+        val b = logo
+        if (b != null) { r.set(l, t, l + w, t + w * b.height / b.width); p.shader = null; cv.drawBitmap(b, null, r, p) }
+        else { text(cv, "ON NOW TV", l + w / 2, t + w * 0.14f, w * 0.1f, Color.WHITE, Paint.Align.CENTER, face = italic); text(cv, "GAMES NIGHT", l + w / 2, t + w * 0.3f, w * 0.14f, cyan, Paint.Align.CENTER, face = italic) }
+    }
+    private fun backdrop(): Bitmap {
+        val b = Bitmap.createBitmap(960, 540, Bitmap.Config.ARGB_8888); val cv = Canvas(b); val q = Paint(Paint.ANTI_ALIAS_FLAG)
+        q.shader = LinearGradient(0f, 0f, 0f, 540f, 0xFF080B2C.toInt(), 0xFF03040F.toInt(), Shader.TileMode.CLAMP); cv.drawRect(0f, 0f, 960f, 540f, q)
+        for ((x, y, rad, c) in listOf(listOf(120f, 40f, 420f, 0x552060FF), listOf(250f, 560f, 380f, 0x66FF2E9A), listOf(560f, 580f, 360f, 0x554A6CFF), listOf(860f, 570f, 340f, 0x55FF8A1E), listOf(900f, 20f, 300f, 0x44B04DFF))) {
+            q.shader = RadialGradient(x as Float, y as Float, rad as Float, (c as Int), 0, Shader.TileMode.CLAMP); cv.drawRect(0f, 0f, 960f, 540f, q) }
+        return b
+    }
+
+    override fun onDraw(cv: Canvas) {
+        val s = hub.snap; val now = System.currentTimeMillis()
+        val k = width / 1920f; cv.save(); cv.scale(k, k); val H = height / k
+        val back = bg ?: backdrop().also { bg = it }
+        r.set(0f, 0f, 1920f, H); p.shader = null; cv.drawBitmap(back, null, r, p)
+        var moving = false
+        for (i in 0 until n) { val to = if (row == 2 && i == sel) 1.08f else 1f; if (abs(to - scale[i]) > 0.002f) { scale[i] += (to - scale[i]) * 0.3f; moving = true } else scale[i] = to }
+        val want = (sel - 2).coerceIn(0, n - 5) * (TW + GAP); if (abs(want - scroll) > 0.5f) { scroll += (want - scroll) * 0.25f; moving = true } else scroll = want
+
+        neon(cv, 575f, 34f, 975f, 100f, 33f, 0x66080A24, 0xFF3A56C8.toInt(), 3f)
+        for (i in 0..1) { val l = 579f + i * 198f
+            if (tab == i) neon(cv, l, 38f, l + 194f, 96f, 29f, 0xFF10308A.toInt(), if (row == 0) Color.WHITE else blue, if (row == 0) 5f else 4f)
+            text(cv, if (i == 0) "Home" else "Games", l + 97f, 67f, 30f, Color.WHITE, Paint.Align.CENTER) }
+        val count = "${minOf(8, s.names.size)}/8"; val who = if (s.names.isEmpty()) "Use your phone camera" else s.names.joinToString(", ")
+
+        if (tab == 0) {
+            picture(cv, heroShader, hero, 30f, 135f, 1448f, 475f, 40f)
+            p.shader = LinearGradient(30f, 0f, 900f, 0f, 0xE6060822.toInt(), 0, Shader.TileMode.CLAMP); r.set(30f, 135f, 1478f, 610f); cv.drawRoundRect(r, 40f, 40f, p); p.shader = null
+            neon(cv, 30f, 135f, 1478f, 610f, 40f, 0, 0xFF8A5CFF.toInt(), 4f)
+            brand(cv, 50f, 8f, 480f)
+            text(cv, "Play, Compete and", 115f, 330f, 40f, face = italic); text(cv, "Have Fun Together", 115f, 378f, 40f, face = italic)
+            neon(cv, 78f, 440f, 343f, 520f, 40f, 0xFF1450D0.toInt(), if (row == 1 && col == 0) Color.WHITE else cyan, if (row == 1 && col == 0) 6f else 4f)
+            text(cv, "▶  Play Now", 210f, 480f, 32f, Color.WHITE, Paint.Align.CENTER)
+            neon(cv, 365f, 440f, 640f, 520f, 40f, 0xE60A0C2C.toInt(), if (row == 1 && col == 1) Color.WHITE else 0xFF6A5CD0.toInt(), if (row == 1 && col == 1) 6f else 3f)
+            text(cv, "Join with Phone", 502f, 480f, 28f, Color.WHITE, Paint.Align.CENTER)
+            neon(cv, 1502f, 135f, 1890f, 610f, 40f, 0xCC080A24.toInt(), blue, 4f)
+            text(cv, "Your Room", 1532f, 186f, 36f); neon(cv, 1780f, 164f, 1862f, 208f, 22f, 0, 0xFF6A7CD0.toInt(), 3f); text(cv, count, 1821f, 186f, 26f, Color.WHITE, Paint.Align.CENTER)
+            code(cv, 1576f, 244f, 240f)
+            text(cv, "Scan to Join", 1696f, 530f, 36f, Color.WHITE, Paint.Align.CENTER); text(cv, who, 1696f, 574f, 24f, soft, Paint.Align.CENTER, 350f)
+            text(cv, "Game Library", 52f, 668f, 44f); text(cv, "${sel + 1} / $n", 385f, 672f, 26f, soft)
+            cv.save(); cv.clipRect(0f, 690f, 1920f, 975f)
+            for (i in 0 until n) if (i != sel) tile(cv, i, 30f + i * (TW + GAP) - scroll, 722f)
+            tile(cv, sel, 30f + sel * (TW + GAP) - scroll, 722f); cv.restore()
+            text(cv, "◀ ▶   Browse Games        OK   Select        Back   Exit", 52f, H - 60f, 26f, soft)
+        } else {
+            brand(cv, 40f, 8f, 300f)
+            text(cv, "All Games", 52f, 196f, 44f); text(cv, "${sel + 1} / $n", 300f, 200f, 26f, soft)
+            for (i in 0 until n) if (i != sel) tile(cv, i, 30f + (i % 5) * (TW + GAP), 240f + (i / 5) * (TH + 34f))
+            tile(cv, sel, 30f + (sel % 5) * (TW + GAP), 240f + (sel / 5) * (TH + 34f))
+            val l = 30f + 4 * (TW + GAP); val t = 240f + TH + 34f
+            neon(cv, l, t, l + TW, t + TH, 26f, 0xCC080A24.toInt(), blue, 3f); code(cv, l + 22f, t + 28f, TH - 56f)
+            text(cv, "Scan to Join", l + 262f, t + 80f, 24f, Color.WHITE, Paint.Align.CENTER); text(cv, count, l + 262f, t + 126f, 30f, cyan, Paint.Align.CENTER)
+            text(cv, GAMES[sel].title, 52f, 800f, 64f); text(cv, "Press OK to play. Phones in the room switch to this game by themselves.", 52f, 866f, 28f, soft)
+            text(cv, who, 52f, 912f, 24f, if (s.names.isEmpty()) 0x88FFFFFF.toInt() else cyan, max = 1700f)
+            text(cv, "◀ ▶ ▲ ▼   Browse Games        OK   Select        Back   Home", 52f, H - 60f, 26f, soft)
+        }
+        if (overlay) {
+            p.shader = null; p.color = 0xD9040616.toInt(); cv.drawRect(0f, 0f, 1920f, H, p)
+            neon(cv, 640f, 170f, 1280f, 910f, 50f, navy, blue, 5f)
+            text(cv, "Join with your phone", 960f, 232f, 42f, Color.WHITE, Paint.Align.CENTER); code(cv, 760f, 300f, 400f)
+            text(cv, url.orEmpty().removePrefix("http://").ifEmpty { "No Wi-Fi" }, 960f, 762f, 30f, 0xFF7DFF6A.toInt(), Paint.Align.CENTER)
+            text(cv, "Scan once. Your phone follows every game.", 960f, 812f, 26f, soft, Paint.Align.CENTER); text(cv, "OK or Back to close", 960f, 862f, 24f, soft, Paint.Align.CENTER)
+        }
+        if (note.isNotEmpty() && now - noteAt < 3500) { val w = 100f + note.length * 17f; neon(cv, 960f - w / 2, H - 150f, 960f + w / 2, H - 86f, 32f, navy, 0xFFFFD34D.toInt()); text(cv, note, 960f, H - 118f, 28f, 0xFFFFE9A0.toInt(), Paint.Align.CENTER) }
+        cv.restore()
+        if (moving) postInvalidateOnAnimation()
+    }
+}

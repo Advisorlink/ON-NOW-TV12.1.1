@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#060818">
+<title>ON NOW TV Games Night</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;color:#fff;background:#060818}
+body{background:radial-gradient(90% 40% at 50% 0,rgba(30,90,255,.4),transparent 70%),radial-gradient(80% 40% at 50% 100%,rgba(255,40,140,.3),transparent 70%),linear-gradient(180deg,#0a0e30,#04050f)}
+#app{height:100%;display:flex;flex-direction:column;padding:max(10px,env(safe-area-inset-top)) 14px max(14px,env(safe-area-inset-bottom));max-width:520px;margin:0 auto}
+.screen{display:none;flex-direction:column;height:100%;min-height:0}.screen.on{display:flex}
+.logo{display:block;margin:0 auto;width:min(80vw,330px);min-height:60px;filter:drop-shadow(0 6px 18px rgba(60,140,255,.6))}
+h1{text-align:center;font-size:26px;font-style:italic;margin:6px 0}
+.glass{background:linear-gradient(180deg,rgba(16,22,64,.9),rgba(6,8,30,.95));border:2px solid #2e9bff;box-shadow:0 0 14px rgba(46,155,255,.5),inset 0 2px 8px rgba(255,255,255,.1)}
+.sub{text-align:center;color:#b9c6ff;font-size:15px;margin:10px 0 12px}
+input{width:100%;font:inherit;font-size:20px;font-weight:800;color:#fff;text-align:center;border-radius:30px;padding:14px;outline:none;user-select:text;-webkit-user-select:text}
+button{font:inherit;color:#fff;border:0}
+.go{width:100%;border-radius:50px;font-size:21px;font-weight:900;padding:15px 10px;background:linear-gradient(180deg,#2e9bff,#0a3fb0);border:3px solid #b3dcff;box-shadow:0 0 22px rgba(46,155,255,.8),inset 0 4px 8px rgba(255,255,255,.4)}
+.ghost{background:linear-gradient(180deg,#141a4a,#070920);border:2px solid #2e9bff;border-radius:40px;padding:13px 8px;font-size:16px;font-weight:800;width:100%}
+#big{border-radius:22px;padding:26px 12px;text-align:center;margin-top:6px}#big h2{margin:0 0 8px;font-size:28px;color:#ffe27a}#big p{margin:0;color:#b9c6ff;font-size:16px}
+.cap{color:#8fb4ff;font-size:13px;font-weight:800;letter-spacing:1px;text-transform:uppercase;margin:16px 4px 8px}
+.list{overflow:auto;min-height:0}.li{border-radius:30px;padding:10px 16px;margin-bottom:8px;font-size:19px;font-weight:800}.li.me{color:#ffe27a}
+#lost{position:fixed;left:0;right:0;top:0;background:#b3261e;text-align:center;padding:6px;font-weight:800;display:none;z-index:30}
+</style>
+</head>
+<body>
+<div id="lost">Reconnecting to the TV…</div>
+<div id="app">
+ <div class="screen on" id="sJoin">
+  <img class="logo" id="logo1" alt="">
+  <h1>Games Night</h1>
+  <div class="sub">Type your name once. Your phone will follow every game on the TV.</div>
+  <input id="name" class="glass" maxlength="12" placeholder="Your name" autocomplete="off" data-testid="name-input">
+  <div style="flex:1"></div>
+  <button class="go" id="join" data-testid="join-button">Join the Room</button>
+ </div>
+ <div class="screen" id="sRoom">
+  <img class="logo" id="logo2" alt="">
+  <div id="big" class="glass"><h2 id="bigT" data-testid="room-status"></h2><p id="bigS" data-testid="room-hint"></p></div>
+  <div class="cap">In the room</div>
+  <div class="list" id="list" data-testid="room-players"></div>
+  <div style="flex:1"></div>
+  <button class="ghost" id="edit" data-testid="change-name-button">Change name</button>
+ </div>
+</div>
+<script>
+const $=id=>document.getElementById(id),LOGO='https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/artifacts/4ac6e4084e774d08_file_00000000378881fa8283fcdba8042b65.png';
+['logo1','logo2'].forEach(i=>{$(i).onerror=()=>{$(i).style.display='none'};$(i).src=LOGO});
+let ws,S=null,joined=false,editing=false,going=false;
+let id=localStorage.gnId; if(!id){id=Math.random().toString(36).slice(2)+Date.now().toString(36);localStorage.gnId=id}
+$('name').value=localStorage.gnName||'';
+function send(o){if(ws&&ws.readyState==1)ws.send(JSON.stringify(o))}
+function join(){send({t:'join',id,name:$('name').value.trim()||'Player'});joined=true;editing=false}
+let sock=0,retry=0,lastRx=0;
+function lost(on){$('lost').style.display=on?'block':'none'}
+function connect(){clearTimeout(retry);const n=++sock,old=ws;
+ if(old){old.onopen=old.onmessage=old.onclose=old.onerror=null;try{old.close()}catch(e){}}
+ const s=ws=new WebSocket('ws://'+location.host+'/ws');lastRx=Date.now();
+ s.onopen=()=>{if(n!=sock)return;lastRx=Date.now();lost(false);if(joined||localStorage.gnName)join()};
+ s.onmessage=e=>{if(n!=sock)return;lastRx=Date.now();lost(false);const m=JSON.parse(e.data);if(m.t=='state'){S=m;render()}};
+ s.onclose=s.onerror=()=>{if(n!=sock)return;lost(true);clearTimeout(retry);retry=setTimeout(connect,1200)}}
+function check(wake){if(document.hidden)return;const st=ws?ws.readyState:3,quiet=Date.now()-lastRx;
+ if(st>1||quiet>(st==0?5000:wake?4500:9000)){lost(true);connect()}else send({t:'ping'})}
+setInterval(()=>check(false),3000);
+document.addEventListener('visibilitychange',()=>check(true));
+['pageshow','focus','online'].forEach(ev=>window.addEventListener(ev,()=>{going=false;check(true)}));
+$('join').onclick=()=>{localStorage.gnName=$('name').value.trim()||'Player';join()};
+$('edit').onclick=()=>{editing=true;show('sJoin')};
+function show(s){['sJoin','sRoom'].forEach(x=>$(x).classList.toggle('on',x==s))}
+function render(){
+ if(!joined||editing){show('sJoin');return}
+ show('sRoom');
+ $('list').innerHTML='';S.players.forEach(n=>{const d=document.createElement('div');d.className='li glass'+(n==S.name?' me':'');d.textContent=n;$('list').appendChild(d)});
+ if(S.game>0){$('bigT').textContent=S.gameName;$('bigS').textContent='Opening the controller…';
+  if(!going){going=true;setTimeout(()=>{location.href='http://'+location.hostname+':'+S.game+'/?gn='+location.port+'&name='+encodeURIComponent(S.name||localStorage.gnName||'Player')},250)}}
+ else{going=false;$('bigT').textContent="You're in, "+S.name+'!';$('bigS').textContent='Pick a game on the TV. Your phone will switch to it by itself.'}}
+connect();
+</script>
+</body>
+</html>
