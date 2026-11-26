@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#060818">
+<title>Guess Who?</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;color:#fff;background:#060818}
+body{background:radial-gradient(90% 40% at 50% 0,rgba(30,90,255,.4),transparent 70%),radial-gradient(80% 40% at 50% 100%,rgba(255,40,140,.3),transparent 70%),linear-gradient(180deg,#0a0e30,#04050f)}
+#app{height:100%;display:flex;flex-direction:column;padding:max(10px,env(safe-area-inset-top)) 14px max(14px,env(safe-area-inset-bottom));max-width:520px;margin:0 auto}
+.screen{display:none;flex-direction:column;height:100%;min-height:0}.screen.on{display:flex}
+.logo{display:block;margin:0 auto;width:min(64vw,260px);filter:drop-shadow(0 6px 18px rgba(60,140,255,.6))}
+.glass{background:linear-gradient(180deg,rgba(16,22,64,.9),rgba(6,8,30,.95));border:2px solid #2e9bff;box-shadow:0 0 14px rgba(46,155,255,.5),inset 0 2px 8px rgba(255,255,255,.1)}
+.sub{text-align:center;color:#b9c6ff;font-size:15px;margin:10px 0 12px}
+input{width:100%;font:inherit;font-size:20px;font-weight:800;color:#fff;text-align:center;border-radius:30px;padding:14px;outline:none;user-select:text;-webkit-user-select:text}
+button{font:inherit;color:#fff;border:0}
+.go{width:100%;border-radius:50px;font-size:22px;font-weight:900;padding:15px 10px;background:linear-gradient(180deg,#2e9bff,#0a3fb0);border:3px solid #b3dcff;box-shadow:0 0 22px rgba(46,155,255,.8),inset 0 4px 8px rgba(255,255,255,.4);text-shadow:0 2px 3px rgba(0,0,0,.4);transition:transform .08s,opacity .2s}
+.go:active{transform:translateY(3px)}.go[disabled]{opacity:.35;box-shadow:none}
+.go.yes{background:linear-gradient(180deg,#3fe07a,#0c8a3a);border-color:#c5ffd9;box-shadow:0 0 22px rgba(60,230,120,.8),inset 0 4px 8px rgba(255,255,255,.4)}
+.go.no{background:linear-gradient(180deg,#ff5a66,#b00d1c);border-color:#ffc2c7;box-shadow:0 0 22px rgba(255,60,80,.8),inset 0 4px 8px rgba(255,255,255,.4)}
+.go.gold{background:linear-gradient(180deg,#ffc93a,#c97a00);border-color:#fff0b8;box-shadow:0 0 22px rgba(255,190,40,.8),inset 0 4px 8px rgba(255,255,255,.4)}
+.ghost{background:linear-gradient(180deg,#141a4a,#070920);border:2px solid #2e9bff;border-radius:40px;padding:13px 8px;font-size:17px;font-weight:800;width:100%}
+.list{overflow:auto;margin:4px 0;min-height:0}
+.li{display:flex;align-items:center;gap:12px;padding:9px 14px;border-radius:30px;margin-bottom:8px;font-size:19px;font-weight:800}
+.dot{width:26px;height:26px;border-radius:50%;border:3px solid #fff;flex:none}.li small{margin-left:auto;color:#ffe27a;font-size:15px}
+.fc{aspect-ratio:160/192;background:url(faces.jpg) no-repeat;background-size:640% 533.33%;border-radius:9px;border:3px solid #ffc61a;box-shadow:0 3px 8px rgba(0,0,0,.5);transition:transform .15s,filter .15s,border-color .15s}
+.fc.down{filter:grayscale(1) brightness(.28);border-color:#39406a;transform:scale(.9)}
+#top{display:flex;align-items:center;gap:10px}
+#top .logo{width:38%;margin:0}
+#mine{flex:1;display:flex;align-items:center;gap:10px;border-radius:18px;padding:6px 10px;border-width:3px}
+#mine .fc{width:58px;flex:none}#mine small{display:block;color:#b9c6ff;font-size:13px}#mine b{font-size:20px;color:#ffe27a}
+#who{text-align:center;font-size:23px;font-weight:900;margin:10px 0 2px}#who.me{color:#ffe27a;text-shadow:0 0 14px rgba(255,180,20,.8)}#who.yes{color:#4dff8e;font-size:34px;text-shadow:0 0 16px rgba(60,230,120,.9)}#who.no{color:#ff6b75;font-size:34px;text-shadow:0 0 16px rgba(255,60,80,.9)}
+#hint{text-align:center;color:#b9c6ff;font-size:15px;min-height:20px}
+#grid{flex:1;min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(5,1fr);gap:7px;align-content:start;padding:8px 2px;margin-top:6px}
+#grid.guess .fc:not(.down){border-color:#fff;box-shadow:0 0 12px rgba(255,255,255,.8)}
+#bar{display:flex;gap:10px;min-height:66px;align-items:center;margin-top:6px}
+#left{text-align:center;color:#ffe27a;font-size:14px;font-weight:800;margin-top:4px}
+.modal{position:fixed;inset:0;background:rgba(4,5,15,.94);display:none;align-items:center;justify-content:center;flex-direction:column;z-index:20;padding:24px;text-align:center}
+.modal.on{display:flex}.modal h1{font-size:32px;margin:14px 0 6px;text-shadow:0 0 18px #2e9bff}
+.modal .fc{width:130px;margin:10px}.pair{display:flex;justify-content:center}.pair small{display:block;color:#b9c6ff;font-size:14px;max-width:150px}
+#lost{position:fixed;left:0;right:0;top:0;background:#b3261e;text-align:center;padding:6px;font-weight:800;display:none;z-index:30}
+</style>
+</head>
+<body>
+<div id="lost">Reconnecting to the TV…</div>
+<div id="app">
+ <div class="screen on" id="sJoin">
+  <img class="logo" src="logo.png" alt="Guess Who?">
+  <div class="sub">Type your name to join the game on the TV</div>
+  <input id="name" class="glass" maxlength="12" placeholder="Your name" autocomplete="off" data-testid="name-input">
+  <div style="flex:1"></div>
+  <button class="go" id="join" data-testid="join-button">Join Game</button>
+ </div>
+ <div class="screen" id="sLobby">
+  <img class="logo" src="logo.png" alt="Guess Who?">
+  <div class="sub" id="lobbySub" data-testid="lobby-status"></div>
+  <div class="list" id="lobbyList"></div>
+  <div style="flex:1"></div>
+  <button class="go" id="start" data-testid="start-button">&#9654; Play</button>
+  <button class="ghost" id="edit" style="margin-top:12px" data-testid="change-name-button">Change name</button>
+ </div>
+ <div class="screen" id="sPlay">
+  <div id="top"><img class="logo" src="logo.png" alt="Guess Who?"><div id="mine" class="glass" data-testid="my-person"><div class="fc" id="mineFace"></div><div><small>Your person</small><b id="mineName"></b></div></div></div>
+  <div id="who" data-testid="turn-status"></div><div id="hint" data-testid="turn-hint"></div>
+  <div id="grid" data-testid="face-grid"></div>
+  <div id="left" data-testid="faces-left"></div>
+  <div id="bar">
+   <button class="go yes" id="yes" data-testid="answer-yes">YES</button><button class="go no" id="no" data-testid="answer-no">NO</button>
+   <button class="go gold" id="guess" data-testid="guess-button">I know who it is!</button>
+   <button class="go" id="end" data-testid="end-turn-button">Done &#9654; next player</button>
+   <button class="ghost" id="cancel" data-testid="cancel-guess-button">Cancel guess</button>
+  </div>
+ </div>
+</div>
+<div class="modal" id="mSure"><h1 id="sureT" data-testid="confirm-title"></h1><div class="fc" id="sureFace"></div><div class="sub">A wrong guess loses the game</div>
+ <button class="go gold" id="sureYes" data-testid="confirm-guess-button">Yes, that is my guess</button><button class="ghost" id="sureNo" style="margin-top:12px" data-testid="cancel-confirm-button">Go back</button></div>
+<div class="modal" id="mOver"><h1 id="overT" data-testid="result-title"></h1><div class="sub" id="overS" data-testid="result-detail"></div>
+ <div class="pair"><div><div class="fc" id="over0"></div><small id="overN0"></small></div><div><div class="fc" id="over1"></div><small id="overN1"></small></div></div>
+ <button class="go" id="again" style="margin-top:16px" data-testid="play-again-button">&#9654; Play again</button></div>
+<script>
+const $=id=>document.getElementById(id),COL=['#1f7bff','#e5282b'];
+let ws,S=null,joined=false,editing=false,guessing=false,pick=-1,lastMine=null,lastStep=-1,wasOver=false;
+let id=localStorage.gwId; if(!id){id=Math.random().toString(36).slice(2)+Date.now().toString(36);localStorage.gwId=id}
+$('name').value=localStorage.gwName||'';
+function pos(el,i){el.style.backgroundPosition=(i%6*18.5185)+'% '+(Math.floor(i/6)*23.0769)+'%'}
+for(let i=0;i<24;i++){const d=document.createElement('div');d.className='fc';d.setAttribute('data-testid','face-'+i);pos(d,i);d.onclick=()=>tap(i);$('grid').appendChild(d)}
+function send(o){if(ws&&ws.readyState==1)ws.send(JSON.stringify(o))}
+function join(){send({t:'join',id,name:$('name').value.trim()||'Player'});joined=true;editing=false}
+function connect(){ws=new WebSocket('ws://'+location.host+'/ws');
+ ws.onopen=()=>{$('lost').style.display='none';if(joined||localStorage.gwName)join()};
+ ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.t=='state'){S=m;render()}};
+ ws.onclose=()=>{$('lost').style.display='block';setTimeout(connect,1200)};
+ ws.onerror=()=>{try{ws.close()}catch(e){}}}
+setInterval(()=>send({t:'ping'}),4000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(!ws||ws.readyState>1))connect()});
+const buzz=p=>{if(navigator.vibrate)navigator.vibrate(p)};
+$('join').onclick=()=>{localStorage.gwName=$('name').value.trim()||'Player';join();buzz(20)};
+$('edit').onclick=()=>{editing=true;show('sJoin')};
+$('start').onclick=$('again').onclick=()=>send({t:'start'});
+$('yes').onclick=()=>{send({t:'answer',v:true});buzz(30)};$('no').onclick=()=>{send({t:'answer',v:false});buzz(30)};
+$('end').onclick=()=>{send({t:'end'});buzz(20)};
+$('guess').onclick=()=>{guessing=true;render()};$('cancel').onclick=()=>{guessing=false;render()};
+$('sureNo').onclick=()=>$('mSure').classList.remove('on');
+$('sureYes').onclick=()=>{$('mSure').classList.remove('on');guessing=false;send({t:'guess',i:pick})};
+function tap(i){if(!S||S.phase!=2||S.color<0)return;
+ if(guessing){pick=i;$('sureT').textContent='Is it '+S.names[i]+'?';pos($('sureFace'),i);$('mSure').classList.add('on')}
+ else{send({t:'flip',i});buzz(15)}}
+function show(s){['sJoin','sLobby','sPlay'].forEach(x=>$(x).classList.toggle('on',x==s))}
+function vis(id,on){$(id).style.display=on?'':'none'}
+function render(){
+ if(!joined||editing){show('sJoin');return}
+ const over=S.phase==3;$('mOver').classList.toggle('on',over);
+ if(over){$('mSure').classList.remove('on');guessing=false;
+  $('overT').textContent=S.won?'You win!':(S.winner||'Somebody')+' wins!';
+  $('overS').textContent=S.guesser+' guessed '+S.names[S.guess]+': '+(S.right?'correct!':'wrong!');
+  S.players.forEach((p,i)=>{pos($('over'+i),S.secrets[p.color]);$('overN'+i).textContent=p.name+"'s person: "+S.names[S.secrets[p.color]]});
+  vis('again',S.host);if(S.won&&!wasOver)buzz([80,60,80,60,200]);wasOver=true;return}
+ wasOver=false;
+ if(S.phase==0||S.color<0){show('sLobby');const wait=S.phase!=0,n=S.players.length;
+  $('lobbySub').textContent=wait?'A game is being played. Guess Who is for two players':n<2?'Waiting for a second phone to join':S.host?'Both players are in. Start when you are ready':'Waiting for '+S.players[0].name+' to start';
+  $('lobbyList').innerHTML='';S.players.forEach(p=>{const d=document.createElement('div');d.className='li glass';d.innerHTML='<i class="dot"></i><span></span><small></small>';d.children[0].style.background=COL[p.color];d.children[1].textContent=p.name;d.children[2].textContent=p.wins?'★ '+p.wins:'';$('lobbyList').appendChild(d)});
+  vis('start',S.host&&!wait);vis('edit',!wait);$('start').disabled=n<2;return}
+ show('sPlay');const mine=S.mine,st=S.step,c=COL[S.color];
+ if(!mine||st!=0)guessing=false;
+ $('mine').style.borderColor=c;$('mine').style.boxShadow='0 0 14px '+c;pos($('mineFace'),S.secret);$('mineName').textContent=S.names[S.secret];
+ [...$('grid').children].forEach((d,i)=>d.classList.toggle('down',!!S.down[i]));$('grid').classList.toggle('guess',guessing);
+ const left=S.down.filter(x=>!x).length;$('left').textContent=left+' faces still up. Tap a face to flip it';
+ if(mine!==lastMine||st!=lastStep){if(mine&&st==0||!mine&&st==0&&lastMine!==null)buzz([60,50,60]);lastMine=mine;lastStep=st}
+ const w=$('who'),h=$('hint');w.className='';
+ if(guessing){w.textContent='Who is it?';w.className='me';h.textContent='Tap the face you think '+S.opp+' has'}
+ else if(mine&&st==0){w.textContent='Your turn!';w.className='me';h.textContent='Ask '+S.opp+' a yes or no question out loud'}
+ else if(mine){w.textContent=S.answer==1?'YES!':'NO!';w.className=S.answer==1?'yes':'no';h.textContent='Flip down the faces it cannot be, then tap Done'}
+ else if(st==0){w.textContent=S.turnName+' is asking you';h.textContent='Look at your person, then answer truthfully'}
+ else{w.textContent='You said '+(S.answer==1?'YES':'NO');h.textContent=S.turnName+' is flipping faces down'}
+ vis('yes',!mine&&st==0);vis('no',!mine&&st==0);vis('guess',mine&&st==0&&!guessing);vis('end',mine&&st==1);vis('cancel',guessing)}
+connect();
+</script>
+</body>
+</html>

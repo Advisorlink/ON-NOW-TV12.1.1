@@ -1604,3 +1604,12 @@ Recording: https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/
 - APK: android/snakes/test-artifacts/onnow-snakes-1.0.0-1.apk, download route /api/dl/snakes/<code> (native_download_short.py).
 - Tested: 5 unit tests pass, phone page driven in a browser against the real hub, board previewed in desktop WebGL. NOT tested on the HK1 box.
 - Backlog: player selfies on pills, on-TV home/players/settings buttons, lower-triangle fallback if the box stutters.
+
+## Guess Who? (Android TV) - 1.0.0
+- Project: /app/android/guesswho (cloned from snakes; Kotlin + OpenGL ES 2.0, phone controller on port 8122+).
+- Always two real players on two phones (user dropped the computer opponent and microphone idea).
+- Flow: asker asks aloud -> opponent taps YES/NO on their phone -> asker flips faces on own phone -> Done. "I know who it is!" guess instead of a question; wrong guess loses. Starter alternates each game.
+- 24 generated cartoon faces with names in web/faces.jpg (1024 atlas, 160x192 cells, cell 24 = "?"). Rebuild art with a script like /tmp/art/make_gw.py (tmp is wiped between sessions).
+- TV: blue and red stepped 3D trays with standing cards that fold down; secret "?" card in front, revealed at game over.
+- APK: android/guesswho/test-artifacts/onnow-guesswho-1.0.0-1.apk, route /api/dl/guesswho/<code>.
+- Tested: 4 unit tests, full two-phone game driven in a browser against the real hub, 3D board previewed in desktop WebGL. TV overlay (pills, banner, lobby, winner panel) and the HK1 box itself NOT tested.
