@@ -1628,3 +1628,11 @@ Recording: https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/
 - If every seated phone leaves mid-game, any phone (or OK on the remote) can start a new game.
 - APK: android/battleships/test-artifacts/onnow-battleships-1.0.0-1.apk, route /api/dl/battleships/<code>.
 - Tested: 7 unit tests; full two-phone game, powers, reload mid-game, vs-computer start and abandoned-game restart driven in a desktop browser against the real hub; 3D boards previewed in desktop WebGL. TV text overlay and the HK1 box NOT tested.
+
+## Decodables (Android TV) - 1.0.0
+- Project: /app/android/decodables (cloned from battleships; Kotlin + OpenGL ES 2.0, phone controller on port 8142+).
+- User choices: everyone scans and picks Team Blue or Team Red; judge changes each round (3 cards a round, alternating teams); first team to a set number of cards (5/10/15, host phone or left/right on the remote); judge reads hints aloud (hints never on TV).
+- 99 original two-picture puzzles in assets/puzzles.txt built from 80 generated icons in assets/atlas.jpg (2048 px, 204 px cells, cell 80 = plus sign). First line of puzzles.txt names the icons in atlas order.
+- TV: standing 3D picture card with neon rim + deck, team pills with score bars, round bar, answer banner after each card.
+- APK: android/decodables/test-artifacts/onnow-decodables-1.0.0-1.apk, route /api/dl/decodables/<code>.
+- Tested: 5 unit tests; full two-phone game (award, pass, judge reload, judge swap, win, play again) in a desktop browser against the real hub; 3D card previewed in desktop WebGL. TV text overlay and the HK1 box NOT tested.
