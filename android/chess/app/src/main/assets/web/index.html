@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#070b22">
+<title>Chess</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;color:#fff;background:#070b22}
+body{background:radial-gradient(90% 45% at 50% 40%,rgba(40,90,220,.45),transparent 70%),radial-gradient(80% 40% at 100% 100%,rgba(230,170,50,.22),transparent 70%),linear-gradient(180deg,#0b1238,#050819)}
+#app{height:100%;display:flex;flex-direction:column;padding:max(12px,env(safe-area-inset-top)) 14px max(14px,env(safe-area-inset-bottom))}
+.screen{display:none;flex-direction:column;height:100%;min-height:0}.screen.on{display:flex}
+.logo{display:block;margin:6px auto 0;width:min(70vw,300px);filter:drop-shadow(0 6px 18px rgba(240,180,40,.45))}
+.glass{background:linear-gradient(180deg,rgba(28,44,120,.75),rgba(8,14,56,.9));border:2px solid rgba(90,140,255,.8);box-shadow:0 0 14px rgba(40,100,255,.4),inset 0 2px 8px rgba(255,255,255,.12)}
+.sub{text-align:center;color:#b9c6ff;font-size:15px;margin:10px 0 12px}
+input{width:100%;font:inherit;font-size:20px;font-weight:800;color:#fff;text-align:center;border-radius:18px;padding:14px;outline:none;user-select:text;-webkit-user-select:text}
+button{font:inherit;color:#fff;border:0}
+.gold{width:100%;border-radius:22px;font-size:23px;font-weight:900;padding:17px 10px;color:#3b1c00;background:linear-gradient(180deg,#ffe066,#ffab00 55%,#f08400);border:3px solid #fff3b0;box-shadow:0 0 24px rgba(255,180,20,.75),0 6px 0 #a85a00,inset 0 4px 8px rgba(255,255,255,.55);transition:transform .08s,opacity .2s}
+.gold:active{transform:translateY(4px)}.gold[disabled]{opacity:.45;filter:grayscale(.7)}
+.ghost{background:rgba(10,18,60,.6);border:2px solid rgba(160,180,255,.5);border-radius:16px;padding:11px 8px;font-size:15px;font-weight:800;flex:1}
+.ghost:active{background:rgba(60,90,200,.6)}
+.list{overflow:auto;margin:6px 0;min-height:0}
+.li{display:flex;align-items:center;gap:12px;padding:6px 14px;border-radius:18px;margin-bottom:8px;font-size:20px;font-weight:800}
+.li img{height:44px}.li small{margin-left:auto;color:#9aa8d8;font-size:13px}
+h3{margin:12px 0 6px;font-size:14px;letter-spacing:1px;color:#35d6ff;text-transform:uppercase}
+.seg{display:flex;gap:8px}
+.seg button{flex:1;border-radius:14px;padding:12px 4px;font-weight:800;font-size:16px;background:rgba(10,18,60,.7);border:2px solid rgba(90,120,220,.5);transition:transform .12s,border-color .12s,box-shadow .12s}
+.seg button.sel{border-color:#ffd24a;box-shadow:0 0 16px rgba(255,180,20,.7);color:#ffe27a;transform:scale(1.04)}
+.chip{display:flex;align-items:center;gap:10px;border-radius:16px;padding:5px 12px 5px 6px;font-weight:800;font-size:17px;min-height:46px;transition:border-color .2s,box-shadow .2s}
+.chip img{height:34px}.chip small{margin-left:auto;font-size:13px;color:#b9c6ff}
+.chip.t{border-color:#ffd24a;box-shadow:0 0 16px rgba(255,190,40,.7)}.chip.t small{color:#ffe27a}
+#wrap{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;margin:8px 0}
+#bd{width:min(100%,62vh);aspect-ratio:1;display:grid;grid-template:repeat(8,1fr)/repeat(8,1fr);border-radius:10px;overflow:hidden;border:4px solid #e9c46a;box-shadow:0 10px 30px rgba(0,0,0,.6),0 0 26px rgba(240,180,40,.35)}
+.q{position:relative;background:#d6ad72 center 70%/82% no-repeat}.q.d{background-color:#6b3f1c}
+.q.l{box-shadow:inset 0 0 0 99px rgba(255,220,60,.38)}
+.q.s{box-shadow:inset 0 0 0 99px rgba(60,200,255,.5)}
+.q.k{box-shadow:inset 0 0 0 99px rgba(255,40,40,.55)}
+.q.m:after{content:"";position:absolute;left:36%;top:36%;width:28%;height:28%;border-radius:50%;background:rgba(20,160,80,.85);box-shadow:0 0 8px rgba(20,220,100,.9)}
+.q.m.c:after{left:6%;top:6%;width:88%;height:88%;background:none;border:4px solid rgba(255,70,50,.9);box-shadow:none}
+#say{text-align:center;font-size:20px;font-weight:900;min-height:26px;margin:6px 0}
+#say.me{color:#ffe27a;text-shadow:0 0 14px rgba(255,180,20,.8)}
+.row{display:flex;gap:10px}
+.modal{position:fixed;inset:0;background:rgba(3,5,24,.88);display:none;align-items:center;justify-content:center;flex-direction:column;z-index:20;padding:24px;text-align:center}
+.modal.on{display:flex}
+.modal h1{font-size:32px;margin:0 0 6px;text-shadow:0 0 18px #3d8bff}
+#promo button{width:22%;aspect-ratio:1;border-radius:16px;background:#d6ad72 center/70% no-repeat;border:3px solid #e9c46a;margin:0 1%}
+#lost{position:fixed;left:0;right:0;top:0;background:#b3261e;text-align:center;padding:6px;font-weight:800;display:none;z-index:30}
+</style>
+</head>
+<body>
+<div id="lost">Reconnecting to the TV…</div>
+<div id="app">
+ <div class="screen on" id="sJoin">
+  <img class="logo" src="logo.png" alt="Chess">
+  <div class="sub">Type your name to sit down at the board</div>
+  <input id="name" class="glass" maxlength="12" placeholder="Your name" autocomplete="off" data-testid="name-input">
+  <div style="flex:1"></div>
+  <button class="gold" id="join" data-testid="join-button">Join Game</button>
+ </div>
+ <div class="screen" id="sLobby">
+  <img class="logo" src="logo.png" alt="Chess">
+  <div class="sub" id="lobbySub" data-testid="lobby-status"></div>
+  <div class="list" id="lobbyList"></div>
+  <div id="setup">
+   <div id="lvBox"><h3>Computer level</h3><div class="seg" id="lv"><button data-testid="level-easy">Easy</button><button data-testid="level-medium">Medium</button><button data-testid="level-hard">Hard</button></div></div>
+   <h3>You play</h3><div class="seg" id="sd"><button data-testid="side-white">White</button><button data-testid="side-black">Black</button><button data-testid="side-random">Random</button></div>
+  </div>
+  <div style="flex:1"></div>
+  <button class="gold" id="start" data-testid="start-button"></button>
+  <button class="ghost" id="edit" style="margin-top:12px;flex:none" data-testid="change-name-button">Change name</button>
+ </div>
+ <div class="screen" id="sPlay">
+  <div class="chip glass" id="top" data-testid="opponent-chip"><img id="topPic" alt=""><span id="topName"></span><small id="topSay"></small></div>
+  <div id="wrap"><div id="bd" data-testid="chess-board"></div></div>
+  <div class="chip glass" id="bot" data-testid="my-chip"><img id="botPic" alt=""><span id="botName"></span><small id="botSay"></small></div>
+  <div id="say" data-testid="turn-status"></div>
+  <div class="row" id="acts"><button class="ghost" id="draw" data-testid="draw-button">Offer draw</button><button class="ghost" id="resign" data-testid="resign-button">Resign</button></div>
+ </div>
+</div>
+<div class="modal" id="mPromo"><h1>Promote your pawn</h1><div class="sub">Pick the piece it becomes</div><div id="promo" style="width:100%"></div></div>
+<div class="modal" id="mAsk"><h1 id="askT"></h1><div class="sub" id="askS"></div><div class="row" style="width:100%"><button class="ghost" id="askNo" data-testid="confirm-no-button">No</button><button class="ghost" id="askYes" style="border-color:#ffd24a;color:#ffe27a" data-testid="confirm-yes-button">Yes</button></div></div>
+<div class="modal" id="mOver"><img class="logo" src="logo.png" alt=""><h1 id="overT" style="margin-top:16px" data-testid="result-title"></h1><div class="sub" id="overS" data-testid="result-detail"></div><button class="gold" id="again" data-testid="play-again-button">▶ Play again</button><button class="ghost" id="setupBtn" style="flex:none;width:100%;margin-top:14px" data-testid="change-setup-button">Change setup</button></div>
+<script>
+const $=id=>document.getElementById(id);
+let ws,S=null,joined=false,editing=false,sel=-1,level=+(localStorage.chLv||1),side=+(localStorage.chSd||2),lastN=-1,askYes=null,pending=null;
+let id=localStorage.chId; if(!id){id=Math.random().toString(36).slice(2)+Date.now().toString(36);localStorage.chId=id}
+$('name').value=localStorage.chName||'';
+const img=p=>p>0?`w${p-1}.png`:`b${-p-1}.png`;
+const cells=[];for(let i=0;i<64;i++){const d=document.createElement('div');d.onclick=()=>tap(i);$('bd').appendChild(d);cells.push(d)}
+function seg(box,get,set){[...$(box).children].forEach((b,i)=>{b.onclick=()=>{set(i);paint()};});const paint=()=>[...$(box).children].forEach((b,i)=>b.classList.toggle('sel',i==get()));paint()}
+seg('lv',()=>level,v=>{level=v;localStorage.chLv=v});seg('sd',()=>side,v=>{side=v;localStorage.chSd=v});
+function send(o){if(ws&&ws.readyState==1)ws.send(JSON.stringify(o))}
+function join(){send({t:'join',id,name:$('name').value.trim()||'Player'});joined=true;editing=false}
+function connect(){ws=new WebSocket('ws://'+location.host+'/ws');
+ ws.onopen=()=>{$('lost').style.display='none';if(joined||localStorage.chName)join()};
+ ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.t=='state'){S=m;render()}};
+ ws.onclose=()=>{$('lost').style.display='block';setTimeout(connect,1200)};
+ ws.onerror=()=>{try{ws.close()}catch(e){}}}
+setInterval(()=>send({t:'ping'}),4000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(!ws||ws.readyState>1))connect()});
+const buzz=p=>{if(navigator.vibrate)navigator.vibrate(p)};
+$('join').onclick=()=>{localStorage.chName=$('name').value.trim()||'Player';join();buzz(20)};
+$('edit').onclick=()=>{editing=true;show('sJoin')};
+$('start').onclick=$('again').onclick=()=>send({t:'start',level,side});
+$('setupBtn').onclick=()=>send({t:'lobby'});
+function ask(t,s,yes){$('askT').textContent=t;$('askS').textContent=s;askYes=yes;$('mAsk').classList.add('on')}
+$('askNo').onclick=()=>{$('mAsk').classList.remove('on');if(S&&S.offer)send({t:'nodraw'})};
+$('askYes').onclick=()=>{$('mAsk').classList.remove('on');if(askYes)askYes()};
+$('resign').onclick=()=>ask('Resign the game?','Your opponent wins if you resign',()=>send({t:'resign'}));
+$('draw').onclick=()=>send({t:'draw'});
+function show(s){['sJoin','sLobby','sPlay'].forEach(x=>$(x).classList.toggle('on',x==s))}
+const flip=()=>S&&S.side==1;
+const sqAt=i=>{const r=i>>3,c=i&7;return flip()?r*8+(7-c):(7-r)*8+c};
+function tap(i){
+ if(!S||!S.mine)return;const sq=sqAt(i),mv=S.moves||[];
+ if(sel>=0){const hit=mv.filter(m=>(m&63)==sel&&(m>>6&63)==sq);
+  if(hit.length==1){send({t:'move',m:hit[0]});sel=-1;buzz(15);S.mine=false;draw();return}
+  if(hit.length>1){pending=hit;const c=S.side==1?-1:1;$('promo').innerHTML='';[5,4,3,2].forEach(p=>{const b=document.createElement('button');b.style.backgroundImage=`url(${img(p*c)})`;b.onclick=()=>{send({t:'move',m:pending.find(m=>(m>>12&7)==p)});$('mPromo').classList.remove('on');sel=-1;S.mine=false;draw()};$('promo').appendChild(b)});$('mPromo').classList.add('on');return}}
+ sel=mv.some(m=>(m&63)==sq)?sq:-1;draw()}
+function draw(){
+ const mv=S.mine?(S.moves||[]):[],tg=new Set(mv.filter(m=>(m&63)==sel).map(m=>m>>6&63));
+ cells.forEach((d,i)=>{const sq=sqAt(i),p=S.board[sq];
+  d.className='q'+(((sq>>3)+(sq&7))%2==0?' d':'')+(S.phase&&(sq==S.last[0]||sq==S.last[1])?' l':'')+(sq==sel?' s':'')+(sq==S.check?' k':'')+(tg.has(sq)?' m'+(p?' c':''):'');
+  d.style.backgroundImage=p?`url(${img(p)})`:''})}
+function render(){
+ if(!joined||editing){show('sJoin');return}
+ $('mOver').classList.toggle('on',S.phase==2);
+ if(S.phase==2){$('overT').textContent=S.won>0?'You win!':S.won<0?'You lost':S.title;$('overS').textContent=(S.won?S.title+' · ':'')+S.sub;$('again').style.display=$('setupBtn').style.display=S.host?'block':'none';$('mPromo').classList.remove('on')}
+ if(S.phase==0){show('sLobby');const n=S.players.length;
+  $('lobbySub').textContent=S.host?(n<2?'Play the computer now, or wait for a second player to scan the code':'Two players are in. Start when you are ready'):'Waiting for '+S.players[0]+' to start the game';
+  $('lobbyList').innerHTML='';S.players.forEach((p,i)=>{const d=document.createElement('div');d.className='li glass';d.innerHTML=`<img src="${i%2?'b':'w'}${i<2?5:0}.png"><span></span><small>${i<2?'':'watching'}</small>`;d.children[1].textContent=p;$('lobbyList').appendChild(d)});
+  $('setup').style.display=$('start').style.display=S.host?'block':'none';$('lvBox').style.display=n<2?'block':'none';
+  $('start').textContent=n<2?'▶ Play the Computer':'▶ Play Game';sel=-1;return}
+ show('sPlay');
+ if(S.n!=lastN){sel=-1;if(lastN>=0&&S.mine)buzz([40,60,40]);lastN=S.n}
+ const meW=S.side!=1,tn=S.turn;
+ $('topPic').src=meW?'b5.png':'w5.png';$('botPic').src=meW?'w5.png':'b5.png';
+ $('topName').textContent=meW?S.black:S.white;$('botName').textContent=meW?S.white:S.black;
+ const topTurn=S.phase==1&&tn==(meW?1:0);$('top').classList.toggle('t',topTurn);$('bot').classList.toggle('t',S.phase==1&&!topTurn);
+ $('topSay').textContent=topTurn?(S.thinking?'thinking…':'to move'):'';$('botSay').textContent=S.phase==1&&!topTurn?'to move':'';
+ $('say').className=S.mine?'me':'';
+ $('say').textContent=S.side<0?'You are watching this game':S.mine?(S.check>=0?'Check! Your move':'Your move'):S.offered?'Draw offered…':'Waiting for '+(tn==0?S.white:S.black);
+ $('acts').style.display=S.side<0?'none':'flex';$('draw').style.display=S.vsAi?'none':'block';$('draw').disabled=S.offered;
+ if(S.offer&&S.phase==1)ask('Draw offered','Your opponent would like to call it a draw',()=>send({t:'draw'}));else if($('askT').textContent=='Draw offered')$('mAsk').classList.remove('on');
+ draw()}
+connect();
+</script>
+</body>
+</html>
