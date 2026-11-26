@@ -67,8 +67,8 @@ class MainActivity : Activity() {
     /** Opens the game, then finds which port its phone page came up on and sends every phone there. */
     private fun launch(g: GameInfo) {
         val h = hub ?: return
-        try { startActivity(Intent(Intent.ACTION_MAIN).setClassName(g.pkg, g.pkg + ".MainActivity")) }
-        catch (_: Exception) { home?.say("${g.title} is not installed on this box yet"); return }
+        try { startActivity(Intent().setClassName(this, g.pkg + ".MainActivity")) }
+        catch (_: Exception) { home?.say("${g.title} could not be opened"); return }
         val token = ++probe
         Thread {
             val end = System.currentTimeMillis() + 25000

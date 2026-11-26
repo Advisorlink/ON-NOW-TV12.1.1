@@ -17,6 +17,7 @@ class Home(ctx: Context, private val hub: Hub) : View(ctx) {
         /** The owner's Games Night logo. Fetched once and kept on the box. */
         const val LOGO = "https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/artifacts/4ac6e4084e774d08_file_00000000378881fa8283fcdba8042b65.png"
         val GAMES = listOf(
+            GameInfo("monopoly", "Monopoly", "tv.onnow.monopoly", intArrayOf(8152, 8153, 8154, 8951, 9144)),
             GameInfo("decodables", "Decodables", "tv.onnow.decodables", intArrayOf(8142, 8143, 8144, 8941, 9134)),
             GameInfo("party", "UNO", "tv.onnow.party", intArrayOf(8080, 8081, 8082, 8888, 9090)),
             GameInfo("guesswho", "Guess Who?", "tv.onnow.guesswho", intArrayOf(8122, 8123, 8124, 8921, 9114)),

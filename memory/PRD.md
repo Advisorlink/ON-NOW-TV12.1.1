@@ -2,6 +2,15 @@
 
 Updated: 2026-10-19. Historical implementation details previously in this 12,244-line file are preserved in [CHANGELOG.md](CHANGELOG.md). Priorities are in [ROADMAP.md](ROADMAP.md). Newest sections supersede earlier static18category/external-library/3D status and temporary test blockers.
 
+## Games Night: one app with every game built in (2026-11-26, newest)
+- User asked for Monopoly ("the big one", 3D look, full board, proper pieces, great phone controller), then asked that games stop being standalone APKs and be built into the Games Night app.
+- **Monopoly** (`android/monopoly`, package `tv.onnow.monopoly`, ports 8152 8153 8154 8951 9144): UK London board, 2-6 phones plus optional computer players, Quick 20 min / Quick 40 min (richest wins at time) / Classic, houses and hotels with even building, auctions, trading, mortgages, jail, Chance and Community Chest. No Free Parking jackpot. Money owed is taken at once; a player below zero must sell/mortgage or go bankrupt. A player whose phone is away for 20 s is played by the computer until it returns. Computer players never propose trades, so all-computer classic games can run for hours (6 of 12 test games ended inside four hours).
+- Files: `Game.kt` (rules, board data, token outlines), `Hub.kt`, `Board.kt` (GL scene), `Hud.kt`, `Sfx.kt`, `web/index.html`, `tools/gen_mesh.py` (14 meshes, 4,942 triangles), `tools/gen_board.py` (board.jpg, deck labels, logo, icon, banner), `tools/preview.py` (rough software render to check camera/board/tokens), `GameTest.kt` (9 tests pass).
+- **Single APK**: `android/gamesnight/tools/merge.py` copies each game's Kotlin and assets into `/tmp/gn-merged` (assets under `<slug>/`, every `assets.open(` gets the slug prefix); `app/build.gradle.kts` adds those dirs; manifest registers the ten game activities; `MainActivity.launch` opens them inside the app. Each game folder is still the source of truth and still builds alone for its tests. Build: `VC=3 VN=2.0.1 bash android/gamesnight/build.sh`. Current artifact `onnow-gamesnight-2.0.0-2.apk` (13.3 MB), served at `/api/dl/gamesnight/<code>`.
+- Verified in a desktop browser only: room -> Monopoly redirect with names kept, lobby, rolling, buying, auction, trade offer and accept, deeds/trade/players tabs, return to the room when the game hub stops. APK contents checked (11 activities, 10 asset folders, signature). **Not verified**: anything on a TV box. The Monopoly TV scene and HUD, the 10-tile home screen and opening games from inside the one app have never been run.
+- Old standalone game links still serve the previous builds; they are no longer needed.
+
+
 ## Original product requirements
 Continue development of the ON NOW TV V2 app suite:
 1. Polish Vesper Movies UI, layouts, navigation and native player interactions.

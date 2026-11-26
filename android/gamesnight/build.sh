@@ -9,6 +9,7 @@ ls /tmp/vesper-gradle-cache/gradle.properties || bash /app/scripts/setup-vesper-
 export GRADLE_USER_HOME=/tmp/vesper-gradle-cache
 cd /app/android/gamesnight
 [ -f local.properties ] || cp /app/android/onnow-one/local.properties . 2>/dev/null
+python3 tools/merge.py || { echo "GAMESNIGHT MERGE FAILED"; exit 1; }
 ./gradlew :app:testDebugUnitTest :app:assembleRelease -q -PversionCode="$VC" -PversionName="$VN" && echo "GAMESNIGHT BUILD OK" || { echo "GAMESNIGHT BUILD FAILED"; exit 1; }
 KS=/app/android/vesper-tv/app/onnowtv-stable-debug.keystore
 OUT=/app/android/gamesnight/test-artifacts; mkdir -p "$OUT"; rm -f "$OUT"/*.apk
