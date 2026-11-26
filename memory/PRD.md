@@ -1592,3 +1592,7 @@ Recording: https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/
 - 1-4 phones + 0-3 computer players (host phone or remote left/right). Phone: tap die/Roll, numbered piece buttons matching number tags on the TV.
 - Board.kt: lit 3D pawns + die (assets/mesh.bin from tools/gen_mesh.py), Canvas-drawn board texture. Hud.kt: logo top centre, player pills along the bottom with 4 home dots.
 - Tested: 5 unit tests (geometry, roll-off, rules, 60 computer games), phone flow in browser vs real hub, 3D preview in desktop WebGL (simplified board print). NOT run on the HK1 box.
+
+## Ludo 1.1.0 (properly 3D board)
+- Board is now all real geometry (tools/gen_mesh.py -> 26 meshes): rounded red tray, dark plate, raised white/coloured tiles, raised corner yards with lighter pads and dimples, centre wedges; only the stars are flat decals. Camera lowered to 46 degrees. Mesh order is fixed in Board.kt (3 tray, 4 plate, 5 white, 6-9 colour tiles, 10-13 yard bases, 14-17 pads, 18-21 spots, 22-25 wedges).
+- Previewed in desktop WebGL with the same meshes/shader; NOT run on the HK1 box (about 13.6k triangles for the board + pawns).

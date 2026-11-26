@@ -17,12 +17,12 @@ import kotlin.math.sin
 /** The board is the square of half-size H on y = 0; +z comes toward the viewer. */
 object Cam {
     const val H = 1.2f; const val HT = 1.17f; const val CELL = 2f * HT / 15f
-    const val DX = 1.72f; const val DZ = 0.35f; const val DS = 0.3f // the die
+    const val DX = 1.85f; const val DZ = 0.35f; const val DS = 0.3f // the die
     val eye = FloatArray(3)
     fun vp(aspect: Float): FloatArray {
         val p = FloatArray(16); val v = FloatArray(16); val o = FloatArray(16)
         Matrix.perspectiveM(p, 0, 34f, aspect, 0.1f, 50f)
-        val t = Math.toRadians(52.0); val d = 4.75f; val ly = 0f; val lz = -0.02f
+        val t = Math.toRadians(46.0); val d = 4.9f; val ly = 0.05f; val lz = 0.02f
         eye[0] = 0f; eye[1] = d * sin(t).toFloat() + ly; eye[2] = d * cos(t).toFloat() + lz
         Matrix.setLookAtM(v, 0, eye[0], eye[1], eye[2], 0f, ly, lz, 0f, 1f, 0f)
         Matrix.multiplyMM(o, 0, p, 0, v, 0); return o
@@ -61,32 +61,11 @@ object Art {
         for (i in 0 until 10) { val a = -Math.PI / 2 + i * Math.PI / 5; val q = if (i % 2 == 0) r else r * 0.45f; val x = cx + q * cos(a).toFloat(); val y = cy + q * sin(a).toFloat(); if (i == 0) s.moveTo(x, y) else s.lineTo(x, y) }
         s.close(); cv.drawPath(s, p)
     }
-    /** The whole printed board, drawn in cell units and scaled to a 1024 texture. */
-    fun board(): Bitmap {
-        val b = Bitmap.createBitmap(1024, 1024, Bitmap.Config.ARGB_8888); val cv = Canvas(b); val p = Paint(Paint.ANTI_ALIAS_FLAG); cv.scale(1024f / 15f, 1024f / 15f)
-        p.color = 0xFF1A0C10.toInt(); cv.drawRect(0f, 0f, 15f, 15f, p)
-        fun tile(c: FloatArray, fill: Int) {
-            val l = c[0] - 0.5f; val t = c[1] - 0.5f
-            p.shader = LinearGradient(l, t, l + 1f, t + 1f, light(fill, 30), shade(fill, 0.86f), Shader.TileMode.CLAMP); cv.drawRoundRect(RectF(l + 0.04f, t + 0.04f, l + 0.96f, t + 0.96f), 0.12f, 0.12f, p); p.shader = null
-        }
-        for (i in 0 until 52) tile(Track.track(i), if (i % 13 == 0) COLORS[i / 13] else 0xFFF2F2F6.toInt())
-        for (c in 0..3) for (k in 51..55) tile(Track.cell(c, k), COLORS[c])
-        for (c in 0..3) {
-            val s = Track.track(c * 13 + 8); p.color = COLORS[c]; star(cv, p, s[0], s[1], 0.36f)
-            val st = Track.track(c * 13); p.color = 0xCCFFFFFF.toInt(); star(cv, p, st[0], st[1], 0.3f)
-            val yx = if (c == 1 || c == 2) 9f else 0f; val yy = if (c >= 2) 9f else 0f
-            p.shader = LinearGradient(yx, yy, yx + 6f, yy + 6f, light(COLORS[c], 25), shade(COLORS[c], 0.72f), Shader.TileMode.CLAMP); cv.drawRoundRect(RectF(yx + 0.08f, yy + 0.08f, yx + 5.92f, yy + 5.92f), 0.6f, 0.6f, p); p.shader = null
-            p.style = Paint.Style.STROKE; p.strokeWidth = 0.09f; p.color = 0x99FFFFFF.toInt(); cv.drawRoundRect(RectF(yx + 1f, yy + 1f, yx + 5f, yy + 5f), 1f, 1f, p); p.style = Paint.Style.FILL
-            p.color = (shade(COLORS[c], 0.6f) and 0xFFFFFF) or 0x88000000.toInt(); cv.drawRoundRect(RectF(yx + 1.05f, yy + 1.05f, yx + 4.95f, yy + 4.95f), 0.95f, 0.95f, p)
-            for (k in 0..3) { val y = Track.yard(c, k); p.color = 0x55FFFFFF; cv.drawCircle(y[0], y[1], 0.56f, p); p.color = shade(COLORS[c], 0.75f); cv.drawCircle(y[0], y[1], 0.46f, p) }
-            val tri = Path(); val a = Track.cell(c, 55)
-            val dx = Math.signum(7.5f - a[0]); val dy = Math.signum(7.5f - a[1])
-            if (dx != 0f) { tri.moveTo(7.5f - dx * 1.5f, 6f); tri.lineTo(7.5f - dx * 1.5f, 9f) } else { tri.moveTo(6f, 7.5f - dy * 1.5f); tri.lineTo(9f, 7.5f - dy * 1.5f) }
-            tri.lineTo(7.5f, 7.5f); tri.close(); p.color = COLORS[c]; cv.drawPath(tri, p)
-        }
-        p.style = Paint.Style.STROKE; p.strokeWidth = 0.07f; p.color = 0xFFFFFFFF.toInt(); cv.drawRect(6f, 6f, 9f, 9f, p)
-        p.strokeWidth = 0.14f; p.color = 0xFFFFD27A.toInt(); cv.drawRect(0.07f, 0.07f, 14.93f, 14.93f, p); p.style = Paint.Style.FILL
-        return b
+    val LIGHT = IntArray(4) { light(COLORS[it], 55) and 0xFFFFFF }
+    val DARK = IntArray(4) { shade(COLORS[it], 0.62f) and 0xFFFFFF }
+    fun star(): Bitmap {
+        val b = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888); val p = Paint(Paint.ANTI_ALIAS_FLAG); p.color = Color.WHITE
+        star(Canvas(b), p, 64f, 66f, 58f); return b
     }
     fun glow(): Bitmap {
         val b = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888); val p = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -103,7 +82,7 @@ class Board(private val ctx: Context, private val hub: Hub) : GLSurfaceView.Rend
     private var vp = FloatArray(16); private val m = FloatArray(16); private val mvp = FloatArray(16)
     private val quad = ByteBuffer.allocateDirect(32).order(ByteOrder.nativeOrder()).asFloatBuffer().apply { put(floatArrayOf(-0.5f, -0.5f, 0.5f, -0.5f, -0.5f, 0.5f, 0.5f, 0.5f)); position(0) }
     private val full = floatArrayOf(0f, 0f, 1f, 1f)
-    private val disp = FloatArray(16) { -2f }; private val xs = FloatArray(16); private val zs = FloatArray(16); private var lastAt = 0L
+    private val disp = FloatArray(16) { -2f }; private val xs = FloatArray(16); private val zs = FloatArray(16); private val ys = FloatArray(16); private var lastAt = 0L
     private var rolls = 0; private var rollAt = 0L
 
     private fun shader(type: Int, src: String) = GLES20.glCreateShader(type).also { GLES20.glShaderSource(it, src); GLES20.glCompileShader(it) }
@@ -138,7 +117,7 @@ class Board(private val ctx: Context, private val hub: Hub) : GLSurfaceView.Rend
         GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, vbo); GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, bb.remaining(), bb, GLES20.GL_STATIC_DRAW); GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0)
         val bg = ctx.assets.open("bg.jpg").use { BitmapFactory.decodeStream(it) }
         val pot = Bitmap.createScaledBitmap(bg, 2048, 1024, true); if (pot !== bg) bg.recycle()
-        texBg = texture(pot, false); texBoard = texture(Art.board(), true); texGlow = texture(Art.glow(), false)
+        texBg = texture(pot, false); texBoard = texture(Art.star(), true); texGlow = texture(Art.glow(), false)
         GLES20.glDisable(GLES20.GL_CULL_FACE); GLES20.glDepthFunc(GLES20.GL_LEQUAL)
         GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA); GLES20.glClearColor(0f, 0f, 0f, 1f)
     }
@@ -174,6 +153,7 @@ class Board(private val ctx: Context, private val hub: Hub) : GLSurfaceView.Rend
             disp[k] = if (want < -1.5f || disp[k] < -1.5f) want else if (want < disp[k]) maxOf(want, disp[k] - dt * 0.05f) else minOf(want, disp[k] + dt * 0.0072f)
         }
         Cam.layout(disp, xs, zs)
+        for (k in 0..15) ys[k] = if (disp[k] <= -1f) 0.07f else if (disp[k] < 0f) 0.07f - 0.03f * (disp[k] + 1f) else if (disp[k] > 55f) 0.046f else 0.04f
         if (s.rolls != rolls) { rolls = s.rolls; rollAt = now }
 
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0); GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
@@ -182,19 +162,25 @@ class Board(private val ctx: Context, private val hub: Hub) : GLSurfaceView.Rend
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texBg); GLES20.glUniform4fv(uUv, 1, full, 0); GLES20.glUniformMatrix4fv(uM, 1, false, mvp, 0); GLES20.glUniform4f(uC, 0.95f, 0.95f, 0.95f, 1f)
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
         GLES20.glEnable(GLES20.GL_BLEND)
-        tint(0, 0.75f); flat(texGlow, 0f, 0.1f, Cam.H * 3.1f, Cam.H * 3.1f, -0.16f)
+        tint(0, 0.75f); flat(texGlow, 0f, 0.12f, Cam.H * 3.5f, Cam.H * 3.5f, -0.14f)
         val glowCol = if (s.turn in 0..3) Art.COLORS[s.turn] and 0xFFFFFF else 0xFF2E9A
-        tint(glowCol, 0.5f + 0.08f * sin(now / 700.0).toFloat()); flat(texGlow, 0f, 0.1f, Cam.H * 2.75f, Cam.H * 2.75f, -0.16f)
-        tint(0xFFFFFF, 1f); flat(texBoard, 0f, 0f, Cam.HT * 2, Cam.HT * 2, 0f)
-        if (s.phase == 2 && s.turn in 0..3) for (i in s.moves) { val k = s.turn * 4 + i; tint(0xFFFFFF, 0.7f + 0.3f * sin(now / 160.0).toFloat()); flat(texGlow, xs[k], zs[k], 0.36f, 0.36f) }
-        tint(0, 0.5f); for (k in 0..15) if (disp[k] > -1.5f) flat(texGlow, xs[k] + 0.012f, zs[k] + 0.016f, 0.22f, 0.2f)
-        if (s.phase == 1 || s.phase == 2) { tint(glowCol, 0.75f); flat(texGlow, Cam.DX, Cam.DZ, 1f, 1f); tint(0, 0.55f); flat(texGlow, Cam.DX + 0.03f, Cam.DZ + 0.04f, 0.6f, 0.55f) }
+        tint(glowCol, 0.5f + 0.08f * sin(now / 700.0).toFloat()); flat(texGlow, 0f, 0.1f, Cam.H * 3.05f, Cam.H * 3.05f, -0.14f)
         useLit(); Matrix.setIdentityM(m, 0)
-        mesh(3, 0xE0B050, 1f, 0.6f); mesh(4, 0x4A0A12, 0.5f, 0.3f)
+        mesh(3, 0x8E1018, 1f, 0.7f); mesh(4, 0x14080C, 0.6f, 0.3f); mesh(5, 0xF4F4F8, 0.8f, 0.3f)
+        for (c in 0..3) { val col = Art.COLORS[c] and 0xFFFFFF; mesh(6 + c, col, 0.9f, 0.35f); mesh(10 + c, col, 0.9f, 0.4f); mesh(14 + c, Art.LIGHT[c], 0.9f, 0.45f); mesh(18 + c, Art.DARK[c], 0.5f, 0.2f); mesh(22 + c, col, 0.9f, 0.4f) }
+        useFlat()
+        for (c in 0..3) {
+            val a = Track.track(c * 13 + 8); tint(Art.COLORS[c] and 0xFFFFFF, 1f); flat(texBoard, Cam.wx(a[0]), Cam.wx(a[1]), 0.12f, 0.12f, 0.042f)
+            val b = Track.track(c * 13); tint(0xFFFFFF, 0.9f); flat(texBoard, Cam.wx(b[0]), Cam.wx(b[1]), 0.1f, 0.1f, 0.042f)
+        }
+        if (s.phase == 2 && s.turn in 0..3) for (i in s.moves) { val k = s.turn * 4 + i; tint(0xFFFFFF, 0.7f + 0.3f * sin(now / 160.0).toFloat()); flat(texGlow, xs[k], zs[k], 0.36f, 0.36f, ys[k] + 0.003f) }
+        tint(0, 0.5f); for (k in 0..15) if (disp[k] > -1.5f) flat(texGlow, xs[k] + 0.012f, zs[k] + 0.016f, 0.22f, 0.2f, ys[k] + 0.003f)
+        if (s.phase == 1 || s.phase == 2) { tint(glowCol, 0.75f); flat(texGlow, Cam.DX, Cam.DZ, 1f, 1f); tint(0, 0.55f); flat(texGlow, Cam.DX + 0.03f, Cam.DZ + 0.04f, 0.6f, 0.55f) }
+        useLit()
         for (k in 0..15) {
             if (disp[k] < -1.5f) continue
             val f = disp[k]; val hop = if (f > -1f && f != s.prog[k].toFloat()) 0.09f * abs(sin((f - f.toInt()) * Math.PI)).toFloat() else 0f
-            Matrix.setIdentityM(m, 0); Matrix.translateM(m, 0, xs[k], hop, zs[k]); Matrix.scaleM(m, 0, 0.068f, 0.068f, 0.068f)
+            Matrix.setIdentityM(m, 0); Matrix.translateM(m, 0, xs[k], hop + ys[k], zs[k]); Matrix.scaleM(m, 0, 0.078f, 0.078f, 0.078f)
             mesh(0, Art.COLORS[k / 4] and 0xFFFFFF, 0.9f, 0.45f)
         }
         if ((s.phase == 1 || s.phase == 2) && s.die in 1..6) {
