@@ -1596,3 +1596,11 @@ Recording: https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/
 ## Ludo 1.1.0 (properly 3D board)
 - Board is now all real geometry (tools/gen_mesh.py -> 26 meshes): rounded red tray, dark plate, raised white/coloured tiles, raised corner yards with lighter pads and dimples, centre wedges; only the stars are flat decals. Camera lowered to 46 degrees. Mesh order is fixed in Board.kt (3 tray, 4 plate, 5 white, 6-9 colour tiles, 10-13 yard bases, 14-17 pads, 18-21 spots, 22-25 wedges).
 - Previewed in desktop WebGL with the same meshes/shader; NOT run on the HK1 box (about 13.6k triangles for the board + pawns).
+
+## Snakes & Ladders (Android TV) - 1.0.0
+- Project: /app/android/snakes (cloned from ludo; Kotlin + OpenGL ES 2.0, phone controller on port 8112+).
+- 2-4 players, optional computer players, classic rules: exact roll to reach 100, a six rolls again. 4 ladders, 5 snakes (Track in Game.kt, mirrored in tools/gen_mesh.py).
+- 3D board: gold tray, 100 raised coloured tiles, 3D snakes and ladders (20 meshes, ~17.9k triangles). Pieces walk square by square, then ride the ladder/snake.
+- APK: android/snakes/test-artifacts/onnow-snakes-1.0.0-1.apk, download route /api/dl/snakes/<code> (native_download_short.py).
+- Tested: 5 unit tests pass, phone page driven in a browser against the real hub, board previewed in desktop WebGL. NOT tested on the HK1 box.
+- Backlog: player selfies on pills, on-TV home/players/settings buttons, lower-triangle fallback if the box stutters.

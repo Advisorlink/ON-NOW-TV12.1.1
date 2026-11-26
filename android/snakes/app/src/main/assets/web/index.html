@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#060818">
+<title>Snakes &amp; Ladders</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;color:#fff;background:#060818}
+body{background:radial-gradient(90% 40% at 50% 0,rgba(30,90,255,.4),transparent 70%),radial-gradient(80% 40% at 50% 100%,rgba(255,40,140,.3),transparent 70%),linear-gradient(180deg,#0a0e30,#04050f)}
+#app{height:100%;display:flex;flex-direction:column;padding:max(12px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom))}
+.screen{display:none;flex-direction:column;height:100%;min-height:0}.screen.on{display:flex}
+.logo{display:block;margin:0 auto;width:min(60vw,250px);filter:drop-shadow(0 6px 18px rgba(60,140,255,.6))}
+.glass{background:linear-gradient(180deg,rgba(16,22,64,.9),rgba(6,8,30,.95));border:2px solid #2e9bff;box-shadow:0 0 14px rgba(46,155,255,.5),inset 0 2px 8px rgba(255,255,255,.1)}
+.sub{text-align:center;color:#b9c6ff;font-size:15px;margin:10px 0 12px}
+input{width:100%;font:inherit;font-size:20px;font-weight:800;color:#fff;text-align:center;border-radius:30px;padding:14px;outline:none;user-select:text;-webkit-user-select:text}
+button{font:inherit;color:#fff;border:0}
+h3{margin:14px 0 8px;font-size:14px;letter-spacing:1px;color:#ffd60a;text-transform:uppercase}
+.cols{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.col{aspect-ratio:1;border-radius:50%;border:4px solid rgba(255,255,255,.35);box-shadow:inset 0 -8px 12px rgba(0,0,0,.35),inset 0 8px 12px rgba(255,255,255,.35);transition:transform .12s,border-color .12s,opacity .12s}
+.col.sel{border-color:#fff;transform:scale(1.1);box-shadow:0 0 22px rgba(255,255,255,.8),inset 0 -8px 12px rgba(0,0,0,.35),inset 0 8px 12px rgba(255,255,255,.35)}.col.off{opacity:.22}
+.go{width:100%;border-radius:50px;font-size:26px;font-weight:900;padding:20px 10px;background:linear-gradient(180deg,#2e9bff,#0a3fb0);border:3px solid #b3dcff;box-shadow:0 0 26px rgba(46,155,255,.8),inset 0 4px 8px rgba(255,255,255,.4);text-shadow:0 2px 3px rgba(0,0,0,.4);transition:transform .08s,opacity .2s}
+.go:active{transform:translateY(4px)}.go[disabled]{opacity:.35;box-shadow:none}
+.ghost{background:linear-gradient(180deg,#141a4a,#070920);border:2px solid #2e9bff;border-radius:40px;padding:14px 8px;font-size:17px;font-weight:800;width:100%}
+.list{overflow:auto;margin:4px 0;min-height:0}
+.li{display:flex;align-items:center;gap:12px;padding:9px 14px;border-radius:30px;margin-bottom:8px;font-size:19px;font-weight:800}
+.dot{width:26px;height:26px;border-radius:50%;border:3px solid #fff;flex:none}.li small{margin-left:auto;color:#ffe27a;font-size:15px}
+.seg{display:flex;gap:8px}
+.seg button{flex:1;border-radius:30px;padding:12px 4px;font-weight:800;font-size:17px;background:linear-gradient(180deg,#141a4a,#070920);border:2px solid rgba(46,155,255,.6);transition:transform .12s,border-color .12s}
+.seg button.sel{border-color:#ffd24a;box-shadow:0 0 16px rgba(255,180,20,.7);color:#ffe27a;transform:scale(1.05)}.seg button[disabled]{opacity:.25}
+#me{display:flex;align-items:center;gap:10px;border-radius:40px;padding:8px 14px;font-weight:800;font-size:18px;margin:10px auto 0;width:86%;border:3px solid}
+#me b{flex:1}#mePips{color:#ffe27a;font-size:16px}.pip{width:16px;height:16px;border-radius:50%;background:rgba(255,255,255,.2);margin-left:5px;display:inline-block}
+#who{text-align:center;font-size:22px;font-weight:900;margin:14px 0 2px}#who.me{color:#ffe27a;text-shadow:0 0 14px rgba(255,180,20,.8)}
+#hint{text-align:center;color:#b9c6ff;font-size:15px;min-height:20px}
+#mid{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:0}
+#die{width:150px;height:150px;border-radius:30px;background:linear-gradient(145deg,#fff,#d9d9e4);box-shadow:0 14px 30px rgba(0,0,0,.6),0 0 40px var(--c,#ff3246),inset 0 -8px 14px rgba(0,0,0,.18);display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:20px;transform:rotate(-8deg)}
+#die i{border-radius:50%;margin:5px}#die i.o{background:radial-gradient(circle at 35% 30%,#555,#000)}
+#die.roll{animation:shake .5s}
+#mid.pick #die{width:92px;height:92px;padding:12px;border-radius:20px}#mid.pick #ring{display:none}
+@keyframes shake{0%{transform:rotate(-8deg) scale(1)}25%{transform:rotate(160deg) scale(1.2)}60%{transform:rotate(340deg) scale(.9)}100%{transform:rotate(352deg) scale(1)}}
+#ring{width:210px;height:26px;border-radius:50%;border:3px solid var(--c,#ff3246);box-shadow:0 0 20px var(--c,#ff3246);margin-top:-6px;opacity:.8}
+.modal{position:fixed;inset:0;background:rgba(4,5,15,.93);display:none;align-items:center;justify-content:center;flex-direction:column;z-index:20;padding:24px;text-align:center}
+.modal.on{display:flex}.modal h1{font-size:34px;margin:14px 0 6px;text-shadow:0 0 18px #2e9bff}
+#lost{position:fixed;left:0;right:0;top:0;background:#b3261e;text-align:center;padding:6px;font-weight:800;display:none;z-index:30}
+</style>
+</head>
+<body>
+<div id="lost">Reconnecting to the TV…</div>
+<div id="app">
+ <div class="screen on" id="sJoin">
+  <img class="logo" src="logo.png" alt="Snakes and Ladders">
+  <div class="sub">Type your name and pick your colour</div>
+  <input id="name" class="glass" maxlength="12" placeholder="Your name" autocomplete="off" data-testid="name-input">
+  <h3>Your colour</h3><div class="cols" id="cols"></div>
+  <div style="flex:1"></div>
+  <button class="go" id="join" data-testid="join-button">Join Game</button>
+ </div>
+ <div class="screen" id="sLobby">
+  <img class="logo" src="logo.png" alt="Snakes and Ladders">
+  <div class="sub" id="lobbySub" data-testid="lobby-status"></div>
+  <div class="list" id="lobbyList"></div>
+  <div id="botBox"><h3>Computer players</h3><div class="seg" id="bots"><button data-testid="bots-0">0</button><button data-testid="bots-1">1</button><button data-testid="bots-2">2</button><button data-testid="bots-3">3</button></div></div>
+  <div style="flex:1"></div>
+  <button class="go" id="start" data-testid="start-button">&#9654; Play</button>
+  <button class="ghost" id="edit" style="margin-top:12px" data-testid="change-name-button">Change name or colour</button>
+ </div>
+ <div class="screen" id="sPlay">
+  <img class="logo" src="logo.png" alt="Snakes and Ladders" style="width:min(42vw,170px)">
+  <div id="me" class="glass" data-testid="my-progress"><i class="dot" id="meDot"></i><b id="meName"></b><span id="mePips"></span></div>
+  <div id="who" data-testid="turn-status"></div><div id="hint" data-testid="turn-hint"></div>
+  <div id="mid"><div id="die" data-testid="die"></div><div id="ring"></div></div>
+  <button class="go" id="roll" data-testid="roll-button">&#9654; Roll</button>
+ </div>
+</div>
+<div class="modal" id="mOver"><img class="logo" src="logo.png" alt=""><h1 id="overT" data-testid="result-title"></h1><div class="sub" id="overS" data-testid="result-detail"></div><button class="go" id="again" data-testid="play-again-button">&#9654; Play again</button></div>
+<script>
+const $=id=>document.getElementById(id),COL=['#1f9bff','#e5282b','#2fb344','#ffcc12'],PIPS=[[],[4],[0,8],[0,4,8],[0,2,6,8],[0,2,4,6,8],[0,2,3,5,6,8]];
+let ws,S=null,joined=false,editing=false,color=+(localStorage.slCol||0),lastRolls=-1,lastMine=false;
+let id=localStorage.slId; if(!id){id=Math.random().toString(36).slice(2)+Date.now().toString(36);localStorage.slId=id}
+$('name').value=localStorage.slName||'';
+COL.forEach((c,i)=>{const b=document.createElement('button');b.className='col';b.style.background=c;b.setAttribute('data-testid','colour-'+i);b.onclick=()=>{color=i;localStorage.slCol=i;paintCols()};$('cols').appendChild(b)});
+function paintCols(){const taken=S&&S.phase==0?S.players.filter(p=>p.color!=S.color).map(p=>p.color):[];[...$('cols').children].forEach((b,i)=>{b.classList.toggle('sel',i==color);b.classList.toggle('off',taken.includes(i))})}
+paintCols();
+function send(o){if(ws&&ws.readyState==1)ws.send(JSON.stringify(o))}
+function join(){send({t:'join',id,name:$('name').value.trim()||'Player',color});joined=true;editing=false}
+function connect(){ws=new WebSocket('ws://'+location.host+'/ws');
+ ws.onopen=()=>{$('lost').style.display='none';if(joined||localStorage.slName)join()};
+ ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.t=='state'){S=m;render()}};
+ ws.onclose=()=>{$('lost').style.display='block';setTimeout(connect,1200)};
+ ws.onerror=()=>{try{ws.close()}catch(e){}}}
+setInterval(()=>send({t:'ping'}),4000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(!ws||ws.readyState>1))connect()});
+const buzz=p=>{if(navigator.vibrate)navigator.vibrate(p)};
+$('join').onclick=()=>{localStorage.slName=$('name').value.trim()||'Player';join();buzz(20)};
+$('edit').onclick=()=>{editing=true;show('sJoin');paintCols()};
+$('start').onclick=$('again').onclick=()=>send({t:'start'});
+[...$('bots').children].forEach((b,i)=>b.onclick=()=>send({t:'bots',v:i}));
+$('roll').onclick=$('die').onclick=()=>{if(S&&S.canRoll){send({t:'roll'});buzz(30)}};
+function show(s){['sJoin','sLobby','sPlay'].forEach(x=>$(x).classList.toggle('on',x==s))}
+function vis(id,on,d){$(id).style.display=on?(d||'block'):'none'}
+function face(n){$('die').innerHTML='';for(let i=0;i<9;i++){const d=document.createElement('i');if(PIPS[n||1].includes(i))d.className='o';$('die').appendChild(d)}}
+face(1);
+function render(){
+ if(!joined||editing){show('sJoin');paintCols();return}
+ $('mOver').classList.toggle('on',S.phase==3);
+ if(S.phase==3){$('overT').textContent=S.won?'You win!':(S.winner||'Somebody')+' wins!';$('overS').textContent=S.won?'First to square 100':'Better luck next game';vis('again',S.host);if(S.won&&lastRolls!=-9)buzz([80,60,80,60,200]);lastRolls=-9;return}
+ if(S.phase==0||S.color<0){show('sLobby');const wait=S.phase!=0,n=S.players.length,cpu=Math.min(S.bots,S.room);
+  $('lobbySub').textContent=wait?'A game is being played. You are in for the next one':S.host?(n+cpu<2?'Add a computer player, or wait for another phone':'Start when everyone is in'):'Waiting for '+(S.players[0]?S.players[0].name:'the host')+' to start';
+  $('lobbyList').innerHTML='';S.players.forEach(p=>{const d=document.createElement('div');d.className='li glass';d.innerHTML='<i class="dot"></i><span></span><small></small>';d.children[0].style.background=COL[p.color];d.children[1].textContent=p.name;d.children[2].textContent=wait?(p.sq?'Square '+p.sq:'Start'):p.wins?'★ '+p.wins:'';$('lobbyList').appendChild(d)});
+  vis('botBox',S.host&&!wait);vis('start',S.host&&!wait);vis('edit',!wait);$('start').disabled=n+cpu<2;
+  [...$('bots').children].forEach((b,i)=>{b.classList.toggle('sel',i==cpu);b.disabled=i>S.room});return}
+ show('sPlay');const mine=S.mine,c=COL[S.color],tc=COL[S.turnColor]||'#fff';
+ document.documentElement.style.setProperty('--c',mine?c:tc);
+ $('me').style.borderColor=c;$('me').style.boxShadow='0 0 16px '+c;$('meDot').style.background=c;$('meName').textContent=S.name;
+ $('mePips').textContent=S.sq?'Square '+S.sq:'At the start';
+ if(S.rolls!=lastRolls){if(lastRolls>=0){$('die').classList.remove('roll');void $('die').offsetWidth;$('die').classList.add('roll')}lastRolls=S.rolls}
+ face(S.die);
+ if(mine&&!lastMine)buzz([60,50,60]);lastMine=mine;
+ const st=S.step;
+ $('who').className=mine?'me':'';
+ $('who').textContent=mine?(st==0?'Your turn!':st==2?'Too high!':'You rolled '+S.die):S.turnName+(st==0?"'s turn":' rolled '+S.die);
+ $('hint').textContent=mine&&st==0?'Tap the dice or the button':st==3&&S.jump==1?'Up the ladder!':st==3&&S.jump==2?'Down the snake!':S.msg;
+ $('roll').disabled=!S.canRoll}
+connect();
+</script>
+</body>
+</html>
