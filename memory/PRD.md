@@ -1586,3 +1586,9 @@ Recording: https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/
 - Board.kt: lit 3D meshes (assets/mesh.bin from tools/gen_mesh.py, which also writes TrackData.kt): raised red "5" track with yellow spaces 1-12, two red DANGER ZONE spaces (miss there = slide back one), START/FINISH discs, 3D pawns, spiral marble timer (marble runs down during the 5 s), card deck. Game.GOAL = 15 positions; Game.label() maps to printed labels.
 - Hud.kt: logo top-left, coloured player pills with current space, QUESTION panel bottom-left, ROUND pill top-right, big countdown beside the timer. Phone page restyled (green ready, blue Pass On, purple Switch).
 - Tested: 6 unit tests, phone flow in browser against real hub, 3D previewed in desktop WebGL. NOT run on the HK1 box.
+
+## Ludo 1.0.0 (new TV game, neon 3D, from user's reference)
+- `/app/android/ludo/` (package tv.onnow.ludo, slug `ludo`). Game.kt: classic rules (six to leave home, six/capture/home = roll again, three sixes lose turn, star + start squares safe, exact roll home, first with 4 home wins). User's house rule: opening roll-off, highest roller's first piece starts on the board, everyone else needs a six. Track geometry in `Track` object.
+- 1-4 phones + 0-3 computer players (host phone or remote left/right). Phone: tap die/Roll, numbered piece buttons matching number tags on the TV.
+- Board.kt: lit 3D pawns + die (assets/mesh.bin from tools/gen_mesh.py), Canvas-drawn board texture. Hud.kt: logo top centre, player pills along the bottom with 4 home dots.
+- Tested: 5 unit tests (geometry, roll-off, rules, 60 computer games), phone flow in browser vs real hub, 3D preview in desktop WebGL (simplified board print). NOT run on the HK1 box.
