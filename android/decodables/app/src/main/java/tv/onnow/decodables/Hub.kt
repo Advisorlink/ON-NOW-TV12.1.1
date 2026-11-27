@@ -35,7 +35,7 @@ class Hub(port: Int, private val asset: (String) -> InputStream?) : NanoWSD(port
         if (game.phase == 2) return@synchronized
         known.values.retainAll { it.on }
         game.players.clear(); game.players.addAll(known.values)
-        if (!game.start(System.currentTimeMillis())) say("Scan the code with a phone to be the judge")
+        if (!game.start(System.currentTimeMillis())) say("Join the room on the home screen first")
         publish()
     }
 

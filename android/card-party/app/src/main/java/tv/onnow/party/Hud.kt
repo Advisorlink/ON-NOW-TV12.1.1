@@ -10,7 +10,7 @@ import com.google.zxing.qrcode.QRCodeWriter
 /** Everything flat that sits over the 3D table: name plates, the join screen with its QR code, messages, the winner. */
 class Hud(ctx: Context, private val hub: Hub) : View(ctx) {
     var url: String? = null
-        set(v) { if (v != field) { field = v; qr = v?.let { makeQr(it) }; postInvalidate() } }
+        set(v) { if (v != field) { field = v; postInvalidate() } }
     private var qr: Bitmap? = null
     private val avatars = (0..7).map { i -> ctx.assets.open("web/av/a$i.jpg").use { BitmapFactory.decodeStream(it) } }
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -96,7 +96,7 @@ class Hud(ctx: Context, private val hub: Hub) : View(ctx) {
         p.shader = null; p.color = 0x99040616.toInt(); cv.drawRect(0f, 0f, 1920f, H, p)
         text(cv, "ON NOW Card Party", 960f, 96f, 76f, align = Paint.Align.CENTER)
         panel(cv, 150f, 190f, 760f, H - 150f, 44f, 0xE60D1230.toInt(), 0xFF4D8DFF.toInt(), 4f)
-        text(cv, "Scan with your phone to join", 455f, 246f, 34f, 0xFFB9C6FF.toInt(), Paint.Align.CENTER)
+        text(cv, "No need to scan again", 455f, 246f, 34f, 0xFFB9C6FF.toInt(), Paint.Align.CENTER)
         val q = qr
         if (q != null) {
             val size = minOf(440f, H - 520f); r.set(455f - size / 2, 290f, 455f + size / 2, 290f + size)
@@ -104,7 +104,7 @@ class Hud(ctx: Context, private val hub: Hub) : View(ctx) {
             text(cv, "or open this address in the phone's browser", 455f, r.bottom + 44f, 24f, 0xFF9AA8E0.toInt(), Paint.Align.CENTER)
             text(cv, url.orEmpty().removePrefix("http://"), 455f, r.bottom + 92f, 40f, 0xFF7DFF6A.toInt(), Paint.Align.CENTER)
             text(cv, "Phones must be on the same Wi-Fi as this box", 455f, r.bottom + 140f, 22f, 0xFF9AA8E0.toInt(), Paint.Align.CENTER)
-        } else text(cv, "Connect this box to Wi-Fi to start", 455f, 500f, 30f, 0xFFFFD34D.toInt(), Paint.Align.CENTER)
+        } else text(cv, "Phones in the room join by themselves", 455f, 500f, 30f, 0xFFFFD34D.toInt(), Paint.Align.CENTER)
         panel(cv, 840f, 190f, 1770f, H - 150f, 44f, 0xE60D1230.toInt(), 0xFF4D8DFF.toInt(), 4f)
         text(cv, if (s.seats.isEmpty()) "Waiting for players…" else "${s.seats.size} at the table  ·  up to 8 play", 1305f, 246f, 34f, 0xFFB9C6FF.toInt(), Paint.Align.CENTER)
         s.seats.take(8).forEachIndexed { i, v ->

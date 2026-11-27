@@ -36,7 +36,7 @@ class Hub(port: Int, private val asset: (String) -> InputStream?) : NanoWSD(port
         known.values.retainAll { it.on }
         known.values.forEach { seat(it) }
         val people = humans()
-        if (people.size < 2) { say(if (people.isEmpty()) "Scan the code with two phones to play" else "A second phone needs to join"); publish(); return@synchronized }
+        if (people.size < 2) { say(if (people.isEmpty()) "Two phones need to join the room first" else "A second phone needs to join"); publish(); return@synchronized }
         game.players.clear(); game.players.addAll(people)
         game.start(); publish()
     }

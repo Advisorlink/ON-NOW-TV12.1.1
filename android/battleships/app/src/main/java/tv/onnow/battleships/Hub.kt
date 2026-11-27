@@ -45,7 +45,7 @@ class Hub(port: Int, private val asset: (String) -> InputStream?) : NanoWSD(port
         known.values.forEach { if (it.color !in 0..1) it.color = -1 }
         known.values.forEach { seat(it) }
         val people = humans()
-        if (people.isEmpty()) { say("Scan the code with a phone to join"); publish(); return@synchronized }
+        if (people.isEmpty()) { say("Join the room on the home screen first"); publish(); return@synchronized }
         game.players.clear(); game.players.addAll(people)
         if (people.size == 1) game.players.add(Player("bot", "Computer", 1 - people[0].color, true))
         game.start(System.currentTimeMillis()); publish()

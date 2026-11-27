@@ -10,7 +10,7 @@ import com.google.zxing.qrcode.QRCodeWriter
 /** Flat layer over the 3D table: logo, the two player pills, the shot banner, lobby and winner. */
 class Hud(ctx: Context, private val hub: Hub) : View(ctx) {
     var url: String? = null
-        set(v) { if (v != field) { field = v; qr = v?.let { makeQr(it) }; postInvalidate() } }
+        set(v) { if (v != field) { field = v; postInvalidate() } }
     private var qr: Bitmap? = null
     private val logo = ctx.assets.open("web/logo.png").use { BitmapFactory.decodeStream(it) }
     private val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
@@ -68,8 +68,8 @@ class Hud(ctx: Context, private val hub: Hub) : View(ctx) {
             val q = qr
             if (q != null) { r.set(520f, t + 40f, 880f, t + 400f); p.isFilterBitmap = false; cv.drawBitmap(q, null, r, p); p.isFilterBitmap = true
                 text(cv, url.orEmpty().removePrefix("http://"), 700f, t + 440f, 26f, 0xFF7DFF6A.toInt(), Paint.Align.CENTER) }
-            else { text(cv, "Connect this box", 700f, t + 200f, 30f, gold, Paint.Align.CENTER); text(cv, "to Wi-Fi to play", 700f, t + 244f, 30f, gold, Paint.Align.CENTER) }
-            text(cv, "Scan to join", 1160f, t + 70f, 40f, align = Paint.Align.CENTER)
+            else { text(cv, "Phones in the room", 700f, t + 200f, 30f, gold, Paint.Align.CENTER); text(cv, "join by themselves", 700f, t + 244f, 30f, gold, Paint.Align.CENTER) }
+            text(cv, "Get ready", 1160f, t + 70f, 40f, align = Paint.Align.CENTER)
             text(cv, "Two phones play each other", 1160f, t + 120f, 24f, soft, Paint.Align.CENTER)
             text(cv, "One phone plays the computer", 1160f, t + 152f, 24f, soft, Paint.Align.CENTER)
             for (c in 0..1) { val v = s.seats.firstOrNull { it.color == c }

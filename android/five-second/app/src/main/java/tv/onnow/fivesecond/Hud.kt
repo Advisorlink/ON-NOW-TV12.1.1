@@ -10,7 +10,7 @@ import com.google.zxing.qrcode.QRCodeWriter
 /** Flat layer over the 3D table: logo, coloured player pills, the question panel, the round and the countdown. */
 class Hud(ctx: Context, private val hub: Hub) : View(ctx) {
     var url: String? = null
-        set(v) { if (v != field) { field = v; qr = v?.let { makeQr(it) }; postInvalidate() } }
+        set(v) { if (v != field) { field = v; postInvalidate() } }
     private var qr: Bitmap? = null
     private val logo = ctx.assets.open("web/logo.png").use { BitmapFactory.decodeStream(it) }
     private val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
@@ -84,7 +84,7 @@ class Hud(ctx: Context, private val hub: Hub) : View(ctx) {
             if (q != null) { r.set(1570f, H - 448f, 1850f, H - 168f); p.isFilterBitmap = false; cv.drawBitmap(q, null, r, p); p.isFilterBitmap = true
                 text(cv, "Join Game", 1710f, H - 132f, 36f, align = Paint.Align.CENTER); text(cv, "Scan with your phone", 1710f, H - 94f, 22f, soft, Paint.Align.CENTER)
                 text(cv, url.orEmpty().removePrefix("http://"), 1710f, H - 62f, 24f, 0xFF7DFF6A.toInt(), Paint.Align.CENTER) }
-            else { text(cv, "Connect this box", 1710f, H - 280f, 28f, 0xFFFFD34D.toInt(), Paint.Align.CENTER); text(cv, "to Wi-Fi to play", 1710f, H - 240f, 28f, 0xFFFFD34D.toInt(), Paint.Align.CENTER) }
+            else { text(cv, "Phones in the room", 1710f, H - 280f, 28f, 0xFFFFD34D.toInt(), Paint.Align.CENTER); text(cv, "join by themselves", 1710f, H - 240f, 28f, 0xFFFFD34D.toInt(), Paint.Align.CENTER) }
         } else {
             neon(cv, 1580f, 32f, 1880f, 100f, 34f, navy, blue); text(cv, "ROUND ${s.round}", 1730f, 66f, 34f, align = Paint.Align.CENTER)
             s.seats.take(8).forEachIndexed { i, v -> pill(cv, v, 40f, 222f + i * gap, ph, s.phase == 1 && i == s.hot, true) }

@@ -43,7 +43,7 @@ class Hub(port: Int, private val asset: (String) -> InputStream?) : NanoWSD(port
     fun startGame(lv: Int = level, side: Int = 2) = synchronized(lock) {
         if (phase == 1) return@synchronized
         val people = known.values.filter { it.on }.take(2)
-        if (people.isEmpty()) { say("Scan the code with a phone to join"); publish(); return@synchronized }
+        if (people.isEmpty()) { say("Join the room on the home screen first"); publish(); return@synchronized }
         level = lv.coerceIn(0, 2); chess.setFen(Chess.START); sans.clear(); hist.clear(); cur = -1; sel = -1; hintF = -1; hintT = -1; from = -1; to = -1; gameId++; offer = -1; winner = -1; title = ""; sub = ""; phase = 1
         val firstWhite = when (side) { 0 -> true; 1 -> false; else -> rng.nextBoolean() }
         vsAi = people.size == 1

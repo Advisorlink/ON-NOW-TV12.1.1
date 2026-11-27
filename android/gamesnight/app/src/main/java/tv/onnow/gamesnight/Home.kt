@@ -146,7 +146,7 @@ class Home(ctx: Context, private val hub: Hub) : View(ctx) {
             neon(cv, 1502f, 135f, 1890f, 610f, 40f, 0xCC080A24.toInt(), blue, 4f)
             text(cv, "Your Room", 1532f, 186f, 36f); neon(cv, 1780f, 164f, 1862f, 208f, 22f, 0, 0xFF6A7CD0.toInt(), 3f); text(cv, count, 1821f, 186f, 26f, Color.WHITE, Paint.Align.CENTER)
             code(cv, 1576f, 244f, 240f)
-            text(cv, "Scan to Join", 1696f, 530f, 36f, Color.WHITE, Paint.Align.CENTER); text(cv, who, 1696f, 574f, 24f, soft, Paint.Align.CENTER, 350f)
+            text(cv, "Scan once to join the room,", 1696f, 518f, 26f, Color.WHITE, Paint.Align.CENTER, 360f); text(cv, "then choose a game to play", 1696f, 552f, 26f, Color.WHITE, Paint.Align.CENTER, 360f); text(cv, who, 1696f, 588f, 22f, soft, Paint.Align.CENTER, 350f)
             text(cv, "Game Library", 52f, 668f, 44f); text(cv, "${sel + 1} / $n", 385f, 672f, 26f, soft)
             cv.save(); cv.clipRect(0f, 690f, 1920f, 975f)
             for (i in 0 until n) if (i != sel) tile(cv, i, 30f + i * (TW + GAP) - scroll, 722f)
@@ -159,7 +159,7 @@ class Home(ctx: Context, private val hub: Hub) : View(ctx) {
             tile(cv, sel, 30f + (sel % 5) * (TW + GAP), 240f + (sel / 5) * (TH + 34f))
             val l = 30f + 4 * (TW + GAP); val t = 240f + TH + 34f
             neon(cv, l, t, l + TW, t + TH, 26f, 0xCC080A24.toInt(), blue, 3f); code(cv, l + 22f, t + 28f, TH - 56f)
-            text(cv, "Scan to Join", l + 262f, t + 80f, 24f, Color.WHITE, Paint.Align.CENTER); text(cv, count, l + 262f, t + 126f, 30f, cyan, Paint.Align.CENTER)
+            text(cv, "Scan once", l + 262f, t + 80f, 24f, Color.WHITE, Paint.Align.CENTER); text(cv, count, l + 262f, t + 126f, 30f, cyan, Paint.Align.CENTER)
             text(cv, GAMES[sel].title, 52f, 800f, 64f); text(cv, "Press OK to play. Phones in the room switch to this game by themselves.", 52f, 866f, 28f, soft)
             text(cv, who, 52f, 912f, 24f, if (s.names.isEmpty()) 0x88FFFFFF.toInt() else cyan, max = 1700f)
             text(cv, "◀ ▶ ▲ ▼   Browse Games        OK   Select        Back   Home", 52f, H - 60f, 26f, soft)
@@ -169,7 +169,7 @@ class Home(ctx: Context, private val hub: Hub) : View(ctx) {
             neon(cv, 640f, 170f, 1280f, 910f, 50f, navy, blue, 5f)
             text(cv, "Join with your phone", 960f, 232f, 42f, Color.WHITE, Paint.Align.CENTER); code(cv, 760f, 300f, 400f)
             text(cv, url.orEmpty().removePrefix("http://").ifEmpty { "No Wi-Fi" }, 960f, 762f, 30f, 0xFF7DFF6A.toInt(), Paint.Align.CENTER)
-            text(cv, "Scan once. Your phone follows every game.", 960f, 812f, 26f, soft, Paint.Align.CENTER); text(cv, "OK or Back to close", 960f, 862f, 24f, soft, Paint.Align.CENTER)
+            text(cv, "Scan this code once to join the room, then choose the game you want to play.", 960f, 812f, 26f, soft, Paint.Align.CENTER, 600f); text(cv, "OK or Back to close", 960f, 862f, 24f, soft, Paint.Align.CENTER)
         }
         if (note.isNotEmpty() && now - noteAt < 3500) { val w = 100f + note.length * 17f; neon(cv, 960f - w / 2, H - 150f, 960f + w / 2, H - 86f, 32f, navy, 0xFFFFD34D.toInt()); text(cv, note, 960f, H - 118f, 28f, 0xFFFFE9A0.toInt(), Paint.Align.CENTER) }
         cv.restore()

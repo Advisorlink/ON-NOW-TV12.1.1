@@ -60,7 +60,7 @@ class MainActivity : Activity() {
         when (keyCode) {
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_BUTTON_A -> {
                 val s = h.snap
-                if (s.phase == 0 && s.seats.size < 2) Toast.makeText(this, "Two players need to scan the code first", Toast.LENGTH_SHORT).show()
+                if (s.phase == 0 && s.seats.size < 2) Toast.makeText(this, "Two players need to join the room first", Toast.LENGTH_SHORT).show()
                 else if (s.phase != 1) Thread { h.startGame() }.start()
                 return true
             }

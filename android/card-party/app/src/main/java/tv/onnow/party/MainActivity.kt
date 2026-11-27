@@ -58,7 +58,7 @@ class MainActivity : Activity() {
         when (keyCode) {
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_BUTTON_A -> {
                 val s = h.snap
-                if (s.phase == 0 && s.seats.isEmpty()) Toast.makeText(this, "Scan the code with a phone to join first", Toast.LENGTH_SHORT).show()
+                if (s.phase == 0 && s.seats.isEmpty()) Toast.makeText(this, "Join the room on the home screen first", Toast.LENGTH_SHORT).show()
                 else if (s.phase != 1) Thread { h.startRound() }.start()
                 return true
             }

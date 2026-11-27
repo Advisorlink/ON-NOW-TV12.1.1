@@ -45,7 +45,7 @@ class Hub(port: Int, private val asset: (String) -> InputStream?) : NanoWSD(port
         known.values.retainAll { it.on }
         val people = humans(); val free = (0..5).filter { c -> people.none { it.token == c } }
         val cpu = free.take(bots).map { c -> Player("bot$c", "${Rules.TOKENS[c]} (CPU)", c, true) }
-        if (people.isEmpty()) { say("Scan the code with a phone to join"); publish(); return@synchronized }
+        if (people.isEmpty()) { say("Join the room on the home screen first"); publish(); return@synchronized }
         if (people.size + cpu.size < 2) { say("Add a computer player or a second phone"); publish(); return@synchronized }
         game.players.clear(); game.players.addAll(people); game.players.addAll(cpu)
         game.start(System.currentTimeMillis(), MODES[mode]); publish()
