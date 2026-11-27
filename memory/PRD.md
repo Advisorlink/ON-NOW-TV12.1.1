@@ -1696,3 +1696,13 @@ Recording: https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/
 - Phone pages can be driven with `-Dport=8300 --tests '*GameTest.serveGame'` (yahtzee 8301, draw 8302, trivia 8303, draughts 8304, wheel 8305).
 - Tests: 9 unit tests pass (new checkersArrowsAndMatch covers arrows, undo, match rounds, Remove Score, wheel host controls). Browser runs covered all five phone controllers. NOT tested on a real HK1.
 - Backlog: P0 restyle Connect 4 + ten older games to the same look; P1 player selfies instead of stock photos, Pictionary round-time control, team picker; P2 playable Trivial Pursuit spokes.
+
+## Games Night 3.3.0 (27 Nov 2026) - shared look carried to Connect 4 and the ten older games
+- New `tv.onnow.kit.Skin` (gamesnight/kit): stage() = blue top wash + drifting sparkles + Games Night logo top-left + keeps the layer animating; face() player photos (kit/av0-7.jpg); glow() pulsing halo on whoever's turn it is; open() asset loader with a test hook.
+- Older Huds (ludo, snakes, five-second, mouse-trap, chess, guesswho, battleships, decodables, monopoly, card-party) now call Skin: Games Night logo top-left, game logo top-centre in lobby and in play, photo player cards with coloured rings, pulsing turn glow. Chess panels recoloured navy/blue. Card Party got a generated logo (web/logo.png). NOTE: these Huds now import tv.onnow.kit.Skin, so the old standalone projects only compile through gamesnight's merge.
+- tools/merge.py: rewrites assets.open -> Skin.open, adds a /gn.png route to every older Hub, and injects the Games Night logo + "Connected to TV" pill bar into every older phone page.
+- Connect 4: generated logo on TV and phone.
+- Previews: `--tests '*ShotTest.olderGames' -Dshots=/tmp/shots` renders every older Hud (made-up Snap) over its backdrop; boards/pieces are not in these previews.
+- Tests: 10 unit tests pass (new olderGamesCarryTheSharedLook). Older phone pages checked statically in a browser (join + play screen layout), not played end to end after the change. NOT tested on a real HK1.
+- Still different from the five pictured games: older games keep their smaller pill-style player cards and their own room backdrops; no full per-game phone redesign.
+- Backlog: P1 selfies instead of stock photos; big photo cards + menu bar on older games; P2 Trivial Pursuit spokes, Pictionary team picker/round time.

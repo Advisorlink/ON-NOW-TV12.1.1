@@ -15,6 +15,7 @@ object Matrix {
         val n = sqrt(x0 * x0 + y0 * y0 + z0 * z0); val x = x0 / n; val y = y0 / n; val z = z0 / n; val c = cos(Math.toRadians(a.toDouble())).toFloat(); val s = sin(Math.toRadians(a.toDouble())).toFloat(); val k = 1 - c
         post(m, o, floatArrayOf(x * x * k + c, y * x * k + z * s, z * x * k - y * s, 0f, x * y * k - z * s, y * y * k + c, z * y * k + x * s, 0f, x * z * k + y * s, y * z * k - x * s, z * z * k + c, 0f, 0f, 0f, 0f, 1f))
     }
+    @JvmStatic fun multiplyMV(res: FloatArray, ro: Int, m: FloatArray, mo: Int, v: FloatArray, vo: Int) { val t = FloatArray(4) { r -> (0..3).sumOf { (m[mo + it * 4 + r] * v[vo + it]).toDouble() }.toFloat() }; System.arraycopy(t, 0, res, ro, 4) }
     @JvmStatic fun perspectiveM(m: FloatArray, o: Int, fovy: Float, aspect: Float, zn: Float, zf: Float) {
         val f = 1f / tan(Math.toRadians(fovy / 2.0)).toFloat(); java.util.Arrays.fill(m, o, o + 16, 0f); m[o] = f / aspect; m[o + 5] = f; m[o + 10] = (zf + zn) / (zn - zf); m[o + 11] = -1f; m[o + 14] = 2f * zf * zn / (zn - zf)
     }

@@ -32,7 +32,7 @@ class Paint(flags: Int) {
     fun getColor() = col; fun setColor(c: Int) { col = c }; fun getStyle() = st; fun setStyle(s: Style) { st = s }; fun getStrokeWidth() = sw; fun setStrokeWidth(w: Float) { sw = w }
     fun getTextSize() = ts; fun setTextSize(s: Float) { ts = s }; fun getTypeface() = tf; fun setTypeface(t: Typeface?): Typeface? { tf = t; return t }
     fun getTextAlign() = al; fun setTextAlign(a: Align) { al = a }; fun getShader() = sh; fun setShader(s: Shader?): Shader? { sh = s; return s }
-    fun setStrokeJoin(j: Join) { jn = j }; fun setStrokeCap(c: Cap) { cp = c }; fun setAlpha(a: Int) { col = (col and 0xFFFFFF) or (a shl 24) }; fun setAntiAlias(b: Boolean) {}
+    fun setStrokeJoin(j: Join) { jn = j }; fun setStrokeCap(c: Cap) { cp = c }; fun setAlpha(a: Int) { col = (col and 0xFFFFFF) or (a shl 24) }; fun getAlpha() = col ushr 24; fun setFilterBitmap(b: Boolean) {}; fun isFilterBitmap() = true; fun setAntiAlias(b: Boolean) {}
     fun setShadowLayer(r: Float, dx: Float, dy: Float, c: Int) {}; fun clearShadowLayer() {}
     fun font(): Font = Font("SansSerif", (if ((tf?.style ?: 0) and 1 != 0) Font.BOLD else 0) or (if ((tf?.style ?: 0) and 2 != 0) Font.ITALIC else 0), 10).deriveFont(ts * 0.96f)
     private val frc = java.awt.font.FontRenderContext(null, true, true)
@@ -84,9 +84,17 @@ class Canvas(b: Bitmap) {
     fun drawLine(a: Float, b: Float, c: Float, d: Float, p: Paint) { p.apply(g); g.draw(Line2D.Float(a, b, c, d)) }
     fun drawArc(o: RectF, start: Float, sweep: Float, center: Boolean, p: Paint) = put(Arc2D.Float(o.left, o.top, o.width(), o.height(), -start, -sweep, if (center) Arc2D.PIE else Arc2D.OPEN), p)
     fun drawPath(pa: Path, p: Paint) = put(pa.shape, p)
-    fun drawBitmap(b: Bitmap, src: Rect?, d: RectF, p: Paint?) { g.drawImage(b.img, d.left.toInt(), d.top.toInt(), d.width().toInt(), d.height().toInt(), null) }
+    fun drawBitmap(b: Bitmap, src: Rect?, d: RectF, p: Paint?) { val c = g.composite; val al = (p?.getAlpha() ?: 255) / 255f; if (al < 1f) g.composite = java.awt.AlphaComposite.getInstance(java.awt.AlphaComposite.SRC_OVER, al); g.drawImage(b.img, d.left.toInt(), d.top.toInt(), d.width().toInt(), d.height().toInt(), null); g.composite = c }
     fun drawText(s: String, x: Float, y: Float, p: Paint) {
         val w = p.measureText(s); val x0 = when (p.getTextAlign()) { Paint.Align.CENTER -> x - w / 2; Paint.Align.RIGHT -> x - w; else -> x }
         val gv = p.font().createGlyphVector(g.fontRenderContext, s); put(gv.getOutline(x0, y), p)
+    }
+}
+class Color {
+    companion object {
+        const val BLACK = -0x1000000; const val WHITE = -1; const val TRANSPARENT = 0; const val RED = -0x10000; const val GREEN = -0xff0100; const val BLUE = -0xffff01; const val YELLOW = -0x100; const val GRAY = -0x777778
+        @JvmStatic fun red(c: Int) = c shr 16 and 255; @JvmStatic fun green(c: Int) = c shr 8 and 255; @JvmStatic fun blue(c: Int) = c and 255; @JvmStatic fun alpha(c: Int) = c ushr 24
+        @JvmStatic fun rgb(r: Int, g: Int, b: Int) = -0x1000000 or (r shl 16) or (g shl 8) or b; @JvmStatic fun argb(a: Int, r: Int, g: Int, b: Int) = (a shl 24) or (r shl 16) or (g shl 8) or b
+        @JvmStatic fun parseColor(s: String) = java.lang.Long.parseLong(s.removePrefix("#"), 16).toInt().let { if (s.length <= 7) it or -0x1000000 else it }
     }
 }

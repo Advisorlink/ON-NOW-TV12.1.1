@@ -1,5 +1,7 @@
 package tv.onnow.fivesecond
 
+import tv.onnow.kit.Skin
+
 import android.content.Context
 import android.graphics.*
 import android.view.View
@@ -60,7 +62,7 @@ class Hud(ctx: Context, private val hub: Hub) : View(ctx) {
         r.set(x, y, x + w, y + h); p.shader = LinearGradient(0f, y, 0f, y + h, c, dark(c, 0.45f), Shader.TileMode.CLAMP); cv.drawRoundRect(r, rad, rad, p); p.shader = null
         p.style = Paint.Style.STROKE; p.strokeWidth = 3f; p.color = if (v.on) 0xCCFFFFFF.toInt() else 0x55FFFFFF; cv.drawRoundRect(r, rad, rad, p); p.style = Paint.Style.FILL
         p.color = 0xFF080A24.toInt(); cv.drawCircle(x + rad, y + rad, rad - 3, p)
-        Art.pawn(cv, p, x + rad, y + h - 8, h - 16, c); p.shader = null
+        Skin.face(context, cv, p, v.color, x + rad, y + rad, rad - 5, Color.WHITE); if (hot) Skin.glow(cv, p, x, y, x + w, y + h, rad, c)
         text(cv, v.name, x + h + 12, y + rad, h * 0.46f, if (v.on) Color.WHITE else 0xAAFFFFFF.toInt(), max = w - h - (if (game) 120f else 90f))
         val tag = if (game) (if (v.pos <= 0) "0" else if (v.pos >= Game.GOAL) "★" else if (v.pos in Game.DANGER) "!" else Game.label(v.pos)) else if (v.wins > 0) "★${v.wins}" else ""
         if (tag.isNotEmpty()) { r.set(x + w - 96, y + 6, x + w - 6, y + h - 6); p.color = 0xFF080A24.toInt(); cv.drawRoundRect(r, rad, rad, p); text(cv, tag, x + w - 51, y + rad, h * 0.5f, Color.WHITE, Paint.Align.CENTER) }
@@ -68,8 +70,8 @@ class Hud(ctx: Context, private val hub: Hub) : View(ctx) {
 
     override fun onDraw(cv: Canvas) {
         val s = hub.snap; val now = System.currentTimeMillis()
-        val k = width / 1920f; cv.save(); cv.scale(k, k); val H = height / k
-        image(cv, logo, 36f, 8f, 320f)
+        val k = Skin.w(this) / 1920f; cv.save(); cv.scale(k, k); val H = Skin.h(this) / k; Skin.stage(this, cv, p, H)
+        image(cv, logo, 960f - 160f, 4f, 320f)
         val n = minOf(8, s.seats.size); val ph = if (n > 4) 58f else 72f; val gap = ph + 10f
         if (s.phase == 0) {
             neon(cv, 1500f, 32f, 1880f, 100f, 34f, navy, blue); text(cv, "$n / 8 PLAYERS", 1690f, 66f, 32f, align = Paint.Align.CENTER)
@@ -94,8 +96,8 @@ class Hud(ctx: Context, private val hub: Hub) : View(ctx) {
         val age = now - s.msgAt
         if (s.msg.isNotEmpty() && age < 3200 && s.phase != 2) {
             p.typeface = bold; p.textSize = 36f; val w = p.measureText(s.msg) + 90f
-            neon(cv, 1000f - w / 2, 28f, 1000f + w / 2, 100f, 36f, navy, 0xFFFFD34D.toInt())
-            text(cv, s.msg, 1000f, 64f, 36f, 0xFFFFE9A0.toInt(), Paint.Align.CENTER)
+            neon(cv, 960f - w / 2, 180f, 960f + w / 2, 252f, 36f, navy, 0xFFFFD34D.toInt())
+            text(cv, s.msg, 960f, 216f, 36f, 0xFFFFE9A0.toInt(), Paint.Align.CENTER)
             postInvalidateDelayed(3250 - age)
         }
         if (s.phase == 2 && s.winner in s.seats.indices) {
@@ -134,7 +136,7 @@ class Hud(ctx: Context, private val hub: Hub) : View(ctx) {
         }
         if (line.isNotEmpty() && (s.msg.isEmpty() || now - s.msgAt >= 3200)) {
             p.typeface = bold; p.textSize = 34f; val w = p.measureText(line) + 80f
-            neon(cv, 1000f - w / 2, 30f, 1000f + w / 2, 98f, 34f, navy, blue); text(cv, line, 1000f, 64f, 34f, Color.WHITE, Paint.Align.CENTER)
+            neon(cv, 960f - w / 2, 182f, 960f + w / 2, 250f, 34f, navy, blue); text(cv, line, 960f, 216f, 34f, Color.WHITE, Paint.Align.CENTER)
         }
     }
 }

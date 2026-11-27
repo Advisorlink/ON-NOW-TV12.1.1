@@ -1,5 +1,7 @@
 package tv.onnow.mousetrap
 
+import tv.onnow.kit.Skin
+
 import android.content.Context
 import android.graphics.*
 import android.view.View
@@ -47,8 +49,8 @@ class Hud(ctx: Context, private val hub: Hub) : View(ctx) {
         val v = if (busy && !v0.alive) SeatView(v0.name, v0.color, v0.cheese, true, v0.on, v0.pos, v0.wins) else v0
         if (turn) panel(cv, x - 8, y - 8, x + 348, y + 108, 34f, 0x33FFC400, 0x88FFC400.toInt(), 8f)
         panel(cv, x, y, x + 340, y + 100, 28f, if (turn) 0xF02A1E06.toInt() else 0xE60D1230.toInt(), if (turn) 0xFFFFD24A.toInt() else 0xFF5B6CB8.toInt(), if (turn) 5f else 3f)
-        image(cv, mice[v.color.coerceIn(0, 3)], x + 10, y + 8, 84f, if (v.alive) 255 else 90)
-        text(cv, v.name, x + 104, y + 32, 30f, if (!v.alive) 0xFF8D93AA.toInt() else Color.WHITE, max = 220f)
+        Skin.face(context, cv, p, v.color, x + 52f, y + 50f, 40f, if (turn) 0xFFFFD24A.toInt() else 0xFF7FA8FF.toInt()); image(cv, mice[v.color.coerceIn(0, 3)], x + 284, y + 4, 52f, if (v.alive) 255 else 90); if (turn) Skin.glow(cv, p, x, y, x + 340, y + 100, 28f, 0xFFFFC400.toInt())
+        text(cv, v.name, x + 104, y + 32, 30f, if (!v.alive) 0xFF8D93AA.toInt() else Color.WHITE, max = 172f)
         if (!v.alive) text(cv, "TRAPPED", x + 104, y + 72, 24f, 0xFFFF6B5E.toInt())
         else { image(cv, cheese, x + 104, y + 54, 40f); text(cv, v.cheese.toString(), x + 152, y + 72, 30f, 0xFFFFE27A.toInt())
             if (!v.on) text(cv, "away", x + 322, y + 72, 20f, 0xFF9AA0B8.toInt(), Paint.Align.RIGHT) else if (v.wins > 0) text(cv, "★ ${v.wins}", x + 322, y + 72, 24f, 0xFFFFD34D.toInt(), Paint.Align.RIGHT) }
@@ -56,11 +58,11 @@ class Hud(ctx: Context, private val hub: Hub) : View(ctx) {
 
     override fun onDraw(cv: Canvas) {
         val s = hub.snap
-        val k = width / 1920f; cv.save(); cv.scale(k, k); val H = height / k
-        text(cv, "ON NOW", 60f, 60f, 30f); text(cv, "/  GAME NIGHT", 196f, 60f, 30f, 0xFF35D6FF.toInt())
+        val k = Skin.w(this) / 1920f; cv.save(); cv.scale(k, k); val H = Skin.h(this) / k; Skin.stage(this, cv, p, H)
+        
         if (s.phase == 0) {
-            p.shader = LinearGradient(0f, 0f, 0f, 420f, 0xB3040616.toInt(), 0, Shader.TileMode.CLAMP); cv.drawRect(0f, 0f, 1920f, 420f, p); p.shader = null
-            text(cv, "ON NOW", 60f, 60f, 30f); text(cv, "/  GAME NIGHT", 196f, 60f, 30f, 0xFF35D6FF.toInt())
+            
+            
             image(cv, logo, 960f - 270f, 24f, 540f)
             panel(cv, 1500f, 32f, 1880f, 100f, 34f, 0xE60D1230.toInt(), 0xFF5B6CB8.toInt()); text(cv, "${s.seats.size} / 4 Players", 1676f, 66f, 32f, align = Paint.Align.CENTER)
             p.color = if (s.seats.size >= 2) 0xFF35E04A.toInt() else 0xFFFFB300.toInt(); cv.drawCircle(1846f, 66f, 12f, p)
@@ -74,10 +76,10 @@ class Hud(ctx: Context, private val hub: Hub) : View(ctx) {
                 text(cv, url.orEmpty().removePrefix("http://"), 1710f, H - 62f, 24f, 0xFF7DFF6A.toInt(), Paint.Align.CENTER) }
             else { text(cv, "Phones in the room", 1710f, H - 280f, 28f, 0xFFFFD34D.toInt(), Paint.Align.CENTER); text(cv, "join by themselves", 1710f, H - 240f, 28f, 0xFFFFD34D.toInt(), Paint.Align.CENTER) }
         } else {
-            s.seats.take(4).forEachIndexed { i, v -> plate(cv, v, 40f, 110f + i * 120f, s.phase == 1 && i == s.turn && !s.busy, s.busy) }
+            s.seats.take(4).forEachIndexed { i, v -> plate(cv, v, 40f, 160f + i * 120f, s.phase == 1 && i == s.turn && !s.busy, s.busy) }
             panel(cv, 1560f, 32f, 1880f, 100f, 34f, 0xE60D1230.toInt(), if (s.built >= Tiles.PARTS) 0xFFFF6B5E.toInt() else 0xFF5B6CB8.toInt())
             text(cv, if (s.built >= Tiles.PARTS) "Trap is ready!" else "Trap  ${s.built} / ${Tiles.PARTS}", 1720f, 66f, 32f, if (s.built >= Tiles.PARTS) 0xFFFF8A80.toInt() else Color.WHITE, Paint.Align.CENTER)
-            image(cv, logo, 1660f, 116f, 220f)
+            image(cv, logo, 960f - 150f, 6f, 300f)
             if (s.waiting > 0) text(cv, "${s.waiting} waiting for the next game", 40f, H - 40f, 24f, 0xFFB9C6FF.toInt())
         }
         val age = System.currentTimeMillis() - s.msgAt

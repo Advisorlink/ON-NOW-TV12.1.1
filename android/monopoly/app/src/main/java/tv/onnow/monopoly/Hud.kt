@@ -1,5 +1,7 @@
 package tv.onnow.monopoly
 
+import tv.onnow.kit.Skin
+
 import android.content.Context
 import android.graphics.*
 import android.view.View
@@ -58,7 +60,7 @@ class Hud(ctx: Context, private val hub: Hub) : View(ctx) {
     private fun seat(cv: Canvas, s: Snap, i: Int, x: Float, y: Float) {
         val v = s.seats[i]; val hot = s.turn == i && s.phase == 2; val c = col(v.token); val w = 390f; val h = 106f
         neon(cv, x + 46f, y + 6f, x + w, y + h - 6f, 30f, if (hot) 0xF0182048.toInt() else navy, if (v.out) 0xFF555A70.toInt() else if (hot) Color.WHITE else c, if (hot) 5f else 3f)
-        badge(cv, v.token, x + 52f, y + h / 2, 52f)
+        Skin.face(context, cv, p, i, x + 52f, y + h / 2, 46f, c); badge(cv, v.token, x + 90f, y + h - 26f, 22f); if (hot) Skin.glow(cv, p, x + 46f, y + 6f, x + w, y + h - 6f, 30f, c)
         val dim = if (v.out) 0x88FFFFFF.toInt() else if (v.on || v.bot) Color.WHITE else 0xAAFFFFFF.toInt()
         text(cv, v.name, x + 116f, y + 30f, 25f, dim, max = 170f)
         if (v.out) text(cv, "Bankrupt", x + 116f, y + 70f, 28f, 0xFFFF6B6B.toInt())
@@ -97,12 +99,12 @@ class Hud(ctx: Context, private val hub: Hub) : View(ctx) {
 
     override fun onDraw(cv: Canvas) {
         val s = hub.snap; val now = System.currentTimeMillis()
-        val k = width / 1920f; cv.save(); cv.scale(k, k); val H = height / k
+        val k = Skin.w(this) / 1920f; cv.save(); cv.scale(k, k); val H = Skin.h(this) / k; Skin.stage(this, cv, p, H)
         r.set(790f, 4f, 1130f, 4f + 340f * logo.height / logo.width); p.shader = null; cv.drawBitmap(logo, null, r, p)
         if (s.phase == 0) {
             val people = s.seats; val cpu = minOf(s.bots, 6 - people.size)
-            people.forEachIndexed { i, _ -> seat(cv, s, i, 30f, 130f + i * 110f) }
-            var y = 130f + people.size * 110f + 8f
+            people.forEachIndexed { i, _ -> seat(cv, s, i, 30f, 150f + i * 106f) }
+            var y = 150f + people.size * 106f + 8f
             neon(cv, 40f, y, 420f, y + 84f, 28f, navy, 0xFFB04DFF.toInt())
             text(cv, "Computer players: $cpu", 230f, y + 28f, 28f, 0xFFFFE27A.toInt(), Paint.Align.CENTER); text(cv, "◀ ▶ on the remote to change", 230f, y + 60f, 20f, soft, Paint.Align.CENTER)
             y += 100f
@@ -117,7 +119,7 @@ class Hud(ctx: Context, private val hub: Hub) : View(ctx) {
                 text(cv, url.orEmpty().removePrefix("http://"), 1710f, H - 62f, 24f, 0xFF7DFF6A.toInt(), Paint.Align.CENTER) }
             else { text(cv, "Phones in the room", 1710f, H - 280f, 28f, gold, Paint.Align.CENTER); text(cv, "join by themselves", 1710f, H - 240f, 28f, gold, Paint.Align.CENTER) }
         } else {
-            s.seats.forEachIndexed { i, _ -> seat(cv, s, i, 30f, 120f + i * 114f) }
+            s.seats.forEachIndexed { i, _ -> seat(cv, s, i, 30f, 150f + i * 114f) }
             if (s.waiting > 0) text(cv, "${s.waiting} watching", 60f, H - 40f, 22f, soft)
             if (s.endAt > 0 && s.phase == 2) {
                 val left = maxOf(0L, s.endAt - now) / 1000; neon(cv, 1500f, 30f, 1890f, 96f, 33f, navy, if (left < 60) 0xFFFF6B6B.toInt() else blue)

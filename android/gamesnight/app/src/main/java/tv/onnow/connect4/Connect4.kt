@@ -79,10 +79,11 @@ class Table(ctx: Context, h: Hub) : Scene(ctx, h) {
 class Hud(ctx: Context, h: Hub) : Overlay(ctx, h, "CONNECT 4", 0xFF2E7BFF.toInt()) {
     private val g = h
     override val how = "Two phones, or one against the computer"
+    override val logoArt = "connect4/logo.png"; override val logoBox = floatArrayOf(640f, 10f, 1280f, 190f)
     init { seatCol[0] = 0xFFFF2A3A.toInt(); seatCol[1] = 0xFFFFD21F.toInt() }
     override fun results() = hub.seats.map { it.name to "" }
     override fun game(cv: Canvas, H: Float, now: Long) {
-        for (i in g.seats.indices) plate(cv, i, if (i == 0) 40f else 1480f, top + 10f, g.turn == i && g.phase == 2, sub = if (g.turn == i && g.phase == 2) "Your turn: pick a column" else if (i == 0) "Red" else "Yellow")
+        for (i in g.seats.indices) plate(cv, i, if (i == 0) 40f else 1480f, top + 40f, g.turn == i && g.phase == 2, sub = if (g.turn == i && g.phase == 2) "Your turn: pick a column" else if (i == 0) "Red" else "Yellow")
     }
 }
 

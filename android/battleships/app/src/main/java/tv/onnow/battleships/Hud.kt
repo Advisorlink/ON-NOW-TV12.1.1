@@ -1,5 +1,7 @@
 package tv.onnow.battleships
 
+import tv.onnow.kit.Skin
+
 import android.content.Context
 import android.graphics.*
 import android.view.View
@@ -46,8 +48,7 @@ class Hud(ctx: Context, private val hub: Hub) : View(ctx) {
         val col = Art.COLORS[c]; val w = 430f; val h = 84f
         neon(cv, x + 40f, y + 8f, x + w, y + h - 8f, 34f, if (hot) 0xF0182048.toInt() else navy, if (hot) Color.WHITE else col, if (hot) 5f else 3f)
         p.color = 0xFF080A24.toInt(); cv.drawCircle(x + 42f, y + 42f, 44f, p); p.style = Paint.Style.STROKE; p.strokeWidth = 6f; p.color = col; cv.drawCircle(x + 42f, y + 42f, 42f, p); p.style = Paint.Style.FILL
-        cv.save(); val clip = Path(); clip.addCircle(x + 42f, y + 42f, 38f, Path.Direction.CW); cv.clipPath(clip)
-        p.color = col; cv.drawCircle(x + 42f, y + 32f, 15f, p); r.set(x + 14f, y + 52f, x + 70f, y + 110f); cv.drawOval(r, p); cv.restore()
+        if (v != null) Skin.face(context, cv, p, c, x + 42f, y + 42f, 39f, col); if (hot) Skin.glow(cv, p, x + 40f, y + 8f, x + w, y + h - 8f, 34f, col)
         if (v == null) { text(cv, if (c == 0) "Waiting for a phone…" else "Phone or computer", x + 98f, y + 42f, 24f, soft, max = 320f); return }
         val game = phase != 0
         text(cv, v.name, x + 98f, y + (if (game) 30f else 42f), 26f, if (v.on || v.bot) Color.WHITE else 0x99FFFFFF.toInt(), max = if (v.wins > 0) 230f else 310f)
@@ -57,10 +58,10 @@ class Hud(ctx: Context, private val hub: Hub) : View(ctx) {
 
     override fun onDraw(cv: Canvas) {
         val s = hub.snap; val now = System.currentTimeMillis()
-        val k = width / 1920f; cv.save(); cv.scale(k, k); val H = height / k
-        image(cv, logo, 960f - 230f, 4f, 460f)
-        for (c in 0..1) pill(cv, s.seats.firstOrNull { it.color == c }, c, if (c == 0) 40f else 1450f, 30f, s.phase == 2 && s.turn == c, s.phase)
-        if (s.phase != 0) for (c in 0..1) s.seats.firstOrNull { it.color == c }?.let { text(cv, "${it.name}'s waters", if (c == 0) 82f else 1880f, 138f, 22f, Art.COLORS[c], if (c == 0) Paint.Align.LEFT else Paint.Align.RIGHT, 420f) }
+        val k = Skin.w(this) / 1920f; cv.save(); cv.scale(k, k); val H = Skin.h(this) / k; Skin.stage(this, cv, p, H)
+        image(cv, logo, 960f - 205f, 4f, 410f)
+        for (c in 0..1) pill(cv, s.seats.firstOrNull { it.color == c }, c, if (c == 0) 300f else 1450f, 30f, s.phase == 2 && s.turn == c, s.phase)
+        if (s.phase != 0) for (c in 0..1) s.seats.firstOrNull { it.color == c }?.let { text(cv, "${it.name}'s waters", if (c == 0) 82f else 1880f, 160f, 22f, Art.COLORS[c], if (c == 0) Paint.Align.LEFT else Paint.Align.RIGHT, 420f) }
         if (s.phase == 0) {
             p.color = 0x99040616.toInt(); cv.drawRect(0f, 200f, 1920f, H, p)
             val t = H / 2 - 190f

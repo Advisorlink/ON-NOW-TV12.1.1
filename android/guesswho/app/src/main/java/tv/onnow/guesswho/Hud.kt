@@ -1,5 +1,7 @@
 package tv.onnow.guesswho
 
+import tv.onnow.kit.Skin
+
 import android.content.Context
 import android.graphics.*
 import android.view.View
@@ -51,8 +53,7 @@ class Hud(ctx: Context, private val hub: Hub) : View(ctx) {
         val col = Art.COLORS[c]; val w = 400f; val h = 84f
         neon(cv, x + 40f, y + 8f, x + w, y + h - 8f, 34f, if (hot) 0xF0182048.toInt() else navy, if (hot) Color.WHITE else col, if (hot) 5f else 3f)
         p.color = 0xFF080A24.toInt(); cv.drawCircle(x + 42f, y + 42f, 44f, p); p.style = Paint.Style.STROKE; p.strokeWidth = 6f; p.color = col; cv.drawCircle(x + 42f, y + 42f, 42f, p); p.style = Paint.Style.FILL
-        cv.save(); val clip = Path(); clip.addCircle(x + 42f, y + 42f, 38f, Path.Direction.CW); cv.clipPath(clip)
-        p.color = col; cv.drawCircle(x + 42f, y + 32f, 15f, p); r.set(x + 14f, y + 52f, x + 70f, y + 110f); cv.drawOval(r, p); cv.restore()
+        if (v != null) Skin.face(context, cv, p, c, x + 42f, y + 42f, 39f, col); if (hot) Skin.glow(cv, p, x + 40f, y + 8f, x + w, y + h - 8f, 34f, col)
         if (v == null) { text(cv, "Waiting for a phone…", x + 98f, y + 42f, 24f, soft, max = 290f); return }
         text(cv, v.name, x + 98f, y + (if (game) 30f else 42f), 26f, if (v.on) Color.WHITE else 0x99FFFFFF.toInt(), max = if (v.wins > 0) 210f else 280f)
         if (game) text(cv, if (v.on) "${v.left} faces left" else "Phone disconnected", x + 98f, y + 58f, 22f, 0xFFFFE27A.toInt())
@@ -61,10 +62,10 @@ class Hud(ctx: Context, private val hub: Hub) : View(ctx) {
 
     override fun onDraw(cv: Canvas) {
         val s = hub.snap; val now = System.currentTimeMillis()
-        val k = width / 1920f; cv.save(); cv.scale(k, k); val H = height / k
+        val k = Skin.w(this) / 1920f; cv.save(); cv.scale(k, k); val H = Skin.h(this) / k; Skin.stage(this, cv, p, H)
         val game = s.phase != 0
         image(cv, logo, 960f - 210f, 6f, 420f)
-        for (c in 0..1) pill(cv, s.seats.firstOrNull { it.color == c }, c, if (c == 0) 40f else 1480f, 30f, s.phase == 2 && s.turn == c, game)
+        for (c in 0..1) pill(cv, s.seats.firstOrNull { it.color == c }, c, if (c == 0) 300f else 1480f, 30f, s.phase == 2 && s.turn == c, game)
         if (s.waiting > 0 && game) text(cv, "${s.waiting} watching", 1880f, 136f, 22f, soft, Paint.Align.RIGHT)
         if (s.phase == 0) {
             p.color = 0x99040616.toInt(); cv.drawRect(0f, 200f, 1920f, H, p)

@@ -1,5 +1,7 @@
 package tv.onnow.decodables
 
+import tv.onnow.kit.Skin
+
 import android.content.Context
 import android.graphics.*
 import android.view.View
@@ -43,8 +45,9 @@ class Hud(ctx: Context, private val hub: Hub) : View(ctx) {
 
     /** Team name, cards won out of the target, a progress bar and who is on the team. */
     private fun pill(cv: Canvas, s: Snap, c: Int, x: Float) {
-        val col = Art.COLORS[c]; val w = 440f; val y = 26f; val hot = s.phase == 2 && s.step == 1 && s.award == c
+        val col = Art.COLORS[c]; val w = 420f; val y = 26f; val hot = s.phase == 2 && s.step == 1 && s.award == c
         neon(cv, x, y, x + w, y + 96f, 40f, if (hot) 0xF0182048.toInt() else navy, if (hot) Color.WHITE else col, if (hot) 6f else 4f)
+        if (hot) Skin.glow(cv, p, x, y, x + w, y + 96f, 40f, col)
         text(cv, Art.TEAMS[c], x + 30f, y + 32f, 30f, Color.WHITE)
         text(cv, "${s.score[c]} / ${s.target}", x + w - 30f, y + 32f, 32f, gold, Paint.Align.RIGHT)
         p.color = 0x33FFFFFF; r.set(x + 30f, y + 60f, x + w - 30f, y + 76f); cv.drawRoundRect(r, 8f, 8f, p)
@@ -56,9 +59,9 @@ class Hud(ctx: Context, private val hub: Hub) : View(ctx) {
 
     override fun onDraw(cv: Canvas) {
         val s = hub.snap; val now = System.currentTimeMillis()
-        val k = width / 1920f; cv.save(); cv.scale(k, k); val H = height / k
-        image(cv, logo, 960f - 230f, 8f, 460f)
-        pill(cv, s, 0, 40f); pill(cv, s, 1, 1440f)
+        val k = Skin.w(this) / 1920f; cv.save(); cv.scale(k, k); val H = Skin.h(this) / k; Skin.stage(this, cv, p, H)
+        image(cv, logo, 960f - 200f, 8f, 400f)
+        pill(cv, s, 0, 300f); pill(cv, s, 1, 1440f)
         if (s.phase == 0) {
             p.color = 0x99040616.toInt(); cv.drawRect(0f, 200f, 1920f, H, p)
             val t = H / 2 - 190f

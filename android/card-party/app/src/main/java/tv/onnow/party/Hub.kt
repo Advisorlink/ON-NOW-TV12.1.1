@@ -125,6 +125,7 @@ class Hub(port: Int, private val asset: (String) -> InputStream?) : NanoWSD(port
         val uri = session.uri.orEmpty()
         val path = when {
             uri == "/" || uri == "/index.html" -> "web/index.html"
+            uri == "/logo.png" -> "web/logo.png"
             Regex("^/av/a[0-7]\\.jpg$").matches(uri) -> "web$uri"
             else -> null
         }

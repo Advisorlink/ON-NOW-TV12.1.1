@@ -1,5 +1,7 @@
 package tv.onnow.party
 
+import tv.onnow.kit.Skin
+
 import android.content.Context
 import android.graphics.*
 import android.view.View
@@ -12,7 +14,7 @@ class Hud(ctx: Context, private val hub: Hub) : View(ctx) {
     var url: String? = null
         set(v) { if (v != field) { field = v; postInvalidate() } }
     private var qr: Bitmap? = null
-    private val avatars = (0..7).map { i -> ctx.assets.open("web/av/a$i.jpg").use { BitmapFactory.decodeStream(it) } }
+    private val logo = ctx.assets.open("web/logo.png").use { BitmapFactory.decodeStream(it) }
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val bold = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
     private var vp = Cam.vp(16f / 9f)
@@ -34,11 +36,7 @@ class Hud(ctx: Context, private val hub: Hub) : View(ctx) {
         cv.drawText(t, x, y - (p.descent() + p.ascent()) / 2, p)
     }
     private fun avatar(cv: Canvas, i: Int, cx: Float, cy: Float, rad: Float, ring: Int) {
-        val b = avatars[i.coerceIn(0, 7)]
-        val sh = BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP); val mx = Matrix(); val k = rad * 2 / b.width
-        mx.setScale(k, k); mx.postTranslate(cx - rad, cy - rad); sh.setLocalMatrix(mx)
-        p.style = Paint.Style.FILL; p.shader = sh; cv.drawCircle(cx, cy, rad, p); p.shader = null
-        p.style = Paint.Style.STROKE; p.strokeWidth = 5f; p.color = ring; cv.drawCircle(cx, cy, rad, p); p.style = Paint.Style.FILL
+        Skin.face(context, cv, p, i, cx, cy, rad, ring)
     }
     private fun panel(cv: Canvas, l: Float, t: Float, rt: Float, b: Float, rad: Float, fill: Int, stroke: Int, sw: Float = 3f) {
         r.set(l, t, rt, b); p.shader = null; p.style = Paint.Style.FILL; p.color = fill; cv.drawRoundRect(r, rad, rad, p)
@@ -53,8 +51,8 @@ class Hud(ctx: Context, private val hub: Hub) : View(ctx) {
 
     override fun onDraw(cv: Canvas) {
         val s = hub.snap
-        val k = width / 1920f; cv.save(); cv.scale(k, k); val H = height / k
-        if (s.phase == 0) lobby(cv, s, H) else { plates(cv, s, H); corner(cv, s) }
+        val k = Skin.w(this) / 1920f; cv.save(); cv.scale(k, k); val H = Skin.h(this) / k; Skin.stage(this, cv, p, H)
+        if (s.phase == 0) lobby(cv, s, H) else { r.set(790f, 6f, 1130f, 6f + 340f * logo.height / logo.width); p.color = Color.WHITE; cv.drawBitmap(logo, null, r, p); plates(cv, s, H); corner(cv, s) }
         val age = System.currentTimeMillis() - s.msgAt
         if (s.phase == 1 && s.msg.isNotEmpty() && age < 2400) {
             p.typeface = bold; p.textSize = 40f; val w = p.measureText(s.msg) + 90f
@@ -71,9 +69,9 @@ class Hud(ctx: Context, private val hub: Hub) : View(ctx) {
         for (i in 0 until n) {
             val w = Cam.seat(i, n, 1.2f); val sc = Cam.project(vp, w[0], 0.05f, w[1])
             val pw = 250f; val ph = 80f
-            val x = (sc[0] * 1920f - pw / 2).coerceIn(70f, 1920f - pw - 24f); val y = (sc[1] * H - ph / 2).coerceIn(110f, H - ph - 24f)
+            val x = (sc[0] * 1920f - pw / 2).coerceIn(70f, 1920f - pw - 24f); val y = (sc[1] * H - ph / 2).coerceIn(160f, H - ph - 24f)
             val v = s.seats[i]; val mine = s.phase == 1 && i == s.turn
-            if (mine) panel(cv, x - 46f, y - 8f, x + pw + 8f, y + ph + 8f, 48f, 0x3346FF5A, 0x6646FF5A, 10f)
+            if (mine) Skin.glow(cv, p, x - 40f, y, x + pw, y + ph, 40f, 0xFF46FF5A.toInt())
             panel(cv, x - 40f, y, x + pw, y + ph, 40f, if (mine) 0xF00B3A16.toInt() else 0xE60D1230.toInt(), if (mine) 0xFF5DFF5A.toInt() else 0xFF5B6CB8.toInt(), if (mine) 5f else 3f)
             avatar(cv, v.avatar, x, y + ph / 2, 48f, if (mine) 0xFF5DFF5A.toInt() else if (v.on) 0xFF7FA8FF.toInt() else 0xFF666B80.toInt())
             text(cv, v.name, x + 60f, y + 24f, 26f, if (v.on) Color.WHITE else 0xFF9AA0B8.toInt(), max = pw - 76f)
@@ -89,12 +87,12 @@ class Hud(ctx: Context, private val hub: Hub) : View(ctx) {
         text(cv, if (s.dir == 1) "Clockwise  ↻" else "Anti-clockwise  ↺", 1758f, 102f, 24f, 0xFFB9C6FF.toInt(), Paint.Align.CENTER)
         p.color = CardArt.COLORS[s.color.coerceIn(0, 3)]; cv.drawCircle(1596f, 81f, 20f, p)
         p.style = Paint.Style.STROKE; p.strokeWidth = 4f; p.color = Color.WHITE; cv.drawCircle(1596f, 81f, 20f, p); p.style = Paint.Style.FILL
-        if (s.waiting > 0) text(cv, "${s.waiting} waiting for the next round", 30f, 50f, 24f, 0xFFB9C6FF.toInt())
+        if (s.waiting > 0) text(cv, "${s.waiting} waiting for the next round", 30f, 180f, 24f, 0xFFB9C6FF.toInt())
     }
 
     private fun lobby(cv: Canvas, s: Snap, H: Float) {
-        p.shader = null; p.color = 0x99040616.toInt(); cv.drawRect(0f, 0f, 1920f, H, p)
-        text(cv, "ON NOW Card Party", 960f, 96f, 76f, align = Paint.Align.CENTER)
+        p.shader = null; p.color = 0x99040616.toInt(); cv.drawRect(0f, 150f, 1920f, H, p)
+        r.set(730f, 8f, 1190f, 8f + 460f * logo.height / logo.width); p.color = Color.WHITE; cv.drawBitmap(logo, null, r, p)
         panel(cv, 150f, 190f, 760f, H - 150f, 44f, 0xE60D1230.toInt(), 0xFF4D8DFF.toInt(), 4f)
         text(cv, "No need to scan again", 455f, 246f, 34f, 0xFFB9C6FF.toInt(), Paint.Align.CENTER)
         val q = qr

@@ -1,5 +1,7 @@
 package tv.onnow.snakes
 
+import tv.onnow.kit.Skin
+
 import android.content.Context
 import android.graphics.*
 import android.view.View
@@ -46,7 +48,7 @@ class Hud(ctx: Context, private val hub: Hub) : View(ctx) {
         val c = Art.COLORS[v.color.coerceIn(0, 3)]; val w = 400f; val h = 84f
         neon(cv, x + 40f, y + 8f, x + w, y + h - 8f, 34f, if (hot) 0xF0182048.toInt() else navy, if (hot) Color.WHITE else c, if (hot) 5f else 3f)
         p.color = 0xFF080A24.toInt(); cv.drawCircle(x + 42f, y + 42f, 44f, p); p.style = Paint.Style.STROKE; p.strokeWidth = 6f; p.color = c; cv.drawCircle(x + 42f, y + 42f, 42f, p); p.style = Paint.Style.FILL
-        Art.pawn(cv, p, x + 42f, y + 74f, 62f, c); p.shader = null
+        Skin.face(context, cv, p, v.color, x + 42f, y + 42f, 39f, c); if (hot) Skin.glow(cv, p, x + 40f, y + 8f, x + w, y + h - 8f, 34f, c)
         if (lead) text(cv, "♛", x + 42f, y - 6f, 34f, 0xFFFFD34D.toInt(), Paint.Align.CENTER)
         text(cv, v.name, x + 98f, y + (if (game) 30f else 42f), 26f, if (v.on) Color.WHITE else 0x99FFFFFF.toInt(), max = 280f)
         if (game) text(cv, if (v.sq > 0) "Square ${v.sq}" else "At the start", x + 98f, y + 58f, 22f, 0xFFFFE27A.toInt())
@@ -55,8 +57,8 @@ class Hud(ctx: Context, private val hub: Hub) : View(ctx) {
 
     override fun onDraw(cv: Canvas) {
         val s = hub.snap; val now = System.currentTimeMillis()
-        val k = width / 1920f; cv.save(); cv.scale(k, k); val H = height / k
-        image(cv, logo, 30f, 6f, 330f)
+        val k = Skin.w(this) / 1920f; cv.save(); cv.scale(k, k); val H = Skin.h(this) / k; Skin.stage(this, cv, p, H)
+        image(cv, logo, 960f - 165f, 4f, 330f)
         if (s.phase == 0) {
             val people = s.seats; val free = 4 - people.size; val cpu = minOf(s.bots, free)
             people.forEachIndexed { i, v -> pill(cv, v, 40f, 250f + i * 100f, false, false, false) }
@@ -84,7 +86,7 @@ class Hud(ctx: Context, private val hub: Hub) : View(ctx) {
         val age = now - s.msgAt
         if (s.msg.isNotEmpty() && age < 3200 && s.phase != 3) {
             p.typeface = bold; p.textSize = 30f; val w = minOf(560f, p.measureText(s.msg) + 70f)
-            neon(cv, 960f - w / 2, 22f, 960f + w / 2, 90f, 34f, navy, 0xFFFFD34D.toInt()); text(cv, s.msg, 960f, 56f, 30f, 0xFFFFE9A0.toInt(), Paint.Align.CENTER, w - 50f)
+            neon(cv, 960f - w / 2, 216f, 960f + w / 2, 284f, 34f, navy, 0xFFFFD34D.toInt()); text(cv, s.msg, 960f, 250f, 30f, 0xFFFFE9A0.toInt(), Paint.Align.CENTER, w - 50f)
             postInvalidateDelayed(3250 - age)
         }
         if (s.phase == 3) s.seats.firstOrNull { it.color == s.winner }?.let { v ->

@@ -101,6 +101,15 @@ class GameTest {
         assertEquals("$1,250", w.cash(1250)); assertTrue(tv.onnow.wheel.Hub.PUZZLES.all { z -> tv.onnow.wheel.Hub.rows(z[1]).let { it.size <= 4 && it.all { r -> r.length <= 12 } } })
         assertTrue(w.act(host, w.seats.indexOf(host), "end", o, now)); assertEquals(3, w.phase)
     }
+    @Test fun olderGamesCarryTheSharedLook() {
+        val web = java.io.File("/tmp/gn-merged/assets/ludo"); if (!web.isDirectory) return
+        val h = tv.onnow.ludo.Hub(8377) { p -> if (p == "web/gn.png") "png".byteInputStream() else java.io.File(web, p).takeIf { it.isFile }?.inputStream() }; h.start(5000, true)
+        try { val page = java.net.URL("http://localhost:8377/").readText()
+            assertTrue(page.contains("gnbar")); assertTrue(page.contains("connected-pill")); assertEquals("png", java.net.URL("http://localhost:8377/gn.png").readText())
+            for (g in listOf("monopoly", "decodables", "party", "guesswho", "fivesec", "mousetrap", "battleships", "snakes", "chess")) {
+                assertTrue(g, java.io.File("/tmp/gn-merged/assets/$g/web/index.html").readText().contains("gnbar")); assertTrue(g, java.io.File("/tmp/gn-merged/java/tv/onnow").walk().any { it.name == "Hub.kt" && it.readText().contains("\"/gn.png\"") }) }
+        } finally { h.shutdown() }
+    }
     @Test fun drawingTeams() {
         val D = tv.onnow.draw.Hub
         assertTrue(D.WORDS.size > 120); assertTrue("ice cream" in D.WORDS); assertEquals(D.WORDS.size, D.WORDS.toSet().size)

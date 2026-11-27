@@ -1,5 +1,7 @@
 package tv.onnow.chess
 
+import tv.onnow.kit.Skin
+
 import android.content.Context
 import android.graphics.*
 import android.view.View
@@ -48,9 +50,9 @@ class Hud(ctx: Context, private val hub: Hub) : View(ctx) {
     private fun plate(cv: Canvas, s: Snap, white: Boolean, x: Float, y: Float) {
         val turn = s.phase == 1 && s.whiteTurn == white; val on = if (white) s.wOn else s.bOn
         if (turn) panel(cv, x - 8, y - 8, x + 428, y + 148, 34f, 0x3335D6FF, 0x8835D6FF.toInt(), 8f)
-        panel(cv, x, y, x + 420, y + 140, 28f, if (turn) 0xF0071A2A.toInt() else 0xE60C0C14.toInt(), if (turn) 0xFF35D6FF.toInt() else 0xFF4A4A5C.toInt(), if (turn) 5f else 3f)
-        image(cv, pcs[if (white) 0 else 1][5], x + 8, y + 8, 64f)
-        text(cv, if (white) s.wName else s.bName, x + 84, y + 34, 30f, max = 320f)
+        panel(cv, x, y, x + 420, y + 140, 28f, if (turn) 0xF0071A2A.toInt() else 0xF0080A24.toInt(), if (turn) 0xFF35D6FF.toInt() else 0xFF5A76E8.toInt(), if (turn) 5f else 3f)
+        Skin.face(context, cv, p, if (white) 0 else 1, x + 42f, y + 46f, 34f, if (turn) 0xFF35D6FF.toInt() else 0xFF8A8AA0.toInt()); image(cv, pcs[if (white) 0 else 1][5], x + 366, y + 8, 46f); if (turn) Skin.glow(cv, p, x, y, x + 420, y + 140, 28f, 0xFF35D6FF.toInt())
+        text(cv, if (white) s.wName else s.bName, x + 84, y + 34, 30f, max = 270f)
         text(cv, if (!on) "away" else if (turn && s.thinking) "thinking…" else if (turn) "to move" else if (white) "White" else "Black", x + 84, y + 70, 22f, if (turn) 0xFF8AE9FF.toInt() else 0xFF9A9AAC.toInt())
         val start = intArrayOf(8, 2, 2, 2, 1); var cx = x + 84
         for (t in 4 downTo 0) {
@@ -61,32 +63,32 @@ class Hud(ctx: Context, private val hub: Hub) : View(ctx) {
 
     override fun onDraw(cv: Canvas) {
         val s = hub.snap
-        val k = width / 1920f; cv.save(); cv.scale(k, k); val H = height / k
+        val k = Skin.w(this) / 1920f; cv.save(); cv.scale(k, k); val H = Skin.h(this) / k; Skin.stage(this, cv, p, H)
         if (s.phase == 0) {
-            p.shader = LinearGradient(0f, 0f, 0f, 360f, 0xCC050308.toInt(), 0, Shader.TileMode.CLAMP); cv.drawRect(0f, 0f, 1920f, 360f, p); p.shader = null
-            text(cv, "ON NOW", 60f, 60f, 30f); text(cv, "/  GAME NIGHT", 196f, 60f, 30f, 0xFF35D6FF.toInt())
+            
+            
             image(cv, logo, 960f - 210f, 4f, 420f)
             val n = s.lobby.size
             gold(cv, 60f, 150f, 520f, 236f, if (n == 0) "Waiting for players" else if (n == 1) "▶  OK: Play the Computer" else "▶  Press OK to Play")
             s.lobby.take(4).forEachIndexed { i, name ->
-                panel(cv, 60f, 276f + i * 84f, 520f, 346f + i * 84f, 35f, 0xE60C0C14.toInt(), if (i < 2) 0xFFFF2E9A.toInt() else 0xFF4A4A5C.toInt())
+                panel(cv, 60f, 276f + i * 84f, 520f, 346f + i * 84f, 35f, 0xF0080A24.toInt(), if (i < 2) 0xFFFF2E9A.toInt() else 0xFF5A76E8.toInt())
                 image(cv, pcs[i % 2][if (i < 2) 5 else 0], 72f, 280f + i * 84f, 48f); text(cv, name, 134f, 311f + i * 84f, 30f, max = 250f)
                 if (i >= 2) text(cv, "watching", 506f, 311f + i * 84f, 20f, 0xFF9A9AAC.toInt(), Paint.Align.RIGHT)
             }
             val ty = 300f + minOf(4, n) * 84f
             text(cv, "One phone plays the computer", 60f, ty, 24f, 0xFFC8C8D8.toInt()); text(cv, "Two phones play each other", 60f, ty + 36f, 24f, 0xFFC8C8D8.toInt())
-            panel(cv, 1540f, H - 470f, 1880f, H - 40f, 30f, 0xF00C0C14.toInt(), 0xFFFF2E9A.toInt(), 4f)
+            panel(cv, 1540f, H - 470f, 1880f, H - 40f, 30f, 0xF0080A24.toInt(), 0xFFFF2E9A.toInt(), 4f)
             val q = qr
             if (q != null) { r.set(1570f, H - 448f, 1850f, H - 168f); p.isFilterBitmap = false; cv.drawBitmap(q, null, r, p); p.isFilterBitmap = true
                 text(cv, "Join Game", 1710f, H - 132f, 36f, align = Paint.Align.CENTER); text(cv, "Scan with your phone", 1710f, H - 94f, 22f, 0xFFC8C8D8.toInt(), Paint.Align.CENTER)
                 text(cv, url.orEmpty().removePrefix("http://"), 1710f, H - 62f, 24f, 0xFF7DFF6A.toInt(), Paint.Align.CENTER) }
             else { text(cv, "Phones in the room", 1710f, H - 280f, 28f, 0xFFFF2E9A.toInt(), Paint.Align.CENTER); text(cv, "join by themselves", 1710f, H - 240f, 28f, 0xFFFF2E9A.toInt(), Paint.Align.CENTER) }
         } else {
-            text(cv, "ON NOW", 60f, 60f, 30f); text(cv, "/  GAME NIGHT", 196f, 60f, 30f, 0xFF35D6FF.toInt())
-            plate(cv, s, false, 40f, 120f); plate(cv, s, true, 40f, H - 200f)
-            image(cv, logo, 1600f, 36f, 280f)
+            
+            plate(cv, s, false, 40f, 160f); plate(cv, s, true, 40f, H - 200f)
+            image(cv, logo, 960f - 150f, 2f, 300f)
             val rows = (s.sans.size + 1) / 2; val first = maxOf(0, rows - 12)
-            panel(cv, 1500f, 130f, 1880f, 206f + maxOf(1, rows - first) * 40f, 28f, 0xE60C0C14.toInt(), 0xFF4A4A5C.toInt())
+            panel(cv, 1500f, 130f, 1880f, 206f + maxOf(1, rows - first) * 40f, 28f, 0xF0080A24.toInt(), 0xFF5A76E8.toInt())
             text(cv, "Moves", 1528f, 166f, 26f, 0xFF35D6FF.toInt())
             if (rows == 0) text(cv, "White moves first", 1528f, 216f, 24f, 0xFF9A9AAC.toInt())
             for (i in first until rows) {
@@ -99,13 +101,13 @@ class Hud(ctx: Context, private val hub: Hub) : View(ctx) {
         val age = System.currentTimeMillis() - s.msgAt
         if (s.msg.isNotEmpty() && age < 3200 && s.phase != 2) {
             p.typeface = bold; p.textSize = 38f; val w = p.measureText(s.msg) + 90f
-            panel(cv, 960f - w / 2, H - 116f, 960f + w / 2, H - 40f, 38f, 0xF00C0C14.toInt(), 0xFFFF2E9A.toInt(), 4f)
+            panel(cv, 960f - w / 2, H - 116f, 960f + w / 2, H - 40f, 38f, 0xF0080A24.toInt(), 0xFFFF2E9A.toInt(), 4f)
             text(cv, s.msg, 960f, H - 78f, 38f, 0xFFFFFFFF.toInt(), Paint.Align.CENTER)
             postInvalidateDelayed(3250 - age)
         }
         if (s.phase == 2) {
             p.color = 0x99050308.toInt(); cv.drawRect(0f, 0f, 1920f, H, p)
-            panel(cv, 560f, H / 2 - 190f, 1360f, H / 2 + 190f, 50f, 0xF00C0C14.toInt(), 0xFFFF2E9A.toInt(), 6f)
+            panel(cv, 560f, H / 2 - 190f, 1360f, H / 2 + 190f, 50f, 0xF0080A24.toInt(), 0xFFFF2E9A.toInt(), 6f)
             text(cv, s.title, 960f, H / 2 - 100f, 68f, 0xFFFFFFFF.toInt(), Paint.Align.CENTER, 740f)
             text(cv, s.sub, 960f, H / 2 - 20f, 32f, 0xFFC8C8D8.toInt(), Paint.Align.CENTER, 740f)
             gold(cv, 740f, H / 2 + 60f, 1180f, H / 2 + 136f, "▶  Press OK to play again")

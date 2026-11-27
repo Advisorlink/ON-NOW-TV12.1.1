@@ -74,6 +74,38 @@ class ShotTest {
         javax.imageio.ImageIO.write(small, "jpg", File(System.getProperty("shots"), "$name.jpg")); hub.shutdown()
     }
 
+    /** The older games' TV layers, drawn over each game's own backdrop with a made-up game in progress. */
+    private fun old(name: String, slug: String, hud: android.view.View) {
+        val out = Bitmap.createBitmap(1920, 1080, Bitmap.Config.ARGB_8888); val g = out.img.createGraphics()
+        val bg = File("/tmp/gn-merged/assets/$slug/bg.jpg").takeIf { it.isFile } ?: File("/tmp/gn-merged/assets/$slug/table.jpg").takeIf { it.isFile }
+        if (bg != null) g.drawImage(javax.imageio.ImageIO.read(bg), 0, 0, 1920, 1080, null) else { g.color = Color(10, 14, 48); g.fillRect(0, 0, 1920, 1080) }
+        hud.javaClass.getDeclaredMethod("onDraw", Canvas::class.java).apply { isAccessible = true }.invoke(hud, Canvas(out))
+        val small = java.awt.image.BufferedImage(960, 540, java.awt.image.BufferedImage.TYPE_INT_RGB); val sg = small.createGraphics(); sg.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR); sg.drawImage(out.img, 0, 0, 960, 540, null)
+        javax.imageio.ImageIO.write(small, "jpg", File(System.getProperty("shots"), "$name.jpg"))
+    }
+    @Test fun olderGames() {
+        if (System.getProperty("shots").orEmpty().isEmpty()) return
+        Skin.loader = { p -> if (p.endsWith("web/gn.png")) File("/tmp/gn.png").inputStream() else (File("/tmp/gn-merged/assets", p).takeIf { it.isFile } ?: File(root, p).takeIf { it.isFile })?.inputStream() }
+        val ctx = object : android.content.ContextWrapper(null) {}; val now = System.currentTimeMillis(); val nm = listOf("Trav", "Ems", "Damien", "Clarissa")
+        fun <T> at(slug: String, f: ((String) -> java.io.InputStream?) -> T): T = f { p -> File("/tmp/gn-merged/assets/$slug", p).takeIf { it.isFile }?.inputStream() }
+        at("ludo") { a -> val h = tv.onnow.ludo.Hub(0, a); h.snap = tv.onnow.ludo.Snap(2, nm.mapIndexed { i, n -> tv.onnow.ludo.SeatView(n, i, false, true, i % 3, 0) }, IntArray(16) { -2 }, 1, 0, 3, 1, IntArray(0), -1, "Ems rolled a six!", now, 0, 0); old("o_ludo", "ludo", tv.onnow.ludo.Hud(ctx, h)) }
+        at("snakes") { a -> val h = tv.onnow.snakes.Hub(0, a); h.snap = tv.onnow.snakes.Snap(2, nm.mapIndexed { i, n -> tv.onnow.snakes.SeatView(n, i, false, true, 12 + i * 9, 0) }, IntArray(4) { 5 }, IntArray(4) { -1 }, 0, 0, 3, 1, 0, -1, "Down the snake!", now, 0, 0); old("o_snakes", "snakes", tv.onnow.snakes.Hud(ctx, h)) }
+        at("fivesec") { a -> val h = tv.onnow.fivesecond.Hub(0, a); h.snap = tv.onnow.fivesecond.Snap(1, nm.mapIndexed { i, n -> tv.onnow.fivesecond.SeatView(n, i, 3 + i, true, 0, false, false) }, 0, 1, 2, now, "Name three things you find in a kitchen", "Trav", -1, "", 0, 0, false, -1, 0, 0); old("o_fivesec", "fivesec", tv.onnow.fivesecond.Hud(ctx, h)) }
+        at("mousetrap") { a -> val h = tv.onnow.mousetrap.Hub(0, a); h.snap = tv.onnow.mousetrap.Snap(1, nm.mapIndexed { i, n -> tv.onnow.mousetrap.SeatView(n, i, 2 + i, i != 3, true, 4, 0) }, 0, 3, -1, 1, "Ems takes a cheese", now, 0); old("o_mouse", "mousetrap", tv.onnow.mousetrap.Hud(ctx, h))
+            h.snap = tv.onnow.mousetrap.Snap(0, nm.take(3).mapIndexed { i, n -> tv.onnow.mousetrap.SeatView(n, i, 0, true, true, 0, 0) }, 0, 0, -1, 0, "", 0, 0); old("o_mouse0", "mousetrap", tv.onnow.mousetrap.Hud(ctx, h)) }
+        at("chess") { a -> val h = tv.onnow.chess.Hub(0, a); val b = h.snap.board; old("o_chess0", "chess", tv.onnow.chess.Hud(ctx, h))
+            h.snap = tv.onnow.chess.Snap(1, b, "Trav", "Ems", true, true, true, -1, -1, 0, -1, listOf("e4", "e5", "Nf3"), "", "", false, emptyList(), "", 0); old("o_chess", "chess", tv.onnow.chess.Hud(ctx, h)) }
+        at("guesswho") { a -> val h = tv.onnow.guesswho.Hub(0, a); val d = h.snap.down; old("o_guess0", "guesswho", tv.onnow.guesswho.Hud(ctx, h))
+            h.snap = tv.onnow.guesswho.Snap(2, nm.take(2).mapIndexed { i, n -> tv.onnow.guesswho.SeatView(n, i, true, 18, 0) }, 0, 0, 0, d, IntArray(2) { -1 }, -1, -1, "", 0, 0, 0); old("o_guess", "guesswho", tv.onnow.guesswho.Hud(ctx, h)) }
+        at("battleships") { a -> val h = tv.onnow.battleships.Hub(0, a); h.snap = tv.onnow.battleships.Snap(2, nm.take(2).mapIndexed { i, n -> tv.onnow.battleships.SeatView(n, i, true, false, 4, 3, 0, true) }, 0, 0, Array(2) { IntArray(100) }, listOf(emptyList(), emptyList()), -1, 0, IntArray(0), 0, -1, 0, -1, "", 0, 0, 0); old("o_ships", "battleships", tv.onnow.battleships.Hud(ctx, h)) }
+        at("decodables") { a -> val h = tv.onnow.decodables.Hub(0, a); h.snap = tv.onnow.decodables.Snap(2, listOf(listOf("Trav", "Ems"), listOf("Damien")), intArrayOf(3, 2), 10, 2, 1, 0, emptyList(), 1, 0, 0, "Sunflower", "Clarissa", 1, -1, "", 0, 0); old("o_decod", "decodables", tv.onnow.decodables.Hud(ctx, h)) }
+        at("monopoly") { a -> val h = tv.onnow.monopoly.Hub(0, a); val sv = (nm + listOf("Computer 1", "Computer 2")).mapIndexed { i, n -> tv.onnow.monopoly.SeatView(n, i, i > 3, true, 1500 - i * 120, i * 3, false, false, 0, 1800, false, i) }
+            h.snap = tv.onnow.monopoly.Snap(2, sv, 1, 0, 3, 4, 1, IntArray(40) { -1 }, IntArray(40), BooleanArray(40), -1, "Ems passed GO", now, 0, 1, 0, "", 0, 6, 0, "", 0, 0, "Ems to roll"); old("o_mono", "monopoly", tv.onnow.monopoly.Hud(ctx, h))
+            h.snap = tv.onnow.monopoly.Snap(0, sv.take(6), -1, 0, 1, 1, 0, IntArray(40) { -1 }, IntArray(40), BooleanArray(40), -1, "", 0, 0, 1, 0, "", 0, -1, 0, "", 0, 0, ""); old("o_mono0", "monopoly", tv.onnow.monopoly.Hud(ctx, h)) }
+        at("party") { a -> val h = tv.onnow.party.Hub(0, a); h.snap = tv.onnow.party.Snap(1, (nm + listOf("Bot A", "Bot B")).mapIndexed { i, n -> tv.onnow.party.SeatView(n, i, 7 - i, i > 3, true, 0) }, 0, 1, 0, 54, 0, -1, 1, "", 0, 0); old("o_party", "party", tv.onnow.party.Hud(ctx, h))
+            h.snap = tv.onnow.party.Snap(0, nm.mapIndexed { i, n -> tv.onnow.party.SeatView(n, i, 0, false, true, 0) }, 0, 1, 0, 54, 0, -1, 0, "", 0, 0); old("o_party0", "party", tv.onnow.party.Hud(ctx, h)) }
+        if (System.getProperty("game").orEmpty().let { it.isEmpty() || it == "c4" }) tv.onnow.connect4.Hub(0, asset).let { h -> shot("c4", h, tv.onnow.connect4.Table(ctx, h), { tv.onnow.connect4.Hud(ctx, h) }, nm.take(2)) { } }
+    }
     @Test fun shots() {
         if (System.getProperty("shots").orEmpty().isEmpty()) return
         val ctx = object : android.content.ContextWrapper(null) {}; val four = listOf("Trav", "Ems", "Damien", "Clarissa"); val only = System.getProperty("game").orEmpty()
