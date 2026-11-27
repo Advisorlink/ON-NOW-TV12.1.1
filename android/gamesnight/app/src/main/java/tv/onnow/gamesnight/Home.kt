@@ -18,13 +18,13 @@ class Home(ctx: Context, private val hub: Hub) : View(ctx) {
         const val LOGO = "https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/artifacts/4ac6e4084e774d08_file_00000000378881fa8283fcdba8042b65.png"
         val GAMES = listOf(
             GameInfo("monopoly", "Monopoly", "tv.onnow.monopoly", intArrayOf(8152, 8153, 8154, 8951, 9144)),
-            GameInfo("decodables", "Decodables", "tv.onnow.decodables", intArrayOf(8142, 8143, 8144, 8941, 9134)),
             GameInfo("party", "UNO", "tv.onnow.party", intArrayOf(8080, 8081, 8082, 8888, 9090)),
-            GameInfo("guesswho", "Guess Who?", "tv.onnow.guesswho", intArrayOf(8122, 8123, 8124, 8921, 9114)),
+            GameInfo("ludo", "Ludo", "tv.onnow.ludo", intArrayOf(8102, 8103, 8104, 8901, 9094)),
             GameInfo("fivesec", "5 Second Rule", "tv.onnow.fivesecond", intArrayOf(8096, 8097, 8098, 8900, 9093)),
             GameInfo("mousetrap", "Mouse Trap", "tv.onnow.mousetrap", intArrayOf(8090, 8091, 8092, 8898, 9091)),
+            GameInfo("decodables", "Decodables", "tv.onnow.decodables", intArrayOf(8142, 8143, 8144, 8941, 9134)),
+            GameInfo("guesswho", "Guess Who?", "tv.onnow.guesswho", intArrayOf(8122, 8123, 8124, 8921, 9114)),
             GameInfo("battleships", "Battleship", "tv.onnow.battleships", intArrayOf(8132, 8133, 8134, 8931, 9124)),
-            GameInfo("ludo", "Ludo", "tv.onnow.ludo", intArrayOf(8102, 8103, 8104, 8901, 9094)),
             GameInfo("snakes", "Snakes & Ladders", "tv.onnow.snakes", intArrayOf(8112, 8113, 8114, 8911, 9104)),
             GameInfo("chess", "Chess", "tv.onnow.chess", intArrayOf(8093, 8094, 8095, 8899, 9092)))
         const val TW = 354f; const val TH = 221f; const val GAP = 22f
