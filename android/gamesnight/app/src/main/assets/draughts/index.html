@@ -2,19 +2,20 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#060818">
 <title>Checkers</title><link rel="stylesheet" href="kit.css">
 <style>
-body{--a1:rgba(224,32,44,.45);--a2:rgba(232,210,166,.22)}
-.bd{display:grid;grid-template-columns:repeat(8,1fr);width:min(94vw,58vh);border:6px solid #5a3018;border-radius:10px;box-shadow:0 14px 30px rgba(0,0,0,.6)}
-.sq{aspect-ratio:1;display:flex;align-items:center;justify-content:center;background:#f0d8a8;position:relative}.sq.d{background:#5a3418}
-.sq.can{box-shadow:inset 0 0 0 3px #ffd24a}.sq.sel{background:#7a5a10}.sq.tg::after{content:"";width:34%;height:34%;border-radius:50%;background:#3cd26e;box-shadow:0 0 12px #3cd26e}.sq.last{box-shadow:inset 0 0 0 3px rgba(110,224,255,.7)}
-.pc{width:78%;height:78%;border-radius:50%;box-shadow:0 4px 0 rgba(0,0,0,.45),inset 0 -5px 8px rgba(0,0,0,.3),inset 0 4px 6px rgba(255,255,255,.4);display:flex;align-items:center;justify-content:center;font-size:20px;color:#ffd21f;text-shadow:0 1px 2px #000}
-.pc.s0{background:radial-gradient(circle at 35% 30%,#ff8088,#e0202c 60%,#8a0614)}.pc.s1{background:radial-gradient(circle at 35% 30%,#8a8e9e,#2a2c36 60%,#0a0a10)}
+body{--a1:rgba(46,155,255,.45);--a2:rgba(255,46,74,.25)}
+.pad{display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);gap:8px;width:min(74vw,290px);aspect-ratio:1;margin:8px auto 4px}
+.pad button{border-radius:22px;font-size:30px;background:linear-gradient(180deg,#24327e,#0c1240);border:2px solid #5a76e8;box-shadow:0 6px 12px rgba(0,0,0,.5),inset 0 3px 6px rgba(255,255,255,.18)}.pad button:active{transform:scale(.94)}.pad button[disabled]{opacity:.3}
+.pad .ok{border-radius:50%;font-size:15px;font-weight:900;line-height:1.1;background:radial-gradient(circle at 50% 35%,#4fb4ff,#0b3fc0);border:3px solid #cfe8ff;box-shadow:0 0 22px #2e9bff,inset 0 4px 8px rgba(255,255,255,.4)}
+.turn{text-align:center;font-weight:900;font-size:20px}.help{font-size:14px;line-height:1.45;color:#dfe6ff;font-weight:700}
 </style></head><body>
 <script>
-const GAME={title:'CHECKERS',accent:'#2e9bff',cols:['#ff2a3a','#2e9bff']};let sel=-1;
-function tap(i){if(S.moves.some(m=>m[0]==sel&&m[1]==i)){send({t:'move',f:sel,to:i});buzz(20);sel=-1}else sel=S.moves.some(m=>m[0]==i)?i:-1;render()}
-function draw(S){const mine=S.turn==S.me,o=S.players[S.turn],flip=S.me==1;if(!mine)sel=-1;if(S.chain>=0&&mine)sel=S.chain;
- let h='<div class="bd" data-testid="board">';
- for(let j=0;j<64;j++){const r=flip?Math.floor(j/8):7-Math.floor(j/8),c=flip?7-j%8:j%8,i=c+r*8,v=S.b[i],dark=(r+c)%2==0;
-  h+='<div class="sq'+(dark?' d':'')+(S.moves.some(m=>m[0]==i)?' can':'')+(i==sel?' sel':'')+(S.moves.some(m=>m[0]==sel&&m[1]==i)?' tg':'')+(i==S.to||i==S.from?' last':'')+'" data-testid="square-'+i+'" onclick="tap('+i+')">'+(v?'<div class="pc s'+(v<3?0:1)+'">'+(v%2==0?'♛':'')+'</div>':'')+'</div>'}
- return {mine,who:mine?'Your move!':o.name+' is thinking…',hint:mine?(S.chain>=0?'Keep jumping with the same piece':S.moves.length&&Math.abs(S.moves[0][0]-S.moves[0][1])>9?'You must take a piece':'Tap a piece, then where it goes'):'You are '+(S.me?'Black':'Red'),html:'<div class="panel" style="text-align:center;padding:6px"><h4 style="margin:0">'+(mine?'Your turn':'Their turn')+' · you are '+(S.me?'Black':'Red')+'</h4></div>'+h+'</div><button class="go" style="font-size:17px;padding:10px;width:auto;align-self:center;padding:10px 30px" data-testid="resign-button" onclick="if(confirm(\'Resign this game?\'))send({t:\'resign\'})">&#9873; Resign</button>'}}
+const GAME={title:'CHECKERS',accent:'#2e9bff',logo:1,sec:'Controller',cols:['#2e9bff','#ff2a3a']};let help=false;
+function D(x,y){send({t:'dir',x,y});buzz(12)}
+function draw(S){const mine=S.turn==S.me&&!S.wait,o=S.players[S.turn],dis=mine?'':'disabled';
+ let h='<div class="panel"><div class="turn" data-testid="turn-panel">&#128100; '+(mine?'Your Turn':esc(o.name)+"'s Turn")+'</div>';
+ if(help)h+='<div class="help" data-testid="help-text"><p>Use the arrows to move the glowing square on the TV to one of your pieces and press SELECT MOVE. Then choose where it lands and press SELECT MOVE again.</p><p>Pieces move diagonally forwards. Jumps must be taken. Reach the far side to be crowned a king, which can also move backwards.</p></div>';
+ else h+='<div class="pad" data-testid="dpad"><i></i><button data-testid="dpad-up" '+dis+' onclick="D(0,1)">&#9650;</button><i></i><button data-testid="dpad-left" '+dis+' onclick="D(-1,0)">&#9664;</button><button class="ok" data-testid="select-move-button" '+dis+' onclick="send({t:\'sel\'});buzz(30)">'+(S.picked?'PLACE<br>PIECE':'SELECT<br>MOVE')+'</button><button data-testid="dpad-right" '+dis+' onclick="D(1,0)">&#9654;</button><i></i><button data-testid="dpad-down" '+dis+' onclick="D(0,-1)">&#9660;</button><i></i></div>';
+ h+='</div><div class="row"><button class="mini" data-testid="undo-button" '+(mine&&S.picked&&!S.chain?'':'disabled')+' onclick="send({t:\'undo\'})"><big>&#8630;</big>UNDO</button><button class="mini red" data-testid="resign-button" onclick="if(confirm(\'Resign this match?\'))send({t:\'resign\'})"><big>&#9873;</big>RESIGN</button><button class="mini" data-testid="menu-button" onclick="help=!help;cache.game=null;render()"><big>&#9776;</big>'+(help?'BACK':'MENU')+'</button></div>';
+ h+='<div class="tot" style="display:flex;justify-content:space-between;width:100%;font-weight:800;font-size:14px;color:#b9c6ff;padding:0 6px"><span>'+(S.need>1?'Best of '+(S.need*2-1)+' · Round '+S.round:'Single game')+'</span><span data-testid="match-score">'+esc(S.players[0].name)+' '+S.won[0]+' – '+S.won[1]+' '+esc(S.players[1].name)+'</span></div>';
+ return {mine,who:'',hint:mine?(S.chain?'Keep jumping!':S.picked?'Choose where to land':'Choose a piece to move'):'You play '+(S.me==0?'black':'red'),html:h}}
 </script><script src="kit.js"></script></body></html>

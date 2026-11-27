@@ -7,10 +7,10 @@ import org.json.JSONObject
 import java.io.IOException
 import java.io.InputStream
 
-class P(val id: String, var name: String, val bot: Boolean = false) { var on = true; var offAt = 0L; var wins = 0 }
+class P(val id: String, var name: String, val bot: Boolean = false) { var av = 0; var on = true; var offAt = 0L; var wins = 0 }
 
 /** Shared game server: phones join over a socket, the lobby, computer players and the start are handled here; each game adds its own rules. */
-abstract class GameHub(port: Int, private val slug: String, private val asset: (String) -> InputStream?) : NanoWSD(port) {
+abstract class GameHub(port: Int, private val slug: String, val asset: (String) -> InputStream?) : NanoWSD(port) {
     val lock = Any()
     private val conns = HashMap<String, Conn>()
     val known = LinkedHashMap<String, P>()
@@ -53,7 +53,7 @@ abstract class GameHub(port: Int, private val slug: String, private val asset: (
         val people = lobby(); val c = cpu()
         if (people.isEmpty()) { say("Join the room on the home screen first"); publish(); return@synchronized }
         if (people.size + c < minPlayers) { say(if (maxBots > 0) "Add a computer player or another phone" else "$minPlayers players are needed"); publish(); return@synchronized }
-        seats.clear(); seats.addAll(people); repeat(c) { seats += P("bot$it", if (c == 1) "Computer" else "Computer ${it + 1}", true) }
+        seats.clear(); seats.addAll(people); repeat(c) { seats += P("bot$it", if (c == 1) "Computer" else "Computer ${it + 1}", true).also { b -> b.av = 7 - it } }
         phase = 2; winner = -1; msg = ""; begin(System.currentTimeMillis()); publish()
     }
 
@@ -64,7 +64,7 @@ abstract class GameHub(port: Int, private val slug: String, private val asset: (
         if (t == "join") {
             val id = m.optString("id").take(40); if (id.length < 6) return@synchronized
             val name = m.optString("name").trim().replace(Regex("[\\p{Cntrl}<>]"), "").take(12).ifBlank { "Player" }
-            val p = known[id] ?: P(id, name).also { if (known.size < 16) known[id] = it else return@synchronized }
+            val p = known[id] ?: P(id, name).also { if (known.size < 16) { it.av = known.size % 8; known[id] = it } else return@synchronized }
             p.name = name; p.on = true
             conns[id]?.takeIf { it !== c }?.let { old -> old.pid = null; runCatching { old.close(NanoWSD.WebSocketFrame.CloseCode.NormalClosure, "moved", false) } }
             conns[id] = c; c.pid = id; publish(); return@synchronized
@@ -87,7 +87,7 @@ abstract class GameHub(port: Int, private val slug: String, private val asset: (
     fun publish() {
         val now = System.currentTimeMillis(); val live = phase != 0
         val shown = if (live) seats.toList() else lobby()
-        val list = JSONArray(); shown.forEachIndexed { i, s -> list.put(JSONObject().put("name", s.name).put("bot", s.bot).put("on", s.on).put("wins", s.wins).put("score", if (live) score(i) else "")) }
+        val list = JSONArray(); shown.forEachIndexed { i, s -> list.put(JSONObject().put("name", s.name).put("bot", s.bot).put("av", s.av).put("on", s.on).put("wins", s.wins).put("score", if (live) score(i) else "")) }
         val host = known.values.firstOrNull { it.on }
         for ((id, c) in conns) {
             val p = known[id] ?: continue; val seat = if (live) seats.indexOf(p) else -1
@@ -104,10 +104,11 @@ abstract class GameHub(port: Int, private val slug: String, private val asset: (
     override fun serveHttp(session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response {
         if (session.uri == "/gn.png") { val f = logoFile?.takeIf { it.isFile } ?: return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.NOT_FOUND, "text/plain", "")
             return NanoHTTPD.newChunkedResponse(NanoHTTPD.Response.Status.OK, "image/png", f.inputStream()).also { it.addHeader("Cache-Control", "max-age=86400") } }
-        val path = when (session.uri.orEmpty()) { "/", "/index.html" -> "$slug/index.html"; "/kit.js" -> "kit/kit.js"; "/kit.css" -> "kit/kit.css"; else -> null }
+        val path = when (session.uri.orEmpty()) { "/", "/index.html" -> "$slug/index.html"; "/kit.js" -> "kit/kit.js"; "/kit.css" -> "kit/kit.css"; "/logo.png" -> "$slug/logo.png"; else -> Regex("/av[0-7]\\.jpg").matchEntire(session.uri.orEmpty())?.let { "kit" + it.value } }
         val stream = path?.let { asset(it) } ?: return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.NOT_FOUND, "text/plain", "Not found")
-        val r = NanoHTTPD.newChunkedResponse(NanoHTTPD.Response.Status.OK, if (path.endsWith(".html")) "text/html; charset=utf-8" else if (path.endsWith(".js")) "application/javascript; charset=utf-8" else "text/css; charset=utf-8", stream)
-        r.addHeader("Cache-Control", "no-store"); return r
+        val img = path.endsWith(".png") || path.endsWith(".jpg")
+        val r = NanoHTTPD.newChunkedResponse(NanoHTTPD.Response.Status.OK, if (path.endsWith(".png")) "image/png" else if (path.endsWith(".jpg")) "image/jpeg" else if (path.endsWith(".html")) "text/html; charset=utf-8" else if (path.endsWith(".js")) "application/javascript; charset=utf-8" else "text/css; charset=utf-8", stream)
+        r.addHeader("Cache-Control", if (img) "max-age=86400" else "no-store"); return r
     }
     inner class Conn(h: NanoHTTPD.IHTTPSession) : NanoWSD.WebSocket(h) {
         @Volatile var pid: String? = null

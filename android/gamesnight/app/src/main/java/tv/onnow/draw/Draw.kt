@@ -45,6 +45,7 @@ class Hub(port: Int, asset: (String) -> InputStream?) : GameHub(port, "draw", as
         when (t) {
             "go" -> if (step == 0) { step = 1; endsAt = now + DRAW_MS; sound(4); return true }
             "got" -> if (step == 1) { scores[team(drawer)]++; gotNow++; say("${TEAMS[team(drawer)]} got ${word.uppercase()}!"); sound(4); next(); return true }
+            "ungot" -> if (step == 1 && gotNow > 0) { scores[team(drawer)]--; gotNow--; say("Point removed"); sound(2); return true }
             "skip" -> if (step == 1 && skips < 2) { skips++; say("Skipped ${word.uppercase()}"); sound(2); next(); return true }
             "st" -> if (step == 1 && strokes.size < 400) { val s = Stroke(INK[m.optInt("c", 0).coerceIn(0, 5)], if (m.optInt("w", 0) == 1) 0.03f else 0.011f); add(s, m.optJSONArray("p")); strokes += s; ver++; onChange() }
             "pt" -> if (step == 1 && strokes.isNotEmpty()) { add(strokes.last(), m.optJSONArray("p")); ver++; onChange() }
@@ -71,50 +72,71 @@ class Hub(port: Int, asset: (String) -> InputStream?) : GameHub(port, "draw", as
         o.put("step", step).put("drawer", drawer).put("left", maxOf(0, endsAt - now)).put("round", "${turnNo / seats.size + 1} of ${rounds()}").put("team", if (seat >= 0) team(seat) else -1).put("dteam", team(drawer))
             .put("teams", JSONArray(TEAMS.take(teams))).put("scores", JSONArray(scores.take(teams))).put("skips", 2 - skips).put("gotNow", gotNow)
         if (seat == drawer || step == 2) o.put("word", word)
+        o.put("turnNo", turnNo % seats.size).put("turns", seats.size)
     }
 }
 
 class Table(ctx: Context, h: Hub) : Scene(ctx, h) {
     private val g = h; private var paper = 0; private var ver = -1
-    private val bmp = Bitmap.createBitmap(640, 480, Bitmap.Config.RGB_565); private val cv = Canvas(bmp); private val pen = Paint(Paint.ANTI_ALIAS_FLAG); private val path = Path()
-    override val tilt = 12.0; override val dist = 5.7f; override val lookY = 1.3f; override val lookZ = 0f
-    override val felt = 0x2A1A5A
-    override fun hot() = 0xB04DFF
+    private val bmp = Bitmap.createBitmap(800, 450, Bitmap.Config.RGB_565); private val cv = Canvas(bmp); private val pen = Paint(Paint.ANTI_ALIAS_FLAG); private val path = Path()
+    /** Looking straight at the paper: 353 screen pixels to one unit, with the middle of the screen at 0, 0. */
+    override val tilt = 0.0; override val dist = 5f; override val lookY = 0f; override val lookZ = 0f
+    override fun hot() = 0x2E9BFF
     override fun setup() { ver = -1; cv.drawColor(Color.WHITE); paper = tex(bmp, false, true) }
     override fun frame(now: Long) {
         if (g.ver != ver) {
             ver = g.ver; cv.drawColor(0xFFFDFBF4.toInt()); pen.style = Paint.Style.STROKE; pen.strokeCap = Paint.Cap.ROUND; pen.strokeJoin = Paint.Join.ROUND
-            for (s in g.strokes) { pen.color = s.color; pen.strokeWidth = s.width * 640f; path.rewind()
-                for (i in 0 until s.pts.size / 2) { val x = s.pts[i * 2] * 640f; val y = s.pts[i * 2 + 1] * 480f; if (i == 0) { path.moveTo(x, y); path.lineTo(x + 0.1f, y) } else path.lineTo(x, y) }
+            for (s in g.strokes) { pen.color = s.color; pen.strokeWidth = s.width * 800f; path.rewind()
+                for (i in 0 until s.pts.size / 2) { val x = s.pts[i * 2] * 800f; val y = s.pts[i * 2 + 1] * 450f; if (i == 0) { path.moveTo(x, y); path.lineTo(x + 0.1f, y) } else path.lineTo(x, y) }
                 cv.drawPath(path, pen) }
             retex(paper, bmp)
         }
-        useLit(); put(M.TRAY, felt, 0f, 0f, 0f, 1.25f, 1f, 0.5f, spec = 1f, rim = 0.7f)
-        for (sx in intArrayOf(-1, 1)) put(M.ROD, 0x8A5A2A, sx * 1.2f, 0f, -0.2f, 0.09f, 2.75f, 0.09f)
-        put(M.SLAB, 0x8A5A2A, 0f, 0.26f, -0.02f, 3.1f, 0.08f, 0.2f); put(M.SLAB, 0xC89A5A, 0f, 0.3f, -0.1f, 3.0f, 2.3f, 0.06f)
-        useFlat(false); flat(paper, 0f, -0.06f, 2.88f, 2.16f, 1.45f, rx = 90f)
+        useFlat(false); flat(paper, 0.4529f, 0f, 2.768f, 1.557f, -0.184f, rx = 90f)
     }
 }
 
 class Hud(ctx: Context, h: Hub) : Overlay(ctx, h, "PICTIONARY", 0xFFFFB81F.toInt()) {
-    private val g = h; private val tc = intArrayOf(0xFF2E9BFF.toInt(), 0xFFFF3EA5.toInt(), 0xFF3CD26E.toInt(), 0xFFFFC21F.toInt())
+    private val g = h; private val tc = intArrayOf(0xFF2E9BFF.toInt(), 0xFFFF3EA5.toInt(), 0xFF3CD26E.toInt(), 0xFFFFC21F.toInt()); private val pa = android.graphics.Path()
     override val how = "2 to 8 players in teams. Guess out loud!"
+    override val logoArt = "draw/logo.png"; override val logoBox = floatArrayOf(760f, 56f, 1480f, 276f); override val toastY = 984f; override val top = 330f
     override fun results() = (0 until g.teams).sortedByDescending { g.scores[it] }.map { g.TEAMS[it] to "${g.scores[it]}" }
+    private fun people(cv: Canvas, x: Float, y: Float, c: Int) { p.color = c; cv.drawCircle(x - 9f, y - 8f, 8f, p); cv.drawCircle(x + 11f, y - 8f, 8f, p); r.set(x - 21f, y + 2f, x + 1f, y + 30f); cv.drawArc(r, 180f, 180f, true, p); r.set(x - 1f, y + 2f, x + 23f, y + 30f); cv.drawArc(r, 180f, 180f, true, p) }
+    private fun frame(cv: Canvas, teams: Int, score: (Int) -> Int, names: (Int) -> String, hot: Int, ink: Int) {
+        neon(cv, 60f, 330f, 520f, 416f + teams * 100f, 30f, navy, 0xFF4A66C8.toInt(), 3f); text(cv, "Team Scores", 96f, 376f, 36f)
+        for (t in 0 until teams) { val y = 410f + t * 100f
+            neon(cv, 80f, y, 500f, y + 84f, 22f, if (hot == t) 0xF0182878.toInt() else navy, if (hot == t) Color.WHITE else tc[t], if (hot == t) 5f else 4f); people(cv, 122f, y + 36f, tc[t])
+            text(cv, g.TEAMS[t], 160f, y + (if (names(t).isEmpty()) 42f else 30f), 32f, Color.WHITE); text(cv, names(t), 160f, y + 62f, 19f, soft, max = 230f)
+            r.set(410f, y + 14f, 484f, y + 70f); p.color = 0xFF050720.toInt(); cv.drawRoundRect(r, 16f, 16f, p); text(cv, "${score(t)}", 447f, y + 42f, 44f, Color.WHITE, Paint.Align.CENTER) }
+        neon(cv, 600f, 306f, 1800f, 900f, 30f, 0, 0xFF6FB8FF.toInt(), 5f)
+        neon(cv, 1650f, 336f, 1772f, 876f, 20f, navy, 0xFF4A66C8.toInt(), 2.5f); val x = 1711f
+        p.style = Paint.Style.STROKE; p.strokeWidth = 5f; p.color = Color.WHITE; p.strokeCap = Paint.Cap.ROUND
+        cv.drawLine(x - 14f, 400f, x + 12f, 374f, p); cv.drawLine(x - 14f, 400f, x - 18f, 404f, p)
+        cv.save(); cv.rotate(-35f, x, 462f); r.set(x - 18f, 452f, x + 18f, 472f); cv.drawRoundRect(r, 5f, 5f, p); cv.restore()
+        r.set(x - 13f, 524f, x + 13f, 556f); cv.drawRoundRect(r, 4f, 4f, p); cv.drawLine(x - 18f, 518f, x + 18f, 518f, p); p.strokeCap = Paint.Cap.BUTT; p.style = Paint.Style.FILL
+        Hub.INK.forEachIndexed { i, c -> val y = 606f + i * 48f; p.color = if (i == 0) Color.WHITE else c; cv.drawCircle(x, y, 17f, p); if (c == ink) { p.style = Paint.Style.STROKE; p.strokeWidth = 4f; p.color = Color.WHITE; cv.drawCircle(x, y, 23f, p); p.style = Paint.Style.FILL } }
+    }
+    private fun prompt(cv: Canvas, s: String) {
+        neon(cv, 700f, 928f, 1540f, 1040f, 54f, 0xFF0A1250.toInt(), 0xFF4FA8FF.toInt(), 5f); neon(cv, 960f, 876f, 1280f, 930f, 20f, 0xFF10226A.toInt(), 0xFF4FA8FF.toInt(), 3f)
+        text(cv, "Current Prompt", 1120f, 903f, 28f, Color.WHITE, Paint.Align.CENTER); text(cv, s, 1120f, 986f, 68f, Color.WHITE, Paint.Align.CENTER, 780f)
+    }
+    private fun round(cv: Canvas, label: String, n: Int, at: Int) { neon(cv, 1560f, 170f, 1880f, 276f, 36f, navy, 0xFF4A66C8.toInt(), 3f); text(cv, label, 1720f, 206f, 28f, Color.WHITE, Paint.Align.CENTER)
+        for (i in 0 until n) { p.color = if (i == at) 0xFF6FE0FF.toInt() else 0x55FFFFFF; cv.drawCircle(1720f - (n - 1) * 15f + i * 30f, 246f, if (i == at) 9f else 7f, p); if (i > 0) { p.color = 0x55FFFFFF; cv.drawRect(1720f - (n - 1) * 15f + i * 30f - 22f, 245f, 1720f - (n - 1) * 15f + i * 30f - 8f, 247f, p) } } }
+    override fun lobby(cv: Canvas, H: Float) {
+        val n = hub.lobby().size; val teams = if (n <= 5) 2 else if (n <= 7) 3 else 4
+        frame(cv, teams, { 0 }, { t -> hub.lobby().filterIndexed { i, _ -> i % teams == t }.joinToString(", ") { it.name } }, -1, 0)
+        round(cv, hub.opts[hub.opt], hub.opt + 1, -1); prompt(cv, if (n >= hub.minPlayers) "Press OK to play" else "Waiting for players")
+    }
     override fun game(cv: Canvas, H: Float, now: Long) {
-        neon(cv, 40f, top, 440f, top + 70f + g.teams * 118f, 30f, navy, blue); text(cv, "Team Scores", 66f, top + 36f, 30f)
-        for (t in 0 until g.teams) { val y = top + 66f + t * 118f; val hot = g.phase == 2 && g.team(g.drawer) == t
-            neon(cv, 56f, y, 424f, y + 104f, 24f, if (hot) 0xF0142060.toInt() else navy, if (hot) Color.WHITE else tc[t], if (hot) 5f else 3.5f)
-            text(cv, g.TEAMS[t], 78f, y + 34f, 30f, tc[t]); text(cv, "${g.scores[t]}", 404f, y + 44f, 48f, Color.WHITE, Paint.Align.RIGHT)
-            text(cv, g.seats.indices.filter { g.team(it) == t }.joinToString(", ") { g.seats[it].name }, 78f, y + 76f, 20f, soft, max = 270f) }
-        if (g.phase != 2) return
-        val who = g.seats[g.drawer].name; val left = maxOf(0L, g.endsAt - now) / 1000; val t = g.team(g.drawer)
-        neon(cv, 1500f, 150f, 1880f, 240f, 34f, navy, blue, 3f); text(cv, "Round ${g.turnNo / g.seats.size + 1} of ${g.rounds()}", 1690f, 180f, 26f, Color.WHITE, Paint.Align.CENTER)
-        val n = g.seats.size; for (i in 0 until n) { p.color = if (i == g.turnNo % n) Color.WHITE else 0x55FFFFFF; cv.drawCircle(1690f - (n - 1) * 13f + i * 26f, 214f, 7f, p) }
-        if (g.step == 1) { neon(cv, 850f, 150f, 1070f, 222f, 36f, 0xFF0A1250.toInt(), if (left < 10) 0xFFFF6B6B.toInt() else blue); text(cv, "⏱ 0:${String.format("%02d", left)}", 960f, 186f, 40f, Color.WHITE, Paint.Align.CENTER) }
-        plate(cv, g.drawer, 1500f, 270f, true, sub = "Drawing for ${g.TEAMS[t]}", w = 380f, color = tc[t])
-        if (g.gotNow > 0) text(cv, "+${g.gotNow} this turn", 1690f, 400f, 30f, green, Paint.Align.CENTER)
-        neon(cv, 600f, H - 150f, 1320f, H - 66f, 42f, 0xFF0A1250.toInt(), tc[t], 5f)
-        text(cv, if (g.step == 0) "$who, get ready to draw!" else if (g.step == 1) "${g.TEAMS[t]}: shout out your guesses!" else g.word.uppercase(), 960f, H - 108f, 38f, Color.WHITE, Paint.Align.CENTER, 680f)
+        val t = g.team(g.drawer)
+        frame(cv, g.teams, { g.scores[it] }, { k -> g.seats.indices.filter { g.team(it) == k }.joinToString(", ") { g.seats[it].name } }, if (g.phase == 2) t else -1, g.strokes.lastOrNull()?.color ?: Hub.INK[0])
+        round(cv, "Round ${minOf(g.turnNo / g.seats.size + 1, g.rounds())} of ${g.rounds()}", g.seats.size, g.turnNo % g.seats.size)
+        if (g.phase != 2) { prompt(cv, g.word.uppercase()); return }
+        val who = g.seats[g.drawer].name; val left = maxOf(0L, g.endsAt - now) / 1000
+        neon(cv, 1000f, 270f, 1240f, 350f, 40f, 0xFF0A1250.toInt(), if (g.step == 1 && left < 10) 0xFFFF6B6B.toInt() else 0xFF6FB8FF.toInt(), 5f)
+        p.style = Paint.Style.STROKE; p.strokeWidth = 5f; p.color = Color.WHITE; cv.drawCircle(1052f, 312f, 17f, p); cv.drawLine(1052f, 312f, 1052f, 301f, p); cv.drawLine(1045f, 289f, 1059f, 289f, p); p.style = Paint.Style.FILL
+        text(cv, if (g.step == 1) "0:${String.format("%02d", left)}" else "1:00", 1150f, 310f, 46f, Color.WHITE, Paint.Align.CENTER)
+        text(cv, "$who draws for ${g.TEAMS[t]}" + (if (g.gotNow > 0) "  ·  +${g.gotNow} this turn" else ""), 290f, 450f + g.teams * 100f, 24f, tc[t], Paint.Align.CENTER, 450f)
+        prompt(cv, if (g.step == 0) "Get ready…" else if (g.step == 1) g.word.map { if (it == ' ') "  " else "_" }.joinToString(" ") else g.word.uppercase())
         postInvalidateDelayed(250)
     }
 }

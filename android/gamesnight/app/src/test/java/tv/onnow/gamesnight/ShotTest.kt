@@ -1,0 +1,98 @@
+package tv.onnow.gamesnight
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import org.junit.Test
+import tv.onnow.kit.*
+import java.awt.AlphaComposite
+import java.awt.Color
+import java.awt.RenderingHints
+import java.awt.geom.AffineTransform
+import java.awt.geom.Path2D
+import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+
+/** Not a test: -Dshots=dir renders each restyled game's TV screen to a picture, using the stand-in drawing classes under src/test/java/android. */
+class ShotTest {
+    private val root = File("src/main/assets")
+    private val asset = { p: String -> File(root, p).takeIf { it.isFile }?.inputStream() }
+    private class Op(val mesh: Int, val rgb: Int, val m: FloatArray, val tex: Int = 0, val c: FloatArray? = null)
+
+    private fun shot(name: String, hub: GameHub, scene: Scene, hud: () -> Overlay, players: List<String>, set: () -> Unit) {
+        hub.logoFile = File("/tmp/gn.png")
+        players.forEachIndexed { i, n -> hub.known["player$i"] = P("player$i", n).also { it.av = i } }
+        if (players.isNotEmpty() && name.last() != '0') hub.startGame()
+        synchronized(hub.lock) { set() }
+        val ops = ArrayList<Op>(); val texes = HashMap<Int, Bitmap>()
+        scene.rec = object : Scene.Rec {
+            override fun tex(b: Bitmap): Int { texes[texes.size + 1] = b; return texes.size }
+            override fun retex(id: Int, b: Bitmap) { texes[id] = b }
+            override fun mesh(i: Int, rgb: Int, m: FloatArray) { ops += Op(i, rgb, m) }
+            override fun quad(t: Int, m: FloatArray, c: FloatArray) { ops += Op(-1, 0, m, t, c) }
+        }
+        scene.onSurfaceCreated(null, null); scene.onSurfaceChanged(null, 1920, 1080); ops.clear(); scene.onDrawFrame(null)
+        val out = Bitmap.createBitmap(1920, 1080, Bitmap.Config.ARGB_8888); val g = out.img.createGraphics()
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON); g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR)
+        g.drawImage(java.awt.image.RescaleOp(scene.bgTint, FloatArray(3), null).filter(javax.imageio.ImageIO.read(File(root, "kit/bg.jpg")), null), 0, 0, 1920, 1080, null)
+        val raw = File(root, "kit/mesh.bin").readBytes(); val bb = ByteBuffer.wrap(raw).order(ByteOrder.LITTLE_ENDIAN); val n = bb.getInt(0); val cnt = IntArray(n) { bb.getInt(4 + it * 4) }; val first = IntArray(n); for (i in 1 until n) first[i] = first[i - 1] + cnt[i - 1]
+        val base = 4 + n * 4; fun v(i: Int, k: Int) = bb.getFloat(base + i * 24 + k * 4)
+        fun world(m: FloatArray, x: Float, y: Float, z: Float) = floatArrayOf(m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14])
+        fun screen(w: FloatArray): FloatArray? { val vp = scene.vp; val cw = vp[3] * w[0] + vp[7] * w[1] + vp[11] * w[2] + vp[15]; if (cw <= 0.01f) return null
+            return floatArrayOf(((vp[0] * w[0] + vp[4] * w[1] + vp[8] * w[2] + vp[12]) / cw * 0.5f + 0.5f) * 1920f, (1f - ((vp[1] * w[0] + vp[5] * w[1] + vp[9] * w[2] + vp[13]) / cw * 0.5f + 0.5f)) * 1080f, cw) }
+        class Tri(val d: Float, val p: Path2D.Float, val c: Color)
+        val tris = ArrayList<Tri>()
+        fun flush() { tris.sortByDescending { it.d }; for (t in tris) { g.color = t.c; g.fill(t.p); g.draw(t.p) }; tris.clear() }
+        val glowId = scene.glow
+        for (o in ops) {
+            if (o.mesh >= 0) for (t in first[o.mesh] until first[o.mesh] + cnt[o.mesh] step 3) {
+                val w = Array(3) { world(o.m, v(t + it, 0), v(t + it, 1), v(t + it, 2)) }; val s = Array(3) { screen(w[it]) ?: floatArrayOf(0f, 0f, -1f) }; if (s.any { it[2] < 0 }) continue
+                val ax = w[1][0] - w[0][0]; val ay = w[1][1] - w[0][1]; val az = w[1][2] - w[0][2]; val bx = w[2][0] - w[0][0]; val by = w[2][1] - w[0][1]; val bz = w[2][2] - w[0][2]
+                var nx = ay * bz - az * by; var ny = az * bx - ax * bz; var nz = ax * by - ay * bx; val l = Math.sqrt((nx * nx + ny * ny + nz * nz).toDouble()).toFloat(); if (l < 1e-9f) continue; nx /= l; ny /= l; nz /= l
+                if (nx * (scene.eye[0] - w[0][0]) + ny * (scene.eye[1] - w[0][1]) + nz * (scene.eye[2] - w[0][2]) < 0) { nx = -nx; ny = -ny; nz = -nz }
+                val k = 0.35f + 0.75f * maxOf(0f, nx * 0.25f + ny * 0.85f + nz * 0.46f)
+                val p = Path2D.Float(); p.moveTo(s[0][0], s[0][1]); p.lineTo(s[1][0], s[1][1]); p.lineTo(s[2][0], s[2][1]); p.closePath()
+                tris += Tri((s[0][2] + s[1][2] + s[2][2]) / 3, p, Color(minOf(255, ((o.rgb shr 16 and 255) * k).toInt()), minOf(255, ((o.rgb shr 8 and 255) * k).toInt()), minOf(255, ((o.rgb and 255) * k).toInt())))
+            } else {
+                flush(); val a = screen(world(o.m, -0.5f, 0f, -0.5f)); val b = screen(world(o.m, 0.5f, 0f, -0.5f)); val c = screen(world(o.m, -0.5f, 0f, 0.5f)); if (a == null || b == null || c == null) continue
+                val al = o.c!![3].coerceIn(0f, 1f)
+                if (o.tex == glowId) { val d = screen(world(o.m, 0.5f, 0f, 0.5f)) ?: continue; val cx = (a[0] + d[0]) / 2; val cy = (a[1] + d[1]) / 2; val rx = Math.abs(b[0] - a[0]) / 2 + 1f; val ry = maxOf(4f, Math.abs(c[1] - a[1]) / 2)
+                    val col = Color(o.c[0], o.c[1], o.c[2], al * 0.8f); val tr = g.transform; g.translate(cx.toDouble(), cy.toDouble()); g.scale(1.0, (ry / rx).toDouble())
+                    g.paint = java.awt.RadialGradientPaint(0f, 0f, rx, floatArrayOf(0f, 0.45f, 1f), arrayOf(col, Color(o.c[0], o.c[1], o.c[2], al * 0.45f), Color(o.c[0], o.c[1], o.c[2], 0f))); g.fillOval((-rx).toInt(), (-rx).toInt(), (2 * rx).toInt(), (2 * rx).toInt()); g.transform = tr; continue }
+                val img = texes[o.tex]?.img ?: continue; val comp = g.composite; g.composite = AlphaComposite.getInstance(AlphaComposite.SRC_OVER, al)
+                val N = 14; val clip = g.clip
+                for (j in 0 until N) for (i in 0 until N) { val u0 = i / N.toFloat(); val v0 = j / N.toFloat(); val d = 1f / N
+                    val q0 = screen(world(o.m, u0 - 0.5f, 0f, v0 - 0.5f)) ?: continue; val q1 = screen(world(o.m, u0 + d - 0.5f, 0f, v0 - 0.5f)) ?: continue; val q2 = screen(world(o.m, u0 - 0.5f, 0f, v0 + d - 0.5f)) ?: continue; val q3 = screen(world(o.m, u0 + d - 0.5f, 0f, v0 + d - 0.5f)) ?: continue
+                    val cell = Path2D.Float(); cell.moveTo(q0[0], q0[1]); cell.lineTo(q1[0], q1[1]); cell.lineTo(q3[0], q3[1]); cell.lineTo(q2[0], q2[1]); cell.closePath(); g.clip = clip; g.clip(java.awt.BasicStroke(1.5f).createStrokedShape(cell)); g.clip = clip; g.clip(cell)
+                    val sx = (q1[0] - q0[0]) / (img.width * d); val sy = (q1[1] - q0[1]) / (img.width * d); val tx = (q2[0] - q0[0]) / (img.height * d); val ty = (q2[1] - q0[1]) / (img.height * d)
+                    g.drawImage(img, AffineTransform(sx.toDouble(), sy.toDouble(), tx.toDouble(), ty.toDouble(), (q0[0] - sx * img.width * u0 - tx * img.height * v0).toDouble(), (q0[1] - sy * img.width * u0 - ty * img.height * v0).toDouble()), null) }
+                g.clip = clip; g.composite = comp
+            }
+        }
+        flush(); hud().paint(Canvas(out))
+        val small = java.awt.image.BufferedImage(1280, 720, java.awt.image.BufferedImage.TYPE_INT_RGB); val sg = small.createGraphics(); sg.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR); sg.drawImage(out.img, 0, 0, 1280, 720, null)
+        javax.imageio.ImageIO.write(small, "jpg", File(System.getProperty("shots"), "$name.jpg")); hub.shutdown()
+    }
+
+    @Test fun shots() {
+        if (System.getProperty("shots").orEmpty().isEmpty()) return
+        val ctx = object : android.content.ContextWrapper(null) {}; val four = listOf("Trav", "Ems", "Damien", "Clarissa"); val only = System.getProperty("game").orEmpty()
+        fun want(s: String) = only.isEmpty() || s.startsWith(only)
+        if (want("yz")) tv.onnow.yahtzee.Hub(0, asset).let { h -> shot("yz", h, tv.onnow.yahtzee.Table(ctx, h), { tv.onnow.yahtzee.Hud(ctx, h) }, four) {
+            h.cards[0][0] = 1; h.cards[0][1] = 4; h.cards[0][2] = 9; h.cards[0][4] = 15; h.cards[0][8] = 25; h.cards[1][5] = 18; h.turn = 0; h.left = 1; intArrayOf(4, 3, 1, 6, 4).copyInto(h.dice); h.held[1] = true; h.held[3] = true } }
+        if (want("ck")) tv.onnow.draughts.Hub(0, asset).let { h -> shot("ck", h, tv.onnow.draughts.Table(ctx, h), { tv.onnow.draughts.Hud(ctx, h) }, four.take(2)) { h.opt = 1; h.select(0, 0) } }
+        if (want("yz0")) tv.onnow.yahtzee.Hub(0, asset).let { h -> shot("yz0", h, tv.onnow.yahtzee.Table(ctx, h), { tv.onnow.yahtzee.Hud(ctx, h) }, four.take(2)) { h.bots = 1 } }
+        if (want("wf0")) tv.onnow.wheel.Hub(0, asset).let { h -> shot("wf0", h, tv.onnow.wheel.Table(ctx, h), { tv.onnow.wheel.Hud(ctx, h) }, four.take(2)) { h.bots = 1 } }
+        if (want("pic0")) tv.onnow.draw.Hub(0, asset).let { h -> shot("pic0", h, tv.onnow.draw.Table(ctx, h), { tv.onnow.draw.Hud(ctx, h) }, four) { } }
+        if (want("tp0")) tv.onnow.trivia.Hub(0, asset).let { h -> shot("tp0", h, tv.onnow.trivia.Table(ctx, h), { tv.onnow.trivia.Hud(ctx, h) }, four.take(2)) { h.bots = 1 } }
+        if (want("ck0")) tv.onnow.draughts.Hub(0, asset).let { h -> shot("ck0", h, tv.onnow.draughts.Table(ctx, h), { tv.onnow.draughts.Hud(ctx, h) }, four.take(2)) { h.opt = 1 } }
+        if (want("wf")) tv.onnow.wheel.Hub(0, asset).let { h -> shot("wf", h, tv.onnow.wheel.Table(ctx, h), { tv.onnow.wheel.Hud(ctx, h) }, four.take(3)) {
+            h.puzzle = "BACK TO THE FUTURE"; h.cat = "FILM & TV"; "TBCKHE".forEach { h.guessed[it - 'A'] = true }; h.money[0] = 1250; h.bank[1] = 800; h.money[2] = 600; h.turn = 0; h.step = 0 } }
+        if (want("pic")) tv.onnow.draw.Hub(0, asset).let { h -> shot("pic", h, tv.onnow.draw.Table(ctx, h), { tv.onnow.draw.Hud(ctx, h) }, four) {
+            h.step = 1; h.endsAt = System.currentTimeMillis() + 45000; h.word = "beach"; h.scores[0] = 6; h.scores[1] = 4
+            val s = tv.onnow.draw.Stroke(tv.onnow.draw.Hub.INK[0], 0.011f); for (i in 0..40) { s.pts += 0.2f + i * 0.012f; s.pts += 0.6f - 0.3f * Math.sin(i / 13.0).toFloat() }; h.strokes += s; h.ver++ } }
+        if (want("tp")) tv.onnow.trivia.Hub(0, asset).let { h -> shot("tp", h, tv.onnow.trivia.Table(ctx, h), { tv.onnow.trivia.Hud(ctx, h) }, four) {
+            h.turn = 1; h.pos[0] = 3; h.pos[1] = 5; h.pos[2] = 14; h.pos[3] = 22; h.wedges[0][0] = true; h.wedges[0][2] = true; h.wedges[1][4] = true; h.asked = 4
+            h.q = tv.onnow.trivia.Q(1, "Which actor played the role of Iron Man in the Marvel Cinematic Universe?", "Robert Downey Jr.", listOf("Chris Evans", "Mark Ruffalo", "Chris Hemsworth")); h.options = listOf("Chris Evans", "Robert Downey Jr.", "Mark Ruffalo", "Chris Hemsworth"); h.right = 1; h.step = 2; h.until = System.currentTimeMillis() + 20000 } }
+    }
+}

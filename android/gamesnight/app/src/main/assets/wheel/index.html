@@ -2,27 +2,27 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#060818">
 <title>Wheel of Fortune</title><link rel="stylesheet" href="kit.css">
 <style>
-body{--a1:rgba(176,77,255,.5);--a2:rgba(255,194,31,.25)}.title{font-size:21px}.title.sm{font-size:17px}
-.pz{display:flex;flex-direction:column;align-items:center;gap:4px;width:100%;padding:8px;border-radius:14px;background:#061a3a;border:3px solid #2e9bff;box-shadow:0 0 14px rgba(46,155,255,.5)}
-.pz div{display:flex;gap:3px}.pz i{width:22px;height:28px;border-radius:4px;background:#fff;color:#14161e;font-style:normal;font-weight:900;font-size:19px;display:flex;align-items:center;justify-content:center}.pz i.sp{background:none}
-.cat{font-weight:900;font-size:14px;color:#e0c8ff;letter-spacing:1px}
+body{--a1:rgba(176,77,255,.5);--a2:rgba(255,194,31,.25)}
+.pz{display:flex;flex-direction:column;align-items:center;gap:3px;flex:1}.pz div{display:flex;gap:3px}.pz i{width:17px;height:22px;border-radius:3px;background:#fff;color:#14161e;font-style:normal;font-weight:900;font-size:15px;display:flex;align-items:center;justify-content:center}.pz i.sp{background:none}
 .kb{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;width:100%}
-.kb button{border-radius:10px;padding:9px 0;font-size:17px;font-weight:900;background:linear-gradient(180deg,#1c2a80,#0a0e30);border:2px solid #2e9bff}
+.kb button{border-radius:10px;padding:10px 0;font-size:18px;font-weight:900;background:linear-gradient(180deg,#1c2a80,#0a0e30);border:2px solid #2e9bff}
 .kb button.v{border-color:#ffc21f;color:#ffe27a}.kb button[disabled]{opacity:.22}.kb button.u{opacity:.12;text-decoration:line-through}
-.mny{font-size:26px;font-weight:900;color:#7dff9a}
+.go.spin{font-size:27px;line-height:1.05;display:flex;align-items:center;justify-content:center;gap:14px}.go.spin i{width:52px;height:52px;border-radius:50%;border:4px solid #ffe27a;background:conic-gradient(#ffc21f 0 12%,#c8861a 0 25%,#ffc21f 0 37%,#c8861a 0 50%,#ffc21f 0 62%,#c8861a 0 75%,#ffc21f 0 87%,#c8861a 0);flex:none}
+.lab{align-self:center;font-weight:900;font-size:13px;letter-spacing:1.5px;color:#cfe0ff;border-top:1px solid #3a5cd0;border-bottom:1px solid #3a5cd0;padding:3px 18px}
 #g{flex:1;font-size:16px;padding:10px;text-transform:uppercase}
 </style></head><body>
 <script>
-const GAME={title:'WHEEL OF FORTUNE',accent:'#b04dff'};let solving=false;
-function L(c){send({t:'letter',l:c});buzz(20)}
-function sv(){const v=$('g').value.trim();if(!v)return;send({t:'solve',g:v});solving=false;$('g').value=''}
-function draw(S){const mine=S.turn==S.me&&S.step!=3,o=S.players[S.turn];if(!mine)solving=false;
- let h='<div class="pz" data-testid="puzzle-board">'+S.board.map(r=>'<div>'+[...r].map(c=>c==' '?'<i class="sp"></i>':'<i>'+(c=='_'?'':esc(c))+'</i>').join('')+'</div>').join('')+'</div><div class="cat">'+esc(S.cat)+' · ROUND '+S.round+'</div>';
- h+='<div class="conn" style="width:100%;padding:0 6px"><span>This round</span><span class="mny" data-testid="round-money">£'+S.money+'</span></div>';
- if(solving&&mine)h+='<div class="row"><input id="g" class="glass" maxlength="60" placeholder="Type the answer" autocomplete="off" data-testid="solve-input" onkeydown="if(event.key==\'Enter\')sv()"></div><div class="row"><button class="go pink" data-testid="solve-submit-button" onclick="sv()">&#10003; Solve</button><button class="ghost" data-testid="solve-cancel-button" onclick="solving=false;render()">Back</button></div>';
- else{h+='<button class="go green" data-testid="spin-button" '+(mine&&S.step==0&&S.cons?'':'disabled')+' onclick="send({t:\'spin\'});buzz(40)">&#9788; SPIN WHEEL</button>';
-  h+='<div class="kb" data-testid="letter-keys">'+[...'BCDFGHJKLMNPQRSTVWXYZ'].map(c=>'<button class="'+(S.used.includes(c)?'u':'')+'" data-testid="letter-'+c+'" '+(mine&&S.step==2&&!S.used.includes(c)?'':'disabled')+' onclick="L(\''+c+'\')">'+c+'</button>').join('')+'</div>';
-  h+='<div class="kb" style="grid-template-columns:repeat(5,1fr)">'+[...'AEIOU'].map(c=>'<button class="v'+(S.used.includes(c)?' u':'')+'" data-testid="letter-'+c+'" '+(mine&&S.step==0&&S.money>=250&&!S.used.includes(c)?'':'disabled')+' onclick="L(\''+c+'\')">'+c+'</button>').join('')+'</div>';
-  h+='<button class="go pink" style="font-size:20px;padding:12px" data-testid="solve-button" '+(mine?'':'disabled')+' onclick="solving=true;render();setTimeout(()=>$(\'g\')&&$(\'g\').focus(),50)">&#10003; SOLVE</button>'}
- return {mine,who:S.step==3?'Solved!':mine?(S.step==2?'£'+S.value+' a letter! Pick a consonant':S.step==1?'Spinning…':'Your turn!'):o.name+"'s turn",hint:mine&&S.step==0?'Spin, buy a vowel for £250, or solve':'',html:h}}
+const GAME={title:'WHEEL OF FORTUNE',accent:'#b04dff',logo:1};let mode=0;
+function L(c){send({t:'letter',l:c});buzz(20);mode=0}
+function sv(){const v=$('g').value.trim();if(!v)return;send({t:'solve',g:v});mode=0;$('g').value=''}
+function M(m){mode=m;cache.game=null;render();if(m==2)setTimeout(()=>$('g')&&$('g').focus(),50)}
+function draw(S){const mine=S.turn==S.me&&S.step!=3,o=S.players[S.turn];if(!mine)mode=0;else if(S.step==2&&mode==0)mode=1;
+ let h='<div class="panel"><div class="kv"><span>Round</span><b>'+S.round+'</b></div><div class="kv"><span>Category</span><b style="border-color:#b04dff;background:#3a1a90">'+esc(S.cat)+'</b></div><div class="kv"><span>Puzzle</span><div class="pz" data-testid="puzzle-board">'+S.board.map(r=>'<div>'+[...r].map(c=>c==' '?'<i class="sp"></i>':'<i>'+(c=='_'?'':esc(c))+'</i>').join('')+'</div>').join('')+'</div></div></div>';
+ if(mode==2)h+='<div class="row"><input id="g" class="glass" maxlength="60" placeholder="Type the answer" autocomplete="off" data-testid="solve-input" onkeydown="if(event.key==\'Enter\')sv()"></div><div class="row"><button class="tile pink" data-testid="solve-submit-button" onclick="sv()"><big>&#10003;</big>SOLVE</button><button class="tile blue" data-testid="solve-cancel-button" onclick="M(0)"><big>&#8630;</big>BACK</button></div>';
+ else if(mode==1){h+='<div class="kb" data-testid="letter-keys">'+[...'BCDFGHJKLMNPQRSTVWXYZ'].map(c=>'<button class="'+(S.used.includes(c)?'u':'')+'" data-testid="letter-'+c+'" '+(S.step==2&&!S.used.includes(c)?'':'disabled')+' onclick="L(\''+c+'\')">'+c+'</button>').join('')+'</div>';
+  h+='<div class="lab">VOWELS COST $250</div><div class="kb" style="grid-template-columns:repeat(5,1fr)">'+[...'AEIOU'].map(c=>'<button class="v'+(S.used.includes(c)?' u':'')+'" data-testid="letter-'+c+'" '+(S.step==0&&S.money>=250&&!S.used.includes(c)?'':'disabled')+' onclick="L(\''+c+'\')">'+c+'</button>').join('')+'</div>'+(S.step==0?'<button class="ghost" data-testid="letters-back-button" onclick="M(0)">Back</button>':'')}
+ else h+='<button class="go green spin" data-testid="spin-button" '+(mine&&S.step==0&&S.cons?'':'disabled')+' onclick="send({t:\'spin\'});buzz(40)"><i></i><span>SPIN<br>WHEEL</span></button><div class="row"><button class="tile blue" data-testid="letter-button" '+(mine&&S.step==0?'':'disabled')+' onclick="M(1)"><big>A</big>LETTER</button><button class="tile pink" data-testid="solve-button" '+(mine?'':'disabled')+' onclick="M(2)"><big>&#10003;</big>SOLVE</button></div>';
+ h+='<div class="lab">SCORING &amp; GAME</div><div class="kv" style="width:100%"><b data-testid="my-total">'+esc(S.name)+': '+S.total+'</b></div>';
+ if(S.host)h+='<div class="row"><button class="mini" data-testid="reset-button" onclick="if(confirm(\'Start the game again?\'))send({t:\'reset\'})"><big>&#8635;</big>RESET</button><button class="mini" data-testid="next-button" onclick="if(confirm(\'Skip to a new puzzle?\'))send({t:\'next\'})"><big>&#9654;</big>NEXT</button><button class="mini" data-testid="end-button" onclick="if(confirm(\'End the game now?\'))send({t:\'end\'})"><big>&#9632;</big>END</button></div>';
+ return {mine,who:S.step==3?'Solved!':mine?(S.step==2?'$'+S.value+' a letter! Pick a consonant':S.step==1?'Spinning…':'Your turn!'):o.name+"'s turn",hint:mine&&S.step==0?'Spin, buy a vowel for $250, or solve':'',html:h}}
 </script><script src="kit.js"></script></body></html>

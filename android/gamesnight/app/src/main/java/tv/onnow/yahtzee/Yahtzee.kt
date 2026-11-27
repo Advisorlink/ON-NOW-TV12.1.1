@@ -62,45 +62,50 @@ class Hub(port: Int, asset: (String) -> InputStream?) : GameHub(port, "yahtzee",
 }
 
 class Table(ctx: Context, h: Hub) : Scene(ctx, h) {
-    private val g = h; private var rolls = 0; private var rollAt = 0L; private val z = FloatArray(5) { 0.2f }
-    override val felt = 0x10184A; override val lookZ = -0.1f
+    private val g = h; private var rolls = 0; private var rollAt = 0L
+    override val tilt = 54.0; override val lookZ = -0.72f; override val lookX = -0.03f
     override fun hot() = 0x2E9BFF
     override fun setup() {}
     override fun frame(now: Long) {
-        table(1.05f)
-        put(M.SLAB, 0x0A1038, 0f, 0f, 0.62f, 2.3f, 0.05f, 0.62f, spec = 1f, rim = 0.8f)
-        for (sx in intArrayOf(-1, 1)) put(M.SLAB, 0x2E9BFF, sx * 1.17f, 0f, 0.62f, 0.05f, 0.1f, 0.66f, spec = 1f, rim = 1f)
-        for (sz in intArrayOf(-1, 1)) put(M.SLAB, 0x2E9BFF, 0f, 0f, 0.62f + sz * 0.33f, 2.38f, 0.1f, 0.05f, spec = 1f, rim = 1f)
+        useLit(); val z0 = 0.12f
+        put(M.SLAB, 0x0A1038, 0f, 0f, z0, 2.2f, 0.04f, 0.5f, spec = 1f, rim = 0.8f)
+        for (sx in intArrayOf(-1, 1)) put(M.SLAB, 0x2E9BFF, sx * 1.12f, 0f, z0, 0.04f, 0.08f, 0.54f, spec = 1f, rim = 1f)
+        for (sz in intArrayOf(-1, 1)) put(M.SLAB, 0x2E9BFF, 0f, 0f, z0 + sz * 0.27f, 2.28f, 0.08f, 0.04f, spec = 1f, rim = 1f)
         if (g.rolls != rolls) { rolls = g.rolls; rollAt = now }
         val t = ((now - rollAt) / 800f).coerceIn(0f, 1f); val live = g.phase == 2 && g.left < 3
-        useFlat(); tint(0, 0.5f); for (i in 0..4) flat(glow, (i - 2) * 0.44f + 0.02f, z[i] + 0.03f, 0.5f, 0.44f)
-        for (i in 0..4) if (g.held[i] && live) { tint(0xFF2E4A, 0.8f); flat(glow, (i - 2) * 0.44f, z[i], 0.62f, 0.62f, 0.052f) }
+        useFlat(); for (i in 0..4) { val hd = g.held[i] && live; tint(if (hd) 0xFF2E4A else 0x2E9BFF, if (hd) 0.9f else 0.35f + 0.1f * Math.sin(now / 400.0 + i).toFloat()); flat(glow, (i - 2) * 0.41f, z0, 0.56f, 0.56f, 0.042f) }
         useLit()
-        for (i in 0..4) {
-            val want = if (g.held[i] && live) 0.62f else -0.22f; z[i] += (want - z[i]) * minOf(1f, dt * 0.01f)
-            die(g.dice[i], (i - 2) * 0.44f, z[i], if (g.rolled[i]) minOf(1f, t * (1f + i * 0.06f)) else 1f, (i * 37 % 50) - 25f, 0.3f, if (g.held[i] && live) 0xFF4A5A else 0xF6F4EE, if (z[i] > 0.3f) 0.05f else 0f)
-        }
+        for (i in 0..4) die(g.dice[i], (i - 2) * 0.41f, z0, if (g.rolled[i]) minOf(1f, t * (1f + i * 0.06f)) else 1f, (i * 37 % 30) - 15f, 0.27f, if (g.held[i] && live) (if (i % 2 == 0) 0xFF4A5A else 0x3A7BFF) else 0xF6F4EE, 0.04f)
     }
 }
 
 class Hud(ctx: Context, h: Hub) : Overlay(ctx, h, "YAHTZEE", 0xFFFF2E4A.toInt()) {
-    private val g = h
+    private val g = h; private val cup = art("yahtzee/cup.png")
     override val how = "1 to 6 players, computers optional"
-    override val titleX = 880f
+    override val howY = 300f; override val top = 316f; override val logoArt = "yahtzee/logo.png"; override val logoBox = floatArrayOf(500f, 196f, 1090f, 452f)
+    override fun under(cv: Canvas, H: Float) { nav(cv); pic(cv, cup, 800f, 250f, 1480f, 640f) }
+    private fun pips(cv: Canvas, v: Int, x: Float, y: Float, s: Float) {
+        r.set(x - s, y - s, x + s, y + s); p.color = Color.WHITE; cv.drawRoundRect(r, s * 0.3f, s * 0.3f, p); p.color = ink
+        val on = arrayOf(intArrayOf(4), intArrayOf(0, 8), intArrayOf(0, 4, 8), intArrayOf(0, 2, 6, 8), intArrayOf(0, 2, 4, 6, 8), intArrayOf(0, 2, 3, 5, 6, 8))[v - 1]
+        for (k in on) cv.drawCircle(x + (k % 3 - 1) * s * 0.55f, y + (k / 3 - 1) * s * 0.55f, s * 0.17f, p)
+    }
+    private fun pill(cv: Canvas, l: Float, rt: Float, y: Float, label: String) { neon(cv, l, y, rt, y + 66f, 33f, navy, 0xFF8A96D8.toInt(), 3f); text(cv, label, (l + rt) / 2, y + 33f, 30f, Color.WHITE, Paint.Align.CENTER) }
     override fun game(cv: Canvas, H: Float, now: Long) {
         val best = g.seats.indices.maxOfOrNull { Hub.total(g.cards[it]) } ?: 0
-        for (i in g.seats.indices) plate(cv, i, 40f, top + i * 108f, g.turn == i && g.phase == 2, g.score(i), lead = best > 0 && Hub.total(g.cards[i]) == best, w = 380f)
-        val card = g.cards.getOrNull(g.turn) ?: return; val who = g.seats[g.turn]; val l = 1480f; val rt = 1890f
-        neon(cv, l, 150f, rt, 890f, 26f, navy, blue)
-        text(cv, "SCORE SHEET", (l + rt) / 2, 182f, 30f, Color.WHITE, Paint.Align.CENTER); text(cv, who.name, (l + rt) / 2, 216f, 22f, seatCol[g.turn % 8], Paint.Align.CENTER, 380f)
-        fun row(label: String, v: String, y: Float, c: Int = Color.WHITE, hi: Boolean = false) { if (hi) { r.set(l + 10f, y - 16f, rt - 10f, y + 16f); p.color = 0xFF1C4FD0.toInt(); cv.drawRoundRect(r, 8f, 8f, p) }; text(cv, label, l + 26f, y, 25f, if (hi) Color.WHITE else soft); text(cv, v, rt - 26f, y, 27f, c, Paint.Align.RIGHT) }
+        for (i in g.seats.indices) plate(cv, i, 60f, top + i * 116f, g.turn == i && g.phase == 2, g.score(i), lead = best > 0 && Hub.total(g.cards[i]) == best, w = 400f)
+        val card = g.cards.getOrNull(g.turn) ?: return; val who = g.seats[g.turn]; val l = 1500f; val rt = 1890f
+        neon(cv, l, 170f, rt, 962f, 26f, navy, blue)
+        text(cv, "SCORE SHEET", (l + rt) / 2, 204f, 32f, Color.WHITE, Paint.Align.CENTER); text(cv, who.name, (l + rt) / 2, 240f, 22f, seatCol[g.turn % 8], Paint.Align.CENTER, 360f)
+        fun row(label: String, v: String, y: Float, c: Int = Color.WHITE, hi: Boolean = false, die: Int = 0) { if (hi) { r.set(l + 10f, y - 18f, rt - 10f, y + 18f); p.color = 0xFF1C4FD0.toInt(); cv.drawRoundRect(r, 8f, 8f, p) }
+            if (die > 0) pips(cv, die, l + 38f, y, 12f); text(cv, label, l + (if (die > 0) 66f else 26f), y, 26f, if (hi) Color.WHITE else soft); text(cv, v, rt - 26f, y, 28f, c, Paint.Align.RIGHT) }
         val pot = g.left < 3 && g.phase == 2; val bestC = if (pot) (0..12).filter { card[it] < 0 }.maxByOrNull { Hub.points(g.dice, it) } ?: -1 else -1
-        fun cat(c: Int, y: Float) = row(Hub.CATS[c], if (card[c] >= 0) "${card[c]}" else if (pot) "${Hub.points(g.dice, c)}" else "", y, if (card[c] >= 0) Color.WHITE else 0xFFFFE27A.toInt(), c == bestC)
-        strip(cv, l + 10f, 236f, rt - 10f, "Upper Section", 0xFF1C4FD0.toInt(), 34f); for (c in 0..5) cat(c, 290f + c * 34f)
-        val up = (0..5).sumOf { maxOf(0, card[it]) }; row("Subtotal", "$up", 496f); row("Bonus (63+)", if (up >= 63) "35" else "0", 530f, gold)
-        strip(cv, l + 10f, 552f, rt - 10f, "Lower Section", 0xFF1C4FD0.toInt(), 34f); for (c in 6..12) cat(c, 608f + (c - 6) * 33f)
-        neon(cv, l + 10f, 826f, rt - 10f, 878f, 14f, 0xFF1C6FE8.toInt(), Color.WHITE, 3f); text(cv, "TOTAL", l + 30f, 852f, 30f); text(cv, "${Hub.total(card)}", rt - 30f, 852f, 36f, Color.WHITE, Paint.Align.RIGHT)
-        if (g.phase == 2) button(cv, 640f, H - 150f, 1120f, H - 74f, if (g.left == 3) "${who.name}: ROLL" else if (g.left == 0) "${who.name}: pick a score" else "ROLL  (${3 - g.left}/3)", 0xFF1C4FD0.toInt())
+        fun cat(c: Int, y: Float) = row(Hub.CATS[c], if (card[c] >= 0) "${card[c]}" else if (pot) "${Hub.points(g.dice, c)}" else "", y, if (card[c] >= 0) Color.WHITE else 0xFFFFE27A.toInt(), c == bestC, if (c < 6) c + 1 else 0)
+        strip(cv, l + 10f, 262f, rt - 10f, "Upper Section", 0xFF1C4FD0.toInt(), 36f); for (c in 0..5) cat(c, 322f + c * 37f)
+        val up = (0..5).sumOf { maxOf(0, card[it]) }; row("Subtotal", "$up", 546f); row("Bonus (63+)", if (up >= 63) "35" else "0", 582f, gold)
+        strip(cv, l + 10f, 606f, rt - 10f, "Lower Section", 0xFF1C4FD0.toInt(), 36f); for (c in 6..12) cat(c, 666f + (c - 6) * 33f)
+        neon(cv, l + 10f, 894f, rt - 10f, 950f, 14f, 0xFF1C6FE8.toInt(), Color.WHITE, 3f); text(cv, "TOTAL", l + 30f, 922f, 30f); text(cv, "${Hub.total(card)}", rt - 30f, 922f, 38f, Color.WHITE, Paint.Align.RIGHT)
+        if (g.phase == 2) { pill(cv, 520f, 730f, 958f, "Hold"); pill(cv, 1250f, 1460f, 958f, "Clear")
+            button(cv, 770f, 950f, 1210f, 1032f, if (g.left == 3) "${who.name}: ROLL" else if (g.left == 0) "Pick a score" else "ROLL  (${3 - g.left}/3)", 0xFF1C4FD0.toInt()) }
     }
 }
 

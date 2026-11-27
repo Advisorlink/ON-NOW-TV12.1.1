@@ -80,6 +80,27 @@ class GameTest {
         assertTrue(autoplay(h)); assertEquals(3, h.have(h.winner))
     }
 
+    @Test fun checkersArrowsAndMatch() {
+        val h = tv.onnow.draughts.Hub(0, asset); seat(h, 2); h.opt = 1; h.startGame(); val now = System.currentTimeMillis()
+        assertEquals(2, h.need); assertEquals(-1, h.picked); assertTrue(h.cur in h.spots())
+        assertFalse("only the player on turn steers", h.steer(1, 1, 0)); val first = h.cur
+        assertTrue(h.steer(0, 1, 0)); assertTrue(h.cur in h.spots()); assertNotEquals(first, h.cur)
+        assertTrue(h.select(0, now)); val from = h.picked; assertTrue(from >= 0); assertTrue(h.cur in h.spots())
+        assertTrue(h.undo(0)); assertEquals(-1, h.picked); assertEquals(from, h.cur)
+        assertTrue(h.select(0, now)); val to = h.cur; assertTrue(h.select(0, now)); assertEquals(1, h.pos.turn); assertEquals(0, h.pos.b[from]); assertEquals(1, h.pos.b[to])
+        // Leave seat 1 with one trapped man so seat 0 wins the round, then the match on the second round.
+        for (round in 1..2) { val b = h.pos.b; b.fill(0); b[62] = 3; b[53] = 1; b[55] = 1; b[44] = 1; b[46] = 1; b[0] = 1; h.pos.turn = 0; h.pos.chain = -1
+            assertTrue(h.move(0, 0, 9, now)); assertEquals(round, h.won[0])
+            if (round == 1) { assertEquals(2, h.phase); assertTrue(h.tick(now + 5000)); assertEquals(2, h.round); assertEquals(12, h.count(0)); assertEquals("black and red swap who starts", 1, h.pos.turn) } }
+        assertEquals(3, h.phase); assertEquals(0, h.winner)
+        val d = tv.onnow.draw.Hub(0, asset); seat(d, 4); d.startGame(); val o = org.json.JSONObject(); val dr = d.seats[d.drawer]
+        assertTrue(d.act(dr, d.drawer, "go", o, now)); assertFalse(d.act(dr, d.drawer, "ungot", o, now)); assertTrue(d.act(dr, d.drawer, "got", o, now)); assertEquals(1, d.scores[d.team(d.drawer)])
+        assertTrue(d.act(dr, d.drawer, "ungot", o, now)); assertEquals(0, d.scores[d.team(d.drawer)]); assertEquals(0, d.gotNow)
+        val w = tv.onnow.wheel.Hub(0, asset); seat(w, 2); w.startGame(); val host = w.known.values.first(); val guest = w.seats.first { it !== host }; val before = w.puzzle
+        assertFalse(w.act(guest, w.seats.indexOf(guest), "next", o, now)); assertEquals(before, w.puzzle); assertTrue(w.act(host, w.seats.indexOf(host), "next", o, now)); assertNotEquals(before, w.puzzle)
+        assertEquals("$1,250", w.cash(1250)); assertTrue(tv.onnow.wheel.Hub.PUZZLES.all { z -> tv.onnow.wheel.Hub.rows(z[1]).let { it.size <= 4 && it.all { r -> r.length <= 12 } } })
+        assertTrue(w.act(host, w.seats.indexOf(host), "end", o, now)); assertEquals(3, w.phase)
+    }
     @Test fun drawingTeams() {
         val D = tv.onnow.draw.Hub
         assertTrue(D.WORDS.size > 120); assertTrue("ice cream" in D.WORDS); assertEquals(D.WORDS.size, D.WORDS.toSet().size)

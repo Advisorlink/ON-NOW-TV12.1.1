@@ -2,35 +2,37 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#060818">
 <title>Pictionary</title><link rel="stylesheet" href="kit.css">
 <style>
-body{--a1:rgba(176,77,255,.45);--a2:rgba(255,154,31,.25)}
-#pad{width:min(94vw,62vh*4/3);aspect-ratio:4/3;background:#fdfbf4;border-radius:14px;box-shadow:0 12px 28px rgba(0,0,0,.6),0 0 0 4px #c89a5a;touch-action:none}
+body{--a1:rgba(46,155,255,.45);--a2:rgba(255,184,31,.25)}#game{justify-content:flex-start}
+#pad{flex:none;width:min(92vw,30vh*16/9);aspect-ratio:16/9;background:#fdfbf4;border-radius:14px;box-shadow:0 12px 28px rgba(0,0,0,.6),0 0 0 4px #c89a5a;touch-action:none}
 .tools{display:flex;gap:8px;align-items:center;width:100%;justify-content:center}
-.ink{width:38px;height:38px;border-radius:50%;border:3px solid rgba(255,255,255,.35);flex:none}.ink.sel{border-color:#fff;box-shadow:0 0 12px #fff;transform:scale(1.12)}
-.tools .ghost{width:auto;padding:9px 14px;font-size:14px}
+.tools{flex-wrap:wrap}.ink{width:32px;height:32px;border-radius:50%;border:3px solid rgba(255,255,255,.35);flex:none}.ink.sel{border-color:#fff;box-shadow:0 0 12px #fff;transform:scale(1.12)}
+.tools .ghost{width:auto;padding:7px 12px;font-size:13px}.tile{padding:8px 6px}.tile big{font-size:24px}
 .feed{width:100%;font-weight:700;font-size:15px;color:#b9c6ff;text-align:center;min-height:60px}.feed b{color:#7dff9a}
 #g{flex:1}
 </style></head><body>
 <script>
-const GAME={title:'PICTIONARY',accent:'#ffb81f'},TC=['#2e9bff','#ff3ea5','#3cd26e','#ffc21f'],INK=['#14161e','#e0202c','#1f6fe0','#1fa650','#ff9a1f','#8a4a20'];
+const GAME={title:'PICTIONARY',accent:'#4fa8ff',logo:1},TC=['#2e9bff','#ff3ea5','#3cd26e','#ffc21f'],INK=['#14161e','#e0202c','#1f6fe0','#1fa650','#ff9a1f','#8a4a20'];
 let ink=0,fat=0,endAt=0,strokes=[],cur=null,buf=[],first=false;
 function tool(i){ink=i;document.querySelectorAll('.ink').forEach((e,k)=>e.classList.toggle('sel',k==i))}
 function paint(){const c=$('pad');if(!c)return;const x=c.getContext('2d');x.clearRect(0,0,c.width,c.height);x.lineCap=x.lineJoin='round';
  for(const s of strokes){x.strokeStyle=INK[s.c];x.lineWidth=(s.w?.03:.011)*c.width;x.beginPath();for(let i=0;i<s.p.length;i+=2){const px=s.p[i]*c.width,py=s.p[i+1]*c.height;if(i==0){x.moveTo(px,py);x.lineTo(px+.1,py)}else x.lineTo(px,py)}x.stroke()}}
 function flush(){if(!buf.length)return;send(first?{t:'st',c:ink,w:fat,p:buf}:{t:'pt',p:buf});first=false;buf=[]}
 setInterval(flush,70);
-function after(S){const c=$('pad');if(!c)return;c.width=640;c.height=480;if(after.w!==S.word){strokes=[];after.w=S.word;buf=[];cur=null}tool(ink);paint();
+function after(S){const c=$('pad');if(!c)return;c.width=800;c.height=450;if(after.w!==S.word){strokes=[];after.w=S.word;buf=[];cur=null}tool(ink);paint();
  const pos=e=>{const r=c.getBoundingClientRect();return [Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)),Math.min(1,Math.max(0,(e.clientY-r.top)/r.height))]};
  c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);const p=pos(e);cur={c:ink,w:fat,p:[p[0],p[1]]};strokes.push(cur);buf=[+p[0].toFixed(3),+p[1].toFixed(3)];first=true;paint()};
  c.onpointermove=e=>{if(!cur)return;const p=pos(e),n=cur.p.length;if(Math.abs(p[0]-cur.p[n-2])+Math.abs(p[1]-cur.p[n-1])<.006)return;cur.p.push(p[0],p[1]);buf.push(+p[0].toFixed(3),+p[1].toFixed(3));paint()};
  c.onpointerup=c.onpointercancel=()=>{flush();cur=null}}
 function undo(){strokes.pop();paint();send({t:'undo'})}
 function wipe(){strokes=[];paint();send({t:'clear'})}
-setInterval(()=>{if(!S||S.phase!=2)return;const l=Math.max(0,Math.round((endAt-Date.now())/1000));const t=$('timer');if(t)t.textContent=S.step==1?'⏱ 0:'+('0'+l).slice(-2):''},250);
+setInterval(()=>{if(!S||S.phase!=2)return;const l=Math.max(0,Math.round((endAt-Date.now())/1000));const t=$('timer');if(t)t.textContent=S.step==1?'0:'+('0'+l).slice(-2):'1:00'},250);
 function draw(S){const me=S.drawer==S.me,d=S.players[S.drawer];endAt=Date.now()+S.left;
- const sc='<div class="row">'+S.teams.map((t,i)=>'<div class="panel" style="--ac:'+TC[i]+';text-align:center;padding:6px" data-testid="team-score-'+i+'"><h4 style="margin:0;color:'+TC[i]+'">'+esc(t)+(i==S.team?' ★':'')+'</h4><b style="font-size:24px">'+S.scores[i]+'</b></div>').join('')+'</div>';
+ const sc='<div class="panel"><h4>Team scores</h4>'+S.teams.map((t,i)=>'<div class="kv" data-testid="team-score-'+i+'"><span style="color:'+TC[i]+';flex:1">&#128101; '+esc(t)+(i==S.team?' ★':'')+'</span><b style="flex:none;min-width:54px;border-color:'+TC[i]+'">'+S.scores[i]+'</b></div>').join('')+'</div>';
+ const info='<div class="kv"><span>&#9776; Round</span><b>'+S.round+'</b></div><div class="kv"><span>&#9201; Time</span><b id="timer" data-testid="time-left">1:00</b></div>';
  if(S.step==2)return {who:"Time's up!",hint:'',html:'<div class="big">'+esc((S.word||'').toUpperCase())+'<small>'+esc(d.name)+' scored '+S.gotNow+' this turn</small></div>'+sc};
- if(me&&S.step==0)return {mine:true,who:'Your turn to draw!',hint:'Your team guesses out loud',html:'<div class="panel" style="text-align:center"><h4>Current prompt</h4><div class="big" data-testid="prompt-word">'+esc(S.word.toUpperCase())+'</div></div><button class="go blue" data-testid="start-drawing-button" onclick="send({t:\'go\'})">&#9654; Start drawing</button>'+sc};
- if(me)return {mine:true,who:'',hint:'',html:'<div class="panel" style="display:flex;justify-content:space-between;align-items:center;padding:6px 14px"><div><h4 style="margin:0">Current prompt</h4><b style="font-size:24px" data-testid="prompt-word">'+esc(S.word.toUpperCase())+'</b></div><b id="timer" style="font-size:22px" data-testid="time-left"></b></div><canvas id="pad" data-testid="drawing-pad"></canvas><div class="tools">'+INK.map((c,i)=>'<button class="ink" style="background:'+c+'" data-testid="ink-'+i+'" onclick="tool('+i+')"></button>').join('')+'<button class="ghost" data-testid="undo-button" onclick="undo()">Undo</button><button class="ghost" data-testid="clear-button" onclick="wipe()">Clear</button></div><div class="row"><button class="go green" style="font-size:20px;padding:14px 4px" data-testid="got-it-button" onclick="send({t:\'got\'});buzz(40)">&#10003; Got it! +1</button><button class="go" style="font-size:20px;padding:14px 4px" data-testid="skip-button" '+(S.skips>0?'':'disabled')+' onclick="send({t:\'skip\'})">Skip ('+S.skips+')</button></div>'};
+ const pr='<div class="panel" style="text-align:center;position:relative"><h4 style="text-align:left">Current Prompt</h4><div class="big" style="color:#fff" data-testid="prompt-word">'+esc((S.word||'').replace(/\b\w/g,c=>c.toUpperCase()))+'</div>'+(S.step==1?'<button class="mini" style="position:absolute;right:8px;top:8px;padding:4px 12px" data-testid="shuffle-button" '+(S.skips>0?'':'disabled')+' onclick="send({t:\'skip\'})"><big>&#8644;</big></button>':'')+'</div>';
+ if(me&&S.step==0)return {mine:true,who:'Your turn to draw!',hint:'Your team guesses out loud',html:pr+'<div class="panel">'+info+'</div><button class="go blue" data-testid="start-drawing-button" onclick="send({t:\'go\'})">Start Drawing &#9654;</button>'+sc};
+ if(me)return {mine:true,who:'',hint:'',html:pr+'<canvas id="pad" data-testid="drawing-pad"></canvas><div class="tools">'+INK.map((c,i)=>'<button class="ink" style="background:'+c+'" data-testid="ink-'+i+'" onclick="tool('+i+')"></button>').join('')+'<button class="ghost" data-testid="undo-button" onclick="undo()">Undo</button><button class="ghost" data-testid="clear-button" onclick="wipe()">Clear</button><b id="timer" style="font-size:19px;padding:0 6px" data-testid="time-left"></b></div><div class="row"><button class="tile green" data-testid="got-it-button" onclick="send({t:\'got\'});buzz(40)"><big>+</big>Add Score</button><button class="tile red" data-testid="remove-score-button" '+(S.gotNow>0?'':'disabled')+' onclick="send({t:\'ungot\'})"><big>&minus;</big>Remove Score</button></div><button class="go blue" style="font-size:20px;padding:12px" data-testid="skip-button" '+(S.skips>0?'':'disabled')+' onclick="send({t:\'skip\'})">Next Prompt &#9654; <small>('+S.skips+' left)</small></button>'};
  const mineT=S.team==S.dteam;
- return {who:d.name+(S.step==0?' is getting ready':' is drawing'),hint:'Round '+S.round,html:'<div class="big" style="color:'+TC[S.dteam]+'">'+(mineT?'Your team is guessing!':esc(S.teams[S.dteam])+' is guessing')+'<small>'+(mineT?'Watch the TV and shout it out':'Shh! No helping')+'</small></div><div class="big" id="timer" data-testid="time-left"></div>'+sc}}
+ return {who:d.name+(S.step==0?' is getting ready':' is drawing'),hint:'',html:'<div class="big" style="color:'+TC[S.dteam]+'">'+(mineT?'Your team is guessing!':esc(S.teams[S.dteam])+' is guessing')+'<small>'+(mineT?'Watch the TV and shout it out':'Shh! No helping')+'</small></div><div class="panel">'+info+'</div>'+sc}}
 </script><script src="kit.js"></script></body></html>

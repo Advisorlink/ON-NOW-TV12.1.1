@@ -35,15 +35,20 @@ abstract class Scene(val ctx: Context, val hub: GameHub) : GLSurfaceView.Rendere
     private var lit = 0; private var lVP = 0; private var lM = 0; private var lCol = 0; private var lEye = 0; private var lMat = 0
     private var vbo = 0; private var first = IntArray(0); private var count = IntArray(0)
     private var texBg = 0; var glow = 0
+    interface Rec { fun tex(b: Bitmap): Int; fun retex(id: Int, b: Bitmap); fun mesh(i: Int, rgb: Int, m: FloatArray); fun quad(t: Int, m: FloatArray, c: FloatArray) }
+    var rec: Rec? = null; private val tc = floatArrayOf(1f, 1f, 1f, 1f); private val sm = FloatArray(16)
     var vp = FloatArray(16); val m = FloatArray(16); private val mvp = FloatArray(16); val eye = FloatArray(3)
     private val quad = ByteBuffer.allocateDirect(32).order(ByteOrder.nativeOrder()).asFloatBuffer().apply { put(floatArrayOf(-0.5f, -0.5f, 0.5f, -0.5f, -0.5f, 0.5f, 0.5f, 0.5f)); position(0) }
     private val full = floatArrayOf(0f, 0f, 1f, 1f)
     open val tilt = 50.0; open val dist = 4.75f; open val lookY = 0.05f; open val lookZ = 0.06f; open val lookX = 0f
     open val felt = 0x0B4A36
-    var dt = 0f; private var lastAt = 0L
+    /** Colour wash over the backdrop: a deep blue stage. */
+    open val bgTint = floatArrayOf(0.42f, 0.46f, 0.95f)
+    var dt = 0f; private var lastAt = 0L; private val spark = intArrayOf(0x6FE0FF, 0xFF4FC0, 0xB06EFF, 0xFFD27A)
 
     private fun shader(type: Int, src: String) = GLES20.glCreateShader(type).also { GLES20.glShaderSource(it, src); GLES20.glCompileShader(it) }
     fun tex(b: Bitmap, mips: Boolean, keep: Boolean = false): Int {
+        rec?.let { return it.tex(b) }
         val id = IntArray(1); GLES20.glGenTextures(1, id, 0); GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, id[0])
         GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, if (mips) GLES20.GL_LINEAR_MIPMAP_LINEAR else GLES20.GL_LINEAR)
         GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
@@ -51,8 +56,8 @@ abstract class Scene(val ctx: Context, val hub: GameHub) : GLSurfaceView.Rendere
         GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, b, 0); if (mips) GLES20.glGenerateMipmap(GLES20.GL_TEXTURE_2D)
         if (!keep) b.recycle(); return id[0]
     }
-    fun retex(id: Int, b: Bitmap) { GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, id); GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, b, 0) }
-    private fun text(name: String) = ctx.assets.open(name).use { it.readBytes().toString(Charsets.UTF_8) }
+    fun retex(id: Int, b: Bitmap) { rec?.let { it.retex(id, b); return }; GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, id); GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, b, 0) }
+    private fun text(name: String) = hub.asset(name)!!.use { it.readBytes().toString(Charsets.UTF_8) }
     private fun glowMap(): Bitmap {
         val b = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888); val p = Paint(Paint.ANTI_ALIAS_FLAG)
         p.shader = RadialGradient(64f, 64f, 64f, intArrayOf(Color.WHITE, 0x99FFFFFF.toInt(), 0), floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP); Canvas(b).drawRect(0f, 0f, 128f, 128f, p); return b
@@ -71,13 +76,13 @@ abstract class Scene(val ctx: Context, val hub: GameHub) : GLSurfaceView.Rendere
         GLES20.glAttachShader(lit, shader(GLES20.GL_VERTEX_SHADER, text("kit/lit.vert"))); GLES20.glAttachShader(lit, shader(GLES20.GL_FRAGMENT_SHADER, text("kit/lit.frag")))
         GLES20.glBindAttribLocation(lit, 0, "aPos"); GLES20.glBindAttribLocation(lit, 1, "aNor"); GLES20.glLinkProgram(lit)
         lVP = GLES20.glGetUniformLocation(lit, "uVP"); lM = GLES20.glGetUniformLocation(lit, "uM"); lCol = GLES20.glGetUniformLocation(lit, "uCol"); lEye = GLES20.glGetUniformLocation(lit, "uEye"); lMat = GLES20.glGetUniformLocation(lit, "uMat")
-        val raw = ctx.assets.open("kit/mesh.bin").use { it.readBytes() }
+        val raw = hub.asset("kit/mesh.bin")!!.use { it.readBytes() }
         val bb = ByteBuffer.allocateDirect(raw.size).order(ByteOrder.LITTLE_ENDIAN); bb.put(raw); bb.position(0)
         val n = bb.getInt(0); count = IntArray(n) { bb.getInt(4 + it * 4) }; first = IntArray(n); for (i in 1 until n) first[i] = first[i - 1] + count[i - 1]
         bb.position(4 + n * 4)
         val id = IntArray(1); GLES20.glGenBuffers(1, id, 0); vbo = id[0]
         GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, vbo); GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, bb.remaining(), bb, GLES20.GL_STATIC_DRAW); GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0)
-        val bg = ctx.assets.open("kit/bg.jpg").use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.RGB_565 })!! }
+        val bg = hub.asset("kit/bg.jpg")!!.use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.RGB_565 })!! }
         texBg = tex(Bitmap.createScaledBitmap(bg, 2048, 1024, true), false); glow = tex(glowMap(), false)
         GLES20.glDisable(GLES20.GL_CULL_FACE); GLES20.glDepthFunc(GLES20.GL_LEQUAL); GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA); GLES20.glClearColor(0f, 0f, 0f, 1f)
         setup()
@@ -91,22 +96,23 @@ abstract class Scene(val ctx: Context, val hub: GameHub) : GLSurfaceView.Rendere
     fun useFlat(blend: Boolean = true) {
         GLES20.glUseProgram(prog); GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0); GLES20.glDisableVertexAttribArray(1)
         GLES20.glEnableVertexAttribArray(0); GLES20.glVertexAttribPointer(0, 2, GLES20.GL_FLOAT, false, 0, quad)
-        GLES20.glDisable(GLES20.GL_DEPTH_TEST); if (blend) GLES20.glEnable(GLES20.GL_BLEND) else GLES20.glDisable(GLES20.GL_BLEND); GLES20.glUniform4f(uC, 1f, 1f, 1f, 1f)
+        GLES20.glDisable(GLES20.GL_DEPTH_TEST); if (blend) GLES20.glEnable(GLES20.GL_BLEND) else GLES20.glDisable(GLES20.GL_BLEND); GLES20.glUniform4f(uC, 1f, 1f, 1f, 1f); tc.fill(1f)
     }
     fun useLit() {
         GLES20.glUseProgram(lit); GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, vbo); GLES20.glEnableVertexAttribArray(0); GLES20.glEnableVertexAttribArray(1)
         GLES20.glVertexAttribPointer(0, 3, GLES20.GL_FLOAT, false, 24, 0); GLES20.glVertexAttribPointer(1, 3, GLES20.GL_FLOAT, false, 24, 12)
         GLES20.glUniformMatrix4fv(lVP, 1, false, vp, 0); GLES20.glUniform3fv(lEye, 1, eye, 0); GLES20.glEnable(GLES20.GL_DEPTH_TEST); GLES20.glDisable(GLES20.GL_BLEND)
     }
-    fun tint(rgb: Int, a: Float) = GLES20.glUniform4f(uC, (rgb shr 16 and 255) / 255f * a, (rgb shr 8 and 255) / 255f * a, (rgb and 255) / 255f * a, a)
+    fun tint(rgb: Int, a: Float) { tc[0] = (rgb shr 16 and 255) / 255f; tc[1] = (rgb shr 8 and 255) / 255f; tc[2] = (rgb and 255) / 255f; tc[3] = a; GLES20.glUniform4f(uC, (rgb shr 16 and 255) / 255f * a, (rgb shr 8 and 255) / 255f * a, (rgb and 255) / 255f * a, a) }
     /** A textured quad lying on the table; rx = -90 stands it upright facing the viewer. */
-    fun flat(t: Int, x: Float, z: Float, w: Float, h: Float, y: Float = 0.002f, yaw: Float = 0f, rx: Float = 0f) {
-        Matrix.setIdentityM(m, 0); Matrix.translateM(m, 0, x, y, z); if (yaw != 0f) Matrix.rotateM(m, 0, yaw, 0f, 1f, 0f); if (rx != 0f) Matrix.rotateM(m, 0, rx, 1f, 0f, 0f)
-        Matrix.scaleM(m, 0, w, 1f, h); Matrix.multiplyMM(mvp, 0, vp, 0, m, 0)
+    fun flat(t: Int, x: Float, z: Float, w: Float, h: Float, y: Float = 0.002f, yaw: Float = 0f, rx: Float = 0f, spin: Float = 0f) {
+        Matrix.setIdentityM(m, 0); Matrix.translateM(m, 0, x, y, z); if (yaw != 0f) Matrix.rotateM(m, 0, yaw, 0f, 1f, 0f); if (rx != 0f) Matrix.rotateM(m, 0, rx, 1f, 0f, 0f); if (spin != 0f) Matrix.rotateM(m, 0, spin, 0f, 1f, 0f)
+        Matrix.scaleM(m, 0, w, 1f, h); Matrix.multiplyMM(mvp, 0, vp, 0, m, 0); rec?.quad(t, m.clone(), tc.clone())
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, t); GLES20.glUniform4fv(uUv, 1, full, 0); GLES20.glUniformMatrix4fv(uM, 1, false, mvp, 0); GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
     }
     /** Draws a mesh with the matrix already in m. */
     fun mesh(i: Int, rgb: Int, spec: Float = 0.7f, rim: Float = 0.3f) {
+        rec?.mesh(i, rgb, m.clone())
         GLES20.glUniformMatrix4fv(lM, 1, false, m, 0); GLES20.glUniform3f(lCol, (rgb shr 16 and 255) / 255f, (rgb shr 8 and 255) / 255f, (rgb and 255) / 255f); GLES20.glUniform4f(lMat, spec, rim, 1f, 1f)
         GLES20.glDrawArrays(GLES20.GL_TRIANGLES, first[i], count[i])
     }
@@ -128,8 +134,16 @@ abstract class Scene(val ctx: Context, val hub: GameHub) : GLSurfaceView.Rendere
         val now = android.os.SystemClock.uptimeMillis(); dt = if (lastAt == 0L) 0f else minOf(100L, now - lastAt).toFloat(); lastAt = now
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0); GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
         useFlat(false); java.util.Arrays.fill(mvp, 0f); mvp[0] = 2f; mvp[9] = -2f; mvp[15] = 1f
-        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texBg); GLES20.glUniform4fv(uUv, 1, full, 0); GLES20.glUniformMatrix4fv(uM, 1, false, mvp, 0); GLES20.glUniform4f(uC, 0.9f, 0.9f, 0.9f, 1f)
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texBg); GLES20.glUniform4fv(uUv, 1, full, 0); GLES20.glUniformMatrix4fv(uM, 1, false, mvp, 0); GLES20.glUniform4f(uC, bgTint[0], bgTint[1], bgTint[2], 1f)
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4); GLES20.glEnable(GLES20.GL_BLEND)
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, glow); java.util.Arrays.fill(sm, 0f); sm[15] = 1f
+        for (i in 0 until 22) {
+            val sp = 0.012f + (i * 37 % 11) * 0.004f; val ph = ((now * sp / 1000f + i * 0.137f) % 1f); val s = 0.03f + (i * 53 % 7) * 0.014f
+            sm[0] = s * 0.5625f; sm[9] = s; sm[12] = ((i * 0.618f) % 1f) * 2.2f - 1.1f + 0.05f * sin(now / 1900.0 + i).toFloat(); sm[13] = ph * 2.4f - 1.2f
+            val a = (0.16f + 0.14f * sin(now / 600.0 + i * 1.7).toFloat()) * sin(PI * ph).toFloat(); val c = spark[i % 4]
+            GLES20.glUniform4f(uC, (c shr 16 and 255) / 255f * a, (c shr 8 and 255) / 255f * a, (c and 255) / 255f * a, a * 0.3f)
+            GLES20.glUniformMatrix4fv(uM, 1, false, sm, 0); GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
+        }
         synchronized(hub.lock) {
             tint(0, 0.75f); flat(glow, 0f, 0.12f, 4.4f, 4.4f, -0.16f)
             tint(hot(), 0.5f + 0.08f * sin(now / 700.0).toFloat()); flat(glow, 0f, 0.1f, 3.8f, 3.8f, -0.16f)
@@ -145,10 +159,53 @@ abstract class Overlay(ctx: Context, val hub: GameHub, val title: String, val ac
     val r = RectF(); private val path = Path()
     val navy = 0xE6070B2C.toInt(); val soft = 0xFFB9C6FF.toInt(); val gold = 0xFFFFD34D.toInt(); val ink = 0xFF14161E.toInt(); val blue = 0xFF2E9BFF.toInt(); val green = 0xFF7DFF9A.toInt()
     val seatCol = intArrayOf(0xFF2E9BFF.toInt(), 0xFFFF3EA5.toInt(), 0xFFFFC21F.toInt(), 0xFF3CD26E.toInt(), 0xFFC86EFF.toInt(), 0xFFFF8C28.toInt(), 0xFF6FE0FF.toInt(), 0xFFFF4A55.toInt())
-    private val logo: Bitmap? = runCatching { BitmapFactory.decodeFile(java.io.File(ctx.cacheDir, "games-night.png").path) }.getOrNull()
+    fun art(name: String): Bitmap? = runCatching { hub.asset(name)?.use { BitmapFactory.decodeStream(it) } }.getOrNull()
+    private val logo: Bitmap? = runCatching { BitmapFactory.decodeFile(hub.logoFile!!.path) }.getOrNull()
+    private val faces = Array(8) { art("kit/av$it.jpg") }
     /** Where the player cards start, under the Games Night logo. */
-    val top = 196f
+    open val top = 196f
     open val titleX = 960f
+    /** The game's logo picture and the box it is fitted into. */
+    open val logoArt = ""; open val logoBox = floatArrayOf(560f, 20f, 1360f, 240f)
+    private val gameLogo by lazy { if (logoArt.isEmpty()) null else art(logoArt) }
+    open val toastY = -62f; open val howY = -190f
+    /** Breathes between 0 and 1 for the glow on whoever's turn it is. */
+    val pulse get() = 0.5f + 0.5f * sin(android.os.SystemClock.uptimeMillis() / 350.0).toFloat()
+    /** Draws a picture fitted inside a box, keeping its shape. */
+    fun pic(cv: Canvas, b: Bitmap?, l: Float, t: Float, rt: Float, bt: Float) {
+        b ?: return; val k = minOf((rt - l) / b.width, (bt - t) / b.height); val w = b.width * k; val h = b.height * k
+        r.set((l + rt - w) / 2, (t + bt - h) / 2, (l + rt + w) / 2, (t + bt + h) / 2); p.shader = null; p.color = Color.WHITE; cv.drawBitmap(b, null, r, p)
+    }
+    /** The menu bar across the top, as on the home screen. */
+    fun nav(cv: Canvas, l: Float = 610f, rt: Float = 1860f) {
+        neon(cv, l, 62f, rt, 138f, 38f, navy, 0xFF3A4C9A.toInt(), 2.5f); val items = arrayOf("Home", "Games", "My Room", "Leaderboard", "Settings"); val w = (rt - l - 20f) / 5
+        items.forEachIndexed { i, s -> val cx = l + 10f + w * (i + 0.5f)
+            if (i == 1) neon(cv, cx - w / 2 + 6f, 68f, cx + w / 2 - 6f, 132f, 32f, 0xFF10226A.toInt(), blue, 4f)
+            p.style = Paint.Style.STROKE; p.strokeWidth = 3.5f; p.color = Color.WHITE; p.textSize = 27f; p.typeface = bold; val tw = p.measureText(s); val ix = cx - tw / 2 - 16f
+            when (i) { 0 -> { path.rewind(); path.moveTo(ix - 13f, 100f); path.lineTo(ix, 87f); path.lineTo(ix + 13f, 100f); path.moveTo(ix - 9f, 99f); path.lineTo(ix - 9f, 112f); path.lineTo(ix + 9f, 112f); path.lineTo(ix + 9f, 99f); cv.drawPath(path, p) }
+                1 -> { r.set(ix - 15f, 91f, ix + 15f, 111f); cv.drawRoundRect(r, 9f, 9f, p); cv.drawCircle(ix + 7f, 101f, 1.5f, p); cv.drawLine(ix - 10f, 101f, ix - 3f, 101f, p) }
+                2 -> { cv.drawCircle(ix - 5f, 95f, 5.5f, p); cv.drawCircle(ix + 8f, 96f, 4.5f, p); r.set(ix - 15f, 104f, ix + 5f, 122f); cv.drawArc(r, 180f, 180f, false, p) }
+                3 -> { r.set(ix - 9f, 82f, ix + 9f, 106f); cv.drawArc(r, 0f, 180f, false, p); cv.drawLine(ix - 9f, 93f, ix + 9f, 93f, p); cv.drawLine(ix, 106f, ix, 112f, p); cv.drawLine(ix - 7f, 113f, ix + 7f, 113f, p) }
+                else -> { cv.drawCircle(ix, 100f, 9f, p); cv.drawCircle(ix, 100f, 2.5f, p); for (k in 0 until 8) { val a = k * PI / 4; cv.drawLine(ix + 10f * cos(a).toFloat(), 100f + 10f * sin(a).toFloat(), ix + 14f * cos(a).toFloat(), 100f + 14f * sin(a).toFloat(), p) } } }
+            p.style = Paint.Style.FILL; text(cv, s, cx + 20f, 100f, 27f, Color.WHITE, Paint.Align.CENTER) }
+    }
+    /** A player's round photo with a coloured ring. */
+    fun face(cv: Canvas, av: Int, cx: Float, cy: Float, rad: Float, c: Int) {
+        p.shader = null; p.style = Paint.Style.STROKE; p.strokeWidth = rad * 0.3f; p.color = (c and 0xFFFFFF) or 0x44000000; cv.drawCircle(cx, cy, rad, p); p.style = Paint.Style.FILL
+        val b = faces[av and 7]
+        if (b != null) { path.rewind(); path.addCircle(cx, cy, rad, Path.Direction.CW); cv.save(); cv.clipPath(path); r.set(cx - rad, cy - rad, cx + rad, cy + rad); p.color = Color.WHITE; cv.drawBitmap(b, null, r, p); cv.restore() } else { p.color = c; cv.drawCircle(cx, cy, rad, p) }
+        p.style = Paint.Style.STROKE; p.strokeWidth = rad * 0.1f; p.color = c; cv.drawCircle(cx, cy, rad, p); p.style = Paint.Style.FILL
+    }
+    fun seat(i: Int) = hub.seats.getOrNull(i)
+    /** A tall player card: photo on the left, name on top and a big number under it. */
+    fun card(cv: Canvas, i: Int, x: Float, y: Float, w: Float, h: Float, hot: Boolean, big: String, name: String = seat(i)?.name ?: "", color: Int = seatCol[i % 8], lead: Boolean = false) {
+        neon(cv, x, y, x + w, y + h, h * 0.3f, if (hot) 0xF0182878.toInt() else navy, if (hot) Color.WHITE else color, if (hot) 6f else 4f); val rad = h * 0.36f
+        if (hot) { p.style = Paint.Style.STROKE; p.strokeWidth = 4f; p.color = color; r.set(x + 7f, y + 7f, x + w - 7f, y + h - 7f); cv.drawRoundRect(r, h * 0.26f, h * 0.26f, p)
+            p.strokeWidth = 8f + 16f * pulse; p.color = (color and 0xFFFFFF) or 0x55000000; r.set(x - 4f, y - 4f, x + w + 4f, y + h + 4f); cv.drawRoundRect(r, h * 0.3f, h * 0.3f, p); p.style = Paint.Style.FILL }
+        face(cv, seat(i)?.av ?: i, x + rad + 16f, y + h / 2, rad, color); val tx = x + rad * 2 + 30f; val cx = (tx + x + w - 14f) / 2
+        text(cv, name, cx, y + h * 0.3f, h * 0.24f, Color.WHITE, Paint.Align.CENTER, x + w - 20f - tx - (if (lead) 40f else 0f)); text(cv, big, cx, y + h * 0.68f, h * 0.36f, Color.WHITE, Paint.Align.CENTER, x + w - 20f - tx)
+        if (lead) crown(cv, x + w - 36f, y + h * 0.28f, 15f)
+    }
 
     fun text(cv: Canvas, s: String, x: Float, y: Float, size: Float, color: Int = Color.WHITE, align: Paint.Align = Paint.Align.LEFT, max: Float = 0f, face: Typeface = bold) {
         p.shader = null; p.style = Paint.Style.FILL; p.typeface = face; p.textSize = size; p.color = color; p.textAlign = align
@@ -196,31 +253,17 @@ abstract class Overlay(ctx: Context, val hub: GameHub, val title: String, val ac
     fun plate(cv: Canvas, i: Int, x: Float, y: Float, hot: Boolean, right: String = "", sub: String = "", lead: Boolean = false, w: Float = 400f, name: String? = null, color: Int = seatCol[i % 8]) {
         val s = hub.seats.getOrNull(i); val nm = name ?: s?.name ?: return
         neon(cv, x, y, x + w, y + 96f, 30f, if (hot) 0xF0142060.toInt() else navy, if (hot) Color.WHITE else color, if (hot) 6f else 3.5f)
-        avatar(cv, nm, x + 54f, y + 48f, 36f, color)
+        if (hot) { p.shader = null; p.style = Paint.Style.STROKE; p.strokeWidth = 8f + 16f * pulse; p.color = (color and 0xFFFFFF) or 0x55000000; r.set(x - 4f, y - 4f, x + w + 4f, y + 100f); cv.drawRoundRect(r, 32f, 32f, p); p.style = Paint.Style.FILL }
+        face(cv, s?.av ?: i, x + 54f, y + 48f, 38f, color)
         text(cv, nm, x + 104f, y + (if (sub.isEmpty()) 48f else 32f), 30f, if (s == null || s.on || s.bot) Color.WHITE else 0x99FFFFFF.toInt(), max = w - 124f - (if (right.isEmpty()) 0f else 110f))
         if (sub.isNotEmpty()) text(cv, sub, x + 104f, y + 68f, 21f, soft, max = w - 230f)
         if (right.isNotEmpty()) text(cv, right, x + w - 22f, y + 56f, 42f, Color.WHITE, Paint.Align.RIGHT, 150f)
         if (lead) crown(cv, x + w - 44f, y + 22f, 16f)
     }
     abstract fun game(cv: Canvas, H: Float, now: Long)
-    open fun results(): List<Pair<String, String>> = hub.seats.indices.map { hub.seats[it].name to hub.score(it) }
-    open val how = ""
-
-    private fun header(cv: Canvas) {
-        val b = logo
-        if (b != null) { val h = 310f * b.height / b.width; r.set(26f, 10f, 336f, 10f + minOf(h, 176f)); if (h > 176f) r.right = 26f + 176f * b.width / b.height; p.shader = null; cv.drawBitmap(b, null, r, p) }
-        else { text(cv, "GAMES", 40f, 60f, 54f, 0xFF6FE0FF.toInt(), face = italic); text(cv, "NIGHT", 70f, 116f, 54f, 0xFFFF3EA5.toInt(), face = italic) }
-        p.typeface = italic; p.textSize = 92f; p.textAlign = Paint.Align.CENTER; val w = p.measureText(title); if (w > 900f) p.textSize = 92f * 900f / w
-        val y = 74f - (p.descent() + p.ascent()) / 2
-        p.style = Paint.Style.STROKE; p.strokeWidth = 16f; p.strokeJoin = Paint.Join.ROUND; p.shader = null; p.color = 0xFF050720.toInt(); p.setShadowLayer(26f, 0f, 0f, accent); cv.drawText(title, titleX, y, p); p.clearShadowLayer()
-        p.style = Paint.Style.FILL; p.shader = LinearGradient(0f, 30f, 0f, 118f, intArrayOf(Color.WHITE, Color.WHITE, (accent and 0xFFFFFF) or 0xFF000000.toInt()), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP); cv.drawText(title, titleX, y, p); p.shader = null
-    }
-
-    override fun onDraw(cv: Canvas) {
-        val now = System.currentTimeMillis(); val k = width / 1920f; cv.save(); cv.scale(k, k); val H = height / k
-        synchronized(hub.lock) {
-            header(cv)
-            if (hub.phase == 0) {
+    /** Drawn before the logos. */
+    open fun under(cv: Canvas, H: Float) {}
+    open fun lobby(cv: Canvas, H: Float) {
                 val people = hub.lobby(); val cpu = hub.cpu(); var y = top
                 if (people.isEmpty()) { neon(cv, 40f, y, 440f, y + 96f, 30f, navy, soft, 3f); text(cv, "Waiting for players…", 240f, y + 48f, 28f, soft, Paint.Align.CENTER); y += 110f }
                 people.forEachIndexed { i, q -> plate(cv, i, 40f, y, false, if (q.wins > 0) "★${q.wins}" else "", name = q.name); y += 106f }
@@ -228,14 +271,36 @@ abstract class Overlay(ctx: Context, val hub: GameHub, val title: String, val ac
                 if (hub.maxBots > 0) { neon(cv, 40f, y, 440f, y + 80f, 26f, navy, 0xFFB04DFF.toInt(), 3f); text(cv, "◀   Computer players: $cpu   ▶", 240f, y + 40f, 26f, Color.WHITE, Paint.Align.CENTER, 370f); y += 94f }
                 if (hub.opts.isNotEmpty()) { neon(cv, 40f, y, 440f, y + 80f, 26f, navy, 0xFF3CD26E.toInt(), 3f); text(cv, "▲   ${hub.optName}: ${hub.opts[hub.opt]}   ▼", 240f, y + 40f, 26f, Color.WHITE, Paint.Align.CENTER, 370f); y += 94f }
                 if (people.isNotEmpty() && people.size + cpu >= hub.minPlayers) button(cv, 40f, y, 440f, y + 84f, "▶  Play Now", blue) else { neon(cv, 40f, y, 440f, y + 84f, 42f, navy, soft, 3f); text(cv, "Waiting for more players", 240f, y + 42f, 26f, soft, Paint.Align.CENTER) }
-                neon(cv, 1460f, H - 190f, 1880f, H - 40f, 30f, navy, accent)
-                text(cv, "Phones in the room join by themselves", 1670f, H - 138f, 24f, Color.WHITE, Paint.Align.CENTER, 390f); text(cv, how, 1670f, H - 90f, 22f, soft, Paint.Align.CENTER, 390f)
-            } else game(cv, H, now)
+                val hy = if (howY < 0) H + howY else howY; neon(cv, 1460f, hy, 1880f, hy + 150f, 30f, navy, accent)
+                text(cv, "Phones in the room join by themselves", 1670f, hy + 52f, 24f, Color.WHITE, Paint.Align.CENTER, 390f); text(cv, how, 1670f, hy + 100f, 22f, soft, Paint.Align.CENTER, 390f)
+    }
+    open fun results(): List<Pair<String, String>> = hub.seats.indices.map { hub.seats[it].name to hub.score(it) }
+    open val how = ""
+
+    private fun header(cv: Canvas) {
+        val b = logo
+        if (b != null) pic(cv, b, 30f, 14f, 400f, 214f)
+        else { text(cv, "GAMES", 40f, 60f, 54f, 0xFF6FE0FF.toInt(), face = italic); text(cv, "NIGHT", 70f, 116f, 54f, 0xFFFF3EA5.toInt(), face = italic) }
+        gameLogo?.let { pic(cv, it, logoBox[0], logoBox[1], logoBox[2], logoBox[3]); return }
+        p.typeface = italic; p.textSize = 92f; p.textAlign = Paint.Align.CENTER; val w = p.measureText(title); if (w > 900f) p.textSize = 92f * 900f / w
+        val y = 74f - (p.descent() + p.ascent()) / 2
+        p.style = Paint.Style.STROKE; p.strokeWidth = 16f; p.strokeJoin = Paint.Join.ROUND; p.shader = null; p.color = 0xFF050720.toInt(); p.setShadowLayer(26f, 0f, 0f, accent); cv.drawText(title, titleX, y, p); p.clearShadowLayer()
+        p.style = Paint.Style.FILL; p.shader = LinearGradient(0f, 30f, 0f, 118f, intArrayOf(Color.WHITE, Color.WHITE, (accent and 0xFFFFFF) or 0xFF000000.toInt()), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP); cv.drawText(title, titleX, y, p); p.shader = null
+    }
+
+    fun paint(cv: Canvas) = onDraw(cv)
+    override fun onDraw(cv: Canvas) {
+        val now = System.currentTimeMillis(); val k = (if (width > 0) width else 1920) / 1920f; cv.save(); cv.scale(k, k); val H = if (height > 0) height / k else 1080f
+        synchronized(hub.lock) {
+            under(cv, H); header(cv)
+            if (hub.phase == 0) lobby(cv, H) else game(cv, H, now)
             val age = now - hub.msgAt
             if (hub.msg.isNotEmpty() && age < 3600 && hub.phase != 3) {
                 p.typeface = bold; p.textSize = 30f; val w = minOf(900f, p.measureText(hub.msg) + 80f)
-                neon(cv, 960f - w / 2, H - 96f, 960f + w / 2, H - 28f, 34f, navy, gold); text(cv, hub.msg, 960f, H - 62f, 30f, 0xFFFFE9A0.toInt(), Paint.Align.CENTER, w - 50f); postInvalidateDelayed(3650 - age)
+                val ty = if (toastY < 0) H + toastY else toastY
+                neon(cv, 960f - w / 2, ty - 34f, 960f + w / 2, ty + 34f, 34f, 0xFF070B2C.toInt(), gold); text(cv, hub.msg, 960f, ty, 30f, 0xFFFFE9A0.toInt(), Paint.Align.CENTER, w - 50f); postInvalidateDelayed(3650 - age)
             }
+            if (hub.phase == 2) postInvalidateDelayed(140)
             if (hub.phase == 3) {
                 p.color = 0xB3040616.toInt(); cv.drawRect(0f, 0f, 1920f, H, p); neon(cv, 520f, H / 2 - 330f, 1400f, H / 2 + 330f, 56f, navy, gold, 6f)
                 if (hub.winner >= 0) crown(cv, 960f, H / 2 - 282f, 34f)

@@ -9,6 +9,8 @@ ls /tmp/vesper-gradle-cache/gradle.properties || bash /app/scripts/setup-vesper-
 export GRADLE_USER_HOME=/tmp/vesper-gradle-cache
 cd /app/android/gamesnight
 [ -f local.properties ] || cp /app/android/onnow-one/local.properties . 2>/dev/null
+# The TV preview pictures (ShotTest) draw with Java2D, which the Android test classpath lacks: lend it the JDK's own desktop classes.
+[ -f /tmp/java-desktop.jar ] || { JH=$(dirname "$(dirname "$(readlink -f "$(which java)")")"); rm -rf /tmp/jdkdesk; "$JH/bin/jimage" extract --dir /tmp/jdkdesk --include 'regex:/java.desktop/(java/awt|javax/imageio)/.*' "$JH/lib/modules" && (cd /tmp/jdkdesk/java.desktop && "$JH/bin/jar" cf /tmp/java-desktop.jar java javax); }
 python3 tools/merge.py || { echo "GAMESNIGHT MERGE FAILED"; exit 1; }
 ./gradlew :app:testDebugUnitTest :app:assembleRelease -q -PversionCode="$VC" -PversionName="$VN" && echo "GAMESNIGHT BUILD OK" || { echo "GAMESNIGHT BUILD FAILED"; exit 1; }
 KS=/app/android/vesper-tv/app/onnowtv-stable-debug.keystore

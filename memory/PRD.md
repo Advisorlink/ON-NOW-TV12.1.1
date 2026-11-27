@@ -1682,3 +1682,17 @@ Recording: https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/
 - Versions: gamesnight 1.0.0; party 1.0.2, mousetrap 1.4.2, chess 1.2.2, fivesec 1.1.2, ludo 1.1.2, snakes 1.0.2, guesswho 1.0.2, battleships 1.0.1, decodables 1.1.1.
 - Tested: room -> Guess Who -> room round trip with two browser phones (late join, drop, reopening room link mid-game, game closed). Other 8 games got the same patch, not driven. Home screen drawing, app launching, port probing and everything on the HK1 box NOT tested (no Android device here).
 - Known: Decodables puts auto-joined phones on Team Blue until they change team; phones in the room list show as 0 while a game is open.
+
+## Games Night 3.2.0 (27 Nov 2026) - five pictured games rebuilt to match the user's reference pictures
+- Scope: Yahtzee, Checkers, Wheel of Fortune, Pictionary, Trivial Pursuit (TV + phone). Connect 4 and the ten older games still have their earlier look - they are NEXT.
+- Art (generated, in assets): `<game>/logo.png` for the five games, `yahtzee/cup.png`, `draughts/chips.png`, `kit/av0-7.jpg` player photos (assigned by join order; P.av).
+- Kit: Overlay has logoArt/logoBox, nav() top menu bar, face()/card() photo player cards, pulse glow on the player whose turn it is, open lobby()/under()/toastY/howY. Scene has bgTint (blue stage wash), drifting sparkles, flat(spin=) and a Rec hook.
+- Yahtzee: nav bar, logo + cup art, tray of 5 dice, Hold/ROLL/Clear, score sheet with dice icons. Phone: dice panel, ROLL, select-score chooser, CONFIRM SCORE.
+- Checkers: wooden board, black (seat 0, near) v red, glowing move squares, P1/VS/P2 cards, Best of 1/3/5 match with rounds. Phone: D-pad + SELECT MOVE, UNDO, RESIGN, MENU (hub msgs dir/sel/undo/resign; tap-the-board removed).
+- Wheel: upright spinning wheel with gold rim, chasing bulbs, pointer; 12/14/14/12 puzzle board; CATEGORY pill; $ amounts. Phone: SPIN WHEEL, A LETTER, SOLVE, total; host-only RESET/NEXT/END.
+- Pictionary: 16:9 paper in neon frame, timer pill, tool column, Team Scores, Current Prompt (dashes until time is up). Phone drawer: prompt + shuffle, pad, Add Score / Remove Score (new "ungot"), Next Prompt.
+- Trivial Pursuit: painted wheel board with wedge spaces + icons, pawns, question panel with A-D pills, bottom player cards with pie. Phone: category/question/wedges rows, answers, Correct/Incorrect tiles.
+- PREVIEW HARNESS (use it before shipping any TV change): `./gradlew :app:testDebugUnitTest --tests '*ShotTest*' -Dshots=/tmp/shots [-Dgame=tp]` renders the real Hud + Scene code to /tmp/shots/*.jpg using Java2D stand-ins in app/src/test/java/android (needs /tmp/java-desktop.jar, which build.sh makes; ~/.m2 must not be a dangling link). Fonts and 3D shading are approximations; not a substitute for the HK1.
+- Phone pages can be driven with `-Dport=8300 --tests '*GameTest.serveGame'` (yahtzee 8301, draw 8302, trivia 8303, draughts 8304, wheel 8305).
+- Tests: 9 unit tests pass (new checkersArrowsAndMatch covers arrows, undo, match rounds, Remove Score, wheel host controls). Browser runs covered all five phone controllers. NOT tested on a real HK1.
+- Backlog: P0 restyle Connect 4 + ten older games to the same look; P1 player selfies instead of stock photos, Pictionary round-time control, team picker; P2 playable Trivial Pursuit spokes.
