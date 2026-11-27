@@ -1,0 +1,108 @@
+0|What is the capital of Australia?|Canberra|Sydney|Melbourne|Perth
+0|Which is the longest river in South America?|The Amazon|The Orinoco|The Paraná|The Magdalena
+0|Which country has the largest population in Africa?|Nigeria|Egypt|Ethiopia|South Africa
+0|Mount Everest lies on the border of Nepal and which other country?|China|India|Bhutan|Pakistan
+0|What is the smallest country in the world by area?|Vatican City|Monaco|San Marino|Malta
+0|Which ocean is the largest?|The Pacific|The Atlantic|The Indian|The Arctic
+0|What is the capital of Canada?|Ottawa|Toronto|Montreal|Vancouver
+0|Which desert covers much of northern Africa?|The Sahara|The Gobi|The Kalahari|The Namib
+0|In which country would you find the city of Marrakesh?|Morocco|Tunisia|Egypt|Turkey
+0|Which river flows through London?|The Thames|The Severn|The Mersey|The Tyne
+0|What is the capital of Japan?|Tokyo|Kyoto|Osaka|Nagoya
+0|Which is the largest country in the world by area?|Russia|Canada|China|Brazil
+0|The island of Sicily belongs to which country?|Italy|Greece|Spain|France
+0|Which US state is the largest by area?|Alaska|Texas|California|Montana
+0|What is the capital of Spain?|Madrid|Barcelona|Seville|Valencia
+0|Which sea lies between Europe and Africa?|The Mediterranean|The Baltic|The Black Sea|The Red Sea
+0|In which country is the ancient city of Petra?|Jordan|Egypt|Syria|Iran
+0|Which mountain range separates France and Spain?|The Pyrenees|The Alps|The Apennines|The Carpathians
+1|Who directed the film Jaws?|Steven Spielberg|George Lucas|Ridley Scott|James Cameron
+1|Which band released the album Abbey Road?|The Beatles|The Rolling Stones|Pink Floyd|The Who
+1|In The Lion King, what is the name of Simba's father?|Mufasa|Scar|Rafiki|Zazu
+1|Which actor played Jack in the 1997 film Titanic?|Leonardo DiCaprio|Brad Pitt|Matt Damon|Johnny Depp
+1|What is the name of the wizarding school in Harry Potter?|Hogwarts|Durmstrang|Beauxbatons|Ilvermorny
+1|Which singer is known as the Queen of Pop?|Madonna|Cher|Whitney Houston|Tina Turner
+1|In which TV series would you find the Central Perk coffee shop?|Friends|Seinfeld|Frasier|Cheers
+1|Who played the title role in the film Forrest Gump?|Tom Hanks|Kevin Costner|Robin Williams|Bill Murray
+1|Which animated film features a snowman called Olaf?|Frozen|Tangled|Moana|Brave
+1|Who sang lead vocals for the band Queen?|Freddie Mercury|Brian May|Roger Taylor|David Bowie
+1|In which film does Indiana Jones search for the Ark of the Covenant?|Raiders of the Lost Ark|The Temple of Doom|The Last Crusade|The Mummy
+1|What colour is the Incredible Hulk?|Green|Blue|Red|Purple
+1|Which TV show is set in the fictional town of Springfield?|The Simpsons|Family Guy|South Park|Futurama
+1|Who is the fictional spy with the code number 007?|James Bond|Jason Bourne|Ethan Hunt|Jack Ryan
+1|Which musical features the song Memory?|Cats|Evita|Les Misérables|The Phantom of the Opera
+1|In Toy Story, what kind of toy is Woody?|A cowboy doll|A space ranger|A dinosaur|A piggy bank
+1|Which pop group sang Dancing Queen?|ABBA|Boney M|The Bee Gees|Blondie
+1|Which film won the first ever Oscar for Best Animated Feature?|Shrek|Monsters, Inc.|Toy Story|Finding Nemo
+2|In which year did the Second World War end?|1945|1939|1944|1946
+2|Who was the first President of the United States?|George Washington|Thomas Jefferson|John Adams|Abraham Lincoln
+2|Which ship sank on its maiden voyage in 1912?|The Titanic|The Lusitania|The Britannic|The Bismarck
+2|Which ancient civilisation built Machu Picchu?|The Inca|The Maya|The Aztec|The Olmec
+2|Who was the first person to walk on the Moon?|Neil Armstrong|Buzz Aldrin|Yuri Gagarin|Michael Collins
+2|In which year did the Berlin Wall fall?|1989|1985|1991|1979
+2|Which English king had six wives?|Henry VIII|Henry V|Charles II|Richard III
+2|In which city was President John F. Kennedy assassinated?|Dallas|Washington|Memphis|New York
+2|Who was the British Prime Minister for most of the Second World War?|Winston Churchill|Neville Chamberlain|Clement Attlee|Anthony Eden
+2|The Great Fire of London took place in which year?|1666|1066|1605|1812
+2|Which empire was ruled by Julius Caesar?|The Roman Empire|The Greek Empire|The Persian Empire|The Ottoman Empire
+2|Which country gave the Statue of Liberty to the United States?|France|Britain|Spain|Italy
+2|Who was the Egyptian queen famously linked with Mark Antony?|Cleopatra|Nefertiti|Hatshepsut|Isis
+2|In which year did the Battle of Hastings take place?|1066|1215|1415|966
+2|Which explorer led the first voyage to sail around the world, though he died on the way?|Ferdinand Magellan|Christopher Columbus|Vasco da Gama|James Cook
+2|Who was the leader of the Soviet Union during the Second World War?|Joseph Stalin|Vladimir Lenin|Nikita Khrushchev|Leon Trotsky
+2|Which wall was built across northern England by the Romans?|Hadrian's Wall|The Antonine Wall|Offa's Dyke|The Great Wall
+2|Nelson Mandela became president of which country in 1994?|South Africa|Zimbabwe|Kenya|Nigeria
+3|Who painted the Mona Lisa?|Leonardo da Vinci|Michelangelo|Raphael|Botticelli
+3|Who wrote Romeo and Juliet?|William Shakespeare|Christopher Marlowe|Charles Dickens|Geoffrey Chaucer
+3|Which artist is famous for painting sunflowers and The Starry Night?|Vincent van Gogh|Claude Monet|Paul Cézanne|Pablo Picasso
+3|Who wrote the novel Pride and Prejudice?|Jane Austen|Charlotte Brontë|Emily Brontë|George Eliot
+3|In which city is the Louvre museum?|Paris|Rome|Madrid|Vienna
+3|Who wrote the Harry Potter books?|J.K. Rowling|Roald Dahl|Philip Pullman|C.S. Lewis
+3|Which Dickens novel features the character Ebenezer Scrooge?|A Christmas Carol|Oliver Twist|Great Expectations|David Copperfield
+3|Who painted the ceiling of the Sistine Chapel?|Michelangelo|Leonardo da Vinci|Caravaggio|Titian
+3|Who wrote The Lord of the Rings?|J.R.R. Tolkien|C.S. Lewis|George R.R. Martin|Terry Pratchett
+3|What is the name of the detective created by Sir Arthur Conan Doyle?|Sherlock Holmes|Hercule Poirot|Miss Marple|Inspector Morse
+3|Which composer wrote the Fifth Symphony that opens with four famous notes?|Beethoven|Mozart|Bach|Tchaikovsky
+3|Who wrote the novel Nineteen Eighty-Four?|George Orwell|Aldous Huxley|H.G. Wells|Ray Bradbury
+3|Which Spanish artist co-founded Cubism?|Pablo Picasso|Salvador Dalí|Joan Miró|Francisco Goya
+3|Who wrote Charlie and the Chocolate Factory?|Roald Dahl|Enid Blyton|Dr. Seuss|Lewis Carroll
+3|Which Shakespeare play features three witches?|Macbeth|Hamlet|Othello|King Lear
+3|Which artist is known for his pop art paintings of Campbell's soup cans?|Andy Warhol|Roy Lichtenstein|Jackson Pollock|David Hockney
+3|Who wrote Alice's Adventures in Wonderland?|Lewis Carroll|J.M. Barrie|Kenneth Grahame|Beatrix Potter
+3|Which ballet by Tchaikovsky features the Sugar Plum Fairy?|The Nutcracker|Swan Lake|The Sleeping Beauty|Giselle
+4|What is the chemical symbol for gold?|Au|Ag|Gd|Go
+4|Which planet is known as the Red Planet?|Mars|Venus|Jupiter|Mercury
+4|How many legs does a spider have?|Eight|Six|Ten|Twelve
+4|What gas do plants absorb from the air for photosynthesis?|Carbon dioxide|Oxygen|Nitrogen|Hydrogen
+4|What is the largest planet in our solar system?|Jupiter|Saturn|Neptune|Uranus
+4|What is the hardest natural substance?|Diamond|Quartz|Granite|Steel
+4|Which animal is the largest living mammal?|The blue whale|The African elephant|The giraffe|The sperm whale
+4|What is the chemical formula for water?|H2O|CO2|O2|NaCl
+4|How many bones are there in the adult human body?|206|186|226|306
+4|Which scientist proposed the theory of general relativity?|Albert Einstein|Isaac Newton|Niels Bohr|Galileo Galilei
+4|What is the nearest star to Earth?|The Sun|Proxima Centauri|Sirius|Polaris
+4|Which organ pumps blood around the human body?|The heart|The liver|The lungs|The kidneys
+4|What do you call an animal that eats only plants?|A herbivore|A carnivore|An omnivore|An insectivore
+4|Which element has the chemical symbol O?|Oxygen|Osmium|Gold|Oganesson
+4|What is the fastest land animal?|The cheetah|The lion|The pronghorn|The greyhound
+4|Which part of the plant conducts photosynthesis most?|The leaves|The roots|The petals|The seeds
+4|What force keeps the planets in orbit around the Sun?|Gravity|Magnetism|Friction|Air pressure
+4|Which bird is the largest in the world?|The ostrich|The emu|The albatross|The condor
+5|How many players are on the field for one football (soccer) team?|Eleven|Ten|Nine|Twelve
+5|In which sport would you perform a slam dunk?|Basketball|Volleyball|Tennis|Handball
+5|How many rings are on the Olympic flag?|Five|Four|Six|Seven
+5|Which country won the 2018 FIFA World Cup?|France|Croatia|Germany|Brazil
+5|In tennis, what is a score of zero called?|Love|Nil|Duck|Blank
+5|How many squares are on a chess board?|64|81|49|100
+5|Which sport is played at Wimbledon?|Tennis|Cricket|Golf|Rugby
+5|How many points is a bullseye worth on a standard dartboard?|50|25|60|100
+5|In which sport do teams compete for the Ashes?|Cricket|Rugby union|Hockey|Rowing
+5|What is the maximum break in a frame of snooker without free balls?|147|155|180|167
+5|How many holes are played in a standard round of golf?|18|9|12|21
+5|Which sport uses a shuttlecock?|Badminton|Squash|Table tennis|Lacrosse
+5|In which city were the 2012 Summer Olympics held?|London|Beijing|Rio de Janeiro|Athens
+5|How long is a marathon, to the nearest kilometre?|42 km|26 km|36 km|50 km
+5|In ten-pin bowling, what is knocking down all pins with the first ball called?|A strike|A spare|A turkey|A split
+5|Which boxer was known as The Greatest and was born Cassius Clay?|Muhammad Ali|Joe Frazier|George Foreman|Mike Tyson
+5|What colour jersey does the overall leader of the Tour de France wear?|Yellow|Green|Red|White
+5|In the board game Cluedo, which room is not on the board?|The Attic|The Library|The Conservatory|The Billiard Room

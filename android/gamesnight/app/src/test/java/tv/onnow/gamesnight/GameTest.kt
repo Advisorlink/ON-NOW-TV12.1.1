@@ -1,6 +1,9 @@
 package tv.onnow.gamesnight
 
+import org.junit.Assert.*
 import org.junit.Test
+import tv.onnow.kit.GameHub
+import tv.onnow.kit.P
 import java.io.File
 
 class GameTest {
@@ -18,5 +21,99 @@ class GameTest {
             Thread.sleep(200)
         }
         hub.shutdown()
+    }
+
+    private val root = File("src/main/assets")
+    private val asset: (String) -> java.io.InputStream? = { p -> File(root, p).takeIf { it.isFile }?.inputStream() }
+    private fun seat(h: GameHub, n: Int) { repeat(n) { h.known["player$it"] = P("player$it", "P$it") } }
+    /** Lets the computer play every seat until the game ends; time is faked so nothing waits. */
+    private fun autoplay(h: GameHub, maxSteps: Int = 400000): Boolean {
+        var t = System.currentTimeMillis() + 60000; h.seats.forEach { it.on = false; it.offAt = 0 }
+        var n = 0; while (h.phase == 2 && n++ < maxSteps) { t += 700; synchronized(h.lock) { h.tick(t) } }
+        return h.phase == 3
+    }
+
+    @Test fun connect4RulesAndComputer() {
+        val C = tv.onnow.connect4.Hub
+        assertEquals(69, C.LINES.size)
+        val b = IntArray(42) { -1 }; for (c in 0..2) b[c] = 0
+        assertNull(C.won(b)); assertEquals("takes the win", 3, C.best(b.clone(), 0)); assertEquals("blocks the win", 3, C.best(b.clone(), 1)); b[3] = 0; assertNotNull(C.won(b))
+        val h = tv.onnow.connect4.Hub(0, asset); seat(h, 2); h.startGame(); assertEquals(2, h.phase)
+        val first = h.turn; assertFalse(h.drop(1 - first, 0, 0)); assertTrue(h.drop(first, 0, 0)); assertEquals(first, h.b[0]); assertEquals(1 - first, h.turn)
+        repeat(5) { assertTrue(h.drop(h.turn, 0, 0)) }; assertFalse("column full", h.drop(h.turn, 0, 0))
+        assertTrue(autoplay(h)); assertTrue(h.line != null || h.b.none { it < 0 })
+    }
+
+    @Test fun yahtzeeScoring() {
+        val Y = tv.onnow.yahtzee.Hub
+        assertEquals(50, Y.points(intArrayOf(4, 4, 4, 4, 4), 11)); assertEquals(25, Y.points(intArrayOf(2, 2, 3, 3, 3), 8)); assertEquals(0, Y.points(intArrayOf(2, 2, 2, 2, 3), 8))
+        assertEquals(30, Y.points(intArrayOf(1, 2, 3, 4, 6), 9)); assertEquals(0, Y.points(intArrayOf(1, 2, 3, 4, 6), 10)); assertEquals(40, Y.points(intArrayOf(2, 3, 4, 5, 6), 10))
+        assertEquals(12, Y.points(intArrayOf(4, 4, 4, 1, 2), 3)); assertEquals(15, Y.points(intArrayOf(4, 4, 4, 1, 2), 6)); assertEquals(0, Y.points(intArrayOf(4, 4, 4, 1, 2), 7)); assertEquals(15, Y.points(intArrayOf(4, 4, 4, 1, 2), 12))
+        assertEquals(63 + 35, Y.total(intArrayOf(3, 6, 9, 12, 15, 18, -1, -1, -1, -1, -1, -1, -1)))
+        val h = tv.onnow.yahtzee.Hub(0, asset); seat(h, 3); h.startGame()
+        assertFalse("must roll first", h.take(0, 12, 0)); assertTrue(h.roll(0, 0)); assertFalse(h.roll(1, 0)); assertTrue(h.hold(0, 2)); val kept = h.dice[2]; assertTrue(h.roll(0, 0)); assertEquals(kept, h.dice[2])
+        assertTrue(h.roll(0, 0)); assertFalse("only three rolls", h.roll(0, 0)); assertTrue(h.take(0, 12, 0)); assertEquals(1, h.turn); assertFalse(h.held.any { it })
+        assertTrue(autoplay(h)); assertTrue(h.cards.all { c -> c.none { it < 0 } }); assertEquals(h.cards.maxOf { Y.total(it) }, Y.total(h.cards[h.winner]))
+    }
+
+    @Test fun draughtsRules() {
+        val p = tv.onnow.draughts.Pos.start()
+        assertEquals(12, p.b.count { it == 1 }); assertEquals(12, p.b.count { it == 3 }); assertEquals(7, p.moves().size)
+        val q = tv.onnow.draughts.Pos(IntArray(64), 0); q.b[0] = 1; q.b[9] = 3; q.b[27] = 3; q.b[6] = 1
+        assertEquals("a capture is compulsory", listOf(listOf(0, 18, 9)), q.moves().map { it.toList() })
+        q.play(q.moves()[0]); assertEquals("must keep jumping", 0, q.turn); assertEquals(18, q.chain); assertEquals(listOf(listOf(18, 36, 27)), q.moves().map { it.toList() })
+        q.play(q.moves()[0]); assertEquals(1, q.turn); assertEquals(0, q.b.count { it >= 3 }); assertTrue(q.moves().isEmpty())
+        val k = tv.onnow.draughts.Pos(IntArray(64), 0); k.b[49] = 1; k.b[63] = 3; k.play(k.moves().first { it[1] == 56 }); assertEquals("crowned", 2, k.b[56])
+        val h = tv.onnow.draughts.Hub(0, asset); seat(h, 2); h.startGame(); assertFalse(h.move(1, 40, 33, 0)); assertTrue(h.move(0, 16, 25, 0))
+        assertTrue(autoplay(h, 3000))
+    }
+
+    @Test fun triviaQuestionsAndGame() {
+        val T = tv.onnow.trivia.Hub
+        val qs = T.parse(File(root, "trivia/questions.txt").readText()); assertEquals(108, qs.size)
+        for (c in 0..5) assertEquals(18, qs.count { it.cat == c })
+        for (q in qs) { assertEquals(q.text, 4, (q.wrong + q.right).map { it.lowercase() }.toSet().size); assertTrue(q.text.endsWith("?")) }
+        assertEquals(qs.size, qs.map { it.text }.toSet().size)
+        for (g in 0..5) { assertEquals(g, T.cat(g * 5)); assertEquals(4, (1..4).map { T.cat(g * 5 + it) }.toSet().size) }
+        val h = tv.onnow.trivia.Hub(0, asset); seat(h, 3); h.opt = 2; h.startGame(); val a = h.turn
+        assertFalse(h.go(a, 1, 0)); assertTrue(h.roll(a, 0)); assertTrue(h.go(a, -1, 0)); assertEquals((30 - h.die) % 30, h.pos[a])
+        assertTrue(autoplay(h)); assertEquals(3, h.have(h.winner))
+    }
+
+    @Test fun drawingTeams() {
+        val D = tv.onnow.draw.Hub
+        assertTrue(D.WORDS.size > 120); assertTrue("ice cream" in D.WORDS); assertEquals(D.WORDS.size, D.WORDS.toSet().size)
+        val h = tv.onnow.draw.Hub(0, asset); seat(h, 4); h.startGame(); val now = System.currentTimeMillis(); val p = h.seats; val o = org.json.JSONObject()
+        assertEquals(2, h.teams); assertEquals(0, h.team(2)); assertEquals(1, h.team(3)); assertEquals(0, h.step)
+        assertFalse(h.act(p[1], 1, "go", o, now)); assertTrue(h.act(p[0], 0, "go", o, now)); assertEquals(1, h.step)
+        h.act(p[0], 0, "st", org.json.JSONObject("{c:1,w:0,p:[0.1,0.2,0.3,0.4]}"), now); assertEquals(1, h.strokes.size)
+        val w = h.word; assertFalse("only the drawer scores", h.act(p[2], 2, "got", o, now)); assertTrue(h.act(p[0], 0, "got", o, now))
+        assertEquals(1, h.scores[0]); assertEquals(0, h.scores[1]); assertNotEquals(w, h.word); assertEquals("the pad is wiped for the next word", 0, h.strokes.size)
+        assertTrue(h.act(p[0], 0, "skip", o, now)); assertTrue(h.act(p[0], 0, "skip", o, now)); assertFalse("two skips a turn", h.act(p[0], 0, "skip", o, now))
+        assertTrue(autoplay(h)); assertEquals(1, h.scores[0]); assertTrue(h.msg.contains("Blue Team wins"))
+    }
+
+    @Test fun wheelOfFortune() {
+        val W = tv.onnow.wheel.Hub
+        assertEquals(24, W.WEDGES.size); assertTrue(W.PUZZLES.size >= 50); assertEquals(W.PUZZLES.size, W.PUZZLES.map { it[1] }.toSet().size)
+        for (q in W.PUZZLES) { assertEquals(2, q.size); val rows = W.rows(q[1]); assertTrue(q[1], rows.size <= 4 && rows.all { it.length <= 13 }); assertTrue(q[1].all { it == ' ' || it in 'A'..'Z' }) }
+        val h = tv.onnow.wheel.Hub(0, asset); seat(h, 2); h.startGame(); val a = h.turn; var now = 0L
+        assertFalse("must spin before calling a consonant", h.letter(a, 'T', now)); assertFalse("vowels cost 250", h.letter(a, 'E', now))
+        assertTrue(h.spin(a, now)); assertEquals(1, h.step); assertFalse(h.spin(a, now)); h.idx = 0; synchronized(h.lock) { h.tick(now + 5000) }; assertEquals(2, h.step)
+        val c = h.puzzle.first { it in 'A'..'Z' && it !in W.VOWELS }; val n = h.puzzle.count { it == c }
+        assertTrue(h.letter(a, c, now)); assertEquals(500 * n, h.money[a]); assertEquals(a, h.turn); assertEquals(0, h.step); assertTrue(h.board().contains(c)); assertTrue(h.board().contains('_'))
+        val v = W.VOWELS.first { it in h.puzzle }; assertTrue(h.letter(a, v, now)); assertEquals(500 * n - 250, h.money[a])
+        assertTrue(h.solve(a, "wrong answer", now)); assertEquals(1 - a, h.turn)
+        assertTrue(h.solve(1 - a, h.puzzle.lowercase(), now)); assertEquals(3, h.step); assertEquals(500, h.bank[1 - a]); assertEquals(0, h.money[a]); assertFalse(h.board().contains('_'))
+        assertTrue(autoplay(h)); assertEquals(h.bank.max(), h.bank[h.winner])
+    }
+
+    /** Not a test: -Dport=8300 keeps the six shared-kit games up for a browser on that port and the next four. */
+    @Test fun serveGame() {
+        val port = System.getProperty("port").orEmpty().toIntOrNull() ?: return
+        val hubs = listOf(tv.onnow.connect4.Hub(port, asset), tv.onnow.yahtzee.Hub(port + 1, asset), tv.onnow.draw.Hub(port + 2, asset), tv.onnow.trivia.Hub(port + 3, asset), tv.onnow.draughts.Hub(port + 4, asset), tv.onnow.wheel.Hub(port + 5, asset))
+        hubs.forEach { it.logoFile = File("/tmp/gn.png"); it.start(30000, false) }; val end = System.currentTimeMillis() + 280_000
+        while (System.currentTimeMillis() < end && !File("/tmp/gamesnight-stop").exists()) Thread.sleep(300)
+        hubs.forEach { it.shutdown() }
     }
 }

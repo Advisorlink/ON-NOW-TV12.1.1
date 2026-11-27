@@ -22,11 +22,17 @@ class Home(ctx: Context, private val hub: Hub) : View(ctx) {
             GameInfo("ludo", "Ludo", "tv.onnow.ludo", intArrayOf(8102, 8103, 8104, 8901, 9094)),
             GameInfo("fivesec", "5 Second Rule", "tv.onnow.fivesecond", intArrayOf(8096, 8097, 8098, 8900, 9093)),
             GameInfo("mousetrap", "Mouse Trap", "tv.onnow.mousetrap", intArrayOf(8090, 8091, 8092, 8898, 9091)),
+            GameInfo("connect4", "Connect 4", "tv.onnow.connect4", intArrayOf(8162, 8163, 8164)),
+            GameInfo("trivia", "Trivial Pursuit", "tv.onnow.trivia", intArrayOf(8192, 8193, 8194)),
+            GameInfo("draw", "Pictionary", "tv.onnow.draw", intArrayOf(8182, 8183, 8184)),
+            GameInfo("wheel", "Wheel of Fortune", "tv.onnow.wheel", intArrayOf(8222, 8223, 8224)),
+            GameInfo("yahtzee", "Yahtzee", "tv.onnow.yahtzee", intArrayOf(8172, 8173, 8174)),
             GameInfo("decodables", "Decodables", "tv.onnow.decodables", intArrayOf(8142, 8143, 8144, 8941, 9134)),
             GameInfo("guesswho", "Guess Who?", "tv.onnow.guesswho", intArrayOf(8122, 8123, 8124, 8921, 9114)),
             GameInfo("battleships", "Battleship", "tv.onnow.battleships", intArrayOf(8132, 8133, 8134, 8931, 9124)),
             GameInfo("snakes", "Snakes & Ladders", "tv.onnow.snakes", intArrayOf(8112, 8113, 8114, 8911, 9104)),
-            GameInfo("chess", "Chess", "tv.onnow.chess", intArrayOf(8093, 8094, 8095, 8899, 9092)))
+            GameInfo("chess", "Chess", "tv.onnow.chess", intArrayOf(8093, 8094, 8095, 8899, 9092)),
+            GameInfo("draughts", "Checkers", "tv.onnow.draughts", intArrayOf(8212, 8213, 8214)))
         const val TW = 354f; const val TH = 221f; const val GAP = 22f
     }
     var onLaunch: (GameInfo) -> Unit = {}
@@ -69,9 +75,9 @@ class Home(ctx: Context, private val hub: Hub) : View(ctx) {
                 val d = if (code == KeyEvent.KEYCODE_DPAD_LEFT) -1 else 1
                 when (row) { 0 -> { tab = (tab + d).coerceIn(0, 1); col = tab }; 1 -> col = (col + d).coerceIn(0, 1); else -> sel = (sel + d).coerceIn(0, n - 1) } }
             KeyEvent.KEYCODE_DPAD_UP -> { if (overlay) return true
-                if (row == 2 && tab == 1 && sel >= 5) sel -= 5 else if (row == 2 && tab == 0) { row = 1; col = 0 } else { row = 0; col = tab } }
+                if (row == 2 && tab == 1 && sel >= 6) sel -= 6 else if (row == 2 && tab == 0) { row = 1; col = 0 } else { row = 0; col = tab } }
             KeyEvent.KEYCODE_DPAD_DOWN -> { if (overlay) return true
-                if (row == 0) { row = if (tab == 0) 1 else 2; col = 0 } else if (row == 1) row = 2 else if (tab == 1 && sel < 5) sel = minOf(n - 1, sel + 5) }
+                if (row == 0) { row = if (tab == 0) 1 else 2; col = 0 } else if (row == 1) row = 2 else if (tab == 1 && sel + 6 < n) sel += 6 }
             else -> return false
         }
         if (before != tab * 1000 + row * 100 + col * 10 + sel || true) invalidate()
@@ -155,13 +161,15 @@ class Home(ctx: Context, private val hub: Hub) : View(ctx) {
         } else {
             brand(cv, 40f, 8f, 300f)
             text(cv, "All Games", 52f, 196f, 44f); text(cv, "${sel + 1} / $n", 300f, 200f, 26f, soft)
-            for (i in 0 until n) if (i != sel) tile(cv, i, 30f + (i % 5) * (TW + GAP), 240f + (i / 5) * (TH + 34f))
-            tile(cv, sel, 30f + (sel % 5) * (TW + GAP), 240f + (sel / 5) * (TH + 34f))
-            val l = 30f + 4 * (TW + GAP); val t = 240f + TH + 34f
-            neon(cv, l, t, l + TW, t + TH, 26f, 0xCC080A24.toInt(), blue, 3f); code(cv, l + 22f, t + 28f, TH - 56f)
-            text(cv, "Scan once", l + 262f, t + 80f, 24f, Color.WHITE, Paint.Align.CENTER); text(cv, count, l + 262f, t + 126f, 30f, cyan, Paint.Align.CENTER)
-            text(cv, GAMES[sel].title, 52f, 800f, 64f); text(cv, "Press OK to play. Phones in the room switch to this game by themselves.", 52f, 866f, 28f, soft)
-            text(cv, who, 52f, 912f, 24f, if (s.names.isEmpty()) 0x88FFFFFF.toInt() else cyan, max = 1700f)
+            cv.save(); cv.scale(0.8f, 0.8f)
+            for (i in 0 until n) if (i != sel) tile(cv, i, 60f + (i % 6) * (TW + GAP), 290f + (i / 6) * (TH + 30f))
+            tile(cv, sel, 60f + (sel % 6) * (TW + GAP), 290f + (sel / 6) * (TH + 30f))
+            val l = 60f + 4 * (TW + GAP); val t = 290f + 2 * (TH + 30f)
+            neon(cv, l, t, l + TW * 2 + GAP, t + TH, 26f, 0xCC080A24.toInt(), blue, 3f); code(cv, l + 22f, t + 28f, TH - 56f)
+            text(cv, "Scan once to join the room,", l + 230f, t + 70f, 28f, Color.WHITE, max = 400f); text(cv, "then choose a game", l + 230f, t + 110f, 28f, Color.WHITE, max = 400f); text(cv, "$count in the room", l + 230f, t + 170f, 30f, cyan)
+            cv.restore()
+            text(cv, GAMES[sel].title, 52f, 880f, 56f); text(cv, "Press OK to play. Phones in the room switch to this game by themselves.", 52f, 940f, 26f, soft)
+            text(cv, who, 52f, 980f, 22f, if (s.names.isEmpty()) 0x88FFFFFF.toInt() else cyan, max = 1700f)
             text(cv, "◀ ▶ ▲ ▼   Browse Games        OK   Select        Back   Home", 52f, H - 60f, 26f, soft)
         }
         if (overlay) {
