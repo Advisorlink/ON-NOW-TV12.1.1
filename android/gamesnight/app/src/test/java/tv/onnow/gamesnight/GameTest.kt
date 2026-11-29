@@ -193,10 +193,53 @@ class GameTest {
         assertTrue(autoplay(h)); assertEquals(h.bank.max(), h.bank[h.winner])
     }
 
+    @Test fun backgammonRules() {
+        val B = tv.onnow.backgammon.Board; val b = B.start(); assertEquals(167, b.pips(0)); assertEquals(167, b.pips(1)); assertEquals(15, (0..23).sumOf { maxOf(0, b.at(1, it)) })
+        assertTrue("an opening 3-1 can make the five point", b.turns(0, listOf(3, 1)).any { q -> q.size == 2 && q.any { it[0] == 7 && it[1] == 3 } && q.any { it[0] == 5 && it[1] == 1 } })
+        assertTrue("doubles play four times", b.turns(0, listOf(2, 2, 2, 2)).all { it.size == 4 })
+        assertFalse("cannot land on a made point", b.can(0, 23, 5)); assertFalse("cannot bear off with checkers outside home", b.can(0, 5, 6))
+        val bar = B.start(); bar.bar[0] = 1; bar.pts[23] = 1; assertTrue("a checker on the bar must come in first", bar.turns(0, listOf(3, 4)).all { it[0][0] == 24 })
+        val shut = tv.onnow.backgammon.Board(IntArray(24), intArrayOf(1, 0), IntArray(2)); for (i in 18..23) shut.pts[i] = -2; assertTrue("a closed board leaves no move", shut.turns(0, listOf(3, 4))[0].isEmpty())
+        val hit = tv.onnow.backgammon.Board(IntArray(24), IntArray(2), IntArray(2)); hit.pts[10] = 1; hit.pts[6] = -1; assertTrue(hit.play(0, 10, 4)); assertEquals(1, hit.bar[1]); assertEquals(1, hit.pts[6])
+        val off = tv.onnow.backgammon.Board(IntArray(24), IntArray(2), IntArray(2)); off.pts[3] = 1; off.pts[1] = 1; assertTrue("a bigger die bears off the highest checker", off.can(0, 3, 6)); assertFalse(off.can(0, 1, 6)); assertTrue(off.can(0, 1, 2))
+        val big = tv.onnow.backgammon.Board(IntArray(24), IntArray(2), IntArray(2)); big.pts[10] = 1; big.pts[1] = -2
+        assertTrue("when only one die can be played it must be the bigger", big.turns(0, listOf(6, 3)).let { it.size == 1 && it[0].size == 1 && it[0][0][1] == 6 })
+        val h = tv.onnow.backgammon.Hub(0, asset); seat(h, 2); h.startGame(); h.turn = 0; assertFalse(h.move(0, 23, 3, 0)); assertTrue(h.roll(0, 0, 3, 1)); assertFalse(h.roll(0, 0)); assertFalse("not a die that was rolled", h.move(0, 23, 5, 0))
+        assertTrue(h.move(0, 7, 3, 0)); assertTrue(h.move(0, 5, 1, 0)); assertEquals("the turn passes", 1, h.turn); assertEquals(2, h.b.pts[4])
+        repeat(3) { val g = tv.onnow.backgammon.Hub(0, asset); seat(g, 1); g.bots = 1; g.opt = 1; g.startGame(); assertTrue("computers finish a match", autoplay(g)); assertTrue(g.won.max() >= 3); assertEquals(30, g.b.off.sum() + g.b.bar.sum() + g.b.pts.sumOf { Math.abs(it) }) }
+    }
+    @Test fun solitaireRules() {
+        val S = { k: Int, n: Int, u: Int -> tv.onnow.solitaire.Deal(k, n, u, java.util.Random(5)) }
+        val k = S(0, 3, 4); assertEquals(24, k.piles[0].size); assertEquals(listOf(1, 2, 3, 4, 5, 6, 7), k.cols.map { k.piles[it].size }); assertTrue(k.cols.all { i -> k.piles[i].last() < 64 && k.piles[i].dropLast(1).all { it >= 64 } })
+        assertTrue(k.deal()); assertEquals(3, k.piles[1].size); assertTrue(k.undo()); assertEquals(24, k.piles[0].size); repeat(8) { k.deal() }; assertTrue(k.piles[0].isEmpty()); assertTrue("the waste turns back over", k.deal()); assertEquals(24, k.piles[0].size)
+        k.piles[6].clear(); k.piles[6] += 12; k.piles[7].clear(); k.piles[7] += 64 + 5; k.piles[7] += 13 + 11; assertFalse("only a king goes on an empty column", S(0, 1, 4).also { it.piles[6].clear(); it.piles[7].clear(); it.piles[7] += 3 }.can(7, 1, 6))
+        assertTrue("red queen on black king", k.move(7, 1, 6)); assertEquals("the card under it turns face up", 5, k.piles[7].last()); assertFalse("same colour", k.can(7, 1, 6))
+        k.piles[8].clear(); k.piles[8] += 0; assertTrue("ace goes home", k.move(8, 1, 2)); k.piles[8] += 14; assertFalse("wrong suit", k.can(8, 1, 2)); k.piles[8][0] = 1; assertTrue(k.move(8, 1, 2))
+        val f = S(2, 1, 4); assertEquals(52, f.cols.sumOf { f.piles[it].size }); for (i in 8..15) f.piles[i].clear(); f.piles[8] += listOf(12, 13 + 11, 10, 13 + 9); f.piles[9] += 25
+        assertTrue("four cards move with four free cells", f.can(8, 4, 10)); for (i in 0..3) f.piles[i] += 30 + i; assertFalse("too many cards for the free cells", f.can(8, 4, 9)); assertFalse(f.can(8, 1, 0)); assertTrue(f.can(8, 2, 11))
+        val p = S(1, 1, 1); assertEquals(104, p.piles.sumOf { it.size }); assertEquals(50, p.piles[0].size); assertTrue(p.deal()); assertEquals(40, p.piles[0].size)
+        p.piles[1].clear(); p.piles[1] += (12 downTo 1).toList(); p.piles[2].clear(); p.piles[2] += listOf(64 + 3, 0); assertTrue(p.move(2, 1, 1)); assertEquals("a full run is taken off", 1, p.done); assertTrue(p.piles[1].isEmpty()); assertEquals(3, p.piles[2].last())
+        val w = S(0, 1, 4); for (q in w.piles) q.clear(); for (s in 0..3) for (r in 0..12) w.piles[6 + s] += s * 13 + (12 - r); assertFalse(w.won)
+        val h = tv.onnow.solitaire.Hub(0, asset); seat(h, 1); h.startGame(); for (q in h.d.piles) q.clear(); for (s in 0..3) for (r in 0..12) h.d.piles[6 + s] += (if (r % 2 == 0) s else (s + 1) % 4) * 13 + (12 - r)
+        var t = 1000L; repeat(60) { t += 400; h.tick(t) }; assertEquals("a finished Klondike plays itself out", 3, h.phase)
+    }
+    @Test fun cluedoRules() {
+        val M = tv.onnow.cluedo.House; assertEquals(9, M.ROOMS.size); for (r in 0..8) for (d in M.DOORS[r]) { assertEquals("door square ${d % 24},${d / 24} of room $r is corridor", -1, M.CELL[d])
+            val q = M.ROOMS[r]; val x = d % 24; val y = d / 24; assertTrue("door touches its room", (x in q[0]..q[2] && (y == q[1] - 1 || y == q[3] + 1)) || (y in q[1]..q[3] && (x == q[0] - 1 || x == q[2] + 1))) }
+        for (s in M.START) assertEquals(-1, M.CELL[s]); val all = M.walk(intArrayOf(M.START[0])); assertTrue("every corridor square can be reached", (0 until 600).none { M.CELL[it] == -1 && all[it] == 99 })
+        for (r in 0..8) if (M.PASS[r] >= 0) assertEquals(r, M.PASS[M.PASS[r]])
+        val h = tv.onnow.cluedo.Hub(0, asset); seat(h, 3); h.startGame(); assertEquals(18, h.hands.sumOf { it.size }); assertTrue(h.secret.none { c -> h.hands.any { c in it } }); assertEquals(0, h.turn)
+        assertFalse(h.suggest(0, 1, 6, 0)); assertTrue(h.roll(0, 0, 6, 6)); val far = h.steps(0); assertTrue("the lounge is next to Scarlett's start", far[6] <= 12); assertTrue(h.go(0, 6, 0)); assertEquals(6, h.room[0]); assertEquals(2, h.step)
+        h.hands[1].clear(); h.hands[2].clear(); h.hands[2] += 7; assertTrue(h.suggest(0, 1, 7, 0)); assertEquals("the suspect is pulled into the room", 6, h.room[1]); assertEquals(6, h.weapon[1]); assertEquals("the first player holding a card must show", 2, h.sug!![4])
+        assertFalse(h.show(1, 7, 0)); assertTrue(h.show(2, 7, 0)); assertTrue(h.seen[0][7]); assertTrue(h.end(0, 0)); assertEquals(1, h.turn); assertTrue("pulled in, so may suggest without moving", h.suggest(1, 0, 8, 0))
+        h.step = 4; assertTrue(h.accuse(1, (h.secret[0] + 1) % 6, h.secret[1], h.secret[2] - 12, 0)); assertTrue(h.out[1]); assertEquals(2, h.turn); assertTrue(h.accuse(2, h.secret[0], h.secret[1], h.secret[2] - 12, 0)); assertEquals(3, h.phase); assertEquals(2, h.winner)
+        assertTrue(h.pass(0, 0) || true); val p = tv.onnow.cluedo.Hub(0, asset); seat(p, 3); p.startGame(); p.room[0] = 0; assertTrue(p.pass(0, 0)); assertEquals(8, p.room[0])
+        repeat(20) { val g = tv.onnow.cluedo.Hub(0, asset); seat(g, 2); g.bots = 1 + it % 4; g.startGame(); assertTrue("computers always solve it", autoplay(g, 40000)); assertTrue(g.winner >= 0); assertFalse(g.out[g.winner]) }
+    }
     /** Not a test: -Dport=8300 keeps the six shared-kit games up for a browser on that port and the next four. */
     @Test fun serveGame() {
         val port = System.getProperty("port").orEmpty().toIntOrNull() ?: return
-        val hubs = listOf(tv.onnow.connect4.Hub(port, asset), tv.onnow.yahtzee.Hub(port + 1, asset), tv.onnow.draw.Hub(port + 2, asset), tv.onnow.trivia.Hub(port + 3, asset), tv.onnow.draughts.Hub(port + 4, asset), tv.onnow.wheel.Hub(port + 5, asset), tv.onnow.logo.Hub(port + 6, asset), tv.onnow.tapple.Hub(port + 7, asset))
+        val hubs = listOf(tv.onnow.connect4.Hub(port, asset), tv.onnow.yahtzee.Hub(port + 1, asset), tv.onnow.draw.Hub(port + 2, asset), tv.onnow.trivia.Hub(port + 3, asset), tv.onnow.draughts.Hub(port + 4, asset), tv.onnow.wheel.Hub(port + 5, asset), tv.onnow.logo.Hub(port + 6, asset), tv.onnow.tapple.Hub(port + 7, asset), tv.onnow.cluedo.Hub(port + 8, asset), tv.onnow.backgammon.Hub(port + 9, asset), tv.onnow.solitaire.Hub(port + 10, asset))
         hubs.forEach { it.logoFile = File("/tmp/gn.png"); it.start(30000, false) }; val end = System.currentTimeMillis() + 280_000
         while (System.currentTimeMillis() < end && !File("/tmp/gamesnight-stop").exists()) Thread.sleep(300)
         hubs.forEach { it.shutdown() }

@@ -1,0 +1,33 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#060818">
+<title>Solitaire</title><link rel="stylesheet" href="kit.css">
+<style>
+body{--a1:rgba(24,176,106,.4);--a2:rgba(46,155,255,.3)}
+#sPlay .lg,#sPlay .sec,#sPlay .gn{display:none}#sPlay{padding-left:4px;padding-right:4px}
+.felt{width:100%;background:#0b5a3a;border:2px solid #39e08a;border-radius:12px;padding:6px 3px;box-shadow:0 0 14px rgba(57,224,138,.4)}
+.tr{display:grid;gap:3px;margin-bottom:8px}.cl{position:relative}
+.sl{position:relative;aspect-ratio:5/7;border-radius:5px;border:1.5px dashed rgba(255,255,255,.45)}
+.cd{position:absolute;left:0;right:0;aspect-ratio:5/7;border-radius:5px;background:#fcfbf6;border:1px solid #6d7386;box-shadow:0 -1px 2px rgba(0,0,0,.35);font-weight:900;line-height:1;padding:1px 2px;color:#14161e;overflow:hidden;white-space:nowrap}
+.cd.r{color:#e0182c}.cd.b{background:linear-gradient(135deg,#1b4fe0,#7a2bd0);border-color:#fff}.cd.s{outline:3px solid #ffe27a;box-shadow:0 0 12px #ffe27a;z-index:3}.cd.s~.cd{outline:3px solid #ffe27a;z-index:3}
+.cd i{font-style:normal;float:right}.cd big{position:absolute;left:0;right:0;bottom:8%;text-align:center}
+.n7 .cd{font-size:15px}.n7 .cd big{font-size:26px}.n8 .cd{font-size:13px}.n8 .cd big{font-size:22px}.n10 .cd{font-size:11px;padding:1px}.n10 .cd big{font-size:17px}
+.cnt{position:absolute;inset:auto 0 4px 0;text-align:center;color:#fff;font-size:12px;font-weight:900}
+</style></head><body>
+<script>
+const GAME={title:'SOLITAIRE',accent:'#2e9bff',logo:1};const RK='A 2 3 4 5 6 7 8 9 10 J Q K'.split(' '),SU=['&spades;','&hearts;','&diams;','&clubs;'];let sel=null;
+function tapC(p,k){const P=S.piles[p],n=P.length-k;if(sel&&sel.p!=p){send({t:'mv',f:sel.p,n:sel.n,to:p});sel=null}else if(sel&&sel.p==p&&sel.n==n){send({t:'auto',f:p,n});sel=null}else if(P[k]>=0){sel={p,n};buzz(10)}cache.game=null;render()}
+function tapP(p){if(sel&&sel.p!=p){send({t:'mv',f:sel.p,n:sel.n,to:p});sel=null;cache.game=null;render()}}
+function cd(c,p,k,top,z){const s=sel&&sel.p==p&&S.piles[p].length-k==sel.n;if(c<0)return '<div class="cd b" style="top:'+top+'px;z-index:'+z+'"></div>';const u=Math.floor(c/13);
+ return '<div class="cd'+(u==1||u==2?' r':'')+(s?' s':'')+'" style="top:'+top+'px" data-testid="card-'+p+'-'+k+'" onclick="event.stopPropagation();tapC('+p+','+k+')">'+RK[c%13]+'<i>'+SU[u]+'</i><big>'+SU[u]+'</big></div>'}
+function top1(p,tid,extra){const P=S.piles[p];return '<div class="sl" data-testid="'+tid+'" onclick="'+(extra||'tapP('+p+')')+'">'+(P.length?cd(P[P.length-1],p,P.length-1,0,1):'')+'</div>'}
+function draw(S){const K=S.kind,cols=K==0?[6,7,8,9,10,11,12]:K==1?[1,2,3,4,5,6,7,8,9,10]:[8,9,10,11,12,13,14,15],n=cols.length,cw=(Math.min(innerWidth,520)-20-3*(n-1))/n,up=Math.max(17,cw*.42),dn=7;
+ if(sel&&(!S.piles[sel.p]||S.piles[sel.p].length<sel.n))sel=null;
+ let h='<div class="felt n'+n+'" data-testid="table"><div class="tr" style="grid-template-columns:repeat('+n+',1fr)">';
+ if(K==0){h+='<div class="sl" data-testid="stock" onclick="send({t:\'draw\'});sel=null;buzz(10)">'+(S.piles[0].length?'<div class="cd b" style="top:0"></div><div class="cnt">'+S.piles[0].length+'</div>':'<div class="cnt">&#8635;</div>')+'</div>'+top1(1,'waste','')+'<div></div>';for(let p=2;p<6;p++)h+=top1(p,'home-'+(p-2))}
+ else if(K==1){h+='<div class="sl" data-testid="stock" onclick="send({t:\'draw\'});sel=null;buzz(10)">'+(S.piles[0].length?'<div class="cd b" style="top:0"></div><div class="cnt">'+S.piles[0].length/10+'</div>':'')+'</div><div style="grid-column:span 9;align-self:center;text-align:right;font-weight:900;color:#ffe27a;padding-right:6px" data-testid="runs">Runs '+S.done+' / 8</div>'}
+ else for(let p=0;p<8;p++)h+=top1(p,(p<4?'cell-':'home-')+p%4);
+ let max=0;const body=cols.map(p=>{const P=S.piles[p];let y=0,s='';P.forEach((c,k)=>{s+=cd(c,p,k,y,k);y+=c<0?dn:up});max=Math.max(max,y-up+cw*1.4);return '<div class="cl" data-testid="col-'+p+'" onclick="tapP('+p+')">'+(P.length?'':'<div class="sl"></div>')+s+'</div>'}).join('');
+ h+='</div><div class="tr" style="grid-template-columns:repeat('+n+',1fr);height:'+Math.max(max+10,cw*1.4+90)+'px;margin:0">'+body+'</div></div>';
+ h+='<div class="row"><button class="mini" data-testid="undo-button" onclick="send({t:\'undo\'});sel=null"><big>&#8630;</big>UNDO</button>'+(sel?'<button class="mini" data-testid="auto-button" onclick="send({t:\'auto\',f:sel.p,n:sel.n});sel=null;cache.game=null;render()"><big>&#10548;</big>SEND</button>':'')+'<button class="mini red" data-testid="new-deal-button" onclick="if(confirm(\'Deal a new game?\'))send({t:\'new\'})"><big>&#8635;</big>NEW DEAL</button></div>';
+ return {mine:true,who:esc(S.gameName)+' · '+S.moves+' moves',hint:sel?'Tap where it goes, or tap it again to send it':'Tap a card, then tap where it goes',html:h}}
+</script><script src="kit.js"></script></body></html>

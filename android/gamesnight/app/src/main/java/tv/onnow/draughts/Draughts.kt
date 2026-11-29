@@ -114,6 +114,7 @@ class Table(ctx: Context, h: Hub) : Scene(ctx, h) {
         fun x(i: Int) = (i % 8 - 3.5f) * s
         fun z(i: Int) = (3.5f - i / 8) * s
         useLit(); put(M.SLAB, 0x7A4420, 0f, -0.09f, 0f, 8.7f * s, 0.09f, 8.7f * s, spec = 0.8f, rim = 0.6f)
+        put(M.SLAB, 0xE0A93A, 0f, -0.089f, 0f, 8.22f * s, 0.09f, 8.22f * s, spec = 1f, rim = 0.7f)
         useFlat(false); flat(board, 0f, 0f, 8 * s, 8 * s)
         useFlat(); val live = g.phase == 2; val pulse = 0.75f + 0.25f * Math.sin(now / 220.0).toFloat()
         if (live && !g.auto(g.seats[g.pos.turn], System.currentTimeMillis())) {
@@ -134,11 +135,11 @@ class Table(ctx: Context, h: Hub) : Scene(ctx, h) {
     }
 }
 
-class Hud(ctx: Context, h: Hub) : Overlay(ctx, h, "CHECKERS", 0xFF2E9BFF.toInt()) {
+class Hud(ctx: Context, h: Hub) : Overlay(ctx, h, "DRAUGHTS", 0xFF2E9BFF.toInt()) {
     private val g = h; private val pc = intArrayOf(0xFF2E9BFF.toInt(), 0xFFFF2A3A.toInt()); private val chips = art("draughts/chips.png")
     override val how = "Two phones, or one against the computer"
     override val logoArt = "draughts/logo.png"; override val logoBox = floatArrayOf(50f, 232f, 610f, 452f)
-    override fun under(cv: Canvas, H: Float) { nav(cv); pic(cv, chips, 440f, 700f, 770f, 1030f) }
+    override fun under(cv: Canvas, H: Float) { nav(cv); pic(cv, chips, 330f, 880f, 560f, 1070f) }
     private fun item(cv: Canvas, y: Float, label: String, main: Boolean = false) {
         if (main) button(cv, 80f, y, 500f, y + 84f, label, 0xFF1C5FE8.toInt()) else { neon(cv, 80f, y, 500f, y + 72f, 24f, navy, 0xFF8A96D8.toInt(), 3f); text(cv, label, 290f, y + 36f, 30f, Color.WHITE, Paint.Align.CENTER, 380f) }
     }

@@ -143,6 +143,15 @@ class ShotTest {
         if (want("ta0")) tv.onnow.tapple.Hub(0, asset).let { h -> shot("ta0", h, tv.onnow.tapple.Table(ctx, h), { tv.onnow.tapple.Hud(ctx, h) }, four) { } }
         if (want("ta")) tv.onnow.tapple.Hub(0, asset).let { h -> shot("ta", h, tv.onnow.tapple.Table(ctx, h), { tv.onnow.tapple.Hud(ctx, h) }, four) {
             h.starter = 0; h.start(0, System.currentTimeMillis()); for (i in intArrayOf(0, 3, 11, 15)) h.press(h.cur, i, System.currentTimeMillis()); h.alive[3] = false; h.won[0] = 2; h.won[1] = 1; h.msg = "" } }
+        tv.onnow.kit.Skin.roomUrl = "http://192.168.100.123:8200"
+        if (want("bg")) tv.onnow.backgammon.Hub(0, asset).let { h -> shot("bg", h, tv.onnow.backgammon.Table(ctx, h), { tv.onnow.backgammon.Hud(ctx, h) }, four.take(2)) { h.turn = 0; h.step = 0; h.roll(0, System.currentTimeMillis() - 2000, 6, 4); h.move(0, 23, 6, 0); h.b.bar[1] = 1; h.b.off[0] = 3; h.b.off[1] = 2; h.msg = "" } }
+        if (want("bg0")) tv.onnow.backgammon.Hub(0, asset).let { h -> shot("bg0", h, tv.onnow.backgammon.Table(ctx, h), { tv.onnow.backgammon.Hud(ctx, h) }, four.take(1)) { } }
+        if (want("so")) tv.onnow.solitaire.Hub(0, asset).let { h -> shot("so", h, tv.onnow.solitaire.Table(ctx, h), { tv.onnow.solitaire.Hud(ctx, h) }, four.take(1)) { h.rng.setSeed(7); h.begin(System.currentTimeMillis() - 95000); repeat(4) { h.d.deal() }; for (i in h.d.cols) { val t = h.d.best(i, 1); if (t >= 0) h.d.move(i, 1, t) } } }
+        if (want("sp")) tv.onnow.solitaire.Hub(0, asset).let { h -> shot("sp", h, tv.onnow.solitaire.Table(ctx, h), { tv.onnow.solitaire.Hud(ctx, h) }, four.take(1)) { h.opt = 3; h.rng.setSeed(7); h.begin(System.currentTimeMillis() - 95000); h.d.deal(); h.d.done = 2 } }
+        if (want("fc")) tv.onnow.solitaire.Hub(0, asset).let { h -> shot("fc", h, tv.onnow.solitaire.Table(ctx, h), { tv.onnow.solitaire.Hud(ctx, h) }, four.take(1)) { h.opt = 4; h.rng.setSeed(7); h.begin(System.currentTimeMillis() - 95000); h.d.move(8, 1, 0); h.d.move(9, 1, 1) } }
+        if (want("cl")) tv.onnow.cluedo.Hub(0, asset).let { h -> shot("cl", h, tv.onnow.cluedo.Table(ctx, h), { tv.onnow.cluedo.Hud(ctx, h) }, four) { val now = System.currentTimeMillis(); h.bots = 2
+            h.room[0] = 7; h.room[2] = 1; h.cell[3] = tv.onnow.cluedo.House.sq(16, 9); h.room[4] = 4; h.turn = 0; h.step = 2; h.dice[0] = 5; h.dice[1] = 3; h.rolledAt = now - 3000; h.suggest(0, 5, 10, now); h.msg = "" } }
+        if (want("cl0")) tv.onnow.cluedo.Hub(0, asset).let { h -> shot("cl0", h, tv.onnow.cluedo.Table(ctx, h), { tv.onnow.cluedo.Hud(ctx, h) }, four.take(2)) { } }
         if (want("ck0")) tv.onnow.draughts.Hub(0, asset).let { h -> shot("ck0", h, tv.onnow.draughts.Table(ctx, h), { tv.onnow.draughts.Hud(ctx, h) }, four.take(2)) { h.opt = 1 } }
         if (want("wf")) tv.onnow.wheel.Hub(0, asset).let { h -> shot("wf", h, tv.onnow.wheel.Table(ctx, h), { tv.onnow.wheel.Hud(ctx, h) }, four.take(3)) {
             h.puzzle = "BACK TO THE FUTURE"; h.cat = "FILM & TV"; "TBCKHE".forEach { h.guessed[it - 'A'] = true }; h.money[0] = 1250; h.bank[1] = 800; h.money[2] = 600; h.turn = 0; h.step = 0 } }

@@ -1,0 +1,39 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#060818">
+<title>Backgammon</title><link rel="stylesheet" href="kit.css">
+<style>
+body{--a1:rgba(46,155,255,.45);--a2:rgba(255,200,90,.22)}
+#sPlay .sec,#sPlay .gn{display:none}
+.bg{width:100%;background:#5a2e14;border:3px solid #d9a441;border-radius:14px;padding:6px;box-shadow:0 8px 18px rgba(0,0,0,.6)}
+.rw{display:grid;grid-template-columns:repeat(6,1fr) 26px repeat(6,1fr);height:128px;background:#0f5c3c}
+.pt{position:relative;display:flex;flex-direction:column;align-items:center;gap:1px;padding:2px 0}.rw.bot .pt{flex-direction:column-reverse}
+.pt::before{content:"";position:absolute;left:8%;right:8%;top:0;height:92%;background:var(--t);clip-path:polygon(0 0,100% 0,50% 100%)}.rw.bot .pt::before{top:auto;bottom:0;clip-path:polygon(0 100%,100% 100%,50% 0)}
+.pt.bar{background:#5a2e14}.pt.bar::before{display:none}
+.ck{position:relative;width:78%;aspect-ratio:1;border-radius:50%;flex:none;box-shadow:0 2px 3px rgba(0,0,0,.6),inset 0 2px 3px rgba(255,255,255,.35);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:900;max-width:24px}
+.ck.m{background:radial-gradient(circle at 40% 30%,#fff,#d8cfb8);color:#222}.ck.o{background:radial-gradient(circle at 40% 30%,#666a7a,#16171c);color:#fff}
+.pt.can .ck:last-child{outline:3px solid #6fe0ff;box-shadow:0 0 10px #6fe0ff}.pt.sel{background:rgba(111,224,255,.35)}.pt.sel .ck:last-child{outline:4px solid #ffe27a;box-shadow:0 0 14px #ffe27a}.pt.dst{background:rgba(255,226,122,.5)}.pt.dst::after{content:"";position:absolute;inset:38% 28%;border-radius:50%;background:#ffe27a;box-shadow:0 0 12px #ffe27a}
+.mid{display:flex;align-items:center;justify-content:center;gap:10px;height:54px;background:#3a1c0c}.mid .die{width:40px;height:40px}.mid .die.u{opacity:.3}
+.info{display:flex;justify-content:space-between;width:100%;font-weight:800;font-size:14px;color:#b9c6ff;padding:4px 6px}
+</style></head><body>
+<script>
+const GAME={title:'BACKGAMMON',accent:'#2e9bff',logo:1,sec:'Controller',cols:['#ffe9b0','#2e9bff']};let sel=-1;
+function tap(r){const mv=S.mv||[];if(sel>=0){const m=mv.find(x=>x[0]==sel&&(r<0?x[0]-x[1]<0:x[0]-x[1]==r));if(m){send({t:'mv',f:m[0],d:m[1]});buzz(25);sel=-1;return}}
+ sel=mv.some(x=>x[0]==r)&&sel!=r?r:-1;cache.game=null;render()}
+function pt(S,r,mine){const n=S.pt[r],c=Math.abs(n),mv=mine?S.mv:[];let cls='pt';if(mv.some(x=>x[0]==r))cls+=' can';if(sel==r)cls+=' sel';if(sel>=0&&mv.some(x=>x[0]==sel&&x[0]-x[1]==r))cls+=' dst';
+ let h='<div class="'+cls+'" style="--t:'+(r%2?'#f0deb4':'#c8202c')+'" data-testid="point-'+r+'" onclick="tap('+r+')">';for(let k=0;k<Math.min(c,5);k++)h+='<div class="ck '+(n>0?'m':'o')+'">'+(k==4&&c>5?c:'')+'</div>';return h+'</div>'}
+function barCell(S,mine,top){const n=top?S.bar[1]:S.bar[0];let cls='pt bar';if(!top&&mine&&S.mv.some(x=>x[0]==24))cls+=' can';if(!top&&sel==24)cls+=' sel';
+ let h='<div class="'+cls+'" data-testid="bar-'+(top?'theirs':'mine')+'" '+(top?'':'onclick="tap(24)"')+'>';for(let k=0;k<Math.min(n,3);k++)h+='<div class="ck '+(top?'o':'m')+'">'+(k==2&&n>3?n:'')+'</div>';return h+'</div>'}
+function draw(S){const mine=S.turn==S.me&&!S.wait,o=S.players[S.turn],me=S.me<0?0:S.me;if(!mine)sel=-1;else if(S.step==1&&S.bar[0]>0&&S.mv.length)sel=24;
+ if(sel>=0&&!(S.mv||[]).some(x=>x[0]==sel))sel=-1;
+ let h='<div class="bg" data-testid="board"><div class="rw top">';for(let r=12;r<18;r++)h+=pt(S,r,mine);h+=barCell(S,mine,true);for(let r=18;r<24;r++)h+=pt(S,r,mine);
+ h+='</div><div class="mid" data-testid="dice">';const left=S.left.slice();
+ if(S.dice[0])S.dice.forEach(d=>{const i=left.indexOf(d);const used=S.step==0||i<0;if(i>=0)left.splice(i,1);h+=dieHtml(d,used?'u':'')});if(S.dice[0]&&S.dice[0]==S.dice[1]&&S.step==1)h+='<b style="color:#ffe27a">×'+S.left.length+'</b>';
+ h+='</div><div class="rw bot">';for(let r=11;r>5;r--)h+=pt(S,r,mine);h+=barCell(S,mine,false);for(let r=5;r>=0;r--)h+=pt(S,r,mine);h+='</div></div>';
+ const canOff=mine&&sel>=0&&S.mv.some(x=>x[0]==sel&&x[0]-x[1]<0);
+ h+='<div class="info"><span data-testid="my-pips">You: '+S.pips[0]+' pips · off '+S.off[0]+'</span><span data-testid="their-pips">Them: '+S.pips[1]+' pips · off '+S.off[1]+'</span></div>';
+ if(mine&&S.step==0)h+='<button class="go" data-testid="roll-button" onclick="send({t:\'roll\'});buzz(40)">&#127922; Roll the dice</button>';
+ else if(canOff)h+='<button class="go" data-testid="bear-off-button" onclick="tap(-1)">Bear off this checker</button>';
+ h+='<div class="row"><button class="mini red" data-testid="resign-button" onclick="if(confirm(\'Resign this match?\'))send({t:\'resign\'})"><big>&#9873;</big>RESIGN</button></div>';
+ h+='<div class="info"><span>'+(S.need>1?'First to '+S.need+' · Game '+S.round:'Single game')+'</span><span data-testid="match-score">'+esc(S.players[0].name)+' '+S.won[0]+' – '+S.won[1]+' '+esc(S.players[1].name)+'</span></div>';
+ return {mine,who:mine?'Your turn':esc(o.name)+"'s turn",hint:mine?(S.step==0?'Roll the dice':sel>=0?'Tap where it lands':S.bar[0]>0?'Bring your checker in from the bar':'Tap a glowing checker to move it'):'You play the '+(me==0?'cream':'black')+' checkers. Your home is bottom right.',html:h}}
+</script><script src="kit.js"></script></body></html>

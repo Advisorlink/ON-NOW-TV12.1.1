@@ -16,6 +16,9 @@ SKIN_JS = """<script>
 (function(){document.querySelectorAll('.screen,.modal').forEach(function(s){var d=document.createElement('div');d.className='gnbar';var g=new Image();g.alt='Games Night';g.onerror=function(){g.remove()};g.src='gn.png';d.appendChild(g);
  if(s.classList.contains('screen')&&s.id!='sJoin'){var b=document.createElement('b');b.setAttribute('data-testid','connected-pill');b.textContent='Connected to TV';d.appendChild(b)}s.insertBefore(d,s.firstChild)})})();
 </script>"""
+# When each older game's lobby is short of players and shows the room code to scan.
+WAIT = {"guesswho": "s.seats.size < 2", "decodables": "s.teams.sumOf { it.size } < 2", "fivesec": "s.seats.size < 2", "party": "s.seats.size < 2", "mousetrap": "s.seats.size < 2", "battleships": "s.seats.isEmpty()", "chess": "s.lobby.isEmpty()",
+        "ludo": "(s.seats.isEmpty() || s.seats.size + s.bots < 2)", "snakes": "(s.seats.isEmpty() || s.seats.size + s.bots < 2)", "monopoly": "(s.seats.isEmpty() || s.seats.size + s.bots < 2)"}
 shutil.rmtree(OUT, ignore_errors=True)
 for slug, folder in GAMES.items():
     main = os.path.join(ROOT, folder, "app/src/main")
@@ -26,6 +29,8 @@ for slug, folder in GAMES.items():
             if not f.endswith(".kt"): continue
             src = open(os.path.join(d, f)).read()
             out, k = re.subn(r"(?:(\w+)\.)?assets\.open\(", lambda m: 'tv.onnow.kit.Skin.open(%s, "%s/" + ' % (m.group(1) or "this", slug), src); n += k
+            if f == "Hud.kt":
+                out, k2 = re.subn(r"\n        cv\.restore\(\)\n(?!.*\n        cv\.restore\(\)\n)", "\n        if (s.phase == 0 && %s) Skin.join(cv, p, H, \"Waiting for players\")\n        cv.restore()\n" % WAIT[slug], out, flags=re.S); assert k2 == 1, slug
             out = out.replace('"web/index.html"', '"web/index.html"; uri == "/gn.png" -> "web/gn.png"' if 'uri == "/index.html"' in out else '"web/index.html"; "/gn.png" -> "web/gn.png"', 1) if f == "Hub.kt" else out
             dst = os.path.join(OUT, "java", os.path.relpath(d, os.path.join(main, "java"))); os.makedirs(dst, exist_ok=True)
             open(os.path.join(dst, f), "w").write(out)

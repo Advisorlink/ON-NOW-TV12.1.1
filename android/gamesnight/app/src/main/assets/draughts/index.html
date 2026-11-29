@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#060818">
-<title>Checkers</title><link rel="stylesheet" href="kit.css">
+<title>Draughts</title><link rel="stylesheet" href="kit.css">
 <style>
 body{--a1:rgba(46,155,255,.45);--a2:rgba(255,46,74,.25)}
 .pad{display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);gap:8px;width:min(74vw,290px);aspect-ratio:1;margin:8px auto 4px}
@@ -9,7 +9,7 @@ body{--a1:rgba(46,155,255,.45);--a2:rgba(255,46,74,.25)}
 .turn{text-align:center;font-weight:900;font-size:20px}.help{font-size:14px;line-height:1.45;color:#dfe6ff;font-weight:700}
 </style></head><body>
 <script>
-const GAME={title:'CHECKERS',accent:'#2e9bff',logo:1,sec:'Controller',cols:['#2e9bff','#ff2a3a']};let help=false;
+const GAME={title:'DRAUGHTS',accent:'#2e9bff',logo:1,sec:'Controller',cols:['#2e9bff','#ff2a3a']};let help=false;
 function D(x,y){send({t:'dir',x,y});buzz(12)}
 function draw(S){const mine=S.turn==S.me&&!S.wait,o=S.players[S.turn],dis=mine?'':'disabled';
  let h='<div class="panel"><div class="turn" data-testid="turn-panel">&#128100; '+(mine?'Your Turn':esc(o.name)+"'s Turn")+'</div>';

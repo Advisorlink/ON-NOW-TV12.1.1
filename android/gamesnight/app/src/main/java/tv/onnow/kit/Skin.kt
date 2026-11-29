@@ -43,6 +43,34 @@ object Skin {
         gn?.let { r.set(30f, 12f, 30f + logoW, 12f + logoW * it.height / it.width); cv.drawBitmap(it, null, r, p) }
         v.postInvalidateDelayed(80)
     }
+    /** The room's address on the home network, set by the home screen; every game's waiting screen shows it as a code to scan. */
+    @Volatile var roomUrl: String? = null
+    private var qr: Bitmap? = null; private var qrFor: String? = null
+    fun code(): Bitmap? {
+        val u = roomUrl ?: return null; if (u == qrFor) return qr
+        val m = com.google.zxing.qrcode.QRCodeWriter().encode(u, com.google.zxing.BarcodeFormat.QR_CODE, 0, 0, mapOf(com.google.zxing.EncodeHintType.MARGIN to 4))
+        val b = Bitmap.createBitmap(m.width, m.height, Bitmap.Config.RGB_565); for (y in 0 until m.height) for (x in 0 until m.width) b.setPixel(x, y, if (m.get(x, y)) Color.BLACK else Color.WHITE)
+        qr = b; qrFor = u; return b
+    }
+    private fun line(cv: Canvas, p: Paint, s: String, y: Float, size: Float, color: Int) {
+        p.shader = null; p.style = Paint.Style.FILL; p.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD); p.textAlign = Paint.Align.CENTER; p.textSize = size; p.color = color
+        val w = p.measureText(s); if (w > 560f) p.textSize = size * 560f / w; cv.drawText(s, 960f, y - (p.descent() + p.ascent()) / 2, p)
+    }
+    /** The card shown in the middle of a game's lobby while it is still short of players: the room code to scan, and the same-network note. */
+    fun join(cv: Canvas, p: Paint, H: Float, title: String = "Waiting for another player", extra: String = "") {
+        val t = H / 2 - 330f; val b = t + (if (extra.isEmpty()) 640f else 684f)
+        p.shader = null; p.style = Paint.Style.STROKE; p.strokeWidth = 14f; p.color = 0x442E9BFF; r.set(650f, t, 1270f, b); cv.drawRoundRect(r, 46f, 46f, p)
+        p.style = Paint.Style.FILL; p.color = 0xF2070B2C.toInt(); cv.drawRoundRect(r, 46f, 46f, p); p.style = Paint.Style.STROKE; p.strokeWidth = 5f; p.color = 0xFF2E9BFF.toInt(); cv.drawRoundRect(r, 46f, 46f, p); p.style = Paint.Style.FILL
+        line(cv, p, title, t + 54f, 40f, Color.WHITE)
+        p.color = Color.WHITE; r.set(780f, t + 100f, 1140f, t + 460f); cv.drawRoundRect(r, 22f, 22f, p)
+        val q = code()
+        if (q != null) { r.set(792f, t + 112f, 1128f, t + 448f); val f = p.isFilterBitmap; p.isFilterBitmap = false; cv.drawBitmap(q, null, r, p); p.isFilterBitmap = f }
+        else { line(cv, p, "Connect this box", t + 262f, 30f, 0xFF10143C.toInt()); line(cv, p, "to Wi-Fi", t + 300f, 30f, 0xFF10143C.toInt()) }
+        line(cv, p, "Scan with your phone camera to join", t + 500f, 30f, Color.WHITE)
+        line(cv, p, "Your phone must be on the same", t + 552f, 28f, 0xFFFFD34D.toInt()); line(cv, p, "Wi-Fi network as this box", t + 590f, 28f, 0xFFFFD34D.toInt())
+        if (extra.isNotEmpty()) line(cv, p, extra, t + 640f, 24f, 0xFFB9C6FF.toInt())
+        p.textAlign = Paint.Align.LEFT
+    }
     /** A player's round photo with a coloured ring. */
     fun face(ctx: Context?, cv: Canvas, p: Paint, av: Int, cx: Float, cy: Float, rad: Float, ring: Int) = face(ctx, cv, p, null, av, cx, cy, rad, ring)
     /** The photo the player took in the room if there is one, otherwise the avatar they chose. */

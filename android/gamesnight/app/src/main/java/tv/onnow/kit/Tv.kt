@@ -293,7 +293,9 @@ abstract class Overlay(ctx: Context, val hub: GameHub, val title: String, val ac
         val now = System.currentTimeMillis(); val k = (if (width > 0) width else 1920) / 1920f; cv.save(); cv.scale(k, k); val H = if (height > 0) height / k else 1080f
         synchronized(hub.lock) {
             under(cv, H); header(cv)
-            if (hub.phase == 0) lobby(cv, H) else game(cv, H, now)
+            if (hub.phase == 0) { lobby(cv, H); val n = hub.lobby().size
+                if (n + hub.cpu() < hub.minPlayers) Skin.join(cv, p, H, if (n == 0) "Waiting for a player" else "Waiting for another player", if (n > 0 && hub.maxBots > 0) "or press ◀ ▶ on the remote to add a computer player" else "") }
+            else game(cv, H, now)
             val age = now - hub.msgAt
             if (hub.msg.isNotEmpty() && age < 3600 && hub.phase != 3) {
                 p.typeface = bold; p.textSize = 30f; val w = minOf(900f, p.measureText(hub.msg) + 80f)

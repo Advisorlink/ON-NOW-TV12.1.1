@@ -23,7 +23,7 @@ class MainActivity : Activity() {
     private var port = 0
     @Volatile private var probe = 0
     private val ui = Handler(Looper.getMainLooper())
-    private val watchNet = object : Runnable { override fun run() { home?.url = localIp()?.let { "http://$it:$port" }; ui.postDelayed(this, 3000) } }
+    private val watchNet = object : Runnable { override fun run() { home?.url = localIp()?.let { "http://$it:$port" }; tv.onnow.kit.Skin.roomUrl = home?.url; ui.postDelayed(this, 3000) } }
 
     private fun localIp(): String? = runCatching {
         NetworkInterface.getNetworkInterfaces().toList().filter { it.isUp && !it.isLoopback }

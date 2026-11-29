@@ -34,7 +34,10 @@ class Home(ctx: Context, private val hub: Hub) : View(ctx) {
             GameInfo("battleships", "Battleship", "tv.onnow.battleships", intArrayOf(8132, 8133, 8134, 8931, 9124)),
             GameInfo("snakes", "Snakes & Ladders", "tv.onnow.snakes", intArrayOf(8112, 8113, 8114, 8911, 9104)),
             GameInfo("chess", "Chess", "tv.onnow.chess", intArrayOf(8093, 8094, 8095, 8899, 9092)),
-            GameInfo("draughts", "Checkers", "tv.onnow.draughts", intArrayOf(8212, 8213, 8214)))
+            GameInfo("draughts", "Draughts", "tv.onnow.draughts", intArrayOf(8212, 8213, 8214)),
+            GameInfo("cluedo", "Cluedo", "tv.onnow.cluedo", intArrayOf(8252, 8253, 8254)),
+            GameInfo("backgammon", "Backgammon", "tv.onnow.backgammon", intArrayOf(8262, 8263, 8264)),
+            GameInfo("solitaire", "Solitaire", "tv.onnow.solitaire", intArrayOf(8272, 8273, 8274)))
         const val TW = 354f; const val TH = 221f; const val GAP = 22f
     }
     var onLaunch: (GameInfo) -> Unit = {}
@@ -77,9 +80,9 @@ class Home(ctx: Context, private val hub: Hub) : View(ctx) {
                 val d = if (code == KeyEvent.KEYCODE_DPAD_LEFT) -1 else 1
                 when (row) { 0 -> { tab = (tab + d).coerceIn(0, 1); col = tab }; 1 -> col = (col + d).coerceIn(0, 1); else -> sel = (sel + d).coerceIn(0, n - 1) } }
             KeyEvent.KEYCODE_DPAD_UP -> { if (overlay) return true
-                if (row == 2 && tab == 1 && sel >= 6) sel -= 6 else if (row == 2 && tab == 0) { row = 1; col = 0 } else { row = 0; col = tab } }
+                if (row == 2 && tab == 1 && sel >= 7) sel -= 7 else if (row == 2 && tab == 0) { row = 1; col = 0 } else { row = 0; col = tab } }
             KeyEvent.KEYCODE_DPAD_DOWN -> { if (overlay) return true
-                if (row == 0) { row = if (tab == 0) 1 else 2; col = 0 } else if (row == 1) row = 2 else if (tab == 1 && sel + 6 < n) sel += 6 }
+                if (row == 0) { row = if (tab == 0) 1 else 2; col = 0 } else if (row == 1) row = 2 else if (tab == 1 && sel + 7 < n) sel += 7 }
             else -> return false
         }
         if (before != tab * 1000 + row * 100 + col * 10 + sel || true) invalidate()
@@ -139,7 +142,7 @@ class Home(ctx: Context, private val hub: Hub) : View(ctx) {
         for (i in 0..1) { val l = 579f + i * 198f
             if (tab == i) neon(cv, l, 38f, l + 194f, 96f, 29f, 0xFF10308A.toInt(), if (row == 0) Color.WHITE else blue, if (row == 0) 5f else 4f)
             text(cv, if (i == 0) "Home" else "Games", l + 97f, 67f, 30f, Color.WHITE, Paint.Align.CENTER) }
-        val count = "${minOf(8, s.names.size)}/8"; val addr = url.orEmpty().removePrefix("http://"); val who = if (s.names.isNotEmpty()) s.names.joinToString(", ") else if (addr.isEmpty()) "Use your phone camera" else "or type $addr in your phone"
+        val count = "${minOf(8, s.names.size)}/8"; val addr = url.orEmpty().removePrefix("http://"); val who = if (s.names.isNotEmpty()) s.names.joinToString(", ") else if (addr.isEmpty()) "Use your phone camera" else "or type $addr"
 
         if (tab == 0) {
             picture(cv, heroShader, hero, 30f, 135f, 1448f, 475f, 40f)
@@ -153,8 +156,9 @@ class Home(ctx: Context, private val hub: Hub) : View(ctx) {
             text(cv, "Join with Phone", 502f, 480f, 28f, Color.WHITE, Paint.Align.CENTER)
             neon(cv, 1502f, 135f, 1890f, 610f, 40f, 0xCC080A24.toInt(), blue, 4f)
             text(cv, "Your Room", 1532f, 186f, 36f); neon(cv, 1780f, 164f, 1862f, 208f, 22f, 0, 0xFF6A7CD0.toInt(), 3f); text(cv, count, 1821f, 186f, 26f, Color.WHITE, Paint.Align.CENTER)
-            code(cv, 1564f, 228f, 264f)
-            text(cv, "Scan once to join the room,", 1696f, 522f, 22f, Color.WHITE, Paint.Align.CENTER, 360f); text(cv, "then choose a game to play", 1696f, 552f, 22f, Color.WHITE, Paint.Align.CENTER, 360f); text(cv, who, 1696f, 586f, 19f, soft, Paint.Align.CENTER, 360f)
+            code(cv, 1564f, 222f, 264f)
+            text(cv, "Scan to join, then pick a game", 1696f, 518f, 20f, Color.WHITE, Paint.Align.CENTER, 364f)
+            text(cv, "Your phone must be on the same", 1696f, 545f, 20f, 0xFFFFD34D.toInt(), Paint.Align.CENTER, 364f); text(cv, "Wi-Fi network as this box", 1696f, 570f, 20f, 0xFFFFD34D.toInt(), Paint.Align.CENTER, 364f); text(cv, who, 1696f, 596f, 16f, soft, Paint.Align.CENTER, 364f)
             text(cv, "Game Library", 52f, 668f, 44f); text(cv, "${sel + 1} / $n", 385f, 672f, 26f, soft)
             cv.save(); cv.clipRect(0f, 690f, 1920f, 975f)
             for (i in 0 until n) if (i != sel) tile(cv, i, 30f + i * (TW + GAP) - scroll, 722f)
@@ -163,14 +167,14 @@ class Home(ctx: Context, private val hub: Hub) : View(ctx) {
         } else {
             brand(cv, 40f, 8f, 300f)
             text(cv, "All Games", 52f, 196f, 44f); text(cv, "${sel + 1} / $n", 300f, 200f, 26f, soft)
-            cv.save(); cv.scale(0.8f, 0.8f)
-            for (i in 0 until n) if (i != sel) tile(cv, i, 60f + (i % 6) * (TW + GAP), 290f + (i / 6) * (TH + 30f))
-            tile(cv, sel, 60f + (sel % 6) * (TW + GAP), 290f + (sel / 6) * (TH + 30f))
+            cv.save(); cv.scale(0.705f, 0.705f)
+            for (i in 0 until n) if (i != sel) tile(cv, i, 60f + (i % 7) * (TW + GAP), 330f + (i / 7) * (TH + 30f))
+            tile(cv, sel, 60f + (sel % 7) * (TW + GAP), 330f + (sel / 7) * (TH + 30f))
             // The join panel takes the free slots after the last game: two when there is room, otherwise one.
-            val free = if (n % 6 == 0) 6 else 6 - n % 6; val slots = minOf(2, free); val l = 60f + (6 - slots) * (TW + GAP); val t = 290f + (if (n % 6 == 0) n / 6 else n / 6) * (TH + 30f); val pw = TW * slots + GAP * (slots - 1)
+            val free = if (n % 7 == 0) 7 else 7 - n % 7; val slots = minOf(2, free); val l = 60f + (7 - slots) * (TW + GAP); val t = 330f + (n / 7) * (TH + 30f); val pw = TW * slots + GAP * (slots - 1)
             neon(cv, l, t, l + pw, t + TH, 26f, 0xCC080A24.toInt(), blue, 3f); code(cv, l + 20f, t + 20f, TH - 40f); val tx = l + TH + 6f; val tw = l + pw - tx - 10f
-            if (slots == 2) { text(cv, "Scan once to join the room,", tx, t + 60f, 28f, Color.WHITE, max = tw); text(cv, "then choose a game", tx, t + 100f, 28f, Color.WHITE, max = tw); text(cv, "$count in the room", tx, t + 160f, 30f, cyan) }
-            else { text(cv, "Scan", tx, t + 50f, 24f, Color.WHITE, max = tw); text(cv, "to join", tx, t + 84f, 24f, Color.WHITE, max = tw); text(cv, count, tx, t + 150f, 34f, cyan); text(cv, "in room", tx, t + 186f, 20f, cyan, max = tw) }
+            if (slots == 2) { text(cv, "Scan once to join the room,", tx, t + 60f, 28f, Color.WHITE, max = tw); text(cv, "then choose a game", tx, t + 100f, 28f, Color.WHITE, max = tw); text(cv, "Phone must be on the same", tx, t + 138f, 22f, 0xFFFFD34D.toInt(), max = tw); text(cv, "Wi-Fi network as this box", tx, t + 164f, 22f, 0xFFFFD34D.toInt(), max = tw); text(cv, "$count in the room", tx, t + 198f, 24f, cyan) }
+            else { text(cv, "Scan", tx, t + 50f, 24f, Color.WHITE, max = tw); text(cv, "to join", tx, t + 84f, 24f, Color.WHITE, max = tw); text(cv, count, tx, t + 150f, 34f, cyan); text(cv, "in room", tx, t + 186f, 20f, cyan, max = tw); text(cv, "Same Wi-Fi", tx, t + 112f, 18f, 0xFFFFD34D.toInt(), max = tw) }
             cv.restore()
             text(cv, GAMES[sel].title, 52f, 880f, 56f); text(cv, "Press OK to play. Phones in the room switch to this game by themselves.", 52f, 940f, 26f, soft)
             text(cv, who, 52f, 980f, 22f, if (s.names.isEmpty()) 0x88FFFFFF.toInt() else cyan, max = 1700f)
@@ -181,7 +185,7 @@ class Home(ctx: Context, private val hub: Hub) : View(ctx) {
             neon(cv, 640f, 170f, 1280f, 910f, 50f, navy, blue, 5f)
             text(cv, "Join with your phone", 960f, 232f, 42f, Color.WHITE, Paint.Align.CENTER); code(cv, 760f, 300f, 400f)
             text(cv, url.orEmpty().removePrefix("http://").ifEmpty { "No Wi-Fi" }, 960f, 762f, 30f, 0xFF7DFF6A.toInt(), Paint.Align.CENTER)
-            text(cv, "Scan this code once to join the room, then choose the game you want to play.", 960f, 812f, 26f, soft, Paint.Align.CENTER, 600f); text(cv, "OK or Back to close", 960f, 862f, 24f, soft, Paint.Align.CENTER)
+            text(cv, "Scan this code once to join the room.", 960f, 806f, 26f, soft, Paint.Align.CENTER, 600f); text(cv, "Your phone must be on the same Wi-Fi network as this box", 960f, 844f, 23f, 0xFFFFD34D.toInt(), Paint.Align.CENTER, 600f); text(cv, "OK or Back to close", 960f, 882f, 22f, soft, Paint.Align.CENTER)
         }
         if (note.isNotEmpty() && now - noteAt < 3500) { val w = 100f + note.length * 17f; neon(cv, 960f - w / 2, H - 150f, 960f + w / 2, H - 86f, 32f, navy, 0xFFFFD34D.toInt()); text(cv, note, 960f, H - 118f, 28f, 0xFFFFE9A0.toInt(), Paint.Align.CENTER) }
         cv.restore()
