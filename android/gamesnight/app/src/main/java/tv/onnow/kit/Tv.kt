@@ -190,9 +190,9 @@ abstract class Overlay(ctx: Context, val hub: GameHub, val title: String, val ac
             p.style = Paint.Style.FILL; text(cv, s, cx + 20f, 100f, 27f, Color.WHITE, Paint.Align.CENTER) }
     }
     /** A player's round photo with a coloured ring. */
-    fun face(cv: Canvas, av: Int, cx: Float, cy: Float, rad: Float, c: Int) {
+    fun face(cv: Canvas, av: Int, cx: Float, cy: Float, rad: Float, c: Int, name: String? = null) {
         p.shader = null; p.style = Paint.Style.STROKE; p.strokeWidth = rad * 0.3f; p.color = (c and 0xFFFFFF) or 0x44000000; cv.drawCircle(cx, cy, rad, p); p.style = Paint.Style.FILL
-        val b = faces[av and 7]
+        val w = Faces.get(name); val b = w?.photo ?: faces[(w?.av ?: av) and 7]
         if (b != null) { path.rewind(); path.addCircle(cx, cy, rad, Path.Direction.CW); cv.save(); cv.clipPath(path); r.set(cx - rad, cy - rad, cx + rad, cy + rad); p.color = Color.WHITE; cv.drawBitmap(b, null, r, p); cv.restore() } else { p.color = c; cv.drawCircle(cx, cy, rad, p) }
         p.style = Paint.Style.STROKE; p.strokeWidth = rad * 0.1f; p.color = c; cv.drawCircle(cx, cy, rad, p); p.style = Paint.Style.FILL
     }
@@ -202,7 +202,7 @@ abstract class Overlay(ctx: Context, val hub: GameHub, val title: String, val ac
         neon(cv, x, y, x + w, y + h, h * 0.3f, if (hot) 0xF0182878.toInt() else navy, if (hot) Color.WHITE else color, if (hot) 6f else 4f); val rad = h * 0.36f
         if (hot) { p.style = Paint.Style.STROKE; p.strokeWidth = 4f; p.color = color; r.set(x + 7f, y + 7f, x + w - 7f, y + h - 7f); cv.drawRoundRect(r, h * 0.26f, h * 0.26f, p)
             p.strokeWidth = 8f + 16f * pulse; p.color = (color and 0xFFFFFF) or 0x55000000; r.set(x - 4f, y - 4f, x + w + 4f, y + h + 4f); cv.drawRoundRect(r, h * 0.3f, h * 0.3f, p); p.style = Paint.Style.FILL }
-        face(cv, seat(i)?.av ?: i, x + rad + 16f, y + h / 2, rad, color); val tx = x + rad * 2 + 30f; val cx = (tx + x + w - 14f) / 2
+        face(cv, seat(i)?.av ?: i, x + rad + 16f, y + h / 2, rad, color, name); val tx = x + rad * 2 + 30f; val cx = (tx + x + w - 14f) / 2
         text(cv, name, cx, y + h * 0.3f, h * 0.24f, Color.WHITE, Paint.Align.CENTER, x + w - 20f - tx - (if (lead) 40f else 0f)); text(cv, big, cx, y + h * 0.68f, h * 0.36f, Color.WHITE, Paint.Align.CENTER, x + w - 20f - tx)
         if (lead) crown(cv, x + w - 36f, y + h * 0.28f, 15f)
     }
@@ -254,7 +254,7 @@ abstract class Overlay(ctx: Context, val hub: GameHub, val title: String, val ac
         val s = hub.seats.getOrNull(i); val nm = name ?: s?.name ?: return
         neon(cv, x, y, x + w, y + 96f, 30f, if (hot) 0xF0142060.toInt() else navy, if (hot) Color.WHITE else color, if (hot) 6f else 3.5f)
         if (hot) { p.shader = null; p.style = Paint.Style.STROKE; p.strokeWidth = 8f + 16f * pulse; p.color = (color and 0xFFFFFF) or 0x55000000; r.set(x - 4f, y - 4f, x + w + 4f, y + 100f); cv.drawRoundRect(r, 32f, 32f, p); p.style = Paint.Style.FILL }
-        face(cv, s?.av ?: i, x + 54f, y + 48f, 38f, color)
+        face(cv, s?.av ?: i, x + 54f, y + 48f, 38f, color, nm)
         text(cv, nm, x + 104f, y + (if (sub.isEmpty()) 48f else 32f), 30f, if (s == null || s.on || s.bot) Color.WHITE else 0x99FFFFFF.toInt(), max = w - 124f - (if (right.isEmpty()) 0f else 110f))
         if (sub.isNotEmpty()) text(cv, sub, x + 104f, y + 68f, 21f, soft, max = w - 230f)
         if (right.isNotEmpty()) text(cv, right, x + w - 22f, y + 56f, 42f, Color.WHITE, Paint.Align.RIGHT, 150f)

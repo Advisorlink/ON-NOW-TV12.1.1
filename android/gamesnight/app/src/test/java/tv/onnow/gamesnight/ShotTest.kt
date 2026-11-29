@@ -127,6 +127,7 @@ class ShotTest {
         if (System.getProperty("shots").orEmpty().isEmpty()) return
         val ctx = object : android.content.ContextWrapper(null) {}; val four = listOf("Trav", "Ems", "Damien", "Clarissa"); val only = System.getProperty("game").orEmpty()
         fun want(s: String) = only.isEmpty() || s.startsWith(only)
+        System.getProperty("face").orEmpty().takeIf { it.isNotEmpty() }?.let { Faces.photo("Trav", File(it).readBytes()); Faces.avatar("Ems", 6) }
         if (want("yz")) tv.onnow.yahtzee.Hub(0, asset).let { h -> shot("yz", h, tv.onnow.yahtzee.Table(ctx, h), { tv.onnow.yahtzee.Hud(ctx, h) }, four) {
             h.cards[0][0] = 1; h.cards[0][1] = 4; h.cards[0][2] = 9; h.cards[0][4] = 15; h.cards[0][8] = 25; h.cards[1][5] = 18; h.turn = 0; h.left = 1; intArrayOf(4, 3, 1, 6, 4).copyInto(h.dice); h.held[1] = true; h.held[3] = true } }
         if (want("ck")) tv.onnow.draughts.Hub(0, asset).let { h -> shot("ck", h, tv.onnow.draughts.Table(ctx, h), { tv.onnow.draughts.Hud(ctx, h) }, four.take(2)) { h.opt = 1; h.select(0, 0) } }

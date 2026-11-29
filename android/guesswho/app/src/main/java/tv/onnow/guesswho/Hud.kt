@@ -53,7 +53,7 @@ class Hud(ctx: Context, private val hub: Hub) : View(ctx) {
         val col = Art.COLORS[c]; val w = 400f; val h = 84f
         neon(cv, x + 40f, y + 8f, x + w, y + h - 8f, 34f, if (hot) 0xF0182048.toInt() else navy, if (hot) Color.WHITE else col, if (hot) 5f else 3f)
         p.color = 0xFF080A24.toInt(); cv.drawCircle(x + 42f, y + 42f, 44f, p); p.style = Paint.Style.STROKE; p.strokeWidth = 6f; p.color = col; cv.drawCircle(x + 42f, y + 42f, 42f, p); p.style = Paint.Style.FILL
-        if (v != null) Skin.face(context, cv, p, c, x + 42f, y + 42f, 39f, col); if (hot) Skin.glow(cv, p, x + 40f, y + 8f, x + w, y + h - 8f, 34f, col)
+        if (v != null) Skin.face(context, cv, p, v.name, c, x + 42f, y + 42f, 39f, col); if (hot) Skin.glow(cv, p, x + 40f, y + 8f, x + w, y + h - 8f, 34f, col)
         if (v == null) { text(cv, "Waiting for a phone…", x + 98f, y + 42f, 24f, soft, max = 290f); return }
         text(cv, v.name, x + 98f, y + (if (game) 30f else 42f), 26f, if (v.on) Color.WHITE else 0x99FFFFFF.toInt(), max = if (v.wins > 0) 210f else 280f)
         if (game) text(cv, if (v.on) "${v.left} faces left" else "Phone disconnected", x + 98f, y + 58f, 22f, 0xFFFFE27A.toInt())

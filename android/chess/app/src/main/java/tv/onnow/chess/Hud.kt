@@ -51,7 +51,7 @@ class Hud(ctx: Context, private val hub: Hub) : View(ctx) {
         val turn = s.phase == 1 && s.whiteTurn == white; val on = if (white) s.wOn else s.bOn
         if (turn) panel(cv, x - 8, y - 8, x + 428, y + 148, 34f, 0x3335D6FF, 0x8835D6FF.toInt(), 8f)
         panel(cv, x, y, x + 420, y + 140, 28f, if (turn) 0xF0071A2A.toInt() else 0xF0080A24.toInt(), if (turn) 0xFF35D6FF.toInt() else 0xFF5A76E8.toInt(), if (turn) 5f else 3f)
-        Skin.face(context, cv, p, if (white) 0 else 1, x + 42f, y + 46f, 34f, if (turn) 0xFF35D6FF.toInt() else 0xFF8A8AA0.toInt()); image(cv, pcs[if (white) 0 else 1][5], x + 366, y + 8, 46f); if (turn) Skin.glow(cv, p, x, y, x + 420, y + 140, 28f, 0xFF35D6FF.toInt())
+        Skin.face(context, cv, p, if (white) s.wName else s.bName, if (white) 0 else 1, x + 42f, y + 46f, 34f, if (turn) 0xFF35D6FF.toInt() else 0xFF8A8AA0.toInt()); image(cv, pcs[if (white) 0 else 1][5], x + 366, y + 8, 46f); if (turn) Skin.glow(cv, p, x, y, x + 420, y + 140, 28f, 0xFF35D6FF.toInt())
         text(cv, if (white) s.wName else s.bName, x + 84, y + 34, 30f, max = 270f)
         text(cv, if (!on) "away" else if (turn && s.thinking) "thinking…" else if (turn) "to move" else if (white) "White" else "Black", x + 84, y + 70, 22f, if (turn) 0xFF8AE9FF.toInt() else 0xFF9A9AAC.toInt())
         val start = intArrayOf(8, 2, 2, 2, 1); var cx = x + 84

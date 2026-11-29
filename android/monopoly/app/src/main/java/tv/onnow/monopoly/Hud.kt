@@ -60,7 +60,7 @@ class Hud(ctx: Context, private val hub: Hub) : View(ctx) {
     private fun seat(cv: Canvas, s: Snap, i: Int, x: Float, y: Float) {
         val v = s.seats[i]; val hot = s.turn == i && s.phase == 2; val c = col(v.token); val w = 390f; val h = 106f
         neon(cv, x + 46f, y + 6f, x + w, y + h - 6f, 30f, if (hot) 0xF0182048.toInt() else navy, if (v.out) 0xFF555A70.toInt() else if (hot) Color.WHITE else c, if (hot) 5f else 3f)
-        Skin.face(context, cv, p, i, x + 52f, y + h / 2, 46f, c); badge(cv, v.token, x + 90f, y + h - 26f, 22f); if (hot) Skin.glow(cv, p, x + 46f, y + 6f, x + w, y + h - 6f, 30f, c)
+        Skin.face(context, cv, p, v.name, i, x + 52f, y + h / 2, 46f, c); badge(cv, v.token, x + 90f, y + h - 26f, 22f); if (hot) Skin.glow(cv, p, x + 46f, y + 6f, x + w, y + h - 6f, 30f, c)
         val dim = if (v.out) 0x88FFFFFF.toInt() else if (v.on || v.bot) Color.WHITE else 0xAAFFFFFF.toInt()
         text(cv, v.name, x + 116f, y + 30f, 25f, dim, max = 170f)
         if (v.out) text(cv, "Bankrupt", x + 116f, y + 70f, 28f, 0xFFFF6B6B.toInt())

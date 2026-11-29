@@ -35,8 +35,8 @@ class Hud(ctx: Context, private val hub: Hub) : View(ctx) {
         if (max > 0f) while (t.length > 1 && p.measureText(t) > max) t = t.dropLast(2) + "…"
         cv.drawText(t, x, y - (p.descent() + p.ascent()) / 2, p)
     }
-    private fun avatar(cv: Canvas, i: Int, cx: Float, cy: Float, rad: Float, ring: Int) {
-        Skin.face(context, cv, p, i, cx, cy, rad, ring)
+    private fun avatar(cv: Canvas, name: String, i: Int, cx: Float, cy: Float, rad: Float, ring: Int) {
+        Skin.face(context, cv, p, name, i, cx, cy, rad, ring)
     }
     private fun panel(cv: Canvas, l: Float, t: Float, rt: Float, b: Float, rad: Float, fill: Int, stroke: Int, sw: Float = 3f) {
         r.set(l, t, rt, b); p.shader = null; p.style = Paint.Style.FILL; p.color = fill; cv.drawRoundRect(r, rad, rad, p)
@@ -73,7 +73,7 @@ class Hud(ctx: Context, private val hub: Hub) : View(ctx) {
             val v = s.seats[i]; val mine = s.phase == 1 && i == s.turn
             if (mine) Skin.glow(cv, p, x - 40f, y, x + pw, y + ph, 40f, 0xFF46FF5A.toInt())
             panel(cv, x - 40f, y, x + pw, y + ph, 40f, if (mine) 0xF00B3A16.toInt() else 0xE60D1230.toInt(), if (mine) 0xFF5DFF5A.toInt() else 0xFF5B6CB8.toInt(), if (mine) 5f else 3f)
-            avatar(cv, v.avatar, x, y + ph / 2, 48f, if (mine) 0xFF5DFF5A.toInt() else if (v.on) 0xFF7FA8FF.toInt() else 0xFF666B80.toInt())
+            avatar(cv, v.name, v.avatar, x, y + ph / 2, 48f, if (mine) 0xFF5DFF5A.toInt() else if (v.on) 0xFF7FA8FF.toInt() else 0xFF666B80.toInt())
             text(cv, v.name, x + 60f, y + 24f, 26f, if (v.on) Color.WHITE else 0xFF9AA0B8.toInt(), max = pw - 76f)
             cardIcon(cv, x + 62f, y + 42f); text(cv, v.count.toString(), x + 104f, y + 58f, 30f)
             if (v.count == 1 && s.phase == 1) text(cv, "LAST CARD", x + pw - 18f, y + 58f, 18f, 0xFFFFD34D.toInt(), Paint.Align.RIGHT)
@@ -108,7 +108,7 @@ class Hud(ctx: Context, private val hub: Hub) : View(ctx) {
         s.seats.take(8).forEachIndexed { i, v ->
             val x = 900f + (i % 2) * 430f; val y = 300f + (i / 2) * 120f
             panel(cv, x, y, x + 400f, y + 96f, 48f, 0xCC16205A.toInt(), 0xFF5B6CB8.toInt())
-            avatar(cv, v.avatar, x + 48f, y + 48f, 48f, 0xFF7FA8FF.toInt()); text(cv, v.name, x + 116f, y + 48f, 34f, max = 260f)
+            avatar(cv, v.name, v.avatar, x + 48f, y + 48f, 48f, 0xFF7FA8FF.toInt()); text(cv, v.name, x + 116f, y + 48f, 34f, max = 260f)
         }
         text(cv, if (s.seats.isEmpty()) "Empty seats are filled by computer players" else "Press OK on the remote to start  ·  empty seats are filled by computer players", 960f, H - 84f, 32f,
             if (s.seats.isEmpty()) 0xFFB9C6FF.toInt() else 0xFF7DFF6A.toInt(), Paint.Align.CENTER)
@@ -118,7 +118,7 @@ class Hud(ctx: Context, private val hub: Hub) : View(ctx) {
         p.shader = null; p.color = 0xB3040616.toInt(); cv.drawRect(0f, 0f, 1920f, H, p)
         val v = s.seats[s.winner]
         panel(cv, 560f, H / 2 - 290f, 1360f, H / 2 + 290f, 56f, 0xF00D1230.toInt(), 0xFFFFD34D.toInt(), 6f)
-        avatar(cv, v.avatar, 960f, H / 2 - 110f, 130f, 0xFFFFD34D.toInt())
+        avatar(cv, v.name, v.avatar, 960f, H / 2 - 110f, 130f, 0xFFFFD34D.toInt())
         text(cv, "${v.name} wins!", 960f, H / 2 + 90f, 72f, 0xFFFFE9A0.toInt(), Paint.Align.CENTER, 740f)
         text(cv, "Round ${s.round}", 960f, H / 2 + 160f, 30f, 0xFFB9C6FF.toInt(), Paint.Align.CENTER)
         text(cv, "Press OK to play again", 960f, H / 2 + 228f, 34f, 0xFF7DFF6A.toInt(), Paint.Align.CENTER)

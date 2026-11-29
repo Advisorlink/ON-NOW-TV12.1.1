@@ -6,8 +6,9 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
 import java.io.InputStream
+import tv.onnow.kit.Faces
 
-class Guest(var name: String) { var on = true }
+class Guest(var name: String) { var on = true; var av = 0; var ver = 0 }
 class Snap(val names: List<String>, val game: String)
 
 /** The room: phones scan once here, and are sent on to whichever game is running and back again. */
@@ -31,10 +32,17 @@ class Hub(port: Int, private val asset: (String) -> InputStream?) : NanoWSD(port
                 val id = m.optString("id").take(40); if (id.length < 6) return@synchronized
                 val name = m.optString("name").trim().replace(Regex("[\\p{Cntrl}<>]"), "").take(12).ifBlank { "Player" }
                 val g = known[id] ?: Guest(name).also { if (known.size < 40) known[id] = it else return@synchronized }
+                // A changed name takes its photo along.
+                if (g.name != name) { Faces.get(g.name)?.jpg?.let { Faces.photo(name, it) }; g.ver++ }
                 g.name = name; g.on = true
+                if (m.has("av")) { g.av = m.optInt("av", 0) and 7; g.ver++ } else if (Faces.get(name) == null) g.av = (known.size - 1) and 7
+                Faces.avatar(name, g.av)
                 conns[id]?.takeIf { it !== c }?.let { old -> old.pid = null; runCatching { old.close(NanoWSD.WebSocketFrame.CloseCode.NormalClosure, "moved", false) } }
                 conns[id] = c; c.pid = id; publish()
             }
+            "photo" -> { val g = known[c.pid ?: return@synchronized] ?: return@synchronized; val d = m.optString("data")
+                val ok = if (d.isEmpty()) Faces.photo(g.name, null) else d.length <= 400000 && Faces.base64(d)?.let { Faces.photo(g.name, it) } == true
+                c.push("{\"t\":\"photo\",\"ok\":$ok}"); if (ok) { g.ver++; publish() } }
         }
     }
     private fun left(c: Conn) = synchronized(lock) {
@@ -44,8 +52,8 @@ class Hub(port: Int, private val asset: (String) -> InputStream?) : NanoWSD(port
     private fun publish() {
         val names = known.values.filter { it.on }.map { it.name }
         snap = Snap(names, gameName)
-        val list = JSONArray(names)
-        for ((id, c) in conns) c.push(JSONObject().put("t", "state").put("players", list).put("game", gamePort).put("gameName", gameName).put("name", known[id]?.name.orEmpty()).toString())
+        val list = JSONArray(known.values.filter { it.on }.map { JSONObject().put("name", it.name).put("v", it.ver) })
+        for ((id, c) in conns) c.push(JSONObject().put("t", "state").put("players", list).put("game", gamePort).put("gameName", gameName).put("name", known[id]?.name.orEmpty()).put("av", known[id]?.av ?: 0).put("photo", Faces.get(known[id]?.name)?.photo != null).toString())
         onChange()
     }
 
@@ -53,6 +61,10 @@ class Hub(port: Int, private val asset: (String) -> InputStream?) : NanoWSD(port
     override fun serveHttp(session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response {
         val uri = session.uri.orEmpty()
         if (uri == "/ping") return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.OK, "text/plain", "ok").also { it.addHeader("Access-Control-Allow-Origin", "*"); it.addHeader("Cache-Control", "no-store") }
+        if (uri == "/face") { val w = Faces.get(session.parameters["n"]?.firstOrNull())
+            val jpg = w?.jpg ?: asset("kit/av${(w?.av ?: return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.NOT_FOUND, "text/plain", "Not found")) and 7}.jpg")?.use { it.readBytes() } ?: ByteArray(0)
+            return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.OK, "image/jpeg", java.io.ByteArrayInputStream(jpg), jpg.size.toLong()).also { it.addHeader("Cache-Control", "no-store"); it.addHeader("Access-Control-Allow-Origin", "*") } }
+        Regex("/av([0-7])\\.jpg").matchEntire(uri)?.let { m -> asset("kit/av${m.groupValues[1]}.jpg")?.let { return NanoHTTPD.newChunkedResponse(NanoHTTPD.Response.Status.OK, "image/jpeg", it).also { r -> r.addHeader("Cache-Control", "max-age=86400") } } }
         val stream = (if (uri == "/" || uri == "/index.html") asset("web/index.html") else null) ?: return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.NOT_FOUND, "text/plain", "Not found")
         return NanoHTTPD.newChunkedResponse(NanoHTTPD.Response.Status.OK, "text/html; charset=utf-8", stream).also { it.addHeader("Cache-Control", "no-store") }
     }

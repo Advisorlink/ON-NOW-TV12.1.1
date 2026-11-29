@@ -14,13 +14,14 @@ class GameTest {
         val root = File("src/main/assets")
         val hub = Hub(port) { p -> File(root, p).takeIf { it.isFile }?.inputStream() }
         hub.start(30000, false)
+        val yz = tv.onnow.yahtzee.Hub(port + 1, asset); yz.logoFile = File("/tmp/gn.png"); yz.start(30000, true)
         val end = System.currentTimeMillis() + 280_000; var last = 0
         while (System.currentTimeMillis() < end && !File("/tmp/gamesnight-stop").exists()) {
             val g = File("/tmp/gn-game").takeIf { it.isFile }?.readText()?.trim()?.toIntOrNull() ?: 0
             if (g != last) { last = g; hub.setGame(g, "Guess Who?") }
             Thread.sleep(200)
         }
-        hub.shutdown()
+        hub.shutdown(); yz.shutdown()
     }
 
     private val root = File("src/main/assets")
@@ -134,6 +135,15 @@ class GameTest {
         val r = tv.onnow.logo.Hub(0, asset); seat(r, 2); r.startGame(); r.pos[r.cur] = L.N; r.qi = 3; assertTrue(r.judge(r.qm, true, now)); assertEquals("a red question wins from the zone", 3, r.phase)
         val w = tv.onnow.logo.Hub(0, asset); seat(w, 2); w.startGame(); w.pos[w.cur] = L.N; w.streak[w.cur] = 1; w.qi = 0; assertTrue(w.judge(w.qm, false, now)); assertEquals("a wrong answer breaks the run", 0, w.streak[w.cur]); assertEquals(2, w.phase)
         h.shutdown(); r.shutdown(); w.shutdown()
+    }
+    @Test fun playerPhotosFollowTheName() {
+        val F = tv.onnow.kit.Faces; val jpg = File(root, "tiles/logo.jpg").readBytes()
+        assertNull(F.get("Nobody")); assertFalse(F.photo("Zed", "not a picture".toByteArray())); assertNull(F.get("Zed")?.photo)
+        F.avatar("Zed", 5); assertEquals(5, F.get(" ZED ")!!.av); assertTrue(F.photo("Zed", jpg)); assertNotNull(F.get("zed")!!.photo); assertEquals(5, F.get("zed")!!.av)
+        assertTrue(F.photo("Zed", null)); assertNull(F.get("Zed")!!.photo)
+        assertEquals("hello", String(F.base64("aGVsbG8=")!!)); assertNull(F.base64("a b"))
+        val dir = File(System.getProperty("java.io.tmpdir"), "gn-faces-test"); dir.deleteRecursively(); F.dir = dir
+        try { assertTrue(F.photo("Kept", jpg)); assertEquals(1, dir.listFiles()!!.size); assertTrue(F.photo("Kept", null)); assertEquals(0, dir.listFiles()!!.size) } finally { F.dir = null; dir.deleteRecursively() }
     }
     @Test fun drawingTeams() {
         val D = tv.onnow.draw.Hub

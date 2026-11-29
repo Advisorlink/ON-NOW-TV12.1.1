@@ -160,7 +160,7 @@ class Hud(ctx: Context, h: Hub) : Overlay(ctx, h, "THE LOGO GAME", 0xFFE8202C.to
     }
     private fun master(cv: Canvas, name: String, av: Int, line: String) {
         neon(cv, 1500f, 262f, 1860f, 560f, 26f, navy, 0xFF5A76E8.toInt(), 3f); text(cv, "QUESTION MASTER", 1680f, 300f, 28f, Color.WHITE, Paint.Align.CENTER, 330f)
-        face(cv, av, 1680f, 392f, 58f, 0xFFFFD84A.toInt()); text(cv, name, 1680f, 482f, 34f, Color.WHITE, Paint.Align.CENTER, 330f); text(cv, line, 1680f, 526f, 22f, soft, Paint.Align.CENTER, 330f)
+        face(cv, av, 1680f, 392f, 58f, 0xFFFFD84A.toInt(), name); text(cv, name, 1680f, 482f, 34f, Color.WHITE, Paint.Align.CENTER, 330f); text(cv, line, 1680f, 526f, 22f, soft, Paint.Align.CENTER, 330f)
     }
     private fun panel(cv: Canvas, head: String, color: Int) {
         neon(cv, 470f, 234f, 1450f, 650f, 44f, 0xFFF6F8FF.toInt(), 0xFFC8D4FF.toInt(), 7f); neon(cv, 560f, 248f, 1360f, 312f, 32f, color, Color.WHITE, 3f)

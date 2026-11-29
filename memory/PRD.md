@@ -1721,3 +1721,11 @@ Recording: https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/
 - Real bug found and fixed: with 17 games the All Games join panel was drawn on top of the Checkers tile; it now takes the free slot(s) after the last game (one slot at 17 games; at 18 games it would need a new row that does not fit - revisit when adding a game).
 - Hardening: quiet zone 2 -> 4 modules, home code 240 -> 264, All Games code larger, and the typed address ("or type 192.168.x.x:8200 in your phone") now shows under the home code when nobody has joined.
 - If the user still cannot scan: ask for a photo of the TV and whether "Join with Phone" (big code) scans; check whether the white box shows words instead of a code (no Wi-Fi address found).
+
+## Games Night 3.5.0 (29 Nov 2026) - player photos and avatars chosen when joining the room
+- 3.4.1 join code: user confirmed it now scans.
+- Room phone page (assets/web/index.html): name, Take photo (camera file input, capture=user), Upload photo, Remove my photo, 8 avatars. Photo is cropped square to 240px JPEG on the phone, kept in the phone's localStorage and sent over the room websocket ({t:"photo",data:base64}); join sends {av}.
+- New `tv.onnow.kit.Faces` (process-wide, keyed by lower-cased name): avatar index + photo bitmap/jpg, persisted to filesDir/faces. Room Hub serves /face?n=<name> and /av0-7.jpg. A rename carries the photo over.
+- TV: Skin.face(..., name, av, ...) and Overlay.face(..., name) look the player up in Faces, so every game (kit games + all ten older Huds) shows the photo or chosen avatar. Kit phone lobby lists load the photo from the room hub.
+- Known limits: two players with the same name share one picture; older games' own phone pages don't show photos; Card Party's own per-game character picker is ignored on TV when the player set a room photo/avatar; computer players keep stock faces.
+- Tests: 12 unit tests pass (new playerPhotosFollowTheName). Browser run: upload -> preview -> join -> other phone sees it, rename keeps it, reload re-sends it, remove falls back to avatar, game lobby list shows it. TV checked by ShotTest render (-Dface=file). Camera capture itself and real HK1 not tested.

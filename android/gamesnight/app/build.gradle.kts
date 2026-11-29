@@ -10,7 +10,7 @@ android {
     buildTypes { release { isMinifyEnabled = false; signingConfig = signingConfigs.getByName("debug") } }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
-    testOptions { unitTests.isReturnDefaultValues = true; unitTests.all { it.systemProperty("shots", System.getProperty("shots") ?: ""); it.maxHeapSize = "2g";  it.systemProperty("serve", System.getProperty("serve") ?: ""); it.systemProperty("port", System.getProperty("port") ?: ""); it.systemProperty("game", System.getProperty("game") ?: ""); it.testLogging { showStandardStreams = true } } }
+    testOptions { unitTests.isReturnDefaultValues = true; unitTests.all { it.systemProperty("shots", System.getProperty("shots") ?: ""); it.systemProperty("face", System.getProperty("face") ?: ""); it.maxHeapSize = "2g";  it.systemProperty("serve", System.getProperty("serve") ?: ""); it.systemProperty("port", System.getProperty("port") ?: ""); it.systemProperty("game", System.getProperty("game") ?: ""); it.testLogging { showStandardStreams = true } } }
 }
 dependencies {
     implementation("org.nanohttpd:nanohttpd-websocket:2.3.1")

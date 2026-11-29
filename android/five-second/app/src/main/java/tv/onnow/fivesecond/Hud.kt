@@ -62,7 +62,7 @@ class Hud(ctx: Context, private val hub: Hub) : View(ctx) {
         r.set(x, y, x + w, y + h); p.shader = LinearGradient(0f, y, 0f, y + h, c, dark(c, 0.45f), Shader.TileMode.CLAMP); cv.drawRoundRect(r, rad, rad, p); p.shader = null
         p.style = Paint.Style.STROKE; p.strokeWidth = 3f; p.color = if (v.on) 0xCCFFFFFF.toInt() else 0x55FFFFFF; cv.drawRoundRect(r, rad, rad, p); p.style = Paint.Style.FILL
         p.color = 0xFF080A24.toInt(); cv.drawCircle(x + rad, y + rad, rad - 3, p)
-        Skin.face(context, cv, p, v.color, x + rad, y + rad, rad - 5, Color.WHITE); if (hot) Skin.glow(cv, p, x, y, x + w, y + h, rad, c)
+        Skin.face(context, cv, p, v.name, v.color, x + rad, y + rad, rad - 5, Color.WHITE); if (hot) Skin.glow(cv, p, x, y, x + w, y + h, rad, c)
         text(cv, v.name, x + h + 12, y + rad, h * 0.46f, if (v.on) Color.WHITE else 0xAAFFFFFF.toInt(), max = w - h - (if (game) 120f else 90f))
         val tag = if (game) (if (v.pos <= 0) "0" else if (v.pos >= Game.GOAL) "★" else if (v.pos in Game.DANGER) "!" else Game.label(v.pos)) else if (v.wins > 0) "★${v.wins}" else ""
         if (tag.isNotEmpty()) { r.set(x + w - 96, y + 6, x + w - 6, y + h - 6); p.color = 0xFF080A24.toInt(); cv.drawRoundRect(r, rad, rad, p); text(cv, tag, x + w - 51, y + rad, h * 0.5f, Color.WHITE, Paint.Align.CENTER) }

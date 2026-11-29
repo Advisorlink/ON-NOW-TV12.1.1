@@ -49,7 +49,7 @@ class Hud(ctx: Context, private val hub: Hub) : View(ctx) {
         val v = if (busy && !v0.alive) SeatView(v0.name, v0.color, v0.cheese, true, v0.on, v0.pos, v0.wins) else v0
         if (turn) panel(cv, x - 8, y - 8, x + 348, y + 108, 34f, 0x33FFC400, 0x88FFC400.toInt(), 8f)
         panel(cv, x, y, x + 340, y + 100, 28f, if (turn) 0xF02A1E06.toInt() else 0xE60D1230.toInt(), if (turn) 0xFFFFD24A.toInt() else 0xFF5B6CB8.toInt(), if (turn) 5f else 3f)
-        Skin.face(context, cv, p, v.color, x + 52f, y + 50f, 40f, if (turn) 0xFFFFD24A.toInt() else 0xFF7FA8FF.toInt()); image(cv, mice[v.color.coerceIn(0, 3)], x + 284, y + 4, 52f, if (v.alive) 255 else 90); if (turn) Skin.glow(cv, p, x, y, x + 340, y + 100, 28f, 0xFFFFC400.toInt())
+        Skin.face(context, cv, p, v.name, v.color, x + 52f, y + 50f, 40f, if (turn) 0xFFFFD24A.toInt() else 0xFF7FA8FF.toInt()); image(cv, mice[v.color.coerceIn(0, 3)], x + 284, y + 4, 52f, if (v.alive) 255 else 90); if (turn) Skin.glow(cv, p, x, y, x + 340, y + 100, 28f, 0xFFFFC400.toInt())
         text(cv, v.name, x + 104, y + 32, 30f, if (!v.alive) 0xFF8D93AA.toInt() else Color.WHITE, max = 172f)
         if (!v.alive) text(cv, "TRAPPED", x + 104, y + 72, 24f, 0xFFFF6B5E.toInt())
         else { image(cv, cheese, x + 104, y + 54, 40f); text(cv, v.cheese.toString(), x + 152, y + 72, 30f, 0xFFFFE27A.toInt())

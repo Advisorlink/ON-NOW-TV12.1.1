@@ -49,7 +49,7 @@ class Hud(ctx: Context, private val hub: Hub) : View(ctx) {
         val c = Art.COLORS[v.color.coerceIn(0, 3)]; val w = 400f; val h = 84f
         neon(cv, x + 40f, y + 8f, x + w, y + h - 8f, 34f, if (hot) 0xF0182048.toInt() else navy, if (hot) Color.WHITE else c, if (hot) 5f else 3f)
         p.color = 0xFF080A24.toInt(); cv.drawCircle(x + 42f, y + 42f, 44f, p); p.style = Paint.Style.STROKE; p.strokeWidth = 6f; p.color = c; cv.drawCircle(x + 42f, y + 42f, 42f, p); p.style = Paint.Style.FILL
-        Skin.face(context, cv, p, v.color, x + 42f, y + 42f, 39f, c); if (hot) Skin.glow(cv, p, x + 40f, y + 8f, x + w, y + h - 8f, 34f, c)
+        Skin.face(context, cv, p, v.name, v.color, x + 42f, y + 42f, 39f, c); if (hot) Skin.glow(cv, p, x + 40f, y + 8f, x + w, y + h - 8f, 34f, c)
         if (lead) text(cv, "♛", x + 42f, y - 6f, 34f, 0xFFFFD34D.toInt(), Paint.Align.CENTER)
         text(cv, v.name, x + 98f, y + (if (game) 30f else 42f), 26f, if (v.on) Color.WHITE else 0x99FFFFFF.toInt(), max = 280f)
         if (game) for (i in 0..3) {
