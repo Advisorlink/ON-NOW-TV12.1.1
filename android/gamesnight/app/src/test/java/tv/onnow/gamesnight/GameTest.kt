@@ -139,7 +139,7 @@ class GameTest {
     @Test fun playerPhotosFollowTheName() {
         val F = tv.onnow.kit.Faces; val jpg = File(root, "tiles/logo.jpg").readBytes()
         assertNull(F.get("Nobody")); assertFalse(F.photo("Zed", "not a picture".toByteArray())); assertNull(F.get("Zed")?.photo)
-        F.avatar("Zed", 5); assertEquals(5, F.get(" ZED ")!!.av); assertTrue(F.photo("Zed", jpg)); assertNotNull(F.get("zed")!!.photo); assertEquals(5, F.get("zed")!!.av)
+        F.avatar("Zed", 21); assertEquals(21, F.get(" ZED ")!!.av); assertTrue((0..23).all { File(root, "kit/av$it.jpg").isFile }); F.avatar("Zed", 5); assertEquals(5, F.get(" ZED ")!!.av); assertTrue(F.photo("Zed", jpg)); assertNotNull(F.get("zed")!!.photo); assertEquals(5, F.get("zed")!!.av)
         assertTrue(F.photo("Zed", null)); assertNull(F.get("Zed")!!.photo)
         assertEquals("hello", String(F.base64("aGVsbG8=")!!)); assertNull(F.base64("a b"))
         val dir = File(System.getProperty("java.io.tmpdir"), "gn-faces-test"); dir.deleteRecursively(); F.dir = dir

@@ -1729,3 +1729,8 @@ Recording: https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/
 - TV: Skin.face(..., name, av, ...) and Overlay.face(..., name) look the player up in Faces, so every game (kit games + all ten older Huds) shows the photo or chosen avatar. Kit phone lobby lists load the photo from the room hub.
 - Known limits: two players with the same name share one picture; older games' own phone pages don't show photos; Card Party's own per-game character picker is ignored on TV when the player set a room photo/avatar; computer players keep stock faces.
 - Tests: 12 unit tests pass (new playerPhotosFollowTheName). Browser run: upload -> preview -> join -> other phone sees it, rename keeps it, reload re-sends it, remove falls back to avatar, game lobby list shows it. TV checked by ShotTest render (-Dface=file). Camera capture itself and real HK1 not tested.
+
+## Games Night 3.5.1 (29 Nov 2026) - avatar picker restyled like the V2 app
+- User rejected the 8 photo-style stock faces. kit/av0-23.jpg are now: 0-7 cartoon (Card Party's a0-7), 8-15 anime and 16-23 sport (both copied from android/vesper-tv assets/web/avatars = "V2"). Room page shows three labelled groups; Take/Upload photo unchanged.
+- All avatar lookups widened from 8 to 24 (Faces, Skin, Overlay, Kit route, room Hub, kit.js). Players who never pick, and computer players, get a cartoon one.
+- 12 unit tests pass; room page checked in a browser (24 avatars, pick -> TV/lobby face). Not tested on a real HK1.

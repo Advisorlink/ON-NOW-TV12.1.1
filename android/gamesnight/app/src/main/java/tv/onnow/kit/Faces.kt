@@ -23,7 +23,7 @@ object Faces {
         val jpg = runCatching { f.readBytes() }.getOrNull() ?: return null; val b = decode(jpg) ?: return null
         return map.getOrPut(k) { Who(0).also { it.photo = b; it.jpg = jpg } }
     }
-    fun avatar(name: String, av: Int) { val k = key(name); if (k.isNotEmpty()) (get(name) ?: map.getOrPut(k) { Who(av) }).av = av and 7 }
+    fun avatar(name: String, av: Int) { val k = key(name); if (k.isNotEmpty()) (get(name) ?: map.getOrPut(k) { Who(av) }).av = av % 24 }
     /** Keeps a photo for a name; null removes it. Returns false if the picture cannot be read. */
     fun photo(name: String, jpg: ByteArray?): Boolean {
         val k = key(name); if (k.isEmpty()) return false

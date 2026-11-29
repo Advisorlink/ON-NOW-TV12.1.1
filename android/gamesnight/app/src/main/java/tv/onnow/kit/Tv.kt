@@ -161,7 +161,7 @@ abstract class Overlay(ctx: Context, val hub: GameHub, val title: String, val ac
     val seatCol = intArrayOf(0xFF2E9BFF.toInt(), 0xFFFF3EA5.toInt(), 0xFFFFC21F.toInt(), 0xFF3CD26E.toInt(), 0xFFC86EFF.toInt(), 0xFFFF8C28.toInt(), 0xFF6FE0FF.toInt(), 0xFFFF4A55.toInt())
     fun art(name: String): Bitmap? = runCatching { hub.asset(name)?.use { BitmapFactory.decodeStream(it) } }.getOrNull()
     private val logo: Bitmap? = runCatching { BitmapFactory.decodeFile(hub.logoFile!!.path) }.getOrNull()
-    private val faces = Array(8) { art("kit/av$it.jpg") }
+    private val faces = Array(24) { art("kit/av$it.jpg") }
     /** Where the player cards start, under the Games Night logo. */
     open val top = 196f
     open val titleX = 960f
@@ -192,7 +192,7 @@ abstract class Overlay(ctx: Context, val hub: GameHub, val title: String, val ac
     /** A player's round photo with a coloured ring. */
     fun face(cv: Canvas, av: Int, cx: Float, cy: Float, rad: Float, c: Int, name: String? = null) {
         p.shader = null; p.style = Paint.Style.STROKE; p.strokeWidth = rad * 0.3f; p.color = (c and 0xFFFFFF) or 0x44000000; cv.drawCircle(cx, cy, rad, p); p.style = Paint.Style.FILL
-        val w = Faces.get(name); val b = w?.photo ?: faces[(w?.av ?: av) and 7]
+        val w = Faces.get(name); val b = w?.photo ?: faces[(w?.av ?: av) % 24]
         if (b != null) { path.rewind(); path.addCircle(cx, cy, rad, Path.Direction.CW); cv.save(); cv.clipPath(path); r.set(cx - rad, cy - rad, cx + rad, cy + rad); p.color = Color.WHITE; cv.drawBitmap(b, null, r, p); cv.restore() } else { p.color = c; cv.drawCircle(cx, cy, rad, p) }
         p.style = Paint.Style.STROKE; p.strokeWidth = rad * 0.1f; p.color = c; cv.drawCircle(cx, cy, rad, p); p.style = Paint.Style.FILL
     }

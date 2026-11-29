@@ -35,7 +35,7 @@ class Hub(port: Int, private val asset: (String) -> InputStream?) : NanoWSD(port
                 // A changed name takes its photo along.
                 if (g.name != name) { Faces.get(g.name)?.jpg?.let { Faces.photo(name, it) }; g.ver++ }
                 g.name = name; g.on = true
-                if (m.has("av")) { g.av = m.optInt("av", 0) and 7; g.ver++ } else if (Faces.get(name) == null) g.av = (known.size - 1) and 7
+                if (m.has("av")) { g.av = m.optInt("av", 0).coerceIn(0, 23); g.ver++ } else if (Faces.get(name) == null) g.av = (known.size - 1) % 8
                 Faces.avatar(name, g.av)
                 conns[id]?.takeIf { it !== c }?.let { old -> old.pid = null; runCatching { old.close(NanoWSD.WebSocketFrame.CloseCode.NormalClosure, "moved", false) } }
                 conns[id] = c; c.pid = id; publish()
@@ -62,9 +62,9 @@ class Hub(port: Int, private val asset: (String) -> InputStream?) : NanoWSD(port
         val uri = session.uri.orEmpty()
         if (uri == "/ping") return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.OK, "text/plain", "ok").also { it.addHeader("Access-Control-Allow-Origin", "*"); it.addHeader("Cache-Control", "no-store") }
         if (uri == "/face") { val w = Faces.get(session.parameters["n"]?.firstOrNull())
-            val jpg = w?.jpg ?: asset("kit/av${(w?.av ?: return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.NOT_FOUND, "text/plain", "Not found")) and 7}.jpg")?.use { it.readBytes() } ?: ByteArray(0)
+            val jpg = w?.jpg ?: asset("kit/av${(w?.av ?: return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.NOT_FOUND, "text/plain", "Not found")) % 24}.jpg")?.use { it.readBytes() } ?: ByteArray(0)
             return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.OK, "image/jpeg", java.io.ByteArrayInputStream(jpg), jpg.size.toLong()).also { it.addHeader("Cache-Control", "no-store"); it.addHeader("Access-Control-Allow-Origin", "*") } }
-        Regex("/av([0-7])\\.jpg").matchEntire(uri)?.let { m -> asset("kit/av${m.groupValues[1]}.jpg")?.let { return NanoHTTPD.newChunkedResponse(NanoHTTPD.Response.Status.OK, "image/jpeg", it).also { r -> r.addHeader("Cache-Control", "max-age=86400") } } }
+        Regex("/av([0-9]{1,2})\\.jpg").matchEntire(uri)?.let { m -> asset("kit/av${m.groupValues[1]}.jpg")?.let { return NanoHTTPD.newChunkedResponse(NanoHTTPD.Response.Status.OK, "image/jpeg", it).also { r -> r.addHeader("Cache-Control", "max-age=86400") } } }
         val stream = (if (uri == "/" || uri == "/index.html") asset("web/index.html") else null) ?: return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.NOT_FOUND, "text/plain", "Not found")
         return NanoHTTPD.newChunkedResponse(NanoHTTPD.Response.Status.OK, "text/html; charset=utf-8", stream).also { it.addHeader("Cache-Control", "no-store") }
     }

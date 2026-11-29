@@ -26,7 +26,7 @@ button{font:inherit;color:#fff;border:0}
 .me{display:flex;align-items:center;gap:14px;margin:12px 0 4px}.me #mine{width:92px;height:92px;border-radius:50%;flex:none;background:#101850 center/cover;border:4px solid #ffe27a;box-shadow:0 0 18px rgba(255,226,122,.6)}
 .me div{flex:1;display:flex;flex-direction:column;gap:8px}.pb{border-radius:30px;padding:11px 8px;font-size:16px;font-weight:900;background:linear-gradient(180deg,#2e9bff,#0a3fb0);border:2px solid #b3dcff;box-shadow:0 0 12px rgba(46,155,255,.6)}.pb.alt{background:linear-gradient(180deg,#141a4a,#070920);border-color:#2e9bff}
 #rm{background:none;color:#ff9aa8;font-size:13px;font-weight:800;padding:2px;display:none;text-decoration:underline}
-.avs{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:4px 2px 14px}.avs button{aspect-ratio:1;border-radius:50%;background:#101850 center/cover;border:3px solid #2a3a8a;padding:0}.avs button.on{border-color:#ffe27a;box-shadow:0 0 14px rgba(255,226,122,.8);transform:scale(1.06)}
+.avs{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:4px 2px 6px}#avs .cap{margin:10px 4px 6px}#join{flex:none;margin-top:10px;position:sticky;bottom:0}.avs button{aspect-ratio:1;border-radius:50%;background:#101850 center/cover;border:3px solid #2a3a8a;padding:0}.avs button.on{border-color:#ffe27a;box-shadow:0 0 14px rgba(255,226,122,.8);transform:scale(1.06)}
 .li{display:flex;align-items:center;gap:12px}.li i{width:40px;height:40px;border-radius:50%;flex:none;background:#101850 center/cover;border:2px solid #7fa8ff}
 #lost{position:fixed;left:0;right:0;top:0;background:#b3261e;text-align:center;padding:6px;font-weight:800;display:none;z-index:30}
 </style>
@@ -43,8 +43,8 @@ button{font:inherit;color:#fff;border:0}
    <button class="pb alt" id="pick" data-testid="upload-photo-button">&#128444; Upload photo</button>
    <button id="rm" data-testid="remove-photo-button">Remove my photo</button></div></div>
   <input type="file" id="fCam" accept="image/*" capture="user" hidden data-testid="camera-input"><input type="file" id="fPick" accept="image/*" hidden data-testid="upload-input">
-  <div class="cap" style="margin-top:8px">Or choose an avatar</div>
-  <div class="avs" id="avs" data-testid="avatar-grid"></div>
+  <div class="sub" style="margin:10px 0 0">Or choose an avatar</div>
+  <div id="avs" data-testid="avatar-grid"></div>
   <div style="flex:1"></div>
   <button class="go" id="join" data-testid="join-button">Join the Room</button>
  </div>
@@ -64,10 +64,11 @@ let ws,S=null,joined=false,editing=false,going=false;
 let id=localStorage.gnId; if(!id){id=Math.random().toString(36).slice(2)+Date.now().toString(36);localStorage.gnId=id}
 $('name').value=localStorage.gnName||'';
 function send(o){if(ws&&ws.readyState==1)ws.send(JSON.stringify(o))}
-let av=localStorage.gnAv==null?Math.floor(Math.random()*8):+localStorage.gnAv,photo=localStorage.gnPhoto||'',sent=false;
+let av=localStorage.gnAv==null?Math.floor(Math.random()*24):+localStorage.gnAv,photo=localStorage.gnPhoto||'',sent=false;
 function mine(){$('mine').style.backgroundImage='url('+(photo||'av'+av+'.jpg')+')';$('rm').style.display=photo?'block':'none';
- [...$('avs').children].forEach((b,i)=>b.classList.toggle('on',!photo&&i==av))}
-for(let i=0;i<8;i++){const b=document.createElement('button');b.style.backgroundImage='url(av'+i+'.jpg)';b.setAttribute('data-testid','avatar-'+i);b.onclick=()=>{av=i;photo='';mine()};$('avs').appendChild(b)}
+ document.querySelectorAll('#avs button').forEach(b=>b.classList.toggle('on',!photo&&+b.dataset.i==av))}
+['Cartoon','Anime','Sport'].forEach((t,g)=>{const c=document.createElement('div');c.className='cap';c.textContent=t;$('avs').appendChild(c);const w=document.createElement('div');w.className='avs';w.setAttribute('data-testid','avatar-group-'+t.toLowerCase());
+ for(let k=0;k<8;k++){const i=g*8+k,b=document.createElement('button');b.dataset.i=i;b.style.backgroundImage='url(av'+i+'.jpg)';b.setAttribute('data-testid','avatar-'+i);b.onclick=()=>{av=i;photo='';mine()};w.appendChild(b)}$('avs').appendChild(w)});
 // Crops the picture to a square and shrinks it so it sends quickly.
 function shrink(file){return new Promise((ok,no)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const s=Math.min(im.width,im.height),c=document.createElement('canvas');c.width=c.height=240;
   c.getContext('2d').drawImage(im,(im.width-s)/2,(im.height-s)/2,s,s,0,0,240,240);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.82))};im.onerror=()=>{URL.revokeObjectURL(u);no()};im.src=u})}

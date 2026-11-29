@@ -47,8 +47,8 @@ object Skin {
     fun face(ctx: Context?, cv: Canvas, p: Paint, av: Int, cx: Float, cy: Float, rad: Float, ring: Int) = face(ctx, cv, p, null, av, cx, cy, rad, ring)
     /** The photo the player took in the room if there is one, otherwise the avatar they chose. */
     fun face(ctx: Context?, cv: Canvas, p: Paint, name: String?, av: Int, cx: Float, cy: Float, rad: Float, ring: Int) {
-        val f = faces ?: Array(8) { i -> runCatching { open(ctx, "kit/av$i.jpg").use { BitmapFactory.decodeStream(it) } }.getOrNull() }.also { faces = it }
-        p.shader = null; p.style = Paint.Style.FILL; val w = Faces.get(name); val b = w?.photo ?: f[(w?.av ?: av) and 7]
+        val f = faces ?: Array(24) { i -> runCatching { open(ctx, "kit/av$i.jpg").use { BitmapFactory.decodeStream(it) } }.getOrNull() }.also { faces = it }
+        p.shader = null; p.style = Paint.Style.FILL; val w = Faces.get(name); val b = w?.photo ?: f[(w?.av ?: av) % 24]
         if (b != null) { clip.rewind(); clip.addCircle(cx, cy, rad, Path.Direction.CW); cv.save(); cv.clipPath(clip); r.set(cx - rad, cy - rad, cx + rad, cy + rad); p.color = Color.WHITE; cv.drawBitmap(b, null, r, p); cv.restore() } else { p.color = ring; cv.drawCircle(cx, cy, rad, p) }
         p.style = Paint.Style.STROKE; p.strokeWidth = maxOf(4f, rad * 0.12f); p.color = ring; cv.drawCircle(cx, cy, rad, p); p.style = Paint.Style.FILL
     }
