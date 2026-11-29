@@ -1746,3 +1746,9 @@ Recording: https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/
 - Differs from user's picture: no JOIN GAME QR panel (category + countdown panel instead), no "starting letter" (not a Tapple rule).
 - GOTCHA: kit reserves the phone message "start" for starting the game from the lobby; game actions must use another name (Tapple uses "go").
 - Tests: 13 unit tests pass (new tappleRules). Phone flow played in a browser with 3 players (choose category, press, timeout, challenge, round win, next round). TV via ShotTest render only; NOT on a real HK1.
+
+## Games Night 3.6.1 (29 Nov 2026) - user's avatar replaced; Tapple wheel rebuilt to match the user's photo of the real unit
+- kit/av24.jpg is now the user's own cartoon (TS cap, suit, ace of spades; artifact 99c96078...) with its white circle swapped for the plain dark grey backdrop. Still third in the Cartoon row.
+- Tapple Table: stepped blue body (foot, deck, raised middle), dark groove, five blue tabs, white button with a tap-finger icon, Tapple logo printed on the deck, bigger black keys with upright letters, blue under-glow. Camera tilt 50, dist 5.5.
+- ShotTest preview sorts whole triangles, so stacked parts (button/groove/tabs) draw wrongly there; on the box the depth buffer handles them. Centre of the wheel is therefore NOT visually verified.
+- 13 unit tests pass. Not tested on a real HK1.

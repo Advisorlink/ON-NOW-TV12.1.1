@@ -89,26 +89,34 @@ class Hub(port: Int, asset: (String) -> InputStream?) : GameHub(port, "tapple", 
 }
 
 class Table(ctx: Context, h: Hub) : Scene(ctx, h) {
-    private val g = h; private val keys = IntArray(20); private val down = FloatArray(20); private var hand = 0
-    override val tilt = 43.0; override val dist = 4.3f; override val lookX = 0f; override val lookZ = -0.14f
+    private val g = h; private val keys = IntArray(20); private val down = FloatArray(20); private var hand = 0; private var mark = 0; private var markH = 0.5f
+    override val tilt = 50.0; override val dist = 5.5f; override val lookX = 0f; override val lookZ = -0.12f
     override fun hot() = 0x2E9BFF
     override fun setup() {
         val p = Paint(Paint.ANTI_ALIAS_FLAG); p.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD); p.textAlign = Paint.Align.CENTER
-        for (i in 0..19) { val b = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888); val cv = Canvas(b); p.color = Color.WHITE; p.textSize = 84f; cv.drawText(Hub.LETTERS[i].toString(), 48f, 78f, p); keys[i] = tex(b, true) }
-        val b = Bitmap.createBitmap(192, 96, Bitmap.Config.ARGB_8888); p.color = 0xFF1C5FE8.toInt(); p.textSize = 76f; Canvas(b).drawText("TAP", 96f, 76f, p); hand = tex(b, true)
+        for (i in 0..19) { val b = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888); val cv = Canvas(b); p.color = Color.WHITE; p.textSize = 86f; cv.drawText(Hub.LETTERS[i].toString(), 48f, 79f, p); keys[i] = tex(b, true) }
+        // The tap picture on the button: a pointing finger with two ripples.
+        val b = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888); val cv = Canvas(b); p.style = Paint.Style.STROKE; p.color = 0xFF1C6FE8.toInt(); p.strokeCap = Paint.Cap.ROUND; p.strokeJoin = Paint.Join.ROUND
+        p.strokeWidth = 6f; val o = android.graphics.RectF(40f, 22f, 76f, 58f); cv.drawArc(o, 170f, 200f, false, p); o.set(28f, 10f, 88f, 70f); cv.drawArc(o, 180f, 180f, false, p)
+        p.strokeWidth = 13f; cv.drawLine(58f, 44f, 58f, 92f, p); p.strokeWidth = 7f; o.set(52f, 70f, 104f, 116f); cv.drawRoundRect(o, 14f, 14f, p)
+        p.strokeWidth = 5f; cv.drawLine(72f, 72f, 72f, 84f, p); cv.drawLine(86f, 72f, 86f, 84f, p); p.style = Paint.Style.FILL; hand = tex(b, true)
+        runCatching { g.asset("tapple/logo.png")?.use { android.graphics.BitmapFactory.decodeStream(it) } }.getOrNull()?.let { markH = it.height / it.width.toFloat(); mark = tex(it, true) }
     }
     override fun frame(now: Long) {
-        val live = g.phase == 2 && g.step == 1; val left = if (live) ((g.endsAt - System.currentTimeMillis()) / Hub.TURN.toFloat()).coerceIn(0f, 1f) else 1f; val R = 0.86f
-        useLit(); put(M.DISC, 0x1450D8, 0f, -0.1f, 0f, 2.12f, 1.1f, 2.12f, spec = 1f, rim = 0.8f)
-        for (k in 0..9) { val a = k * PI / 5; put(M.SLAB, 0x2E8CFF, 0.47f * cos(a).toFloat(), 0.02f, 0.47f * sin(a).toFloat(), 0.15f, 0.05f, 0.24f, Math.toDegrees(-a).toFloat() + 90f, spec = 1f, rim = 0.8f) }
-        val beat = if (live && left < 0.35f) 0.5f + 0.5f * sin(now / 90.0).toFloat() else 0f
-        put(M.DISC, if (beat > 0.5f) 0xFF5A6A else 0xF2F4FA, 0f, 0.03f, 0f, 0.6f, 1.2f - (if (live) 0.25f * (1f - left) else 0f), 0.6f, spec = 1f, rim = 0.5f)
-        for (i in 0..19) { val a = -PI / 2 + 2 * PI * i / 20; val x = R * cos(a).toFloat(); val z = R * sin(a).toFloat()
-            val want = if (g.phase != 0 && g.used[i]) 1f else 0f; down[i] += (want - down[i]) * minOf(1f, dt / 90f)
-            put(M.SLAB, if (down[i] > 0.5f) 0x1C2E66 else 0x16181E, x, 0.02f, z, 0.215f, 0.13f - 0.09f * down[i], 0.28f, Math.toDegrees(-a).toFloat() + 90f, spec = 1f, rim = 0.7f) }
-        useFlat(); tint(0xFFFFFF, 0.95f); flat(hand, 0f, 0f, 0.44f, 0.22f, 0.165f - (if (live) 0.03f * (1f - left) else 0f))
-        for (i in 0..19) { val a = -PI / 2 + 2 * PI * i / 20; tint(0xFFFFFF, 1f - 0.72f * down[i]); flat(keys[i], R * cos(a).toFloat(), R * sin(a).toFloat(), 0.2f, 0.2f, 0.155f - 0.09f * down[i], Math.toDegrees(-a).toFloat() - 90f) }
-        if (live && g.lastLetter >= 0 && System.currentTimeMillis() - g.pressAt < 700) { val a = -PI / 2 + 2 * PI * g.lastLetter / 20; tint(0x6FE0FF, 0.9f); flat(glow, R * cos(a).toFloat(), R * sin(a).toFloat(), 0.6f, 0.6f, 0.1f) }
+        val live = g.phase == 2 && g.step == 1; val left = if (live) ((g.endsAt - System.currentTimeMillis()) / Hub.TURN.toFloat()).coerceIn(0f, 1f) else 1f; val R = 0.93f
+        useFlat(); tint(0x2E8CFF, 0.55f + 0.1f * sin(now / 600.0).toFloat()); flat(glow, 0f, 0f, 3.6f, 3.6f, 0.002f)
+        // Blue body: a wide foot, the deck the keys sit on, a raised middle with a dark groove, and the white button.
+        useLit(); put(M.ROD, 0x0C3CB4, 0f, 0f, 0f, 2.42f, 0.07f, 2.42f, spec = 1f, rim = 0.9f); put(M.ROD, 0x1556DC, 0f, 0f, 0f, 2.26f, 0.12f, 2.26f, spec = 1f, rim = 0.9f)
+        put(M.ROD, 0x1A62EC, 0f, 0f, 0f, 1.38f, 0.16f, 1.38f, spec = 1f, rim = 0.9f); put(M.ROD, 0x0A1030, 0f, 0f, 0f, 0.86f, 0.17f, 0.86f, spec = 0.6f, rim = 0.4f)
+        for (k in 0..4) { val a = -PI / 2 + 0.63 + k * 2 * PI / 5; put(M.SLAB, 0x3A9CFF, 0.52f * cos(a).toFloat(), 0.16f, 0.52f * sin(a).toFloat(), 0.2f, 0.035f, 0.25f, Math.toDegrees(-a).toFloat() + 90f, spec = 1f, rim = 0.9f) }
+        val beat = live && left < 0.35f && (now / 180) % 2 == 0L; val push = if (live) 0.04f * (1f - left) else 0f
+        put(M.ROD, if (beat) 0xFF5A6A else 0xF4F6FC, 0f, 0f, 0f, 0.6f, 0.26f - push, 0.6f, spec = 1f, rim = 0.5f)
+        for (i in 0..19) { val a = -PI / 2 + 2 * PI * i / 20; val want = if (g.phase != 0 && g.used[i]) 1f else 0f; down[i] += (want - down[i]) * minOf(1f, dt / 90f)
+            put(M.SLAB, if (down[i] > 0.5f) 0x1A2C60 else 0x17191F, R * cos(a).toFloat(), 0.12f, R * sin(a).toFloat(), 0.265f, 0.11f - 0.085f * down[i], 0.33f, Math.toDegrees(-a).toFloat() + 90f, spec = 1f, rim = 0.8f) }
+        useFlat(); tint(0xFFFFFF, 1f); flat(hand, 0f, 0f, 0.36f, 0.36f, 0.262f - push)
+        if (mark != 0) flat(mark, 0f, 0.66f, 0.36f, 0.36f * markH, 0.124f)
+        for (i in 0..19) { val a = -PI / 2 + 2 * PI * i / 20; tint(0xFFFFFF, 1f - 0.75f * down[i]); flat(keys[i], R * cos(a).toFloat(), R * sin(a).toFloat(), 0.23f, 0.23f, 0.232f - 0.085f * down[i]) }
+        if (live && g.lastLetter >= 0 && System.currentTimeMillis() - g.pressAt < 700) { val a = -PI / 2 + 2 * PI * g.lastLetter / 20; tint(0x6FE0FF, 0.9f); flat(glow, R * cos(a).toFloat(), R * sin(a).toFloat(), 0.7f, 0.7f, 0.24f) }
     }
 }
 
