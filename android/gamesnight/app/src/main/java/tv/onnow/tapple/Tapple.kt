@@ -1,17 +1,14 @@
 package tv.onnow.tapple
 
 import android.content.Context
-import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.Typeface
 import org.json.JSONArray
 import org.json.JSONObject
 import tv.onnow.kit.*
 import java.io.InputStream
-import kotlin.math.PI
-import kotlin.math.cos
+import kotlin.math.abs
 import kotlin.math.sin
 
 /**
@@ -88,43 +85,46 @@ class Hub(port: Int, asset: (String) -> InputStream?) : GameHub(port, "tapple", 
     }
 }
 
+/** The room behind the wheel; the wheel itself is a picture drawn by the Hud. */
 class Table(ctx: Context, h: Hub) : Scene(ctx, h) {
-    private val g = h; private val keys = IntArray(20); private val down = FloatArray(20); private var hand = 0; private var mark = 0; private var markH = 0.5f
     override val tilt = 50.0; override val dist = 5.5f; override val lookX = 0f; override val lookZ = -0.12f
     override fun hot() = 0x2E9BFF
-    override fun setup() {
-        val p = Paint(Paint.ANTI_ALIAS_FLAG); p.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD); p.textAlign = Paint.Align.CENTER
-        for (i in 0..19) { val b = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888); val cv = Canvas(b); p.color = Color.WHITE; p.textSize = 86f; cv.drawText(Hub.LETTERS[i].toString(), 48f, 79f, p); keys[i] = tex(b, true) }
-        // The tap picture on the button: a pointing finger with two ripples.
-        val b = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888); val cv = Canvas(b); p.style = Paint.Style.STROKE; p.color = 0xFF1C6FE8.toInt(); p.strokeCap = Paint.Cap.ROUND; p.strokeJoin = Paint.Join.ROUND
-        p.strokeWidth = 6f; val o = android.graphics.RectF(40f, 22f, 76f, 58f); cv.drawArc(o, 170f, 200f, false, p); o.set(28f, 10f, 88f, 70f); cv.drawArc(o, 180f, 180f, false, p)
-        p.strokeWidth = 13f; cv.drawLine(58f, 44f, 58f, 92f, p); p.strokeWidth = 7f; o.set(52f, 70f, 104f, 116f); cv.drawRoundRect(o, 14f, 14f, p)
-        p.strokeWidth = 5f; cv.drawLine(72f, 72f, 72f, 84f, p); cv.drawLine(86f, 72f, 86f, 84f, p); p.style = Paint.Style.FILL; hand = tex(b, true)
-        runCatching { g.asset("tapple/logo.png")?.use { android.graphics.BitmapFactory.decodeStream(it) } }.getOrNull()?.let { markH = it.height / it.width.toFloat(); mark = tex(it, true) }
-    }
-    override fun frame(now: Long) {
-        val live = g.phase == 2 && g.step == 1; val left = if (live) ((g.endsAt - System.currentTimeMillis()) / Hub.TURN.toFloat()).coerceIn(0f, 1f) else 1f; val R = 0.93f
-        useFlat(); tint(0x2E8CFF, 0.55f + 0.1f * sin(now / 600.0).toFloat()); flat(glow, 0f, 0f, 3.6f, 3.6f, 0.002f)
-        // Blue body: a wide foot, the deck the keys sit on, a raised middle with a dark groove, and the white button.
-        useLit(); put(M.ROD, 0x0C3CB4, 0f, 0f, 0f, 2.42f, 0.07f, 2.42f, spec = 1f, rim = 0.9f); put(M.ROD, 0x1556DC, 0f, 0f, 0f, 2.26f, 0.12f, 2.26f, spec = 1f, rim = 0.9f)
-        put(M.ROD, 0x1A62EC, 0f, 0f, 0f, 1.38f, 0.16f, 1.38f, spec = 1f, rim = 0.9f); put(M.ROD, 0x0A1030, 0f, 0f, 0f, 0.86f, 0.17f, 0.86f, spec = 0.6f, rim = 0.4f)
-        for (k in 0..4) { val a = -PI / 2 + 0.63 + k * 2 * PI / 5; put(M.SLAB, 0x3A9CFF, 0.52f * cos(a).toFloat(), 0.16f, 0.52f * sin(a).toFloat(), 0.2f, 0.035f, 0.25f, Math.toDegrees(-a).toFloat() + 90f, spec = 1f, rim = 0.9f) }
-        val beat = live && left < 0.35f && (now / 180) % 2 == 0L; val push = if (live) 0.04f * (1f - left) else 0f
-        put(M.ROD, if (beat) 0xFF5A6A else 0xF4F6FC, 0f, 0f, 0f, 0.6f, 0.26f - push, 0.6f, spec = 1f, rim = 0.5f)
-        for (i in 0..19) { val a = -PI / 2 + 2 * PI * i / 20; val want = if (g.phase != 0 && g.used[i]) 1f else 0f; down[i] += (want - down[i]) * minOf(1f, dt / 90f)
-            put(M.SLAB, if (down[i] > 0.5f) 0x1A2C60 else 0x17191F, R * cos(a).toFloat(), 0.12f, R * sin(a).toFloat(), 0.265f, 0.11f - 0.085f * down[i], 0.33f, Math.toDegrees(-a).toFloat() + 90f, spec = 1f, rim = 0.8f) }
-        useFlat(); tint(0xFFFFFF, 1f); flat(hand, 0f, 0f, 0.36f, 0.36f, 0.262f - push)
-        if (mark != 0) flat(mark, 0f, 0.66f, 0.36f, 0.36f * markH, 0.124f)
-        for (i in 0..19) { val a = -PI / 2 + 2 * PI * i / 20; tint(0xFFFFFF, 1f - 0.75f * down[i]); flat(keys[i], R * cos(a).toFloat(), R * sin(a).toFloat(), 0.23f, 0.23f, 0.232f - 0.085f * down[i]) }
-        if (live && g.lastLetter >= 0 && System.currentTimeMillis() - g.pressAt < 700) { val a = -PI / 2 + 2 * PI * g.lastLetter / 20; tint(0x6FE0FF, 0.9f); flat(glow, R * cos(a).toFloat(), R * sin(a).toFloat(), 0.7f, 0.7f, 0.24f) }
-    }
+    override fun setup() {}
+    override fun frame(now: Long) {}
 }
 
 class Hud(ctx: Context, h: Hub) : Overlay(ctx, h, "TAPPLE", 0xFF2E9BFF.toInt()) {
     private val g = h; private val box = art("tapple/box.png")
+    private companion object {
+        /** Where wheel.png sits on the 1920 grid, the size of one piece in keys.png, each piece's corner on the wheel, and each key's middle. */
+        const val WX = 541f; const val WY = 276f; const val CW = 236; const val CH = 201; const val MIDY = 302f
+        val POS = intArrayOf(321, 0, 421, 0, 502, 15, 575, 52, 635, 107, 675, 179, 685, 256, 655, 321, 597, 382, 515, 430, 421, 460, 299, 460, 182, 430, 93, 382, 41, 321, 28, 256, 33, 179, 69, 107, 135, 52, 221, 15, 301, 138)
+        val MID = intArrayOf(368, 45, 468, 45, 559, 65, 638, 103, 701, 156, 739, 222, 747, 303, 725, 378, 670, 446, 585, 496, 479, 522, 357, 522, 252, 496, 166, 446, 111, 378, 90, 303, 97, 222, 135, 156, 198, 103, 278, 65)
+    }
+    /** wheel.png is the whole unit with every key up; keys.png holds each key pressed down and, last, the button lit red (tools/render_tapple.py makes both). */
+    private val wheel = art("tapple/wheel.png"); private val keys = art("tapple/keys.png"); private val down = FloatArray(20); private var lastAt = 0L
+    private val halo = android.graphics.RadialGradient(0f, 0f, 480f, intArrayOf(0x002E9BFF, 0x002E9BFF, 0x9A3AA8FF.toInt(), 0x002E9BFF), floatArrayOf(0f, 0.8f, 0.885f, 1f), android.graphics.Shader.TileMode.CLAMP)
+    private fun piece(cv: Canvas, j: Int, a: Float) {
+        val b = keys ?: return; if (a < 0.02f) return; val x = WX + POS[2 * j]; val y = WY + POS[2 * j + 1]; val ox = j % 7 * CW; val oy = j / 7 * CH
+        cv.save(); cv.clipRect(x, y, x + CW, y + CH); r.set(x - ox, y - oy, x - ox + b.width, y - oy + b.height); p.shader = null; p.color = Color.WHITE; p.alpha = (a * 255).toInt(); cv.drawBitmap(b, null, r, p); p.alpha = 255; cv.restore()
+    }
+    private fun unit(cv: Canvas) {
+        val b = wheel ?: return; val now = System.currentTimeMillis(); val dt = if (lastAt == 0L) 1000f else (now - lastAt).toFloat(); lastAt = now; var moving = false
+        cv.save(); cv.translate(960f, WY + MIDY); cv.scale(1f, 0.74f); p.shader = halo; p.color = Color.WHITE; p.alpha = (170 + 70 * pulse).toInt(); cv.drawCircle(0f, 0f, 480f, p); p.shader = null; p.alpha = 255; cv.restore()
+        r.set(WX, WY, WX + b.width, WY + b.height); p.color = Color.WHITE; cv.drawBitmap(b, null, r, p)
+        for (i in 0..19) { val want = if (g.phase != 0 && g.used[i]) 1f else 0f; down[i] += (want - down[i]) * minOf(1f, dt / 110f); if (abs(want - down[i]) < 0.02f) down[i] = want else moving = true; piece(cv, i, down[i]) }
+        if (g.phase == 2 && g.step == 1) {
+            if ((g.endsAt - now) / Hub.TURN.toFloat() < 0.35f) { piece(cv, 20, 0.5f + 0.5f * sin(now / 90.0).toFloat()); moving = true }
+            val age = now - g.pressAt
+            if (g.lastLetter >= 0 && age in 0..450) { val k = age / 450f; p.style = Paint.Style.STROKE; p.strokeWidth = 10f * (1f - k) + 2f; p.color = 0xFF8FE8FF.toInt(); p.alpha = (255 * (1f - k)).toInt()
+                cv.drawCircle(WX + MID[2 * g.lastLetter], WY + MID[2 * g.lastLetter + 1], 50f + 60f * k, p); p.style = Paint.Style.FILL; p.alpha = 255; moving = true }
+        }
+        if (moving) postInvalidateOnAnimation()
+    }
     override val how = "2 to 8 players. Answers are said out loud"
-    override val logoArt = "tapple/logo.png"; override val logoBox = floatArrayOf(620f, 0f, 1300f, 236f); override val toastY = 846f; override val top = 300f
+    override val logoArt = "tapple/logo.png"; override val logoBox = floatArrayOf(620f, 0f, 1300f, 236f); override val toastY = 250f; override val top = 300f
     override fun under(cv: Canvas, H: Float) {
+        unit(cv)
         neon(cv, 60f, 262f, 420f, 478f, 26f, navy, 0xFF5A76E8.toInt(), 3f)
         listOf("2 – 8 Players", "Ages 8+", "~15–30 mins").forEachIndexed { i, s -> val y = 300f + i * 70f
             p.style = Paint.Style.STROKE; p.strokeWidth = 4f; p.color = Color.WHITE
@@ -149,7 +149,7 @@ class Hud(ctx: Context, h: Hub) : Overlay(ctx, h, "TAPPLE", 0xFF2E9BFF.toInt()) 
     override fun lobby(cv: Canvas, H: Float) {
         val names = hub.lobby().map { it.name }; cards(cv, names, false)
         side(cv, "HOW TO PLAY", "Say a word, tap its letter", listOf("10 seconds a turn", "Last one in wins the card", "▲ ▼  ${hub.opts[hub.opt]}"))
-        text(cv, if (names.size < hub.minPlayers) "Waiting for at least two players" else "Press OK on the remote to start", 960f, 846f, 30f, Color.WHITE, Paint.Align.CENTER)
+        wrap(cv, if (names.size < hub.minPlayers) "Waiting for at least two players" else "Press OK on the remote to start", 1685f, 470f, 30f, 320f, gold, Paint.Align.CENTER)
     }
     override fun game(cv: Canvas, H: Float, now: Long) {
         cards(cv, g.seats.map { it.name }, true)

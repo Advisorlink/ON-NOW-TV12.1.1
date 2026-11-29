@@ -1752,3 +1752,11 @@ Recording: https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/
 - Tapple Table: stepped blue body (foot, deck, raised middle), dark groove, five blue tabs, white button with a tap-finger icon, Tapple logo printed on the deck, bigger black keys with upright letters, blue under-glow. Camera tilt 50, dist 5.5.
 - ShotTest preview sorts whole triangles, so stacked parts (button/groove/tabs) draw wrongly there; on the box the depth buffer handles them. Centre of the wheel is therefore NOT visually verified.
 - 13 unit tests pass. Not tested on a real HK1.
+
+## Games Night 3.6.2 (29 Nov 2026) - Tapple wheel redone as a rendered picture (user: "too chunky, tiles missing colour, can't see the button")
+- The GL-primitive wheel is gone. `tools/render_tapple.py <outdir> 880 3` (numpy SDF ray-marcher, ~5 min) renders `assets/tapple/wheel.png` (all keys up, 838x631) and `keys.png` (7x3 atlas of 236x201 pieces: each key pressed + dimmed, last piece = button lit red) and prints the POS table; MID/MIDY are worked out from the PNG alpha. Tapple.kt Hud.unit() draws wheel + pieces on the Overlay canvas (crossfade on press, ring flash, red button pulse under 35% time, blue halo). Table scene is now empty (room + glow only).
+- Why a picture: ShotTest draws the canvas exactly, so the preview finally matches the TV; the GL preview was an approximation.
+- Layout: 20 keys A..W clockwise, gap at top centre between A and B; five tabs at 28/152/211/270/329 deg; wordmark below button. The user's reference picture itself only had 19 keys (J twice, no L); image-edit model would not re-compose it, hence own render.
+- Toast moved to y=250 and lobby "Press OK" moved into the side panel so nothing covers the keys.
+- Stale test classes: before a ShotTest run after build.sh, `rm -rf /tmp/gamesnight-build/app/tmp/kotlin-classes/debugUnitTest /tmp/gamesnight-build/app/kotlin/compileDebugUnitTestKotlin`.
+- Tests: 16 unit tests pass; download route serves 3.6.2-16 (sha matches). NOT tested on a real HK1.
