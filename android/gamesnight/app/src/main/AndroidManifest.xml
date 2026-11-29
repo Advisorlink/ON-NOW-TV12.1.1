@@ -31,5 +31,6 @@
         <activity android:name="tv.onnow.draughts.MainActivity" android:exported="false" android:screenOrientation="landscape" android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout" />
         <activity android:name="tv.onnow.wheel.MainActivity" android:exported="false" android:screenOrientation="landscape" android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout" />
         <activity android:name="tv.onnow.logo.MainActivity" android:exported="false" android:screenOrientation="landscape" android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout" />
+        <activity android:name="tv.onnow.tapple.MainActivity" android:exported="false" android:screenOrientation="landscape" android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout" />
     </application>
 </manifest>

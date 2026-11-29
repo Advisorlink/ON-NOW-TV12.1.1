@@ -145,6 +145,26 @@ class GameTest {
         val dir = File(System.getProperty("java.io.tmpdir"), "gn-faces-test"); dir.deleteRecursively(); F.dir = dir
         try { assertTrue(F.photo("Kept", jpg)); assertEquals(1, dir.listFiles()!!.size); assertTrue(F.photo("Kept", null)); assertEquals(0, dir.listFiles()!!.size) } finally { F.dir = null; dir.deleteRecursively() }
     }
+    @Test fun tappleRules() {
+        val T = tv.onnow.tapple.Hub; assertEquals(20, T.LETTERS.length); assertTrue("QUVXYZ".none { it in T.LETTERS }); assertEquals(T.CATS.size, T.CATS.toSet().size)
+        val h = tv.onnow.tapple.Hub(0, asset); seat(h, 3); h.startGame(); var now = 1000L; val s = h.starter
+        assertEquals(0, h.step); assertEquals(4, h.card.size); assertFalse(h.start((s + 1) % 3, now)); assertFalse(h.press(s, 0, now))
+        assertTrue(h.act(h.seats[s], s, "cat", org.json.JSONObject().put("d", 1), now)); assertEquals(h.card[1], h.cat); assertTrue(h.start(s, now)); assertEquals(1, h.step); assertEquals(s, h.cur)
+        assertFalse("not your turn", h.press((s + 1) % 3, 0, now)); assertTrue(h.press(s, 0, now)); assertEquals((s + 1) % 3, h.cur); assertFalse("a used letter", h.press(h.cur, 0, now)); assertEquals(now + T.TURN, h.endsAt)
+        // Out of time: that player sits out and play moves on.
+        val slow = h.cur; now += T.TURN + 1; assertTrue(h.tick(now)); assertFalse(h.alive[slow]); assertEquals(2, h.left()); assertEquals((slow + 1) % 3, h.cur)
+        // A challenge from more than half of the others throws the answer out.
+        val a = h.cur; assertTrue(h.press(a, 1, now)); val b = h.cur; assertFalse(h.challenge(a, now)); assertTrue(h.challenge(slow, now)); assertTrue(h.alive[a]); assertTrue(h.challenge(b, now))
+        assertFalse(h.alive[a]); assertEquals(2, h.step); assertEquals(b, h.roundWinner); assertEquals(1, h.won[b]); assertEquals(2, h.phase)
+        now += 5000; assertTrue(h.tick(now)); assertEquals(0, h.step); assertEquals("the round winner starts the next", b, h.starter); assertTrue(h.alive.all { it }); assertTrue(h.used.none { it })
+        // Overtime: all twenty letters gone resets the wheel with a new category, two answers a turn, and two cards at stake.
+        assertTrue(h.start(b, now)); val first = h.cat; for (i in 0..19) assertTrue(h.press(h.cur, i, now))
+        assertEquals(2, h.need); assertEquals(2, h.stake); assertTrue(h.used.none { it }); assertNotEquals(first, h.cat)
+        val c = h.cur; assertTrue(h.press(c, 0, now)); assertEquals("two answers in the same turn", c, h.cur); assertTrue(h.press(c, 1, now)); assertNotEquals(c, h.cur)
+        while (h.left() > 1) { now += T.TURN + 1; assertTrue(h.tick(now)) }
+        val w = h.roundWinner; assertEquals(if (w == b) 3 else 2, h.won[w]); if (w == b) { assertEquals(3, h.phase); assertEquals(b, h.winner) } else assertEquals(2, h.phase)
+        h.shutdown()
+    }
     @Test fun drawingTeams() {
         val D = tv.onnow.draw.Hub
         assertTrue(D.WORDS.size > 120); assertTrue("ice cream" in D.WORDS); assertEquals(D.WORDS.size, D.WORDS.toSet().size)
@@ -176,7 +196,7 @@ class GameTest {
     /** Not a test: -Dport=8300 keeps the six shared-kit games up for a browser on that port and the next four. */
     @Test fun serveGame() {
         val port = System.getProperty("port").orEmpty().toIntOrNull() ?: return
-        val hubs = listOf(tv.onnow.connect4.Hub(port, asset), tv.onnow.yahtzee.Hub(port + 1, asset), tv.onnow.draw.Hub(port + 2, asset), tv.onnow.trivia.Hub(port + 3, asset), tv.onnow.draughts.Hub(port + 4, asset), tv.onnow.wheel.Hub(port + 5, asset), tv.onnow.logo.Hub(port + 6, asset))
+        val hubs = listOf(tv.onnow.connect4.Hub(port, asset), tv.onnow.yahtzee.Hub(port + 1, asset), tv.onnow.draw.Hub(port + 2, asset), tv.onnow.trivia.Hub(port + 3, asset), tv.onnow.draughts.Hub(port + 4, asset), tv.onnow.wheel.Hub(port + 5, asset), tv.onnow.logo.Hub(port + 6, asset), tv.onnow.tapple.Hub(port + 7, asset))
         hubs.forEach { it.logoFile = File("/tmp/gn.png"); it.start(30000, false) }; val end = System.currentTimeMillis() + 280_000
         while (System.currentTimeMillis() < end && !File("/tmp/gamesnight-stop").exists()) Thread.sleep(300)
         hubs.forEach { it.shutdown() }

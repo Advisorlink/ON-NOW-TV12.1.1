@@ -1738,3 +1738,11 @@ Recording: https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/
 ## Games Night 3.5.2 (29 Nov 2026) - the user's own gamer avatar
 - kit/av24.jpg: a 3D-cartoon version of the user's uploaded gamer icon (artifact aa4ee2bc..., generated from it; pose, headset, chair and blue background kept, beard redone to a lighter brown stubble after feedback). Shown third (middle) in the top Cartoon row; avatar rows are now 5 wide and centred. Avatar count 25 everywhere.
 - 12 unit tests pass; join page checked in a browser. Likeness is the user's call.
+
+## Games Night 3.6.0 (29 Nov 2026) - new game: Tapple; user's avatar background made plain
+- kit/av24.jpg (user's 3D avatar) regenerated on a plain dark grey backdrop.
+- Tapple: gamesnight/app/src/main/java/tv/onnow/tapple/Tapple.kt (ports 8242-8244), assets/tapple/{index.html, logo.png, box.png}, tiles/tapple.jpg; registered in Home.kt + manifest. 19 games now.
+- Rules (official): 20 letters ABCDEFGHIJKLMNOPRSTW; 10 s per turn; say a word aloud for the category and tap its unused letter on your phone (tap = letter + timer reset); time out = out for the round; last in wins the category card; all 20 used = overtime (wheel resets, new category, one more answer per turn, extra card at stake); first to 3 cards (lobby option 5 or 1). Round winner starts next round and picks from a 4-category card (arrows) or draws a new card. Challenge: other players can challenge the last answer; more than half of the others = that player is out. 64 categories written by the agent. No computer players.
+- Differs from user's picture: no JOIN GAME QR panel (category + countdown panel instead), no "starting letter" (not a Tapple rule).
+- GOTCHA: kit reserves the phone message "start" for starting the game from the lobby; game actions must use another name (Tapple uses "go").
+- Tests: 13 unit tests pass (new tappleRules). Phone flow played in a browser with 3 players (choose category, press, timeout, challenge, round win, next round). TV via ShotTest render only; NOT on a real HK1.

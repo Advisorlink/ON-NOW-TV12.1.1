@@ -1,0 +1,28 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#060818">
+<title>Tapple</title><link rel="stylesheet" href="kit.css">
+<style>
+body{--a1:rgba(46,155,255,.5);--a2:rgba(120,80,255,.3)}#game{overflow-y:auto}
+.lab{align-self:center;font-weight:900;font-size:14px;letter-spacing:1.5px;color:#cfe0ff}
+.catb{flex:1;text-align:center;padding:12px 6px;border-radius:30px;font-size:20px;font-weight:900;background:linear-gradient(180deg,#14227a,#0a1250);border:2px solid #4fa8ff;box-shadow:0 0 14px rgba(79,168,255,.6)}
+.arr{width:46px;height:46px;border-radius:14px;font-size:26px;font-weight:900;background:linear-gradient(180deg,#14227a,#0a1250);border:2px solid #4fa8ff;flex:none}
+.keys{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;width:100%}
+.keys button{aspect-ratio:1.15;border-radius:14px;font-size:26px;font-weight:900;background:linear-gradient(180deg,#2a2e3c,#101218);border:2px solid #6f7a9a;box-shadow:0 5px 0 #05060c,inset 0 3px 5px rgba(255,255,255,.2)}
+.keys button:active{transform:translateY(4px);box-shadow:none}.keys button.u{opacity:.22;box-shadow:none;transform:translateY(4px);background:#1c2e66;border-color:#2e4a9a}.keys.off button{pointer-events:none}
+.bar{width:100%;height:16px;border-radius:10px;background:#0a1250;border:2px solid #3a5cd0;overflow:hidden}.bar i{display:block;height:100%;background:linear-gradient(90deg,#3cd26e,#6fe0ff);transition:width .2s linear}.bar.low i{background:#ff4a5a}
+.say{text-align:center;font-weight:900;font-size:22px;line-height:1.15}.say small{display:block;font-size:14px;color:#b9c6ff;margin-top:4px}
+</style></head><body>
+<script>
+const GAME={title:'TAPPLE',accent:'#2e9bff',logo:1};let endAt=0;
+setInterval(()=>{const b=document.getElementById('bar');if(!b)return;const l=Math.max(0,endAt-Date.now());b.firstChild.style.width=(l/100)+'%';b.classList.toggle('low',l<3000);const t=document.getElementById('secs');if(t)t.textContent=Math.ceil(l/1000)},200);
+function draw(S){const mine=S.cur==S.me,st=S.players[S.starter],o=S.players[S.cur],inn=S.me>=0&&S.alive[S.me];endAt=Date.now()+S.left;
+ if(S.step==0){if(S.starter==S.me)return {mine:true,who:'',hint:'',html:'<div class="sec" data-testid="turn-panel">Your Turn</div><div class="lab">CATEGORY</div><div class="row" style="align-items:center"><button class="arr" data-testid="category-prev" onclick="send({t:\'cat\',d:-1})">&#8249;</button><div class="catb" data-testid="category-choice">'+esc(S.cat)+'</div><button class="arr" data-testid="category-next" onclick="send({t:\'cat\',d:1})">&#8250;</button></div><div class="lab">ROUND '+S.round+' · FIRST TO '+S.target+'</div><button class="go green" data-testid="start-round-button" onclick="send({t:\'go\'});buzz(30)">&#9654; START ROUND</button><button class="ghost" data-testid="new-card-button" onclick="send({t:\'card\'})">PASS / NEXT CARD</button>'};
+  return {who:st.name+' is choosing a category',hint:'',html:'<div class="lab">CATEGORY</div><div class="row"><div class="catb" data-testid="category-choice">'+esc(S.cat)+'</div></div><div class="say">Get ready!<small>Think of words that fit. Answers are said out loud.</small></div>'}}
+ if(S.step==2)return {who:'Round over',hint:'',html:'<div class="big">'+(S.roundWinner>=0?esc(S.players[S.roundWinner].name)+' wins the round!':'')+'<small>'+esc(S.cat)+'</small></div>'};
+ const keys='<div class="keys'+(mine?'':' off')+'" data-testid="letter-keys">'+[...S.letters].map((c,i)=>'<button class="'+(S.used[i]?'u':'')+'" data-testid="key-'+c+'" '+(S.used[i]?'disabled':'')+' onclick="send({t:\'press\',i:'+i+'});buzz(25)">'+c+'</button>').join('')+'</div>';
+ let h='<div class="sec" data-testid="turn-panel">'+(mine?'Your Turn':inn?esc(o.name)+"'s Turn":'You are out')+'</div><div class="row"><div class="catb" data-testid="category-choice">'+esc(S.cat)+'</div></div><div class="bar" id="bar"><i></i></div>';
+ h+=mine?'<div class="say" style="color:#ffe27a"><span id="secs">10</span> · Say a word, tap its letter'+(S.need>1?'<small data-testid="overtime-label">Overtime: '+S.need+' answers this turn ('+S.done+' done)</small>':'')+'</div>':'<div class="say">'+esc(o.name)+' is answering<small>'+(S.need>1?'Overtime: '+S.need+' answers a turn':'Be ready, you could be next')+'</small></div>';
+ h+=keys;
+ if(S.last>=0&&S.last!=S.me&&S.alive[S.last])h+='<button class="ghost" data-testid="challenge-button" '+(S.voted?'disabled':'')+' onclick="send({t:\'challenge\'})">'+(S.voted?'Challenged':'Challenge '+esc(S.players[S.last].name)+"'s "+S.lastLetter+' answer')+(S.votes?' ('+S.votes+')':'')+'</button>';
+ return {mine,who:'',hint:S.stake>1?S.stake+' cards ride on this round':'',html:h}}
+</script><script src="kit.js"></script></body></html>
