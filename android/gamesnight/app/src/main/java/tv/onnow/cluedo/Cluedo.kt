@@ -1,7 +1,6 @@
 package tv.onnow.cluedo
 
 import android.content.Context
-import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -49,7 +48,7 @@ class Hub(port: Int, asset: (String) -> InputStream?) : GameHub(port, "cluedo", 
     override val maxBots = 5; override val minPlayers = 3; override val maxPlayers = 6
     val secret = IntArray(3); var hands: List<MutableList<Int>> = emptyList(); var seen: Array<BooleanArray> = emptyArray(); var out = BooleanArray(6)
     /** Where each suspect's pawn is: its room, or -1 with its corridor square in cell. Seat i plays suspect i. */
-    val room = IntArray(6) { -1 }; val cell = IntArray(6); val weapon = IntArray(6); val dragged = BooleanArray(6)
+    val room = IntArray(6) { -1 }; val cell = House.START.clone(); val weapon = IntArray(6); val dragged = BooleanArray(6)
     var turn = 0; val dice = IntArray(2); var rolledAt = 0L; var movedAt = 0L
     /** 0 start of the turn, 1 rolled and choosing where to go, 2 in a room and may suggest, 3 someone is choosing a card to show, 4 the answer is in. */
     var step = 0; private var botAt = 0L
@@ -134,77 +133,89 @@ class Hub(port: Int, asset: (String) -> InputStream?) : GameHub(port, "cluedo", 
     }
 }
 
+/** The room behind the board; the mansion and pawns are pictures drawn by the Hud. */
 class Table(ctx: Context, h: Hub) : Scene(ctx, h) {
-    private val g = h; private var board = 0; private val wtex = IntArray(6); private val at = Array(6) { FloatArray(2) }; private val seenAt = Array(6) { floatArrayOf(Float.NaN, 0f) }
-    override val tilt = 62.0; override val dist = 5.6f; override val lookZ = 0.14f; override val lookX = -0.08f
-    private val cs = 0.109f
+    private val g = h
     override fun hot() = House.COL[g.turn.coerceIn(0, 5)]
-    private val floor = intArrayOf(0xFFB8C7D6.toInt(), 0xFFC9A26A.toInt(), 0xFF8FCB9B.toInt(), 0xFFB5651D.toInt(), 0xFF2F8F6B.toInt(), 0xFF8A5A3C.toInt(), 0xFFC7566A.toInt(), 0xFFD9C7A0.toInt(), 0xFF6A5ACD.toInt())
-    override fun setup() {
-        val k = 40f; val b = Bitmap.createBitmap(1024, 1024, Bitmap.Config.RGB_565); val cv = Canvas(b); cv.scale(1024f / 960f, 1024f / 1000f); val p = Paint(Paint.ANTI_ALIAS_FLAG); val r = android.graphics.RectF()
-        p.color = 0xFF0A1238.toInt(); cv.drawRect(0f, 0f, 960f, 1000f, p)
-        for (i in 0 until House.W * House.H) if (House.CELL[i] == -1) { val x = i % House.W * k; val y = i / House.W * k; p.color = 0xFFE2B33C.toInt(); cv.drawRect(x + 1.5f, y + 1.5f, x + k - 1.5f, y + k - 1.5f, p); p.color = 0x33FFFFFF; cv.drawRect(x + 1.5f, y + 1.5f, x + k - 1.5f, y + 6f, p) }
-        p.typeface = android.graphics.Typeface.create(android.graphics.Typeface.SANS_SERIF, android.graphics.Typeface.BOLD); p.textAlign = Paint.Align.CENTER
-        House.ROOMS.forEachIndexed { i, q -> r.set(q[0] * k + 3f, q[1] * k + 3f, (q[2] + 1) * k - 3f, (q[3] + 1) * k - 3f); p.style = Paint.Style.FILL; p.color = floor[i]; cv.drawRoundRect(r, 14f, 14f, p)
-            hub.asset("cluedo/r$i.jpg")?.use { android.graphics.BitmapFactory.decodeStream(it) }?.let { pic -> p.color = Color.WHITE; cv.drawBitmap(pic, null, r, p) }
-            for (d in House.DOORS[i]) { val cx = d % House.W * k + k / 2; val cy = d / House.W * k + k / 2; val ex = cx.coerceIn(r.left + 16f, r.right - 16f); val ey = cy.coerceIn(r.top + 16f, r.bottom - 16f)
-                p.color = 0xFFFFF2B0.toInt(); cv.drawRect(minOf(cx, ex) - 15f, minOf(cy, ey) - 15f, maxOf(cx, ex) + 15f, maxOf(cy, ey) + 15f, p) }
-            p.style = Paint.Style.STROKE; p.strokeWidth = 8f; p.color = 0xFF2A1608.toInt(); cv.drawRoundRect(r, 10f, 10f, p); p.strokeWidth = 2.5f; p.color = 0xFFE2B33C.toInt(); cv.drawRoundRect(r, 10f, 10f, p); p.style = Paint.Style.FILL
-            p.textSize = 30f; val nm = House.NAMES[12 + i].uppercase(); val w = minOf(p.measureText(nm), r.width() - 30f); if (p.measureText(nm) > w) p.textSize = 30f * w / p.measureText(nm)
-            p.color = 0xD9070B2C.toInt(); cv.drawRoundRect(android.graphics.RectF(r.centerX() - w / 2 - 12f, r.top + 12f, r.centerX() + w / 2 + 12f, r.top + 54f), 12f, 12f, p); p.color = Color.WHITE; cv.drawText(nm, r.centerX(), r.top + 44f, p)
-            if (House.PASS[i] >= 0) { p.textSize = 17f; val t = "Passage to " + House.NAMES[12 + House.PASS[i]]; val tw = p.measureText(t)
-                p.color = 0xD9070B2C.toInt(); cv.drawRoundRect(android.graphics.RectF(r.centerX() - tw / 2 - 10f, r.bottom - 34f, r.centerX() + tw / 2 + 10f, r.bottom - 8f), 8f, 8f, p); p.color = 0xFFFFD34D.toInt(); cv.drawText(t, r.centerX(), r.bottom - 15f, p) } }
-        val m = House.MID; r.set(m[0] * k + 3f, m[1] * k + 3f, (m[2] + 1) * k - 3f, (m[3] + 1) * k - 3f); p.color = 0xFF10184A.toInt(); cv.drawRoundRect(r, 14f, 14f, p); p.style = Paint.Style.STROKE; p.strokeWidth = 6f; p.color = 0xFFFFD34D.toInt(); cv.drawRoundRect(r, 14f, 14f, p); p.style = Paint.Style.FILL
-        p.textSize = 34f; p.color = 0xFFFFD34D.toInt(); cv.drawText("CASE", r.centerX(), r.centerY() - 62f, p); cv.drawText("FILE", r.centerX(), r.centerY() - 24f, p); p.textSize = 110f; p.color = Color.WHITE; cv.drawText("?", r.centerX(), r.centerY() + 100f, p)
-        board = tex(b, true)
-        for (i in 0..5) wtex[i] = hub.asset("cluedo/c${6 + i}.jpg")?.use { android.graphics.BitmapFactory.decodeStream(it) }?.let { tex(Bitmap.createScaledBitmap(it, 256, 256, true), true) } ?: 0
-    }
-    private fun x(c: Float) = (c - 11.5f) * cs
-    private fun z(c: Float) = (c - 12f) * cs
-    override fun frame(now: Long) {
-        useLit(); put(M.SLAB, 0x2A1608, 0f, -0.08f, 0f, 24.6f * cs, 0.08f, 25.6f * cs, spec = 0.8f, rim = 0.6f)
-        useFlat(false); flat(board, 0f, 0f, 24 * cs, 25 * cs)
-        val inRoom = IntArray(9)
-        for (i in 0..5) { val r = g.room[i]
-            if (r >= 0) { val q = House.ROOMS[r]; val n = inRoom[r]++; at[i][0] = x(q[0] + 1f + n % 3 * 1.5f + (q[2] - q[0] - 3.6f) / 2f); at[i][1] = z(q[1] + 2.2f + n / 3 * 1.2f) } else { at[i][0] = x(g.cell[i] % House.W.toFloat()); at[i][1] = z(g.cell[i] / House.W.toFloat()) }
-            if (seenAt[i][0].isNaN() || g.phase == 0) { seenAt[i][0] = at[i][0]; seenAt[i][1] = at[i][1] } else { val f = minOf(1f, dt / 140f); seenAt[i][0] += (at[i][0] - seenAt[i][0]) * f; seenAt[i][1] += (at[i][1] - seenAt[i][1]) * f } }
-        useFlat(); val inW = IntArray(9)
-        for (i in 0..5) { val r = g.weapon[i]; val q = House.ROOMS[r]; val n = inW[r]++; if (wtex[i] != 0) { val wx = x(q[0] + 1.1f + n * 2.1f); val wz = z(q[3] - 1.2f); tint(0xFFD34D, 1f); flat(glow, wx, wz, cs * 3.1f, cs * 3.1f, 0.003f); tint(0xFFFFFF, 1f); flat(wtex[i], wx, wz, cs * 2f, cs * 2f, 0.004f) } }
-        if (g.phase == 2) { tint(House.COL[g.turn], 0.6f + 0.3f * Math.sin(now / 200.0).toFloat()); flat(glow, seenAt[g.turn][0], seenAt[g.turn][1], 0.42f, 0.42f, 0.006f) }
-        useLit()
-        for (i in 0..5) { val mine = g.phase == 2 && i == g.turn; val hop = if (mine) 0.02f + 0.02f * Math.sin(now / 200.0).toFloat() else 0f
-            put(M.PAWN, House.COL[i], seenAt[i][0], hop, seenAt[i][1], 0.125f, 0.125f, 0.125f, spec = 1f, rim = 0.6f) }
-        if (g.phase == 2 && g.dice[0] > 0) { val t = ((System.currentTimeMillis() - g.rolledAt) / 900f).coerceIn(0f, 1f); for (i in 0..1) die(g.dice[i], x(11.5f) + (i - 0.5f) * 0.26f, z(15.3f), t, 20f + i * 50f, 0.15f) }
-    }
+    override fun setup() {}
+    override fun frame(now: Long) {}
 }
 
 class Hud(ctx: Context, h: Hub) : Overlay(ctx, h, "CLUEDO", 0xFF2E9BFF.toInt()) {
-    private val g = h; private val pics = Array(12) { art("cluedo/c$it.jpg") }
+    private val g = h; private val pics = Array(12) { art("cluedo/c$it.jpg") }; private val board = art("cluedo/board.jpg"); private val pawns = art("cluedo/pawns.png"); private val mark = art("cluedo/logo.png")
     override val how = "3 to 6 detectives; computers can fill in"
-    override val logoArt = "cluedo/logo.png"; override val logoBox = floatArrayOf(1470f, 20f, 1890f, 190f)
+    override val logoArt = "cluedo/logo.png"; override val logoBox = floatArrayOf(1020f, 2f, 1420f, 144f)
     override val toastY = -50f; override val howY = -180f
     init { for (i in 0..5) seatCol[i] = House.COL[i] or 0xFF000000.toInt() }
-    private fun picture(cv: Canvas, c: Int, x: Float, y: Float, s: Float) {
-        neon(cv, x, y, x + s, y + s + 44f, 18f, navy, gold, 3f); pics[c]?.let { r.set(x + 6f, y + 6f, x + s - 6f, y + s - 6f); p.color = Color.WHITE; cv.drawBitmap(it, null, r, p) }
-        text(cv, House.NAMES[c], x + s / 2, y + s + 20f, 22f, Color.WHITE, Paint.Align.CENTER, s - 10f)
+    private companion object {
+        /** The mansion picture on the 1920 grid, and spots on it (in the picture's own 1264 x 848 pixels): where pawns stand in each room, and along the corridors. */
+        const val BX = 541f; const val BY = 150f; const val K = 1.2185f; const val BWD = 1115f * K
+        val ROOM = floatArrayOf(335f, 200f, 640f, 185f, 965f, 185f, 300f, 415f, 990f, 368f, 990f, 520f, 262f, 665f, 645f, 665f, 1030f, 675f)
+        val WAY = floatArrayOf(470f, 110f, 470f, 160f, 470f, 215f, 470f, 270f, 470f, 330f, 470f, 390f, 470f, 450f, 470f, 510f, 445f, 590f, 445f, 650f, 445f, 710f, 442f, 765f,
+            825f, 110f, 825f, 160f, 825f, 215f, 825f, 270f, 825f, 330f, 825f, 390f, 825f, 450f, 825f, 510f, 850f, 590f, 850f, 650f, 850f, 710f, 850f, 765f,
+            530f, 278f, 590f, 278f, 650f, 278f, 710f, 278f, 770f, 278f, 645f, 535f)
+        fun sx(ix: Float) = BX + (ix - 90f) * K
+        fun sy(iy: Float) = BY + (iy - 50f) * K
+    }
+    /** The corridor spot nearest each square of the map. */
+    private val spot = IntArray(House.W * House.H) { c -> val ix = 110f + (c % House.W) / 23f * 1075f; val iy = 70f + (c / House.W) / 24f * 715f
+        (0 until WAY.size / 2).minByOrNull { (WAY[it * 2] - ix) * (WAY[it * 2] - ix) + (WAY[it * 2 + 1] - iy) * (WAY[it * 2 + 1] - iy) }!! }
+    private val want = Array(6) { FloatArray(2) }; private val at = Array(6) { floatArrayOf(Float.NaN, 0f) }; private var lastAt = 0L; private val order = arrayOf(0, 1, 2, 3, 4, 5)
+    private fun label(cv: Canvas, s: String, cx: Float, cy: Float) {
+        p.typeface = bold; p.textSize = 24f; val w = p.measureText(s) + 36f
+        neon(cv, cx - w / 2, cy - 22f, cx + w / 2, cy + 22f, 12f, 0xE6070B2C.toInt(), 0xFFD9A441.toInt(), 2.5f); text(cv, s, cx, cy, 24f, Color.WHITE, Paint.Align.CENTER)
+    }
+    private fun pip(cv: Canvas, v: Int, cx: Float, cy: Float) {
+        r.set(cx - 34f, cy - 34f, cx + 34f, cy + 34f); p.shader = null; p.style = Paint.Style.FILL; p.color = 0x66000000; r.set(cx - 31f, cy - 29f, cx + 37f, cy + 39f); cv.drawRoundRect(r, 14f, 14f, p); r.set(cx - 34f, cy - 34f, cx + 34f, cy + 34f); p.color = 0xFFF8F6EE.toInt(); cv.drawRoundRect(r, 14f, 14f, p)
+        p.color = 0xFF14161E.toInt(); val d = 19f
+        if (v % 2 == 1) cv.drawCircle(cx, cy, 6.5f, p); if (v > 1) { cv.drawCircle(cx - d, cy - d, 6.5f, p); cv.drawCircle(cx + d, cy + d, 6.5f, p) }
+        if (v > 3) { cv.drawCircle(cx + d, cy - d, 6.5f, p); cv.drawCircle(cx - d, cy + d, 6.5f, p) }; if (v == 6) { cv.drawCircle(cx - d, cy, 6.5f, p); cv.drawCircle(cx + d, cy, 6.5f, p) }
+    }
+    override fun under(cv: Canvas, H: Float) {
+        val b = board ?: return; val now = System.currentTimeMillis(); val dt = if (lastAt == 0L) 1000f else (now - lastAt).toFloat(); lastAt = now; var moving = false
+        neon(cv, BX - 10f, BY - 10f, BX + BWD + 10f, BY + 755f * K + 10f, 30f, 0xFF060A24.toInt(), 0xFF2E9BFF.toInt(), 4f)
+        r.set(BX, BY, BX + BWD, BY + 755f * K); p.color = Color.WHITE; cv.drawBitmap(b, null, r, p)
+        mark?.let { r.set(sx(648f) - 96f, sy(442f) - 40f, sx(648f) + 96f, sy(442f) + 40f); cv.drawBitmap(it, null, r, p) }
+        for (i in 0..8) label(cv, House.NAMES[12 + i].uppercase(), sx(ROOM[i * 2]), sy(ROOM[i * 2 + 1]) + 74f)
+        val inW = IntArray(9)
+        for (i in 0..5) { val rm = g.weapon[i]; val n = inW[rm]++; p.typeface = bold; p.textSize = 24f; val x = sx(ROOM[rm * 2]) + p.measureText(House.NAMES[12 + rm].uppercase()) / 2 + 54f + n * 62f; val y = sy(ROOM[rm * 2 + 1]) + 74f
+            neon(cv, x - 29f, y - 29f, x + 29f, y + 29f, 10f, navy, gold, 2.5f); pics[6 + i]?.let { r.set(x - 26f, y - 26f, x + 26f, y + 26f); p.color = Color.WHITE; cv.drawBitmap(it, null, r, p) } }
+        val inRoom = IntArray(9); val onWay = IntArray(WAY.size / 2)
+        for (i in 0..5) { val rm = g.room[i]
+            if (rm >= 0) { val n = inRoom[rm]++; want[i][0] = sx(ROOM[rm * 2]) + (n % 3 - 1) * 58f; want[i][1] = sy(ROOM[rm * 2 + 1]) + n / 3 * 44f }
+            else { val w = spot[g.cell[i]]; val n = onWay[w]++; want[i][0] = sx(WAY[w * 2]) + n * 30f; want[i][1] = sy(WAY[w * 2 + 1]) + n * 6f }
+            if (at[i][0].isNaN() || g.phase == 0) { at[i][0] = want[i][0]; at[i][1] = want[i][1] }
+            else { val f = minOf(1f, dt / 160f); at[i][0] += (want[i][0] - at[i][0]) * f; at[i][1] += (want[i][1] - at[i][1]) * f; if (Math.abs(want[i][0] - at[i][0]) + Math.abs(want[i][1] - at[i][1]) > 1f) moving = true else { at[i][0] = want[i][0]; at[i][1] = want[i][1] } } }
+        order.sortBy { at[it][1] }
+        for (i in order) { val x = at[i][0]; val y = at[i][1]; val k = 0.82f + 0.3f * (y - BY) / (755f * K); val hot = g.phase == 2 && i == g.turn; val hop = if (hot) 7f + 7f * Math.sin(now / 200.0).toFloat() else 0f
+            p.shader = null; p.style = Paint.Style.FILL; p.color = if (hot) (House.COL[i] or 0xAA000000.toInt()) else 0x77000000; r.set(x - 34f * k, y - 13f * k, x + 34f * k, y + 13f * k); cv.drawOval(r, p)
+            pawns?.let { val w = it.width / 6f; cv.save(); cv.clipRect(x - 45f * k, y - 138f * k - hop, x + 45f * k, y + 12f * k - hop); r.set(x - 45f * k - i * 90f * k, y - 138f * k - hop, x - 45f * k - i * 90f * k + 540f * k, y + 12f * k - hop); p.color = Color.WHITE; cv.drawBitmap(it, null, r, p); cv.restore() }
+            if (hot) moving = true }
+        if (g.phase == 2 && g.dice[0] > 0 && g.sug == null) { pip(cv, g.dice[0], sx(648f) - 44f, sy(345f)); pip(cv, g.dice[1], sx(648f) + 44f, sy(345f)) }
+        if (moving) postInvalidateOnAnimation()
+    }
+    private fun who(cv: Canvas, i: Int, y: Float, name: String, hot: Boolean, out: Boolean) {
+        val c = House.COL[i] or 0xFF000000.toInt()
+        neon(cv, 30f, y, 440f, y + 92f, 20f, if (hot) 0xFF1B2A7A.toInt() else navy, if (hot) gold else c, if (hot) 5f else 3f)
+        pics[i]?.let { r.set(40f, y + 10f, 112f, y + 82f); p.color = Color.WHITE; cv.drawBitmap(it, null, r, p); p.style = Paint.Style.STROKE; p.strokeWidth = 4f; p.color = c; cv.drawRoundRect(r, 8f, 8f, p); p.style = Paint.Style.FILL }
+        text(cv, House.NAMES[i], 128f, y + 30f, 27f, Color.WHITE, max = 300f); text(cv, if (out) "$name · out" else name, 128f, y + 64f, 22f, if (out) 0xFFFF8A94.toInt() else soft, max = 300f)
+    }
+    override fun lobby(cv: Canvas, H: Float) {
+        val people = hub.lobby().map { it.name } + List(hub.cpu()) { "Computer ${it + 1}" }
+        for (i in people.indices.take(6)) who(cv, i, 196f + i * 100f, people[i], false, false)
+        neon(cv, 30f, 810f, 440f, 890f, 26f, navy, 0xFFB04DFF.toInt(), 3f); text(cv, "◀  Computers: ${hub.cpu()}  ▶", 235f, 850f, 28f, Color.WHITE, Paint.Align.CENTER)
+        if (people.size >= hub.minPlayers) button(cv, 30f, 910f, 440f, 1000f, "▶  Press OK to Play", blue) else text(cv, "Needs 3 detectives", 235f, 955f, 28f, gold, Paint.Align.CENTER)
     }
     override fun game(cv: Canvas, H: Float, now: Long) {
-        for (i in g.seats.indices) plate(cv, i, 30f, top + 14f + i * 104f, g.turn == i && g.phase == 2, if (g.out[i]) "OUT" else "", House.NAMES[i], w = 400f)
-        val q = g.sug; val who = g.seats[g.turn].name; val x = 1480f
-        neon(cv, x, 214f, 1890f, 800f, 34f, navy, blue, 4f)
-        if (q == null) {
-            text(cv, "$who's turn", 1685f, 262f, 34f, gold, Paint.Align.CENTER, 380f)
-            val line = when (g.step) { 0 -> "Roll the dice, or take a secret passage"; 1 -> "Rolled ${g.dice[0] + g.dice[1]}: choosing where to go"; else -> "In the ${House.NAMES[12 + maxOf(0, g.room[g.turn])]}: suggest or end the turn" }
-            wrap(cv, line, 1685f, 330f, 30f, 370f, Color.WHITE)
-            wrap(cv, "Find out who did it, with what, and where. Enter a room to suggest; the next player with one of those cards shows it secretly.", 1685f, 500f, 24f, 370f, soft)
-        } else {
-            text(cv, "${g.seats[q[0]].name} suggests", 1685f, 256f, 32f, gold, Paint.Align.CENTER, 380f)
-            picture(cv, q[1], x + 22f, 290f, 174f); picture(cv, q[2], x + 214f, 290f, 174f)
-            text(cv, "in the ${House.NAMES[12 + q[3]]}", 1685f, 546f, 32f, Color.WHITE, Paint.Align.CENTER, 380f)
-            val res = if (g.step == 3) "${g.seats[q[4]].name} is choosing a card to show…" else if (q[4] < 0) "Nobody could show a card!" else "${g.seats[q[4]].name} showed a card"
-            wrap(cv, res, 1685f, 620f, 30f, 370f, if (q[4] < 0) green else Color.WHITE)
-            if (g.step == 4) text(cv, "$who may accuse or end the turn", 1685f, 760f, 22f, soft, Paint.Align.CENTER, 380f)
-        }
+        for (i in g.seats.indices) who(cv, i, 196f + i * 100f, g.seats[i].name, g.turn == i && g.phase == 2, g.out[i])
+        val q = g.sug; val name = g.seats[g.turn].name
+        neon(cv, 30f, 810f, 440f, 1060f, 30f, navy, gold, 4f)
+        if (q == null) { text(cv, "$name's turn", 235f, 852f, 34f, gold, Paint.Align.CENTER, 380f)
+            wrap(cv, when (g.step) { 0 -> "Roll the dice or take a secret passage"; 1 -> "Rolled ${g.dice[0] + g.dice[1]}: choosing a room"; else -> "In the ${House.NAMES[12 + maxOf(0, g.room[g.turn])]}: suggest or end turn" }, 235f, 920f, 28f, 370f, Color.WHITE) }
+        else { text(cv, "${g.seats[q[0]].name} suggests", 235f, 838f, 28f, gold, Paint.Align.CENTER, 380f)
+            for (k in 0..1) pics[q[1 + k]]?.let { val x = 46f + k * 112f; r.set(x, 862f, x + 104f, 966f); p.color = Color.WHITE; cv.drawBitmap(it, null, r, p); p.style = Paint.Style.STROKE; p.strokeWidth = 3f; p.color = gold; cv.drawRoundRect(r, 8f, 8f, p); p.style = Paint.Style.FILL }
+            text(cv, House.NAMES[q[1]], 276f, 880f, 21f, Color.WHITE, max = 156f); text(cv, "with the " + House.NAMES[q[2]], 276f, 914f, 21f, Color.WHITE, max = 156f); text(cv, "in the " + House.NAMES[12 + q[3]], 276f, 948f, 21f, 0xFF8FE8FF.toInt(), max = 156f)
+            wrap(cv, if (g.step == 3) "${g.seats[q[4]].name} is choosing a card to show" else if (q[4] < 0) "Nobody could show a card!" else "${g.seats[q[4]].name} showed a card", 235f, 996f, 23f, 380f, if (q[4] < 0) green else Color.WHITE) }
     }
     override fun results() = g.seats.indices.map { g.seats[it].name to House.NAMES[it] }
 }

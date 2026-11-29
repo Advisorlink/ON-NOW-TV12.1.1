@@ -106,23 +106,15 @@ class Hub(port: Int, asset: (String) -> InputStream?) : GameHub(port, "solitaire
     }
 }
 
-/** The room behind the card table; the cards themselves are drawn by the Hud. */
+/** A felt table seen at an angle; every card is a picture lying on it. */
 class Table(ctx: Context, h: Hub) : Scene(ctx, h) {
+    private val g = h; private val tex = IntArray(54); private var slot = 0; private val xy = FloatArray(2); private val xy2 = FloatArray(2)
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG); private val r = android.graphics.RectF(); private val path = Path()
+    override val tilt = 57.0; override val dist = 4.75f; override val lookX = -0.34f; override val lookZ = 0.16f
     override fun hot() = 0x18B06A
-    override fun setup() {}
-    override fun frame(now: Long) {}
-}
-
-class Hud(ctx: Context, h: Hub) : Overlay(ctx, h, "SOLITAIRE", 0xFF2E9BFF.toInt()) {
-    private val g = h; private val path = Path(); private val xy = FloatArray(2); private val xy2 = FloatArray(2)
-    override val how = "One phone plays, or take turns on a few"
-    override val logoArt = "solitaire/logo.png"; override val logoBox = floatArrayOf(40f, 214f, 400f, 400f)
-    override val toastY = -50f
-    private companion object { const val CW = 122f; const val CH = 170f; const val L = 452f; const val TOP = 62f; const val ROW = 262f }
     private val rank = arrayOf("A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K")
-    /** A suit pip centred at cx, cy and s tall. */
-    private fun pip(cv: Canvas, suit: Int, cx: Float, cy: Float, s: Float, tint: Int = 0) {
-        p.shader = null; p.style = Paint.Style.FILL; p.color = if (tint != 0) tint else if (suit in 1..2) 0xFFE0182C.toInt() else 0xFF14161E.toInt(); val h = s / 2; path.rewind()
+    private fun pip(cv: Canvas, suit: Int, cx: Float, cy: Float, s: Float) {
+        p.shader = null; p.style = Paint.Style.FILL; p.color = if (suit in 1..2) 0xFFE0182C.toInt() else 0xFF14161E.toInt(); val h = s / 2; path.rewind()
         when (suit) {
             2 -> { path.moveTo(cx, cy - h); path.lineTo(cx + h * 0.72f, cy); path.lineTo(cx, cy + h); path.lineTo(cx - h * 0.72f, cy); path.close(); cv.drawPath(path, p) }
             1 -> { cv.drawCircle(cx - h * 0.43f, cy - h * 0.38f, h * 0.5f, p); cv.drawCircle(cx + h * 0.43f, cy - h * 0.38f, h * 0.5f, p); path.moveTo(cx - h * 0.9f, cy - h * 0.14f); path.lineTo(cx + h * 0.9f, cy - h * 0.14f); path.lineTo(cx, cy + h); path.close(); cv.drawPath(path, p) }
@@ -132,47 +124,59 @@ class Hud(ctx: Context, h: Hub) : Overlay(ctx, h, "SOLITAIRE", 0xFF2E9BFF.toInt(
                 path.moveTo(cx, cy); path.lineTo(cx + h * 0.36f, cy + h); path.lineTo(cx - h * 0.36f, cy + h); path.close(); cv.drawPath(path, p) }
         }
     }
-    private fun slot(cv: Canvas, x: Float, y: Float, suit: Int = -1) {
-        r.set(x, y, x + CW, y + CH); p.shader = null; p.style = Paint.Style.FILL; p.color = 0x33000000; cv.drawRoundRect(r, 12f, 12f, p)
-        p.style = Paint.Style.STROKE; p.strokeWidth = 3f; p.color = 0x88FFFFFF.toInt(); cv.drawRoundRect(r, 12f, 12f, p); p.style = Paint.Style.FILL
-        if (suit >= 0) pip(cv, suit, x + CW / 2, y + CH / 2, 60f, 0x55FFFFFF)
+    /** One card picture, 128 x 180: 0..51 the faces, 52 the back, 53 an empty place. */
+    private fun art(c: Int): android.graphics.Bitmap {
+        val b = android.graphics.Bitmap.createBitmap(128, 180, android.graphics.Bitmap.Config.ARGB_8888); val cv = Canvas(b); r.set(2f, 2f, 126f, 178f); p.shader = null; p.style = Paint.Style.FILL
+        p.typeface = android.graphics.Typeface.create(android.graphics.Typeface.SANS_SERIF, android.graphics.Typeface.BOLD)
+        if (c == 53) { p.color = 0x40000000; cv.drawRoundRect(r, 13f, 13f, p); p.style = Paint.Style.STROKE; p.strokeWidth = 4f; p.color = 0xAAFFFFFF.toInt(); cv.drawRoundRect(r, 13f, 13f, p); p.style = Paint.Style.FILL; return b }
+        if (c == 52) { p.shader = LinearGradient(0f, 0f, 128f, 180f, 0xFF1B4FE0.toInt(), 0xFF7A2BD0.toInt(), Shader.TileMode.CLAMP); cv.drawRoundRect(r, 13f, 13f, p); p.shader = null
+            p.style = Paint.Style.STROKE; p.strokeWidth = 5f; p.color = Color.WHITE; cv.drawRoundRect(r, 13f, 13f, p); r.set(14f, 14f, 114f, 166f); p.strokeWidth = 3f; p.color = 0xAAFFFFFF.toInt(); cv.drawRoundRect(r, 7f, 7f, p); p.style = Paint.Style.FILL
+            p.color = 0x77FFFFFF; path.rewind(); path.moveTo(64f, 56f); path.lineTo(92f, 90f); path.lineTo(64f, 124f); path.lineTo(36f, 90f); path.close(); cv.drawPath(path, p); return b }
+        p.color = 0xFFFCFBF6.toInt(); cv.drawRoundRect(r, 13f, 13f, p); p.style = Paint.Style.STROKE; p.strokeWidth = 3f; p.color = 0xFF8A90A6.toInt(); cv.drawRoundRect(r, 13f, 13f, p); p.style = Paint.Style.FILL
+        val s = c / 13; p.color = if (s in 1..2) 0xFFE0182C.toInt() else 0xFF14161E.toInt(); p.textAlign = Paint.Align.LEFT; p.textSize = 44f; cv.drawText(rank[c % 13], 9f, 44f, p); pip(cv, s, 100f, 28f, 36f)
+        if (c % 13 >= 10) { p.textAlign = Paint.Align.CENTER; p.textSize = 86f; cv.drawText(rank[c % 13], 64f, 146f, p) } else pip(cv, s, 64f, 114f, 84f)
+        return b
     }
-    private fun card(cv: Canvas, c: Int, x: Float, y: Float) {
-        r.set(x, y + 3f, x + CW, y + CH + 3f); p.shader = null; p.style = Paint.Style.FILL; p.color = 0x55000000; cv.drawRoundRect(r, 12f, 12f, p); r.set(x, y, x + CW, y + CH)
-        if (c >= 64) { p.shader = LinearGradient(x, y, x + CW, y + CH, 0xFF1B4FE0.toInt(), 0xFF7A2BD0.toInt(), Shader.TileMode.CLAMP); cv.drawRoundRect(r, 12f, 12f, p); p.shader = null
-            p.style = Paint.Style.STROKE; p.strokeWidth = 3f; p.color = Color.WHITE; cv.drawRoundRect(r, 12f, 12f, p); r.set(x + 10f, y + 10f, x + CW - 10f, y + CH - 10f); p.strokeWidth = 2f; p.color = 0x99FFFFFF.toInt(); cv.drawRoundRect(r, 6f, 6f, p); p.style = Paint.Style.FILL
-            p.color = 0x66FFFFFF; cv.drawCircle(x + CW / 2, y + CH / 2, 22f, p); return }
-        p.color = 0xFFFCFBF6.toInt(); cv.drawRoundRect(r, 12f, 12f, p); p.style = Paint.Style.STROKE; p.strokeWidth = 2f; p.color = 0xFF9AA0B4.toInt(); cv.drawRoundRect(r, 12f, 12f, p); p.style = Paint.Style.FILL
-        val s = c / 13; val col = if (s in 1..2) 0xFFE0182C.toInt() else 0xFF14161E.toInt()
-        text(cv, rank[c % 13], x + 10f, y + 24f, 36f, col); pip(cv, s, x + CW - 26f, y + 24f, 30f)
-        if (c % 13 >= 10) text(cv, rank[c % 13], x + CW / 2, y + CH / 2 + 22f, 76f, col, Paint.Align.CENTER) else pip(cv, s, x + CW / 2, y + CH / 2 + 22f, 76f)
-    }
-    private fun gap() = if (g.d.kind == 1) 140f else if (g.d.kind == 2) 172f else 196f
-    /** The top-left corner of card k in a pile. */
+    override fun setup() { for (i in 0..53) tex[i] = tex(art(i), false) }
+    private fun gap() = if (g.d.kind == 1) 0.345f else if (g.d.kind == 2) 0.425f else 0.48f
+    private fun cw() = if (g.d.kind == 1) 0.31f else if (g.d.kind == 2) 0.37f else 0.41f
+    private fun left() = -(g.d.cols.count() - 1) * gap() / 2
+    /** The middle of card k in a pile, on the table: x and z. */
     private fun at(pile: Int, k: Int, out: FloatArray) {
-        val d = g.d; val gp = gap()
-        if (pile in d.cols) { val list = d.piles[pile]; val downs = list.count { it >= 64 }; val ups = list.size - downs
-            val fan = if (ups > 1) minOf(42f, (1080f - 30f - ROW - CH - downs * 16f) / (ups - 1)) else 42f
-            out[0] = L + (pile - d.cols.first) * gp; out[1] = ROW + minOf(k, downs) * 16f + maxOf(0, k - downs) * fan; return }
-        out[1] = TOP
-        out[0] = when (d.kind) { 0 -> if (pile < 2) L + pile * gp + (if (pile == 1) minOf(2, maxOf(0, k - (d.piles[1].size - 3))) * 34f else 0f) else L + (pile + 1) * gp; 1 -> L; else -> L + pile * gp + (if (pile >= 4) 0f else 0f) }
+        val d = g.d; val gp = gap(); val ch = cw() * 1.4f
+        if (pile in d.cols) { val list = d.piles[pile]; val downs = list.count { it >= 64 }; val ups = maxOf(list.size, k + 1) - downs; val z0 = -0.5f
+            val fan = if (ups > 1) minOf(ch * 0.27f, (1.32f - ch / 2 - z0 - downs * 0.045f) / (ups - 1)) else ch * 0.27f
+            out[0] = left() + (pile - d.cols.first) * gp; out[1] = z0 + minOf(k, downs) * 0.045f + maxOf(0, k - downs) * fan; return }
+        out[1] = -1.08f
+        out[0] = when (d.kind) { 0 -> if (pile < 2) left() + pile * gp + (if (pile == 1) minOf(2, maxOf(0, k - (d.piles[1].size - 3))) * 0.11f else 0f) else left() + (pile + 1) * gp; 1 -> left(); else -> left() + pile * gp }
     }
-    private fun table(cv: Canvas, now: Long) {
-        val d = g.d; val gp = gap(); val n = d.cols.count()
-        neon(cv, L - 26f, TOP - 26f, L + (n - 1) * gp + CW + 26f, 1080f - 14f, 40f, 0xD00B5A3A.toInt(), 0xFF39E08A.toInt(), 4f)
-        if (d.kind != 2) { at(0, 0, xy); slot(cv, xy[0], xy[1]); if (d.piles[0].isNotEmpty()) { card(cv, 64, xy[0], xy[1]); text(cv, "${d.piles[0].size}", xy[0] + CW / 2, xy[1] + CH - 24f, 26f, Color.WHITE, Paint.Align.CENTER) } }
-        if (d.kind == 0) { at(1, 0, xy); slot(cv, L + gp, TOP) }
-        for (i in d.cells) { at(i, 0, xy); slot(cv, xy[0], xy[1]) }
-        for ((k, i) in d.homes.withIndex()) { at(i, 0, xy); slot(cv, xy[0], xy[1], if (d.piles[i].isEmpty()) k else -1) }
-        if (d.kind == 1) for (k in 0 until 8) { val x = L + (2 + k) * gp; if (k < d.done) card(cv, 12, x, TOP) else slot(cv, x, TOP, 0) }
-        val t = ((now - g.movedAt) / 240f).coerceIn(0f, 1f); val ease = 1f - (1f - t) * (1f - t)
-        for (i in d.piles.indices) { if (i == 0 && d.kind != 2) continue; val list = d.piles[i]; if (i in d.cols && list.isEmpty()) { at(i, 0, xy); slot(cv, xy[0], xy[1]) }
-            val lo = if (i in d.cols) 0 else maxOf(0, list.size - (if (i == 1 && d.kind == 0) 3 else 2))
+    private var lift = 0f
+    private fun card(c: Int, x: Float, z: Float) { lift += 0.0012f; flat(tex[if (c >= 64) 52 else c], x, z, cw(), cw() * 1.4f, lift) }
+    override fun frame(now: Long) {
+        val d = g.d; val gp = gap(); val n = d.cols.count(); val half = (n - 1) * gp / 2 + cw() / 2 + 0.16f
+        useLit(); put(M.SLAB, 0x2A1408, 0f, -0.34f, 0.06f, half * 2 + 0.36f, 0.14f, 3.36f, spec = 0.9f, rim = 0.6f); put(M.SLAB, 0x6A3716, 0f, -0.22f, 0.06f, half * 2 + 0.2f, 0.15f, 3.2f, spec = 1f, rim = 0.8f)
+        put(M.SLAB, 0x0C6A44, 0f, -0.06f, 0.06f, half * 2, 0.06f, 3.0f, spec = 0.25f, rim = 0.5f)
+        useFlat(); lift = 0.002f; tint(0xFFFFFF, 1f)
+        if (d.kind != 2) { at(0, 0, xy); flat(tex[53], xy[0], xy[1], cw(), cw() * 1.4f, 0.002f); val left = d.piles[0].size; for (k in 0 until minOf(6, (left + 3) / 4)) { lift = 0.004f + k * 0.012f; flat(tex[52], xy[0], xy[1] - k * 0.006f, cw(), cw() * 1.4f, lift) } }
+        lift = 0.002f
+        if (d.kind == 0) flat(tex[53], left() + gp, -1.08f, cw(), cw() * 1.4f, 0.002f)
+        for (i in d.cells) { at(i, 0, xy); flat(tex[53], xy[0], xy[1], cw(), cw() * 1.4f, 0.002f) }
+        for (i in d.homes) { at(i, 0, xy); flat(tex[53], xy[0], xy[1], cw(), cw() * 1.4f, 0.002f) }
+        if (d.kind == 1) for (k in 0 until 8) { val x = left() + (2 + k) * gp; if (k < d.done) { lift = 0.004f; flat(tex[12], x, -1.08f, cw(), cw() * 1.4f, 0.006f) } else flat(tex[53], x, -1.08f, cw(), cw() * 1.4f, 0.002f) }
+        val t = if (g.phase == 0) 1f else ((System.currentTimeMillis() - g.movedAt) / 240f).coerceIn(0f, 1f); val ease = 1f - (1f - t) * (1f - t)
+        for (i in d.piles.indices) { if (i == 0 && d.kind != 2) continue; val list = d.piles[i]; if (i in d.cols && list.isEmpty()) { at(i, 0, xy); flat(tex[53], xy[0], xy[1], cw(), cw() * 1.4f, 0.002f) }
+            val lo = if (i in d.cols) 0 else maxOf(0, list.size - (if (i == 1 && d.kind == 0) 3 else 2)); lift = 0.004f
             for (k in lo until list.size) { at(i, k, xy)
-                if (i == g.to && t < 1f && g.from >= 0 && k >= list.size - g.count) { at(g.from, d.piles[g.from].size + k - (list.size - g.count), xy2); xy[0] = xy2[0] + (xy[0] - xy2[0]) * ease; xy[1] = xy2[1] + (xy[1] - xy2[1]) * ease }
-                card(cv, list[k], xy[0], xy[1]) } }
-        if (t < 1f) postInvalidateOnAnimation()
+                if (i == g.to && t < 1f && g.from >= 0 && g.from != i && k >= list.size - g.count) { at(g.from, d.piles[g.from].size + k - (list.size - g.count), xy2); xy[0] = xy2[0] + (xy[0] - xy2[0]) * ease; xy[1] = xy2[1] + (xy[1] - xy2[1]) * ease; lift += 0.25f * Math.sin(Math.PI * t).toFloat() }
+                card(list[k], xy[0], xy[1]) } }
     }
+}
+
+class Hud(ctx: Context, h: Hub) : Overlay(ctx, h, "SOLITAIRE", 0xFF2E9BFF.toInt()) {
+    private val g = h
+    override val how = "One phone plays, or take turns on a few"
+    override val logoArt = "solitaire/logo.png"; override val logoBox = floatArrayOf(40f, 214f, 400f, 400f)
+    override val toastY = -50f
     private fun info(cv: Canvas, live: Boolean) {
         neon(cv, 40f, 420f, 400f, 640f, 30f, navy, blue, 3f); text(cv, if (live) g.name else hub.opts[hub.opt], 220f, 462f, 30f, gold, Paint.Align.CENTER, 330f)
         if (live) { val s = (System.currentTimeMillis() - g.startAt) / 1000; text(cv, "Moves  ${g.d.moves}", 220f, 520f, 34f, Color.WHITE, Paint.Align.CENTER); text(cv, "Time  %d:%02d".format(s / 60, s % 60), 220f, 572f, 34f, Color.WHITE, Paint.Align.CENTER)
@@ -180,11 +184,8 @@ class Hud(ctx: Context, h: Hub) : Overlay(ctx, h, "SOLITAIRE", 0xFF2E9BFF.toInt(
         else { text(cv, "▲ ▼ on the remote", 220f, 524f, 26f, soft, Paint.Align.CENTER); text(cv, "changes the game", 220f, 560f, 26f, soft, Paint.Align.CENTER) }
         val who = if (live) g.seats.toList() else hub.lobby(); who.take(4).forEachIndexed { i, q -> plate(cv, i, 40f, 664f + i * 104f, false, w = 360f, name = q.name) }
     }
-    override fun lobby(cv: Canvas, H: Float) {
-        g.d.let { if (it.moves == 0 || hub.phase == 0) table(cv, System.currentTimeMillis()) }; info(cv, false)
-        if (hub.lobby().isNotEmpty()) button(cv, 980f, 940f, 1460f, 1024f, "▶  Press OK to Deal", blue)
-    }
-    override fun game(cv: Canvas, H: Float, now: Long) { table(cv, now); info(cv, true) }
+    override fun lobby(cv: Canvas, H: Float) { info(cv, false); if (hub.lobby().isNotEmpty()) button(cv, 980f, 950f, 1460f, 1034f, "▶  Press OK to Deal", blue) }
+    override fun game(cv: Canvas, H: Float, now: Long) { info(cv, true); if (g.movedAt + 400 > now) postInvalidateDelayed(40) }
     override fun results() = listOf(g.name to "${g.d.moves} moves")
 }
 

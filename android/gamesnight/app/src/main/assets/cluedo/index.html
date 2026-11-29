@@ -12,18 +12,22 @@ h4{margin:12px 2px 6px;font-size:13px;letter-spacing:1px;text-transform:uppercas
 .big2{text-align:center;font-weight:900;font-size:19px;margin:4px 0 8px}.go.alt{background:linear-gradient(180deg,#24327e,#0c1240);border:2px solid #5a76e8;margin-top:8px}.go.red{background:linear-gradient(180deg,#e0303c,#8a0f1c);margin-top:8px}
 .nb{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;width:100%}.nb div{display:flex;justify-content:space-between;padding:7px 9px;border-radius:9px;background:rgba(12,18,64,.8);border:1px solid #2a3a8a;font-size:13px;font-weight:700}
 .nb .k{color:#7dffa6;border-color:#2fd46e}.nb .n{color:#ff8a94;text-decoration:line-through}.nb .q{color:#ffe27a}
+.me{display:flex;align-items:center;gap:12px;width:100%;padding:8px;border-radius:16px;border:2.5px solid var(--c);background:linear-gradient(180deg,#1b2470,#0a0f38);box-shadow:0 0 14px var(--c);margin-bottom:10px}
+.me img{width:64px;height:64px;border-radius:12px;object-fit:cover;border:2px solid var(--c)}.me b{font-size:20px;line-height:1.15}.me small{display:block;color:#b9c6ff;font-size:13px;font-weight:700}
+.act{display:flex;align-items:center;gap:14px;width:100%;min-height:58px;border-radius:14px;border:2px solid #6aa6ff;background:linear-gradient(180deg,#2d6bea,#123a9c);color:#fff;font-size:20px;font-weight:900;padding:0 18px;margin-top:9px;box-shadow:0 4px 0 #0a1f5c}
+.act i{font-style:normal;font-size:26px;width:34px;text-align:center}.act.red{border-color:#ff8a94;background:linear-gradient(180deg,#e0303c,#8a0f1c);box-shadow:0 4px 0 #4a0810}.act.dk{border-color:#5a76e8;background:linear-gradient(180deg,#24327e,#0c1240);box-shadow:0 4px 0 #050720}.act:disabled{opacity:.4}
 </style></head><body>
 <script>
 const GAME={title:'CLUEDO',accent:'#2e9bff',logo:1,cols:['#e0202c','#f2c218','#f4f4f0','#1fa84a','#2a6cf0','#9a3cd8']};
 const N=['Miss Scarlett','Colonel Mustard','Mrs White','Reverend Green','Mrs Peacock','Professor Plum','Candlestick','Dagger','Lead Pipe','Revolver','Rope','Spanner','Kitchen','Ballroom','Conservatory','Dining Room','Billiard Room','Library','Lounge','Hall','Study'],PASS=[8,-1,6,-1,-1,-1,2,-1,0];
-let mode='',ps=-1,pw=-1,pr=-1,notes={};try{notes=JSON.parse(localStorage.clNotes||'{}')}catch(e){}
+let mode='',ps=-1,pw=-1,pr=-1,notes={},showNotes=false;try{notes=JSON.parse(localStorage.clNotes||'{}')}catch(e){}
 function R(){cache.game=null;render()}
 function cc(c,cls,click,tid){return '<button class="cc '+(c>11?'rm ':'')+(cls||'')+'" '+(c<12?'style="background-image:url(c'+c+'.jpg)"':'')+' data-testid="'+tid+'-'+c+'" '+(click?'onclick="'+click+'"':'')+'><span>'+N[c]+'</span></button>'}
 function grid(from,to,sel,fn){let h='<div class="cards">';for(let c=from;c<=to;c++)h+=cc(c,(c==sel?'on':'')+(S.seen.includes(c)?' x':''),fn+'('+c+')','pick');return h+'</div>'}
 function setS(c){ps=c;R()}function setW(c){pw=c;R()}function setR(c){pr=c;R()}
 function note(c){notes[c]=((notes[c]||0)+1)%3;localStorage.clNotes=JSON.stringify(notes);R()}
 function book(){let h='<h4>Detective notes · tap to mark</h4><div class="nb" data-testid="notebook">';for(let c=0;c<21;c++){const k=S.seen.includes(c),v=notes[c]||0;h+='<div class="'+(k?'k':v==1?'n':v==2?'q':'')+'" data-testid="note-'+c+'" onclick="note('+c+')"><span>'+N[c]+'</span><b>'+(k?'&#10003;':v==1?'&#10007;':v==2?'?':'')+'</b></div>'}return h+'</div>'}
-function draw(S){const mine=S.turn==S.me,o=S.players[S.turn],q=S.sug,room=S.room[S.me],st=S.step;let h='',hint='';
+function draw(S){const mine=S.turn==S.me,o=S.players[S.turn],q=S.sug,room=S.room[S.me],st=S.step;let hint='',h='<div class="me" style="--c:'+GAME.cols[S.me]+'" data-testid="my-suspect"><img src="c'+S.me+'.jpg" alt=""><div><b>'+N[S.me]+'</b><small>'+(room>=0?'In the '+N[12+room]:'In the corridor')+'</small></div></div>';
  if(!mine)mode='';const sig=S.hand.join('.');if(notes.h!=sig){notes={h:sig};localStorage.clNotes=JSON.stringify(notes)}
  if(S.pick){h+='<div class="big2" data-testid="show-prompt">Show '+esc(S.players[q.by].name)+' one of these cards</div><div class="cards">'+S.pick.map(c=>cc(c,'','send({t:\'show\',c:'+c+'})','show')).join('')+'</div>';hint='Only they will see it'}
  else if(S.out[S.me]){h+='<div class="big2">Your accusation was wrong. You are out of the hunt, but you still show cards.</div>'}
@@ -31,17 +35,17 @@ function draw(S){const mine=S.turn==S.me,o=S.players[S.turn],q=S.sug,room=S.room
    '<button class="go red" data-testid="confirm-accuse-button" '+(ps<0||pw<0||pr<0?'disabled':'')+' onclick="if(confirm(\'If you are wrong you are out of the game. Accuse?\')){send({t:\'acc\',s:ps,w:pw,r:pr-12});mode=\'\'}">Accuse</button><button class="go alt" data-testid="cancel-button" onclick="mode=\'\';R()">Back</button>';hint='A wrong accusation puts you out'}
  else if(mine&&(st==2||mode=='sug')&&room>=0&&!q){h+='<div class="big2" data-testid="room-name">You are in the '+N[12+room]+'</div><h4>Who do you suggest?</h4>'+grid(0,5,ps,'setS')+'<h4>With what?</h4>'+grid(6,11,pw,'setW')+
    '<button class="go" data-testid="suggest-button" '+(ps<0||pw<0?'disabled':'')+' onclick="send({t:\'sug\',s:ps,w:pw});mode=\'\'">Suggest</button>'+(st==2?'<button class="go alt" data-testid="end-turn-button" onclick="send({t:\'end\'})">End turn without suggesting</button>':'<button class="go alt" onclick="mode=\'\';R()">Back</button>');hint='Faded cards are ones you have already seen'}
- else if(mine&&st==0){h+='<button class="go" data-testid="roll-button" onclick="send({t:\'roll\'});buzz(40)">&#127922; Roll the dice</button>';
-   if(room>=0&&PASS[room]>=0)h+='<button class="go alt" data-testid="passage-button" onclick="send({t:\'pass\'})">Secret passage to the '+N[12+PASS[room]]+'</button>';
-   if(S.dragged&&room>=0)h+='<button class="go alt" data-testid="stay-suggest-button" onclick="mode=\'sug\';R()">Stay and suggest in the '+N[12+room]+'</button>';
-   h+='<button class="go alt" style="border-color:#ff5a66;color:#ffb3b9" data-testid="accuse-button" onclick="mode=\'acc\';R()">Make an accusation</button>';hint='Roll to move to a room'}
+ else if(mine&&st==0){h+='<button class="act" data-testid="roll-button" onclick="send({t:\'roll\'});buzz(40)"><i>&#127922;</i>Move</button>';
+   if(room>=0&&PASS[room]>=0)h+='<button class="act dk" data-testid="passage-button" onclick="send({t:\'pass\'})"><i>&#128682;</i>Passage to '+N[12+PASS[room]]+'</button>';
+   if(S.dragged&&room>=0)h+='<button class="act" data-testid="stay-suggest-button" onclick="mode=\'sug\';R()"><i>&#128269;</i>Suggest here</button>';
+   h+='<button class="act red" data-testid="accuse-button" onclick="mode=\'acc\';R()"><i>&#128296;</i>Accuse</button>';hint='Move to a room, then suggest'}
  else if(mine&&st==1){const roll=S.dice[0]+S.dice[1];h+='<div class="big2" data-testid="rolled">You rolled '+roll+'. Where to?</div><div class="cards" style="grid-template-columns:1fr 1fr">';
    S.far.forEach((d,r)=>{if(r==room)return;h+='<button class="cc rm '+(d<=roll?'on':'')+'" data-testid="go-'+r+'" onclick="send({t:\'go\',r:'+r+'})"><span>'+N[12+r]+'<br><small>'+(d<=roll?'Go in':'Head there · '+d+' away')+'</small></span></button>'});h+='</div>';hint='Glowing rooms can be reached this turn'}
  else if(q){h+='<div class="big2" data-testid="suggestion">'+(q.by==S.me?'You suggest':esc(S.players[q.by].name)+' suggests')+'</div><div class="cards">'+cc(q.s,'','','sug')+cc(q.w,'','','sug')+cc(12+q.r,'','','sug')+'</div>';
    const res=st==3?esc(S.players[q.who].name)+' is choosing a card to show…':q.who<0?'Nobody could show a card!':mine&&q.card>=0?esc(S.players[q.who].name)+' showed you:':esc(S.players[q.who].name)+' showed a card';
    h+='<div class="big2" style="margin-top:10px" data-testid="suggestion-result">'+res+'</div>';if(mine&&q.card>=0&&q.card<21)h+='<div class="cards"><i></i>'+cc(q.card,'on','','shown')+'</div>';
-   if(mine&&st==4)h+='<button class="go" data-testid="end-turn-button" onclick="send({t:\'end\'})">End turn</button><button class="go alt" style="border-color:#ff5a66;color:#ffb3b9" data-testid="accuse-button" onclick="mode=\'acc\';ps=S.sug.s;pw=S.sug.w;pr=12+S.sug.r;R()">Make an accusation</button>'}
+   if(mine&&st==4)h+='<button class="act" data-testid="end-turn-button" onclick="send({t:\'end\'})"><i>&#10003;</i>End turn</button><button class="act red" data-testid="accuse-button" onclick="mode=\'acc\';ps=S.sug.s;pw=S.sug.w;pr=12+S.sug.r;R()"><i>&#128296;</i>Accuse</button>'}
  else h+='<div class="big2">'+esc(o.name)+' is '+(st==1?'moving':'thinking')+'…</div>';
- h+='<h4>Your cards · you are '+N[S.me]+'</h4><div class="cards" data-testid="my-cards">'+S.hand.map(c=>cc(c,'','','hand')).join('')+'</div>'+book();
+ h+='<h4>Your cards ('+S.hand.length+')</h4><div class="cards" data-testid="my-cards">'+S.hand.map(c=>cc(c,'','','hand')).join('')+'</div><button class="act dk" data-testid="notes-button" onclick="showNotes=!showNotes;R()"><i>&#128203;</i>'+(showNotes?'Hide notes':'Notes')+'</button>'+(showNotes?book():'');
  return {mine:mine||!!S.pick,who:S.pick?'Show a card':mine?'Your turn':esc(o.name)+"'s turn",hint,html:h}}
 </script><script src="kit.js"></script></body></html>

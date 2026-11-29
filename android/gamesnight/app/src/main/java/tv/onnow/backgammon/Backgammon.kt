@@ -5,7 +5,6 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.Path
 import org.json.JSONArray
 import org.json.JSONObject
 import tv.onnow.kit.*
@@ -113,71 +112,64 @@ class Hub(port: Int, asset: (String) -> InputStream?) : GameHub(port, "backgammo
 
 class Table(ctx: Context, h: Hub) : Scene(ctx, h) {
     private val g = h; private var board = 0
-    private val col = intArrayOf(0xF2EDE0, 0x23242C)
-    override val tilt = 54.0; override val dist = 5.3f; override val lookZ = 0.1f
+    private val col = intArrayOf(0xF4EEDD, 0x1E1F26)
+    override val tilt = 40.0; override val dist = 4.7f; override val lookZ = 0.12f; override val lookY = 0.1f
     override fun hot() = if (g.turn == 0) 0xFFE9B0 else 0x2E9BFF
-    override fun setup() {
-        val b = Bitmap.createBitmap(1024, 1024, Bitmap.Config.RGB_565); val cv = Canvas(b); cv.scale(1f, 1024f / 768f); val p = Paint(Paint.ANTI_ALIAS_FLAG); val path = Path()
-        p.color = 0xFF5A2E14.toInt(); cv.drawRect(0f, 0f, 1024f, 768f, p); p.color = 0xFF3A1C0C.toInt(); for (k in 0..40) cv.drawRect(0f, k * 19f + (k * 7 % 5), 1024f, k * 19f + 3f + (k * 7 % 5), p)
-        for (half in 0..1) { val l = if (half == 0) 34f else 546f; p.color = 0xFF0F5C3C.toInt(); cv.drawRect(l, 34f, l + 444f, 734f, p); p.color = 0x22000000; for (k in 0..34) cv.drawRect(l, 34f + k * 20f, l + 444f, 36f + k * 20f, p)
-            for (i in 0..5) for (top in 0..1) { val x = l + i * 74f; p.color = if ((i + top) % 2 == 0) 0xFFC8202C.toInt() else 0xFFF0DEB4.toInt()
-                path.rewind(); if (top == 0) { path.moveTo(x + 3f, 34f); path.lineTo(x + 71f, 34f); path.lineTo(x + 37f, 330f) } else { path.moveTo(x + 3f, 734f); path.lineTo(x + 71f, 734f); path.lineTo(x + 37f, 438f) }; path.close(); cv.drawPath(path, p) } }
-        p.style = Paint.Style.STROKE; p.strokeWidth = 6f; p.color = 0xFFD9A441.toInt(); cv.drawRect(31f, 31f, 481f, 737f, p); cv.drawRect(543f, 31f, 993f, 737f, p); cv.drawRect(3f, 3f, 1021f, 765f, p)
-        board = tex(b, true)
-    }
+    private companion object { const val BW = 3.5f; const val BH = BW * 848f / 1264f; const val PITCH = BW * 89.3f / 1264f; const val D = PITCH * 0.8f
+        fun wx(px: Float) = (px / 1264f - 0.5f) * BW }
+    override fun setup() { board = tex(hub.asset("backgammon/board.jpg")!!.use { android.graphics.BitmapFactory.decodeStream(it, null, android.graphics.BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.RGB_565 })!! }, true) }
     /** Where the k-th checker on a spot sits: x, y, z. */
     private fun place(spot: Int, k: Int, out: FloatArray) {
-        val pw = 0.224f; val lay = k / 5; val i = k % 5
+        val lay = k / 5; val i = k % 5; val edge = BH / 2 - BW * 50f / 1264f - D / 2
         when {
             spot < 24 -> { val bottom = spot < 12; val c = if (bottom) spot else 23 - spot
-                out[0] = if (c < 6) 0.103f + (5.5f - c) * pw else -1.447f + (11.5f - c) * pw; out[2] = (0.945f - 0.2f * i - 0.05f * lay) * (if (bottom) 1f else -1f) }
-            spot < 26 -> { out[0] = 0f; out[2] = (0.2f + 0.21f * i) * (if (spot == 24) -1f else 1f) }
-            else -> { out[0] = 1.68f; out[2] = (1.0f - 0.062f * k) * (if (spot == 26) 1f else -1f) }
+                out[0] = if (c < 6) wx(1159f) - c * PITCH else wx(551f) - (c - 6) * PITCH; out[2] = (edge - D * 0.98f * i - D * 0.25f * lay) * (if (bottom) 1f else -1f) }
+            spot < 26 -> { out[0] = wx(629f); out[2] = (0.14f + D * i) * (if (spot == 24) -1f else 1f) }
+            else -> { out[0] = BW / 2 + 0.2f; out[2] = (BH / 2 - 0.06f - 0.064f * k) * (if (spot == 26) 1f else -1f) }
         }
-        out[1] = 0.068f * lay
+        out[1] = 0.07f * lay
     }
     private val a = FloatArray(3); private val c = FloatArray(3)
     private fun piece(s: Int, spot: Int, k: Int, fly: Float) {
         place(spot, k, a)
-        if (fly < 1f && g.from >= 0) { place(g.from, 0, c); a[0] = c[0] + (a[0] - c[0]) * fly; a[2] = c[2] + (a[2] - c[2]) * fly; a[1] += 0.45f * Math.sin(Math.PI * fly).toFloat() }
-        if (spot >= 26) { put(M.DISC, col[s], a[0], 0.1f, a[2], 0.2f, 0.3f, 0.2f, rx = 90f, spec = 1f, rim = 0.5f); return }
-        put(M.DISC, col[s], a[0], a[1], a[2], 0.2f, 0.3f, 0.2f, spec = 1f, rim = 0.6f); put(M.DISC, if (s == 0) 0xD8CFB8 else 0x3A3C48, a[0], a[1] + 0.045f, a[2], 0.13f, 0.14f, 0.13f, spec = 1f, rim = 0.6f)
+        if (fly < 1f && g.from >= 0) { place(g.from, 0, c); a[0] = c[0] + (a[0] - c[0]) * fly; a[2] = c[2] + (a[2] - c[2]) * fly; a[1] += 0.5f * Math.sin(Math.PI * fly).toFloat() }
+        if (spot >= 26) { put(M.DISC, col[s], a[0], 0.11f, a[2], D, 0.3f, D, rx = 90f, spec = 1f, rim = 0.5f); return }
+        put(M.DISC, col[s], a[0], a[1], a[2], D, 0.34f, D, spec = 1f, rim = 0.7f); put(M.DISC, if (s == 0) 0xD9CDB0 else 0x3C3F4E, a[0], a[1] + 0.05f, a[2], D * 0.62f, 0.16f, D * 0.62f, spec = 1f, rim = 0.7f)
     }
     override fun frame(now: Long) {
-        useLit(); put(M.SLAB, 0x4A2410, 0f, -0.1f, 0f, 3.16f, 0.1f, 2.36f, spec = 0.8f, rim = 0.6f); put(M.SLAB, 0x4A2410, 1.68f, -0.1f, 0f, 0.3f, 0.1f, 2.36f, spec = 0.8f, rim = 0.6f)
-        useFlat(false); flat(board, 0f, 0f, 3.1f, 2.3f)
+        useLit(); put(M.SLAB, 0x3A1C0C, 0f, -0.14f, 0f, BW + 0.08f, 0.14f, BH + 0.08f, spec = 0.9f, rim = 0.6f); put(M.SLAB, 0x3A1C0C, BW / 2 + 0.2f, -0.14f, 0f, 0.3f, 0.14f, BH + 0.08f, spec = 0.9f, rim = 0.6f)
+        useFlat(false); flat(board, 0f, 0f, BW, BH)
         useLit(); val wall = System.currentTimeMillis(); val fly = if (g.phase == 0) 1f else ((wall - g.movedAt) / 380f).coerceIn(0f, 1f)
         val bd = g.b
         for (i in 0..23) { val n = bd.pts[i]; val s = if (n > 0) 0 else 1; val cnt = Math.abs(n); for (k in 0 until cnt) piece(s, i, k, if (i == g.to && k == cnt - 1) fly else 1f) }
         for (s in 0..1) { for (k in 0 until bd.bar[s]) piece(s, 24 + s, k, if (g.to == 24 + s && k == bd.bar[s] - 1) fly else 1f); for (k in 0 until bd.off[s]) piece(s, 26 + s, k, if (g.to == 26 + s && k == bd.off[s] - 1) fly else 1f) }
-        if (g.phase != 0 && g.dice[0] > 0) { val t = ((wall - g.rolledAt) / 900f).coerceIn(0f, 1f); val x = if (g.turn == 0) 0.52f else -0.92f
+        if (g.phase != 0 && g.dice[0] > 0) { val t = ((wall - g.rolledAt) / 900f).coerceIn(0f, 1f); val x = if (g.turn == 0) wx(936f) - 0.22f else wx(327f) - 0.22f
             for (i in 0..1) { val used = g.step == 0 || (g.dice[0] != g.dice[1] && g.dice[i] !in g.left) || (g.dice[0] == g.dice[1] && g.left.size <= i * 2)
-                die(g.dice[i], x + i * 0.4f, 0.02f * (i * 2 - 1), t, 20f + i * 50f, 0.2f, if (used) 0x8A8E9C else 0xF6F4EE) } }
+                die(g.dice[i], x + i * 0.44f, 0.02f * (i * 2 - 1), t, 20f + i * 50f, 0.22f, if (used) 0x8A8E9C else 0xF6F4EE) } }
     }
 }
 
 class Hud(ctx: Context, h: Hub) : Overlay(ctx, h, "BACKGAMMON", 0xFF2E9BFF.toInt()) {
     private val g = h; private val pc = intArrayOf(0xFFFFE9B0.toInt(), 0xFF2E9BFF.toInt())
     override val how = "Two phones, or one against the computer"
-    override val logoArt = "backgammon/logo.png"; override val logoBox = floatArrayOf(610f, 6f, 1310f, 176f)
-    override val toastY = 232f
+    override val logoArt = "backgammon/logo.png"; override val logoBox = floatArrayOf(660f, 4f, 1260f, 150f)
+    override val toastY = 190f
     private fun side(cv: Canvas, names: List<String>, hot: Int, live: Boolean) {
-        for (i in names.indices) { val x = if (i == 0) 40f else 1500f
-            card(cv, i, x, 300f, 380f, 150f, hot == i, if (live) "${g.won[i]}" else "", names[i], pc[i], live && g.won[i] > g.won[1 - i])
-            neon(cv, x, 474f, x + 380f, 640f, 26f, navy, pc[i], 3f); text(cv, if (i == 0) "Cream checkers" else "Black checkers", x + 190f, 510f, 28f, Color.WHITE, Paint.Align.CENTER)
-            if (live) { text(cv, "Pips to go: ${g.b.pips(i)}", x + 190f, 560f, 28f, soft, Paint.Align.CENTER); text(cv, "Borne off: ${g.b.off[i]} / 15", x + 190f, 604f, 28f, soft, Paint.Align.CENTER) }
-            else text(cv, if (i == 0) "Home: bottom right" else "Home: top right", x + 190f, 572f, 26f, soft, Paint.Align.CENTER) }
+        for (i in names.indices) { val x = if (i == 0) 24f else 1596f
+            card(cv, i, x, 220f, 300f, 130f, hot == i, if (live && g.need > 1) "${g.won[i]}" else "", names[i], pc[i], live && g.won[i] > g.won[1 - i])
+            neon(cv, x, 366f, x + 300f, if (live) 500f else 420f, 22f, navy, pc[i], 3f); text(cv, if (i == 0) "Cream checkers" else "Black checkers", x + 150f, 393f, 24f, Color.WHITE, Paint.Align.CENTER)
+            if (live) { text(cv, "Pips to go  ${g.b.pips(i)}", x + 150f, 434f, 24f, soft, Paint.Align.CENTER); text(cv, "Borne off  ${g.b.off[i]} / 15", x + 150f, 470f, 24f, soft, Paint.Align.CENTER) } }
     }
     override fun lobby(cv: Canvas, H: Float) {
         val people = hub.lobby().map { it.name } + List(hub.cpu()) { "Computer" }; side(cv, people.take(2), -1, false)
-        if (people.size >= 2) button(cv, 40f, 700f, 420f, 784f, "▶  Press OK to Play", blue)
-        neon(cv, 40f, 810f, 420f, 890f, 26f, navy, 0xFFB04DFF.toInt(), 3f); text(cv, if (hub.cpu() > 0) "◀  Vs Computer  ▶" else "◀  Two Players  ▶", 230f, 850f, 28f, Color.WHITE, Paint.Align.CENTER)
-        neon(cv, 40f, 910f, 420f, 990f, 26f, navy, 0xFF3CD26E.toInt(), 3f); text(cv, "▲  ${hub.opts[hub.opt]}  ▼", 230f, 950f, 28f, Color.WHITE, Paint.Align.CENTER)
+        if (people.size >= 2) button(cv, 760f, 960f, 1160f, 1040f, "▶  Press OK to Play", blue)
+        neon(cv, 24f, 960f, 364f, 1040f, 26f, navy, 0xFFB04DFF.toInt(), 3f); text(cv, if (hub.cpu() > 0) "◀  Vs Computer  ▶" else "◀  Two Players  ▶", 194f, 1000f, 26f, Color.WHITE, Paint.Align.CENTER)
+        neon(cv, 1556f, 960f, 1896f, 1040f, 26f, navy, 0xFF3CD26E.toInt(), 3f); text(cv, "▲  ${hub.opts[hub.opt]}  ▼", 1726f, 1000f, 26f, Color.WHITE, Paint.Align.CENTER)
     }
     override fun game(cv: Canvas, H: Float, now: Long) {
         side(cv, g.seats.map { it.name }, if (g.phase == 2) g.turn else -1, true); val who = g.seats[g.turn].name
-        neon(cv, 40f, 700f, 420f, 784f, 30f, navy, pc[g.turn], 4f); text(cv, if (g.step == 0) "$who to roll" else "$who to move", 230f, 742f, 30f, Color.WHITE, Paint.Align.CENTER, 350f)
-        text(cv, if (g.need == 1) "Single game" else "First to ${g.need}  ·  Game ${g.round}", 1690f, 700f, 28f, soft, Paint.Align.CENTER)
+        neon(cv, 24f, 960f, 364f, 1040f, 30f, navy, pc[g.turn], 4f); text(cv, if (g.step == 0) "$who to roll" else "$who to move", 194f, 1000f, 28f, Color.WHITE, Paint.Align.CENTER, 310f)
+        neon(cv, 1556f, 960f, 1896f, 1040f, 30f, navy, blue, 3f); text(cv, if (g.need == 1) "Single game" else "First to ${g.need}  ·  Game ${g.round}", 1726f, 1000f, 26f, soft, Paint.Align.CENTER, 310f)
         if (g.movedAt + 500 > now || g.rolledAt + 1000 > now) postInvalidateDelayed(40)
     }
 }
