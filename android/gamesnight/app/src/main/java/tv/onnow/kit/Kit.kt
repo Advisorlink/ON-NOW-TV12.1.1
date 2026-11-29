@@ -35,6 +35,8 @@ abstract class GameHub(port: Int, private val slug: String, val asset: (String) 
     abstract fun tick(now: Long): Boolean
     abstract fun view(o: JSONObject, seat: Int, now: Long)
     open fun score(seat: Int): String = ""
+    /** Extra files a game lets phones fetch: return the asset path, or null. */
+    open fun file(uri: String): String? = null
 
     fun shutdown() { running = false; runCatching { stop() } }
     fun say(s: String) { msg = s; msgAt = System.currentTimeMillis() }
@@ -104,7 +106,7 @@ abstract class GameHub(port: Int, private val slug: String, val asset: (String) 
     override fun serveHttp(session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response {
         if (session.uri == "/gn.png") { val f = logoFile?.takeIf { it.isFile } ?: return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.NOT_FOUND, "text/plain", "")
             return NanoHTTPD.newChunkedResponse(NanoHTTPD.Response.Status.OK, "image/png", f.inputStream()).also { it.addHeader("Cache-Control", "max-age=86400") } }
-        val path = when (session.uri.orEmpty()) { "/", "/index.html" -> "$slug/index.html"; "/kit.js" -> "kit/kit.js"; "/kit.css" -> "kit/kit.css"; "/logo.png" -> "$slug/logo.png"; else -> Regex("/av[0-7]\\.jpg").matchEntire(session.uri.orEmpty())?.let { "kit" + it.value } }
+        val path = when (session.uri.orEmpty()) { "/", "/index.html" -> "$slug/index.html"; "/kit.js" -> "kit/kit.js"; "/kit.css" -> "kit/kit.css"; "/logo.png" -> "$slug/logo.png"; else -> Regex("/av[0-7]\\.jpg").matchEntire(session.uri.orEmpty())?.let { "kit" + it.value } ?: file(session.uri.orEmpty()) }
         val stream = path?.let { asset(it) } ?: return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.NOT_FOUND, "text/plain", "Not found")
         val img = path.endsWith(".png") || path.endsWith(".jpg")
         val r = NanoHTTPD.newChunkedResponse(NanoHTTPD.Response.Status.OK, if (path.endsWith(".png")) "image/png" else if (path.endsWith(".jpg")) "image/jpeg" else if (path.endsWith(".html")) "text/html; charset=utf-8" else if (path.endsWith(".js")) "application/javascript; charset=utf-8" else "text/css; charset=utf-8", stream)

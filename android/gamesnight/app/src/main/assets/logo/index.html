@@ -1,0 +1,30 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#060818">
+<title>Logo Game</title><link rel="stylesheet" href="kit.css">
+<style>
+#game{overflow-y:auto}
+body{--a1:rgba(232,32,44,.4);--a2:rgba(46,155,255,.35)}
+.pc{background:#fff;border-radius:16px;border:3px solid #c8d4ff;display:flex;align-items:center;justify-content:center;padding:8px;min-height:84px;margin:6px 0}.pc img{max-width:100%;max-height:104px;object-fit:contain}
+.pc b{color:#7a3ce0;font-size:26px;font-weight:900;text-align:center;line-height:1.1}.pc b small{display:block;font-size:13px;letter-spacing:2px;color:#5a6488}
+.hd{display:flex;justify-content:space-between;font-weight:900;font-size:15px}
+.qq{font-size:19px;font-weight:900;line-height:1.25;text-align:center;margin:4px 0}
+.qr{display:flex;gap:9px;align-items:flex-start;padding:7px 9px;border-radius:14px;border:2px solid #2a3a8a;background:#0a1250;margin-top:6px;font-size:14px;font-weight:700;line-height:1.25;opacity:.5}
+.qr.on{opacity:1;border-color:#fff;box-shadow:0 0 14px rgba(120,160,255,.7);font-size:16px}.qr i{width:22px;height:22px;border-radius:50%;flex:none;border:2px solid #fff;margin-top:1px}.qr u{display:block;text-decoration:none;color:#7dffa6;font-weight:900;margin-top:2px}
+.ansr{padding:10px 14px;border-radius:30px;text-align:center;font-weight:900;font-size:18px;background:linear-gradient(180deg,#1e9a48,#0f5a2a);border:2px solid #b6ffd0;width:100%}
+.say{text-align:center;font-weight:900;font-size:24px;line-height:1.15}.say small{display:block;font-size:14px;color:#b9c6ff;margin-top:4px}
+</style></head><body>
+<script>
+const GAME={title:'THE LOGO GAME',accent:'#e8202c',logo:1,sec:'Player Control'};
+function J(t){send({t});buzz(25)}
+function draw(S){const qm=S.qm==S.me,mine=S.cur==S.me&&S.step==0,C=S.cols,asker=S.players[S.qm].name,who=S.players[S.cur].name;
+ const pic=S.type=='P'?'<img src="pic/'+S.pic+'.jpg" alt="Picture card" data-testid="card-picture">':'<b><small>'+(S.type=='T'?'THEME':'CARD')+'</small>'+esc(S.type=='T'?S.title:'Pot Luck')+'</b>';
+ let h='<div class="panel"><div class="hd"><span>Question</span><span data-testid="question-number" style="color:'+C[S.qi]+'">'+S.colNames[S.qi]+' · '+(S.qi+1)+' / 4</span></div><div class="pc">'+pic+'</div>';
+ if(qm){const row=i=>'<div class="qr'+(i==S.qi?' on':'')+'" data-testid="qm-question-'+i+'"><i style="background:'+C[i]+'"></i><span>'+esc(S.qs[i])+'<u>'+esc(S.as[i])+'</u></span></div>';
+  h+=row(S.qi)+'</div>';
+  h+=S.step==0?'<div class="say" data-testid="asking-label">Ask '+esc(who)+'<small>Read it out loud. Don\'t show your screen!</small></div><div class="row"><button class="tile green" data-testid="right-button" onclick="J(\'right\')"><big>&#10003;</big>CORRECT</button><button class="tile red" data-testid="wrong-button" onclick="J(\'wrong\')"><big>&#10007;</big>WRONG</button></div>':'<div class="ansr" data-testid="answer-reveal">'+(S.got>=0?esc(S.players[S.got].name)+' got it!':'Read out the answer: '+esc(S.ans))+'</div>';
+  h+='<div style="width:100%">'+[0,1,2,3].filter(i=>i!=S.qi).map(row).join('')+'</div>'}
+ else{h+='<div class="qq" data-testid="question-text">'+esc(S.q)+'</div></div>';
+  h+=S.step==1?'<div class="ansr" data-testid="answer-reveal">'+(S.got>=0?'&#10003; ':'Answer: ')+esc(S.ans)+'</div>':mine?'<div class="say" style="color:#ffe27a" data-testid="your-question">Your question!<small>Say your answer out loud to '+esc(asker)+'</small></div>':'<div class="say" data-testid="waiting-label">'+esc(who)+' is answering<small>If they get it wrong it could come to you</small></div>'}
+ h+='<div class="hd" style="width:100%;padding:0 6px;font-size:13px;color:#b9c6ff"><span>Card '+S.cardNo+'</span><span data-testid="my-place">'+(S.me>=0?'You: '+S.players[S.me].score:'')+'</span></div>';
+ return {mine:mine||(qm&&S.step==0),who:qm?'You are the Question Master':mine?'Your turn!':asker+' is Question Master',hint:S.me>=0&&S.zone[S.me]?'You are in the Winning Zone: two in a row or a red question wins':'',html:h}}
+</script><script src="kit.js"></script></body></html>

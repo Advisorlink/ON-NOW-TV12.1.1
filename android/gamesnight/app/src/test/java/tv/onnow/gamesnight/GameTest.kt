@@ -110,6 +110,31 @@ class GameTest {
                 assertTrue(g, java.io.File("/tmp/gn-merged/assets/$g/web/index.html").readText().contains("gnbar")); assertTrue(g, java.io.File("/tmp/gn-merged/java/tv/onnow").walk().any { it.name == "Hub.kt" && it.readText().contains("\"/gn.png\"") }) }
         } finally { h.shutdown() }
     }
+    @Test fun logoGameRules() {
+        val L = tv.onnow.logo.Hub; val h = tv.onnow.logo.Hub(0, asset); assertEquals(61, h.cards.size)
+        for (c in h.cards) { assertTrue(c.q.all { it.length > 8 } && c.a.all { it.isNotBlank() }); if (c.type == 'P') assertTrue(c.pic, File(root, "logo/pics/${c.pic}.jpg").isFile) else assertEquals("", c.pic) }
+        assertEquals(34, h.cards.count { it.type == 'P' }); assertEquals(listOf(0, 1, 2, 3), L.PATH.take(4)); assertTrue((0..3).all { c -> L.PATH.count { it == c } >= 8 })
+        assertEquals(0, L.next(-1, 0)); assertEquals(3, L.next(-1, 3)); assertEquals(L.N, L.next(L.N - 1, 0)); assertTrue(L.next(3, 0) > 3)
+        assertEquals("logo/pics/qantas.jpg", h.file("/pic/qantas.jpg")); assertNull(h.file("/pic/../x.jpg"))
+        seat(h, 3); h.startGame(); var now = 1000L; val qm = h.qm; val a = (qm + 1) % 3; val b = (qm + 2) % 3
+        fun wait() { now += 10000; assertTrue(h.tick(now)) }
+        assertEquals(a, h.cur); assertFalse("only the Question Master judges", h.judge(a, true, now))
+        assertTrue(h.judge(qm, true, now)); assertEquals(0, h.pos[a]); assertEquals(1, h.step); wait(); assertEquals(1, h.qi); assertEquals("a right answer keeps the turn", a, h.cur)
+        assertTrue(h.judge(qm, false, now)); assertEquals("a wrong answer passes the same question on", b, h.cur); assertEquals(1, h.qi); assertEquals(0, h.step)
+        assertTrue(h.judge(qm, false, now)); assertEquals(-2, h.res[1]); assertEquals(1, h.step); wait(); assertEquals(2, h.qi); assertEquals("after nobody gets it the first player is asked next", a, h.cur)
+        assertTrue(h.judge(qm, false, now)); assertTrue(h.judge(qm, true, now)); assertEquals("a bonus move to the next yellow space", L.next(-1, 2), h.pos[b]); wait(); assertEquals(3, h.qi); assertEquals(b, h.cur)
+        assertTrue(h.judge(qm, true, now)); assertEquals(L.next(L.next(-1, 2), 3), h.pos[b]); val card = h.cardNo; wait()
+        assertEquals("the next player becomes Question Master", (qm + 1) % 3, h.qm); assertEquals(card + 1, h.cardNo); assertEquals(0, h.qi); assertEquals((qm + 2) % 3, h.cur)
+        // Winning Zone: entering it does not win; then two in a row, or a red question, does.
+        val c = h.cur; h.pos[c] = L.N - 1; val last = L.PATH[L.N - 1]; h.qi = (last + 1) % 3
+        assertTrue(h.judge(h.qm, true, now)); assertEquals(L.N, h.pos[c]); assertEquals(2, h.phase); wait()
+        assertTrue(h.judge(h.qm, true, now)); assertEquals(2, h.phase); assertEquals(1, h.streak[c])
+        if (h.qi < 3) { wait(); assertTrue(h.judge(h.qm, true, now)) }
+        assertEquals(3, h.phase); assertEquals(c, h.winner)
+        val r = tv.onnow.logo.Hub(0, asset); seat(r, 2); r.startGame(); r.pos[r.cur] = L.N; r.qi = 3; assertTrue(r.judge(r.qm, true, now)); assertEquals("a red question wins from the zone", 3, r.phase)
+        val w = tv.onnow.logo.Hub(0, asset); seat(w, 2); w.startGame(); w.pos[w.cur] = L.N; w.streak[w.cur] = 1; w.qi = 0; assertTrue(w.judge(w.qm, false, now)); assertEquals("a wrong answer breaks the run", 0, w.streak[w.cur]); assertEquals(2, w.phase)
+        h.shutdown(); r.shutdown(); w.shutdown()
+    }
     @Test fun drawingTeams() {
         val D = tv.onnow.draw.Hub
         assertTrue(D.WORDS.size > 120); assertTrue("ice cream" in D.WORDS); assertEquals(D.WORDS.size, D.WORDS.toSet().size)
@@ -141,7 +166,7 @@ class GameTest {
     /** Not a test: -Dport=8300 keeps the six shared-kit games up for a browser on that port and the next four. */
     @Test fun serveGame() {
         val port = System.getProperty("port").orEmpty().toIntOrNull() ?: return
-        val hubs = listOf(tv.onnow.connect4.Hub(port, asset), tv.onnow.yahtzee.Hub(port + 1, asset), tv.onnow.draw.Hub(port + 2, asset), tv.onnow.trivia.Hub(port + 3, asset), tv.onnow.draughts.Hub(port + 4, asset), tv.onnow.wheel.Hub(port + 5, asset))
+        val hubs = listOf(tv.onnow.connect4.Hub(port, asset), tv.onnow.yahtzee.Hub(port + 1, asset), tv.onnow.draw.Hub(port + 2, asset), tv.onnow.trivia.Hub(port + 3, asset), tv.onnow.draughts.Hub(port + 4, asset), tv.onnow.wheel.Hub(port + 5, asset), tv.onnow.logo.Hub(port + 6, asset))
         hubs.forEach { it.logoFile = File("/tmp/gn.png"); it.start(30000, false) }; val end = System.currentTimeMillis() + 280_000
         while (System.currentTimeMillis() < end && !File("/tmp/gamesnight-stop").exists()) Thread.sleep(300)
         hubs.forEach { it.shutdown() }

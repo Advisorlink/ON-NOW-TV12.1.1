@@ -117,6 +117,11 @@ class ShotTest {
         if (want("wf0")) tv.onnow.wheel.Hub(0, asset).let { h -> shot("wf0", h, tv.onnow.wheel.Table(ctx, h), { tv.onnow.wheel.Hud(ctx, h) }, four.take(2)) { h.bots = 1 } }
         if (want("pic0")) tv.onnow.draw.Hub(0, asset).let { h -> shot("pic0", h, tv.onnow.draw.Table(ctx, h), { tv.onnow.draw.Hud(ctx, h) }, four) { } }
         if (want("tp0")) tv.onnow.trivia.Hub(0, asset).let { h -> shot("tp0", h, tv.onnow.trivia.Table(ctx, h), { tv.onnow.trivia.Hud(ctx, h) }, four.take(2)) { h.bots = 1 } }
+        if (want("lg0")) tv.onnow.logo.Hub(0, asset).let { h -> shot("lg0", h, tv.onnow.logo.Table(ctx, h), { tv.onnow.logo.Hud(ctx, h) }, four) { } }
+        if (want("lg")) tv.onnow.logo.Hub(0, asset).let { h -> shot("lg", h, tv.onnow.logo.Table(ctx, h), { tv.onnow.logo.Hud(ctx, h) }, four) {
+            h.card = h.cards.first { it.pic == "billabong" }; h.qm = 3; h.first = 0; h.cur = 1; h.qi = 1; h.res[0] = 0; h.pos[0] = 9; h.pos[1] = 14; h.pos[2] = 30; h.pos[3] = 44; h.step = 0; h.msg = "" } }
+        if (want("lg2")) tv.onnow.logo.Hub(0, asset).let { h -> shot("lg2", h, tv.onnow.logo.Table(ctx, h), { tv.onnow.logo.Hud(ctx, h) }, four + listOf("Kai", "Mia")) {
+            h.card = h.cards.first { it.type == 'T' }; h.qm = 0; h.cur = 2; h.qi = 3; h.res[0] = 1; h.res[1] = -2; h.res[2] = 2; h.got = 2; h.step = 1; h.until = Long.MAX_VALUE; h.pos[1] = 3; h.pos[2] = 21; h.msg = "" } }
         if (want("ck0")) tv.onnow.draughts.Hub(0, asset).let { h -> shot("ck0", h, tv.onnow.draughts.Table(ctx, h), { tv.onnow.draughts.Hud(ctx, h) }, four.take(2)) { h.opt = 1 } }
         if (want("wf")) tv.onnow.wheel.Hub(0, asset).let { h -> shot("wf", h, tv.onnow.wheel.Table(ctx, h), { tv.onnow.wheel.Hud(ctx, h) }, four.take(3)) {
             h.puzzle = "BACK TO THE FUTURE"; h.cat = "FILM & TV"; "TBCKHE".forEach { h.guessed[it - 'A'] = true }; h.money[0] = 1250; h.bank[1] = 800; h.money[2] = 600; h.turn = 0; h.step = 0 } }

@@ -26,6 +26,7 @@ class Home(ctx: Context, private val hub: Hub) : View(ctx) {
             GameInfo("trivia", "Trivial Pursuit", "tv.onnow.trivia", intArrayOf(8192, 8193, 8194)),
             GameInfo("draw", "Pictionary", "tv.onnow.draw", intArrayOf(8182, 8183, 8184)),
             GameInfo("wheel", "Wheel of Fortune", "tv.onnow.wheel", intArrayOf(8222, 8223, 8224)),
+            GameInfo("logo", "Logo Game", "tv.onnow.logo", intArrayOf(8232, 8233, 8234)),
             GameInfo("yahtzee", "Yahtzee", "tv.onnow.yahtzee", intArrayOf(8172, 8173, 8174)),
             GameInfo("decodables", "Decodables", "tv.onnow.decodables", intArrayOf(8142, 8143, 8144, 8941, 9134)),
             GameInfo("guesswho", "Guess Who?", "tv.onnow.guesswho", intArrayOf(8122, 8123, 8124, 8921, 9114)),

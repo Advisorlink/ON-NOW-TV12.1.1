@@ -1706,3 +1706,12 @@ Recording: https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/
 - Tests: 10 unit tests pass (new olderGamesCarryTheSharedLook). Older phone pages checked statically in a browser (join + play screen layout), not played end to end after the change. NOT tested on a real HK1.
 - Still different from the five pictured games: older games keep their smaller pill-style player cards and their own room backdrops; no full per-game phone redesign.
 - Backlog: P1 selfies instead of stock photos; big photo cards + menu bar on older games; P2 Trivial Pursuit spokes, Pictionary team picker/round time.
+
+## Games Night 3.4.0 (29 Nov 2026) - new game: The Logo Game
+- User choices: real board-game rules; answers said out loud (Question Master judges on phone); real logo pictures plus brand trivia; Australian brands.
+- Code: gamesnight/app/src/main/java/tv/onnow/logo/Logo.kt (Hub, Table, Hud, MainActivity; ports 8232-8234), assets/logo/{index.html, cards.txt, logo.png, box.png, pics/*.jpg}, tiles/logo.jpg; registered in Home.kt + AndroidManifest. GameHub gained `open fun file(uri)` for extra phone files (/pic/<name>.jpg).
+- Rules (Drumond Park individual rules, checked against drumondpark.co.uk/rules/logo2): QM rotates each card; player on QM's left answers; right = move to next space of the question colour and keep going; wrong = same question passes round; nobody = answer read, next question back to first player; no space of that colour left = Winning Zone; in the zone two right in a row or a red question wins. No computer players.
+- Board: 44-space spiral, first four purple/green/yellow/red then mixed (my own colour order, not copied from the real board).
+- Cards: 61 (34 picture, 15 theme, 12 pot luck) = 244 questions, written by the agent from memory, Australian-leaning. Pictures are real brand logos/photos fetched from Wikipedia (trademarks of their owners; some non-free).
+- TV: matches user's picture except the JOIN GAME QR panel is a Question Master panel (standing rule: QR only on home screen) and no die (the real game has none).
+- Tests: 11 unit tests pass (new logoGameRules covers passing, bonus moves, QM rotation, Winning Zone wins). Phone flow played in a browser with 3 players for one full card. TV checked via ShotTest renders only; NOT on a real HK1. /tmp is wiped on pod restart: rerun /app/scripts/setup-vesper-build-env.sh, mkdir /tmp/m2, refetch /tmp/gn.png.
