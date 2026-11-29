@@ -49,7 +49,7 @@ class Home(ctx: Context, private val hub: Hub) : View(ctx) {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val bold = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD); private val italic = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD_ITALIC)
     private val r = RectF(); private val mx = Matrix()
-    private fun load(name: String) = ctx().assets.open(name).use { BitmapFactory.decodeStream(it) }
+    private fun load(name: String) = tv.onnow.kit.Skin.open(ctx(), name).use { BitmapFactory.decodeStream(it) }
     private fun ctx() = context
     private val tiles = GAMES.map { load("tiles/${it.slug}.jpg") }
     private val shaders = tiles.map { BitmapShader(it, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP) }
@@ -58,7 +58,7 @@ class Home(ctx: Context, private val hub: Hub) : View(ctx) {
     private val navy = 0xF0080A24.toInt(); private val soft = 0xFFB9C6FF.toInt(); private val blue = 0xFF2E9BFF.toInt(); private val cyan = 0xFF6FE0FF.toInt(); private val pink = 0xFFFF2E9A.toInt()
 
     private fun makeQr(s: String): Bitmap {
-        val m = QRCodeWriter().encode(s, BarcodeFormat.QR_CODE, 0, 0, mapOf(EncodeHintType.MARGIN to 2))
+        val m = QRCodeWriter().encode(s, BarcodeFormat.QR_CODE, 0, 0, mapOf(EncodeHintType.MARGIN to 4))
         val b = Bitmap.createBitmap(m.width, m.height, Bitmap.Config.RGB_565)
         for (y in 0 until m.height) for (x in 0 until m.width) b.setPixel(x, y, if (m.get(x, y)) Color.BLACK else Color.WHITE)
         return b
@@ -127,7 +127,7 @@ class Home(ctx: Context, private val hub: Hub) : View(ctx) {
 
     override fun onDraw(cv: Canvas) {
         val s = hub.snap; val now = System.currentTimeMillis()
-        val k = width / 1920f; cv.save(); cv.scale(k, k); val H = height / k
+        val k = tv.onnow.kit.Skin.w(this) / 1920f; cv.save(); cv.scale(k, k); val H = tv.onnow.kit.Skin.h(this) / k
         val back = bg ?: backdrop().also { bg = it }
         r.set(0f, 0f, 1920f, H); p.shader = null; cv.drawBitmap(back, null, r, p)
         var moving = false
@@ -138,7 +138,7 @@ class Home(ctx: Context, private val hub: Hub) : View(ctx) {
         for (i in 0..1) { val l = 579f + i * 198f
             if (tab == i) neon(cv, l, 38f, l + 194f, 96f, 29f, 0xFF10308A.toInt(), if (row == 0) Color.WHITE else blue, if (row == 0) 5f else 4f)
             text(cv, if (i == 0) "Home" else "Games", l + 97f, 67f, 30f, Color.WHITE, Paint.Align.CENTER) }
-        val count = "${minOf(8, s.names.size)}/8"; val who = if (s.names.isEmpty()) "Use your phone camera" else s.names.joinToString(", ")
+        val count = "${minOf(8, s.names.size)}/8"; val addr = url.orEmpty().removePrefix("http://"); val who = if (s.names.isNotEmpty()) s.names.joinToString(", ") else if (addr.isEmpty()) "Use your phone camera" else "or type $addr in your phone"
 
         if (tab == 0) {
             picture(cv, heroShader, hero, 30f, 135f, 1448f, 475f, 40f)
@@ -152,8 +152,8 @@ class Home(ctx: Context, private val hub: Hub) : View(ctx) {
             text(cv, "Join with Phone", 502f, 480f, 28f, Color.WHITE, Paint.Align.CENTER)
             neon(cv, 1502f, 135f, 1890f, 610f, 40f, 0xCC080A24.toInt(), blue, 4f)
             text(cv, "Your Room", 1532f, 186f, 36f); neon(cv, 1780f, 164f, 1862f, 208f, 22f, 0, 0xFF6A7CD0.toInt(), 3f); text(cv, count, 1821f, 186f, 26f, Color.WHITE, Paint.Align.CENTER)
-            code(cv, 1576f, 244f, 240f)
-            text(cv, "Scan once to join the room,", 1696f, 518f, 26f, Color.WHITE, Paint.Align.CENTER, 360f); text(cv, "then choose a game to play", 1696f, 552f, 26f, Color.WHITE, Paint.Align.CENTER, 360f); text(cv, who, 1696f, 588f, 22f, soft, Paint.Align.CENTER, 350f)
+            code(cv, 1564f, 228f, 264f)
+            text(cv, "Scan once to join the room,", 1696f, 522f, 22f, Color.WHITE, Paint.Align.CENTER, 360f); text(cv, "then choose a game to play", 1696f, 552f, 22f, Color.WHITE, Paint.Align.CENTER, 360f); text(cv, who, 1696f, 586f, 19f, soft, Paint.Align.CENTER, 360f)
             text(cv, "Game Library", 52f, 668f, 44f); text(cv, "${sel + 1} / $n", 385f, 672f, 26f, soft)
             cv.save(); cv.clipRect(0f, 690f, 1920f, 975f)
             for (i in 0 until n) if (i != sel) tile(cv, i, 30f + i * (TW + GAP) - scroll, 722f)
@@ -165,9 +165,11 @@ class Home(ctx: Context, private val hub: Hub) : View(ctx) {
             cv.save(); cv.scale(0.8f, 0.8f)
             for (i in 0 until n) if (i != sel) tile(cv, i, 60f + (i % 6) * (TW + GAP), 290f + (i / 6) * (TH + 30f))
             tile(cv, sel, 60f + (sel % 6) * (TW + GAP), 290f + (sel / 6) * (TH + 30f))
-            val l = 60f + 4 * (TW + GAP); val t = 290f + 2 * (TH + 30f)
-            neon(cv, l, t, l + TW * 2 + GAP, t + TH, 26f, 0xCC080A24.toInt(), blue, 3f); code(cv, l + 22f, t + 28f, TH - 56f)
-            text(cv, "Scan once to join the room,", l + 230f, t + 70f, 28f, Color.WHITE, max = 400f); text(cv, "then choose a game", l + 230f, t + 110f, 28f, Color.WHITE, max = 400f); text(cv, "$count in the room", l + 230f, t + 170f, 30f, cyan)
+            // The join panel takes the free slots after the last game: two when there is room, otherwise one.
+            val free = if (n % 6 == 0) 6 else 6 - n % 6; val slots = minOf(2, free); val l = 60f + (6 - slots) * (TW + GAP); val t = 290f + (if (n % 6 == 0) n / 6 else n / 6) * (TH + 30f); val pw = TW * slots + GAP * (slots - 1)
+            neon(cv, l, t, l + pw, t + TH, 26f, 0xCC080A24.toInt(), blue, 3f); code(cv, l + 20f, t + 20f, TH - 40f); val tx = l + TH + 6f; val tw = l + pw - tx - 10f
+            if (slots == 2) { text(cv, "Scan once to join the room,", tx, t + 60f, 28f, Color.WHITE, max = tw); text(cv, "then choose a game", tx, t + 100f, 28f, Color.WHITE, max = tw); text(cv, "$count in the room", tx, t + 160f, 30f, cyan) }
+            else { text(cv, "Scan", tx, t + 50f, 24f, Color.WHITE, max = tw); text(cv, "to join", tx, t + 84f, 24f, Color.WHITE, max = tw); text(cv, count, tx, t + 150f, 34f, cyan); text(cv, "in room", tx, t + 186f, 20f, cyan, max = tw) }
             cv.restore()
             text(cv, GAMES[sel].title, 52f, 880f, 56f); text(cv, "Press OK to play. Phones in the room switch to this game by themselves.", 52f, 940f, 26f, soft)
             text(cv, who, 52f, 980f, 22f, if (s.names.isEmpty()) 0x88FFFFFF.toInt() else cyan, max = 1700f)

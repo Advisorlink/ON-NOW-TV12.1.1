@@ -32,7 +32,7 @@ class Paint(flags: Int) {
     fun getColor() = col; fun setColor(c: Int) { col = c }; fun getStyle() = st; fun setStyle(s: Style) { st = s }; fun getStrokeWidth() = sw; fun setStrokeWidth(w: Float) { sw = w }
     fun getTextSize() = ts; fun setTextSize(s: Float) { ts = s }; fun getTypeface() = tf; fun setTypeface(t: Typeface?): Typeface? { tf = t; return t }
     fun getTextAlign() = al; fun setTextAlign(a: Align) { al = a }; fun getShader() = sh; fun setShader(s: Shader?): Shader? { sh = s; return s }
-    fun setStrokeJoin(j: Join) { jn = j }; fun setStrokeCap(c: Cap) { cp = c }; fun setAlpha(a: Int) { col = (col and 0xFFFFFF) or (a shl 24) }; fun getAlpha() = col ushr 24; fun setFilterBitmap(b: Boolean) {}; fun isFilterBitmap() = true; fun setAntiAlias(b: Boolean) {}
+    fun setStrokeJoin(j: Join) { jn = j }; fun setStrokeCap(c: Cap) { cp = c }; fun setAlpha(a: Int) { col = (col and 0xFFFFFF) or (a shl 24) }; fun getAlpha() = col ushr 24; private var fb = true; fun setFilterBitmap(b: Boolean) { fb = b }; fun isFilterBitmap() = fb; fun setAntiAlias(b: Boolean) {}
     fun setShadowLayer(r: Float, dx: Float, dy: Float, c: Int) {}; fun clearShadowLayer() {}
     fun font(): Font = Font("SansSerif", (if ((tf?.style ?: 0) and 1 != 0) Font.BOLD else 0) or (if ((tf?.style ?: 0) and 2 != 0) Font.ITALIC else 0), 10).deriveFont(ts * 0.96f)
     private val frc = java.awt.font.FontRenderContext(null, true, true)
@@ -52,6 +52,7 @@ class Path {
 class Bitmap(val img: BufferedImage) {
     enum class Config { ALPHA_8, RGB_565, ARGB_4444, ARGB_8888 }; enum class CompressFormat { JPEG, PNG, WEBP }
     fun getWidth() = img.width; fun getHeight() = img.height; fun recycle() {}
+    fun setPixel(x: Int, y: Int, c: Int) = img.setRGB(x, y, c)
     fun compress(f: CompressFormat, q: Int, o: java.io.OutputStream) = javax.imageio.ImageIO.write(img, "png", o)
     companion object {
         @JvmStatic fun createBitmap(w: Int, h: Int, c: Config) = Bitmap(BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB))
@@ -74,6 +75,7 @@ class Canvas(b: Bitmap) {
     fun scale(x: Float, y: Float) = g.scale(x.toDouble(), y.toDouble()); fun translate(x: Float, y: Float) = g.translate(x.toDouble(), y.toDouble())
     fun rotate(d: Float) = g.rotate(Math.toRadians(d.toDouble())); fun rotate(d: Float, x: Float, y: Float) = g.rotate(Math.toRadians(d.toDouble()), x.toDouble(), y.toDouble())
     fun clipPath(p: Path): Boolean { g.clip(p.shape); return true }
+    fun clipRect(l: Float, t: Float, r: Float, b: Float): Boolean { g.clip(Rectangle2D.Float(l, t, r - l, b - t)); return true }
     private fun put(s: java.awt.Shape, p: Paint) { p.apply(g); if (p.getStyle() != Paint.Style.STROKE) g.fill(s); if (p.getStyle() != Paint.Style.FILL) g.draw(s) }
     fun drawColor(c: Int) { g.paint = awt(c); g.fillRect(0, 0, 9999, 9999) }
     fun drawRect(l: Float, t: Float, r: Float, b: Float, p: Paint) = put(Rectangle2D.Float(l, t, r - l, b - t), p)
@@ -84,7 +86,7 @@ class Canvas(b: Bitmap) {
     fun drawLine(a: Float, b: Float, c: Float, d: Float, p: Paint) { p.apply(g); g.draw(Line2D.Float(a, b, c, d)) }
     fun drawArc(o: RectF, start: Float, sweep: Float, center: Boolean, p: Paint) = put(Arc2D.Float(o.left, o.top, o.width(), o.height(), -start, -sweep, if (center) Arc2D.PIE else Arc2D.OPEN), p)
     fun drawPath(pa: Path, p: Paint) = put(pa.shape, p)
-    fun drawBitmap(b: Bitmap, src: Rect?, d: RectF, p: Paint?) { val c = g.composite; val al = (p?.getAlpha() ?: 255) / 255f; if (al < 1f) g.composite = java.awt.AlphaComposite.getInstance(java.awt.AlphaComposite.SRC_OVER, al); g.drawImage(b.img, d.left.toInt(), d.top.toInt(), d.width().toInt(), d.height().toInt(), null); g.composite = c }
+    fun drawBitmap(b: Bitmap, src: Rect?, d: RectF, p: Paint?) { if (p != null && !p.isFilterBitmap()) g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR) else g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR); val c = g.composite; val al = (p?.getAlpha() ?: 255) / 255f; if (al < 1f) g.composite = java.awt.AlphaComposite.getInstance(java.awt.AlphaComposite.SRC_OVER, al); g.drawImage(b.img, d.left.toInt(), d.top.toInt(), d.width().toInt(), d.height().toInt(), null); g.composite = c }
     fun drawText(s: String, x: Float, y: Float, p: Paint) {
         val w = p.measureText(s); val x0 = when (p.getTextAlign()) { Paint.Align.CENTER -> x - w / 2; Paint.Align.RIGHT -> x - w; else -> x }
         val gv = p.font().createGlyphVector(g.fontRenderContext, s); put(gv.getOutline(x0, y), p)
@@ -97,4 +99,10 @@ class Color {
         @JvmStatic fun rgb(r: Int, g: Int, b: Int) = -0x1000000 or (r shl 16) or (g shl 8) or b; @JvmStatic fun argb(a: Int, r: Int, g: Int, b: Int) = (a shl 24) or (r shl 16) or (g shl 8) or b
         @JvmStatic fun parseColor(s: String) = java.lang.Long.parseLong(s.removePrefix("#"), 16).toInt().let { if (s.length <= 7) it or -0x1000000 else it }
     }
+}
+class Matrix { var sx = 1f; var sy = 1f; var tx = 0f; var ty = 0f
+    fun setScale(x: Float, y: Float) { sx = x; sy = y; tx = 0f; ty = 0f }; fun postTranslate(x: Float, y: Float): Boolean { tx += x; ty += y; return true } }
+class BitmapShader(val b: Bitmap, a: Shader.TileMode, c: Shader.TileMode) : Shader() {
+    init { paint = java.awt.TexturePaint(b.img, Rectangle2D.Float(0f, 0f, b.img.width.toFloat(), b.img.height.toFloat())) }
+    fun setLocalMatrix(m: Matrix) { paint = java.awt.TexturePaint(b.img, Rectangle2D.Float(m.tx, m.ty, b.img.width * m.sx, b.img.height * m.sy)) }
 }

@@ -106,6 +106,23 @@ class ShotTest {
             h.snap = tv.onnow.party.Snap(0, nm.mapIndexed { i, n -> tv.onnow.party.SeatView(n, i, 0, false, true, 0) }, 0, 1, 0, 54, 0, -1, 0, "", 0, 0); old("o_party0", "party", tv.onnow.party.Hud(ctx, h)) }
         if (System.getProperty("game").orEmpty().let { it.isEmpty() || it == "c4" }) tv.onnow.connect4.Hub(0, asset).let { h -> shot("c4", h, tv.onnow.connect4.Table(ctx, h), { tv.onnow.connect4.Hud(ctx, h) }, nm.take(2)) { } }
     }
+    /** Draws the home screen in each place the join code appears and reads the code back out of the picture, at 1080p and 720p. */
+    @Test fun homeCodeScans() {
+        Skin.loader = { p -> File(root, p).takeIf { it.isFile }?.inputStream() }
+        val ctx = object : android.content.ContextWrapper(null) {}; val hub = Hub(0) { null }; val home = Home(ctx, hub); val url = "http://192.168.100.123:8200"; home.url = url
+        fun read(img: java.awt.image.BufferedImage): String? { val px = img.getRGB(0, 0, img.width, img.height, null, 0, img.width)
+            return runCatching { com.google.zxing.qrcode.QRCodeReader().decode(com.google.zxing.BinaryBitmap(com.google.zxing.common.HybridBinarizer(com.google.zxing.RGBLuminanceSource(img.width, img.height, px))), mapOf(com.google.zxing.DecodeHintType.TRY_HARDER to true)).text }.getOrNull() }
+        fun check(name: String) {
+            val out = Bitmap.createBitmap(1920, 1080, Bitmap.Config.ARGB_8888); home.javaClass.getDeclaredMethod("onDraw", Canvas::class.java).apply { isAccessible = true }.invoke(home, Canvas(out))
+            val small = java.awt.image.BufferedImage(1280, 720, java.awt.image.BufferedImage.TYPE_INT_RGB); val sg = small.createGraphics(); sg.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR); sg.drawImage(out.img, 0, 0, 1280, 720, null)
+            System.getProperty("shots").orEmpty().takeIf { it.isNotEmpty() }?.let { javax.imageio.ImageIO.write(small, "jpg", File(it, "$name.jpg")) }
+            org.junit.Assert.assertEquals("$name at 1080p", url, read(out.img)); org.junit.Assert.assertEquals("$name at 720p", url, read(small))
+        }
+        check("home"); val K = android.view.KeyEvent.KEYCODE_DPAD_UP
+        home.key(K); home.key(android.view.KeyEvent.KEYCODE_DPAD_RIGHT); home.key(android.view.KeyEvent.KEYCODE_DPAD_CENTER); check("home_join"); home.key(android.view.KeyEvent.KEYCODE_DPAD_CENTER)
+        home.key(K); home.key(android.view.KeyEvent.KEYCODE_DPAD_RIGHT); repeat(40) { home.javaClass.getDeclaredMethod("onDraw", Canvas::class.java).apply { isAccessible = true }.invoke(home, Canvas(Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888))) }; check("home_all")
+        hub.runCatching { stop() }
+    }
     @Test fun shots() {
         if (System.getProperty("shots").orEmpty().isEmpty()) return
         val ctx = object : android.content.ContextWrapper(null) {}; val four = listOf("Trav", "Ems", "Damien", "Clarissa"); val only = System.getProperty("game").orEmpty()

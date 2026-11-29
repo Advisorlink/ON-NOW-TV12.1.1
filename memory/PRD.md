@@ -1715,3 +1715,9 @@ Recording: https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/
 - Cards: 61 (34 picture, 15 theme, 12 pot luck) = 244 questions, written by the agent from memory, Australian-leaning. Pictures are real brand logos/photos fetched from Wikipedia (trademarks of their owners; some non-free).
 - TV: matches user's picture except the JOIN GAME QR panel is a Question Master panel (standing rule: QR only on home screen) and no die (the real game has none).
 - Tests: 11 unit tests pass (new logoGameRules covers passing, bonus moves, QM rotation, Winning Zone wins). Phone flow played in a browser with 3 players for one full card. TV checked via ShotTest renders only; NOT on a real HK1. /tmp is wiped on pod restart: rerun /app/scripts/setup-vesper-build-env.sh, mkdir /tmp/m2, refetch /tmp/gn.png.
+
+## Games Night 3.4.1 (29 Nov 2026) - join code report ("camera doesn't react", started after 3.4.0, box on Wi-Fi)
+- ROOT CAUSE NOT CONFIRMED. Home.kt code drawing was unchanged between working and failing versions. New test `ShotTest.homeCodeScans` draws the home screen, the Join with Phone pop-up and All Games, and reads the code back with zxing at 1080p and 720p: all pass, before and after the changes.
+- Real bug found and fixed: with 17 games the All Games join panel was drawn on top of the Checkers tile; it now takes the free slot(s) after the last game (one slot at 17 games; at 18 games it would need a new row that does not fit - revisit when adding a game).
+- Hardening: quiet zone 2 -> 4 modules, home code 240 -> 264, All Games code larger, and the typed address ("or type 192.168.x.x:8200 in your phone") now shows under the home code when nobody has joined.
+- If the user still cannot scan: ask for a photo of the TV and whether "Join with Phone" (big code) scans; check whether the white box shows words instead of a code (no Wi-Fi address found).
