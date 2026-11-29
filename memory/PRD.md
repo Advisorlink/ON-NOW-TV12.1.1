@@ -1734,3 +1734,7 @@ Recording: https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/
 - User rejected the 8 photo-style stock faces. kit/av0-23.jpg are now: 0-7 cartoon (Card Party's a0-7), 8-15 anime and 16-23 sport (both copied from android/vesper-tv assets/web/avatars = "V2"). Room page shows three labelled groups; Take/Upload photo unchanged.
 - All avatar lookups widened from 8 to 24 (Faces, Skin, Overlay, Kit route, room Hub, kit.js). Players who never pick, and computer players, get a cartoon one.
 - 12 unit tests pass; room page checked in a browser (24 avatars, pick -> TV/lobby face). Not tested on a real HK1.
+
+## Games Night 3.5.2 (29 Nov 2026) - the user's own gamer avatar
+- kit/av24.jpg: a 3D-cartoon version of the user's uploaded gamer icon (artifact aa4ee2bc..., generated from it; pose, headset, chair and blue background kept, beard redone to a lighter brown stubble after feedback). Shown third (middle) in the top Cartoon row; avatar rows are now 5 wide and centred. Avatar count 25 everywhere.
+- 12 unit tests pass; join page checked in a browser. Likeness is the user's call.

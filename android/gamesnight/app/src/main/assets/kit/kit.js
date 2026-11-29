@@ -46,7 +46,7 @@ function render(){
  wasOver=false;
  if(S.phase==0||S.me<0){show('sLobby');const wait=S.phase!=0,n=S.players.length;
   $('lobbySub').textContent=wait?'A game is being played. You are in for the next one':S.host?(n+S.bots<S.min?(S.maxBots>0?'Add a computer player, or wait for another phone':'Waiting for more players to join'):'Start when everyone is in'):'Waiting for '+(S.players[0]?S.players[0].name:'the host')+' to start';
-  put('lobbyList',S.players.map((p,i)=>'<div class="li glass" style="--c:'+COL[i%8]+'"><i style="background-image:'+(sessionStorage.gn&&!p.bot?'url(http://'+location.hostname+':'+sessionStorage.gn+'/face?n='+encodeURIComponent(p.name)+'),':'')+'url(av'+(p.av%24)+'.jpg)"></i><span>'+esc(p.name)+'</span><small>'+(wait?esc(p.score):p.wins?'★ '+p.wins:'')+'</small></div>').join(''));
+  put('lobbyList',S.players.map((p,i)=>'<div class="li glass" style="--c:'+COL[i%8]+'"><i style="background-image:'+(sessionStorage.gn&&!p.bot?'url(http://'+location.hostname+':'+sessionStorage.gn+'/face?n='+encodeURIComponent(p.name)+'),':'')+'url(av'+(p.av%25)+'.jpg)"></i><span>'+esc(p.name)+'</span><small>'+(wait?esc(p.score):p.wins?'★ '+p.wins:'')+'</small></div>').join(''));
   vis('hostBox',S.host&&!wait);vis('start',S.host&&!wait);vis('edit',!wait);$('start').disabled=n+S.bots<S.min;vis('botBox',S.maxBots>0);vis('optBox',S.opts.length>0);$('optName').textContent=S.optName;
   put('bots',Array.from({length:S.maxBots+1},(x,i)=>'<button class="'+(i==S.bots?'sel':'')+'" data-testid="bots-'+i+'" onclick="send({t:\'bots\',v:'+i+'})">'+i+'</button>').join(''));
   put('opts',S.opts.map((o,i)=>'<button class="'+(i==S.opt?'sel':'')+'" data-testid="opt-'+i+'" onclick="send({t:\'opt\',v:'+i+'})">'+esc(o)+'</button>').join(''));return}
