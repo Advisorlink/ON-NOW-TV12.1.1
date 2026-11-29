@@ -99,7 +99,7 @@ class Hub(port: Int, asset: (String) -> InputStream?) : GameHub(port, "draughts"
 
 class Table(ctx: Context, h: Hub) : Scene(ctx, h) {
     private val g = h; private var board = 0; private var tile = 0
-    override val tilt = 50.0; override val lookX = -0.33f; override val lookZ = 0.12f; override val dist = 4.95f
+    override val tilt = 41.0; override val lookX = -0.33f; override val lookZ = 0.16f; override val dist = 4.5f; override val lookY = 0.08f
     override fun hot() = if (g.pos.turn == 0) 0x2E9BFF else 0xFF2A3A
     override fun setup() {
         val b = Bitmap.createBitmap(512, 512, Bitmap.Config.RGB_565); val cv = Canvas(b); val p = Paint()

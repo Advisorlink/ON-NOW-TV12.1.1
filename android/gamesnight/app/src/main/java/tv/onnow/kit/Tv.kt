@@ -295,7 +295,9 @@ abstract class Overlay(ctx: Context, val hub: GameHub, val title: String, val ac
             under(cv, H); header(cv)
             if (hub.phase == 0) { lobby(cv, H); val n = hub.lobby().size
                 if (n + hub.cpu() < hub.minPlayers) Skin.join(cv, p, H, if (n == 0) "Waiting for a player" else "Waiting for another player", if (n > 0 && hub.maxBots > 0) "or press ◀ ▶ on the remote to add a computer player" else "") }
-            else game(cv, H, now)
+            else { game(cv, H, now); Skin.rejoin(cv, p)
+                val gone = hub.seats.filter { !it.bot && !it.on }.joinToString(", ") { it.name }
+                if (gone.isNotEmpty() && hub.phase == 2) { neon(cv, 1482f, 142f, 1912f, 190f, 22f, 0xFF9A1E2C.toInt(), gold, 3f); text(cv, "$gone dropped out: scan to rejoin", 1697f, 166f, 22f, Color.WHITE, Paint.Align.CENTER, 400f) } }
             val age = now - hub.msgAt
             if (hub.msg.isNotEmpty() && age < 3600 && hub.phase != 3) {
                 p.typeface = bold; p.textSize = 30f; val w = minOf(900f, p.measureText(hub.msg) + 80f)
@@ -305,8 +307,11 @@ abstract class Overlay(ctx: Context, val hub: GameHub, val title: String, val ac
             if (hub.phase == 2) postInvalidateDelayed(140)
             if (hub.phase == 3) {
                 p.color = 0xB3040616.toInt(); cv.drawRect(0f, 0f, 1920f, H, p); neon(cv, 520f, H / 2 - 330f, 1400f, H / 2 + 330f, 56f, navy, gold, 6f)
-                if (hub.winner >= 0) crown(cv, 960f, H / 2 - 282f, 34f)
-                wrap(cv, hub.msg, 960f, H / 2 - 210f, 60f, 800f, 0xFFFFE9A0.toInt())
+                for (i in 0 until 70) { val sp = 0.09f + (i * 37 % 13) * 0.012f; val y = ((now * sp + i * 173f) % (H + 60f)) - 30f; val x = (i * 271 % 1920) + 30f * Math.sin(now / 400.0 + i).toFloat()
+                    p.color = seatCol[i % 8]; cv.save(); cv.rotate((now / 6f + i * 40f) % 360f, x, y); cv.drawRect(x - 9f, y - 5f, x + 9f, y + 5f, p); cv.restore() }
+                hub.seats.getOrNull(hub.winner)?.let { w -> p.color = 0x55FFD34D; cv.drawCircle(960f, H / 2 - 330f, 104f + 8f * Math.sin(now / 250.0).toFloat(), p); Skin.face(context, cv, p, if (w.bot) null else w.name, w.av, 960f, H / 2 - 330f, 84f, gold); crown(cv, 960f, H / 2 - 436f, 34f) }
+                postInvalidateDelayed(33)
+                wrap(cv, hub.msg, 960f, H / 2 - 190f, 52f, 800f, 0xFFFFE9A0.toInt())
                 results().take(6).forEachIndexed { i, (a, b) -> val y = H / 2 - 80f + i * 48f; text(cv, a, 660f, y, 32f, seatCol[i % 8], max = 420f); text(cv, b, 1260f, y, 32f, Color.WHITE, Paint.Align.RIGHT) }
                 button(cv, 720f, H / 2 + 230f, 1200f, H / 2 + 302f, "▶  Press OK to play again", blue)
             }

@@ -99,6 +99,8 @@ function render(){
   if(!going){going=true;setTimeout(()=>{location.href='http://'+location.hostname+':'+S.game+'/?gn='+location.port+'&name='+encodeURIComponent(S.name||localStorage.gnName||'Player')},250)}}
  else{going=false;$('bigT').textContent="You're in, "+S.name+'!';$('bigS').textContent='Pick a game on the TV. Your phone will switch to it by itself.'}}
 connect();
+
+{const sc=document.createElement('script');sc.src='rules.js';document.head.appendChild(sc)}
 </script>
 </body>
 </html>

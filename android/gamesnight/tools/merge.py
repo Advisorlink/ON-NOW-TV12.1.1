@@ -30,7 +30,7 @@ for slug, folder in GAMES.items():
             src = open(os.path.join(d, f)).read()
             out, k = re.subn(r"(?:(\w+)\.)?assets\.open\(", lambda m: 'tv.onnow.kit.Skin.open(%s, "%s/" + ' % (m.group(1) or "this", slug), src); n += k
             if f == "Hud.kt":
-                out, k2 = re.subn(r"\n        cv\.restore\(\)\n(?!.*\n        cv\.restore\(\)\n)", "\n        if (s.phase == 0 && %s) Skin.join(cv, p, H, \"Waiting for players\")\n        cv.restore()\n" % WAIT[slug], out, flags=re.S); assert k2 == 1, slug
+                out, k2 = re.subn(r"\n        cv\.restore\(\)\n(?!.*\n        cv\.restore\(\)\n)", "\n        if (s.phase == 0 && %s) Skin.join(cv, p, H, \"Waiting for players\") else if (s.phase != 0) Skin.rejoin(cv, p)\n        cv.restore()\n" % WAIT[slug], out, flags=re.S); assert k2 == 1, slug
             out = out.replace('"web/index.html"', '"web/index.html"; uri == "/gn.png" -> "web/gn.png"' if 'uri == "/index.html"' in out else '"web/index.html"; "/gn.png" -> "web/gn.png"', 1) if f == "Hub.kt" else out
             dst = os.path.join(OUT, "java", os.path.relpath(d, os.path.join(main, "java"))); os.makedirs(dst, exist_ok=True)
             open(os.path.join(dst, f), "w").write(out)

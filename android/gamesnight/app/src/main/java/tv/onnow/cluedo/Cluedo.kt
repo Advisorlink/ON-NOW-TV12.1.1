@@ -144,7 +144,7 @@ class Table(ctx: Context, h: Hub) : Scene(ctx, h) {
 class Hud(ctx: Context, h: Hub) : Overlay(ctx, h, "CLUEDO", 0xFF2E9BFF.toInt()) {
     private val g = h; private val pics = Array(12) { art("cluedo/c$it.jpg") }; private val board = art("cluedo/board.jpg"); private val pawns = art("cluedo/pawns.png"); private val mark = art("cluedo/logo.png")
     override val how = "3 to 6 detectives; computers can fill in"
-    override val logoArt = "cluedo/logo.png"; override val logoBox = floatArrayOf(1020f, 2f, 1420f, 144f)
+    override val logoArt = "cluedo/logo.png"; override val logoBox = floatArrayOf(1010f, 30f, 1410f, 128f)
     override val toastY = -50f; override val howY = -180f
     init { for (i in 0..5) seatCol[i] = House.COL[i] or 0xFF000000.toInt() }
     private companion object {
@@ -175,7 +175,7 @@ class Hud(ctx: Context, h: Hub) : Overlay(ctx, h, "CLUEDO", 0xFF2E9BFF.toInt()) 
         val b = board ?: return; val now = System.currentTimeMillis(); val dt = if (lastAt == 0L) 1000f else (now - lastAt).toFloat(); lastAt = now; var moving = false
         neon(cv, BX - 10f, BY - 10f, BX + BWD + 10f, BY + 755f * K + 10f, 30f, 0xFF060A24.toInt(), 0xFF2E9BFF.toInt(), 4f)
         r.set(BX, BY, BX + BWD, BY + 755f * K); p.color = Color.WHITE; cv.drawBitmap(b, null, r, p)
-        mark?.let { r.set(sx(648f) - 96f, sy(442f) - 40f, sx(648f) + 96f, sy(442f) + 40f); cv.drawBitmap(it, null, r, p) }
+        mark?.let { r.set(sx(648f) - 100f, sy(442f) - 24f, sx(648f) + 100f, sy(442f) + 25f); cv.drawBitmap(it, null, r, p) }
         for (i in 0..8) label(cv, House.NAMES[12 + i].uppercase(), sx(ROOM[i * 2]), sy(ROOM[i * 2 + 1]) + 74f)
         val inW = IntArray(9)
         for (i in 0..5) { val rm = g.weapon[i]; val n = inW[rm]++; p.typeface = bold; p.textSize = 24f; val x = sx(ROOM[rm * 2]) + p.measureText(House.NAMES[12 + rm].uppercase()) / 2 + 54f + n * 62f; val y = sy(ROOM[rm * 2 + 1]) + 74f

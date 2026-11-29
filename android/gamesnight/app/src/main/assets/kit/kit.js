@@ -54,4 +54,4 @@ function render(){
  if(v.mine&&!render.mine)buzz([60,50,60]);render.mine=v.mine;
  const old=$('g'),keep=old?old.value:'',foc=old&&document.activeElement===old;
  if(put('game',v.html)){const g=$('g');if(g&&keep){g.value=keep}if(g&&foc)g.focus();if(window.after)after(S)}}
-connect();
+connect();{const sc=document.createElement('script');sc.src='rules.js';document.head.appendChild(sc)}

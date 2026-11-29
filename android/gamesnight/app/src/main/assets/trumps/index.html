@@ -1,0 +1,28 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#060818">
+<title>Top Trumps</title><link rel="stylesheet" href="kit.css">
+<style>
+body{--a1:rgba(176,77,255,.4);--a2:rgba(46,155,255,.35)}
+#sPlay .sec,#sPlay .gn,#sPlay .lg{display:none}
+.tc{width:100%;border-radius:22px;border:4px solid var(--c);background:#080c2e;box-shadow:0 0 18px var(--c);padding:10px;margin-bottom:10px}
+.tc h2{margin:2px 0 8px;text-align:center;font-size:22px;letter-spacing:.5px;text-transform:uppercase}
+.tc img{display:block;width:100%;aspect-ratio:5/3.4;object-fit:cover;border-radius:10px;border:2px solid var(--c)}
+.st{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:46px;margin-top:6px;padding:0 14px;border-radius:12px;border:2px solid #2a3a8a;background:#141c5a;color:#fff;font-size:16px;font-weight:800}
+.st b{font-size:20px}.st.can{border-color:#6aa6ff;background:linear-gradient(180deg,#2d6bea,#123a9c);box-shadow:0 3px 0 #0a1f5c}.st.on{border-color:#ffd34d;background:#9a1e2c}.st.on.w{background:#1e9a4a}
+.res{text-align:center;font-weight:900;font-size:20px;margin:6px 0 10px}.cnt{display:flex;flex-wrap:wrap;gap:6px;width:100%;margin-top:4px}.cnt span{flex:1;min-width:30%;text-align:center;padding:6px;border-radius:10px;background:rgba(12,18,64,.85);border:1.5px solid var(--c);font-size:13px;font-weight:800}
+.mini2{display:flex;gap:8px;width:100%;overflow-x:auto;margin-bottom:8px}.mini2 div{flex:1;min-width:30%;border-radius:12px;border:2.5px solid var(--c);background:#080c2e;padding:5px;text-align:center;font-size:12px;font-weight:800}.mini2 img{width:100%;aspect-ratio:5/3.4;object-fit:cover;border-radius:7px}.mini2 b{display:block;font-size:17px;color:#ffd34d}
+</style></head><body>
+<script>
+const GAME={title:'TOP TRUMPS',accent:'#2e9bff',logo:1,cols:['#b04dff','#2e9bff','#ffc21f','#3cd26e','#ff3ea5','#ff8c28']};
+const fmt=n=>Number(n).toLocaleString('en-AU');
+function card(S,c,seat,click){const col=GAME.cols[seat%6];let h='<div class="tc" style="--c:'+col+'" data-testid="my-card"><h2>'+esc(c.name)+'</h2><img src="t'+S.pk+'_'+c.i+'.jpg" alt="">';
+ S.cats.forEach((n,k)=>{const on=S.cat==k;h+='<button class="st'+(click?' can':'')+(on?' on'+(S.win==seat?' w':''):'')+'" data-testid="stat-'+k+'" '+(click?'onclick="send({t:\'pick\',c:'+k+'});buzz(30)"':'disabled')+'><span>'+esc(n)+'</span><b>'+fmt(c.v[k])+'</b></button>'});return h+'</div>'}
+function draw(S){const mine=S.turn==S.me&&S.step==0,o=S.players[S.turn];let h='',who='',hint='';
+ if(S.step==1){const me=S.shown.find(x=>x.seat==S.me);who=S.win<0?"It's a tie!":S.win==S.me?'You win the round!':esc(S.players[S.win].name)+' wins the round';hint=S.cats[S.cat];
+  h+='<div class="mini2" data-testid="shown-cards">'+S.shown.filter(x=>x.seat!=S.me).map(x=>'<div style="--c:'+GAME.cols[x.seat%6]+'"><img src="t'+S.pk+'_'+x.i+'.jpg" alt="">'+esc(S.players[x.seat].name)+'<br>'+esc(x.name)+'<b>'+fmt(x.v[S.cat])+'</b></div>').join('')+'</div>';
+  if(me)h+=card(S,me,S.me,false)}
+ else if(!S.mine){who='You are out of cards';hint='Watch the TV to see who wins';h+='<div class="res">No cards left</div>'}
+ else{who=mine?'Your turn: pick your best stat':esc(o.name)+' is choosing';hint=mine?'Highest number wins the round':'Wait for the category';h+=card(S,S.mine,S.me,mine)}
+ h+='<div class="cnt" data-testid="card-counts">'+S.players.map((p,i)=>'<span style="--c:'+GAME.cols[i%6]+'">'+esc(p.name)+': '+S.counts[i]+'</span>').join('')+(S.pile?'<span style="--c:#ffd34d">Middle: '+S.pile+'</span>':'')+'</div>';
+ return {mine,who,hint,html:h}}
+</script><script src="kit.js"></script></body></html>

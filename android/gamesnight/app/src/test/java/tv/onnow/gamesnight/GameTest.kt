@@ -29,7 +29,7 @@ class GameTest {
     private fun seat(h: GameHub, n: Int) { repeat(n) { h.known["player$it"] = P("player$it", "P$it") } }
     /** Lets the computer play every seat until the game ends; time is faked so nothing waits. */
     private fun autoplay(h: GameHub, maxSteps: Int = 400000): Boolean {
-        var t = System.currentTimeMillis() + 60000; h.seats.forEach { it.on = false; it.offAt = 0 }
+        var t = System.currentTimeMillis() + 60000; h.autoAll = true
         var n = 0; while (h.phase == 2 && n++ < maxSteps) { t += 700; synchronized(h.lock) { h.tick(t) } }
         return h.phase == 3
     }
@@ -193,6 +193,14 @@ class GameTest {
         assertTrue(autoplay(h)); assertEquals(h.bank.max(), h.bank[h.winner])
     }
 
+    @Test fun trumpsRules() {
+        val h = tv.onnow.trumps.Hub(0, asset); assertEquals(12, h.packs.size); for (p in h.packs) { assertEquals(p.name, 30, p.names.size); assertEquals(5, p.cats.size); assertEquals(30, p.names.toSet().size) }
+        for (p in 0..11) for (i in 0..29) assertNotNull("picture $p/$i", asset("trumps/p${p}_$i.jpg")?.also { it.close() })
+        seat(h, 3); h.startGame(); assertEquals(listOf(10, 10, 10), h.hands.map { it.size }); assertFalse(h.pick(1, 0, 0)); val v = h.seats.indices.map { h.pack.vals[h.hands[it][0]][2] }
+        assertTrue(h.pick(0, 2, 0)); val top = v.max(); val tie = v.count { it == top } > 1; assertEquals(if (tie) -1 else v.indexOf(top), h.win); assertFalse(h.pick(0, 1, 0)); h.tick(6000)
+        assertEquals(0, h.step); if (tie) { assertEquals(3, h.pile.size); assertEquals(0, h.turn) } else { assertEquals(12, h.hands[h.win].size); assertEquals(h.win, h.turn) }; assertEquals(30, h.hands.sumOf { it.size } + h.pile.size)
+        repeat(6) { val g = tv.onnow.trumps.Hub(0, asset); seat(g, 1); g.bots = 1 + it % 5; g.opt = it * 2; g.startGame(); assertTrue(autoplay(g, 40000)); assertEquals(3, g.phase) }
+    }
     @Test fun backgammonRules() {
         val B = tv.onnow.backgammon.Board; val b = B.start(); assertEquals(167, b.pips(0)); assertEquals(167, b.pips(1)); assertEquals(15, (0..23).sumOf { maxOf(0, b.at(1, it)) })
         assertTrue("an opening 3-1 can make the five point", b.turns(0, listOf(3, 1)).any { q -> q.size == 2 && q.any { it[0] == 7 && it[1] == 3 } && q.any { it[0] == 5 && it[1] == 1 } })
@@ -239,7 +247,7 @@ class GameTest {
     /** Not a test: -Dport=8300 keeps the six shared-kit games up for a browser on that port and the next four. */
     @Test fun serveGame() {
         val port = System.getProperty("port").orEmpty().toIntOrNull() ?: return
-        val hubs = listOf(tv.onnow.connect4.Hub(port, asset), tv.onnow.yahtzee.Hub(port + 1, asset), tv.onnow.draw.Hub(port + 2, asset), tv.onnow.trivia.Hub(port + 3, asset), tv.onnow.draughts.Hub(port + 4, asset), tv.onnow.wheel.Hub(port + 5, asset), tv.onnow.logo.Hub(port + 6, asset), tv.onnow.tapple.Hub(port + 7, asset), tv.onnow.cluedo.Hub(port + 8, asset), tv.onnow.backgammon.Hub(port + 9, asset), tv.onnow.solitaire.Hub(port + 10, asset))
+        val hubs = listOf(tv.onnow.connect4.Hub(port, asset), tv.onnow.yahtzee.Hub(port + 1, asset), tv.onnow.draw.Hub(port + 2, asset), tv.onnow.trivia.Hub(port + 3, asset), tv.onnow.draughts.Hub(port + 4, asset), tv.onnow.wheel.Hub(port + 5, asset), tv.onnow.logo.Hub(port + 6, asset), tv.onnow.tapple.Hub(port + 7, asset), tv.onnow.cluedo.Hub(port + 8, asset), tv.onnow.backgammon.Hub(port + 9, asset), tv.onnow.solitaire.Hub(port + 10, asset), tv.onnow.trumps.Hub(port + 11, asset))
         hubs.forEach { it.logoFile = File("/tmp/gn.png"); it.start(30000, false) }; val end = System.currentTimeMillis() + 280_000
         while (System.currentTimeMillis() < end && !File("/tmp/gamesnight-stop").exists()) Thread.sleep(300)
         hubs.forEach { it.shutdown() }

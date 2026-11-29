@@ -65,6 +65,7 @@ class Hub(port: Int, private val asset: (String) -> InputStream?) : NanoWSD(port
             val jpg = w?.jpg ?: asset("kit/av${(w?.av ?: return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.NOT_FOUND, "text/plain", "Not found")) % 25}.jpg")?.use { it.readBytes() } ?: ByteArray(0)
             return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.OK, "image/jpeg", java.io.ByteArrayInputStream(jpg), jpg.size.toLong()).also { it.addHeader("Cache-Control", "no-store"); it.addHeader("Access-Control-Allow-Origin", "*") } }
         Regex("/av([0-9]{1,2})\\.jpg").matchEntire(uri)?.let { m -> asset("kit/av${m.groupValues[1]}.jpg")?.let { return NanoHTTPD.newChunkedResponse(NanoHTTPD.Response.Status.OK, "image/jpeg", it).also { r -> r.addHeader("Cache-Control", "max-age=86400") } } }
+        if (uri == "/rules.js") asset("kit/rules.js")?.let { return NanoHTTPD.newChunkedResponse(NanoHTTPD.Response.Status.OK, "application/javascript; charset=utf-8", it).also { r -> r.addHeader("Cache-Control", "no-store") } }
         val stream = (if (uri == "/" || uri == "/index.html") asset("web/index.html") else null) ?: return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.NOT_FOUND, "text/plain", "Not found")
         return NanoHTTPD.newChunkedResponse(NanoHTTPD.Response.Status.OK, "text/html; charset=utf-8", stream).also { it.addHeader("Cache-Control", "no-store") }
     }

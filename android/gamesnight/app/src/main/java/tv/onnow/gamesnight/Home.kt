@@ -35,6 +35,7 @@ class Home(ctx: Context, private val hub: Hub) : View(ctx) {
             GameInfo("snakes", "Snakes & Ladders", "tv.onnow.snakes", intArrayOf(8112, 8113, 8114, 8911, 9104)),
             GameInfo("chess", "Chess", "tv.onnow.chess", intArrayOf(8093, 8094, 8095, 8899, 9092)),
             GameInfo("draughts", "Draughts", "tv.onnow.draughts", intArrayOf(8212, 8213, 8214)),
+            GameInfo("trumps", "Top Trumps", "tv.onnow.trumps", intArrayOf(8282, 8283, 8284)),
             GameInfo("cluedo", "Cluedo", "tv.onnow.cluedo", intArrayOf(8252, 8253, 8254)),
             GameInfo("backgammon", "Backgammon", "tv.onnow.backgammon", intArrayOf(8262, 8263, 8264)),
             GameInfo("solitaire", "Solitaire", "tv.onnow.solitaire", intArrayOf(8272, 8273, 8274)))
@@ -80,9 +81,9 @@ class Home(ctx: Context, private val hub: Hub) : View(ctx) {
                 val d = if (code == KeyEvent.KEYCODE_DPAD_LEFT) -1 else 1
                 when (row) { 0 -> { tab = (tab + d).coerceIn(0, 1); col = tab }; 1 -> col = (col + d).coerceIn(0, 1); else -> sel = (sel + d).coerceIn(0, n - 1) } }
             KeyEvent.KEYCODE_DPAD_UP -> { if (overlay) return true
-                if (row == 2 && tab == 1 && sel >= 7) sel -= 7 else if (row == 2 && tab == 0) { row = 1; col = 0 } else { row = 0; col = tab } }
+                if (row == 2 && tab == 1 && sel >= 8) sel -= 8 else if (row == 2 && tab == 0) { row = 1; col = 0 } else { row = 0; col = tab } }
             KeyEvent.KEYCODE_DPAD_DOWN -> { if (overlay) return true
-                if (row == 0) { row = if (tab == 0) 1 else 2; col = 0 } else if (row == 1) row = 2 else if (tab == 1 && sel + 7 < n) sel += 7 }
+                if (row == 0) { row = if (tab == 0) 1 else 2; col = 0 } else if (row == 1) row = 2 else if (tab == 1 && sel + 8 < n) sel += 8 }
             else -> return false
         }
         if (before != tab * 1000 + row * 100 + col * 10 + sel || true) invalidate()
@@ -167,11 +168,11 @@ class Home(ctx: Context, private val hub: Hub) : View(ctx) {
         } else {
             brand(cv, 40f, 8f, 300f)
             text(cv, "All Games", 52f, 196f, 44f); text(cv, "${sel + 1} / $n", 300f, 200f, 26f, soft)
-            cv.save(); cv.scale(0.705f, 0.705f)
-            for (i in 0 until n) if (i != sel) tile(cv, i, 60f + (i % 7) * (TW + GAP), 330f + (i / 7) * (TH + 30f))
-            tile(cv, sel, 60f + (sel % 7) * (TW + GAP), 330f + (sel / 7) * (TH + 30f))
+            cv.save(); cv.scale(0.617f, 0.617f)
+            for (i in 0 until n) if (i != sel) tile(cv, i, 60f + (i % 8) * (TW + GAP), 380f + (i / 8) * (TH + 30f))
+            tile(cv, sel, 60f + (sel % 8) * (TW + GAP), 380f + (sel / 8) * (TH + 30f))
             // The join panel takes the free slots after the last game: two when there is room, otherwise one.
-            val free = if (n % 7 == 0) 7 else 7 - n % 7; val slots = minOf(2, free); val l = 60f + (7 - slots) * (TW + GAP); val t = 330f + (n / 7) * (TH + 30f); val pw = TW * slots + GAP * (slots - 1)
+            val free = if (n % 8 == 0) 8 else 8 - n % 8; val slots = minOf(2, free); val l = 60f + (8 - slots) * (TW + GAP); val t = 380f + (n / 8) * (TH + 30f); val pw = TW * slots + GAP * (slots - 1)
             neon(cv, l, t, l + pw, t + TH, 26f, 0xCC080A24.toInt(), blue, 3f); code(cv, l + 20f, t + 20f, TH - 40f); val tx = l + TH + 6f; val tw = l + pw - tx - 10f
             if (slots == 2) { text(cv, "Scan once to join the room,", tx, t + 60f, 28f, Color.WHITE, max = tw); text(cv, "then choose a game", tx, t + 100f, 28f, Color.WHITE, max = tw); text(cv, "Phone must be on the same", tx, t + 138f, 22f, 0xFFFFD34D.toInt(), max = tw); text(cv, "Wi-Fi network as this box", tx, t + 164f, 22f, 0xFFFFD34D.toInt(), max = tw); text(cv, "$count in the room", tx, t + 198f, 24f, cyan) }
             else { text(cv, "Scan", tx, t + 50f, 24f, Color.WHITE, max = tw); text(cv, "to join", tx, t + 84f, 24f, Color.WHITE, max = tw); text(cv, count, tx, t + 150f, 34f, cyan); text(cv, "in room", tx, t + 186f, 20f, cyan, max = tw); text(cv, "Same Wi-Fi", tx, t + 112f, 18f, 0xFFFFD34D.toInt(), max = tw) }

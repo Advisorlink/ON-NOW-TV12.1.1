@@ -44,7 +44,9 @@ abstract class GameHub(port: Int, private val slug: String, val asset: (String) 
     fun sound(i: Int) = onSound(i)
     fun lobby(): List<P> = known.values.filter { it.on }.take(maxPlayers)
     fun cpu() = minOf(bots, maxBots, maxPlayers - lobby().size)
-    fun auto(p: P, now: Long) = p.bot || (!p.on && now - p.offAt > 20000)
+    /** Only computer seats play themselves: a player who drops out keeps their seat until they scan back in. */
+    var autoAll = false
+    fun auto(p: P, now: Long) = p.bot || autoAll
     fun over(w: Int, text: String) { phase = 3; winner = w; if (w in seats.indices) seats[w].wins++; say(text); sound(3) }
     fun cycleBots(d: Int) = synchronized(lock) { if (phase != 2 && maxBots > 0) { bots = (bots + d + maxBots + 1) % (maxBots + 1); publish() } }
     fun cycleOpt(d: Int) = synchronized(lock) { if (phase != 2 && opts.isNotEmpty()) { opt = (opt + d + opts.size) % opts.size; publish() } }
@@ -94,7 +96,7 @@ abstract class GameHub(port: Int, private val slug: String, val asset: (String) 
         for ((id, c) in conns) {
             val p = known[id] ?: continue; val seat = if (live) seats.indexOf(p) else -1
             val o = JSONObject().put("t", "state").put("phase", phase).put("players", list).put("me", seat).put("host", host === p).put("bots", cpu()).put("maxBots", minOf(maxBots, maxPlayers - lobby().size))
-                .put("opt", opt).put("opts", JSONArray(opts)).put("optName", optName).put("min", minPlayers).put("msg", if (now - msgAt < 4000) msg else "").put("name", p.name)
+                .put("slug", slug).put("opt", opt).put("opts", JSONArray(opts)).put("optName", optName).put("min", minPlayers).put("msg", if (now - msgAt < 4000) msg else "").put("name", p.name)
             if (phase == 3) o.put("winner", seats.getOrNull(winner)?.name ?: "").put("won", winner >= 0 && winner == seat)
             if (live) view(o, seat, now)
             c.push(o.toString())
@@ -106,7 +108,7 @@ abstract class GameHub(port: Int, private val slug: String, val asset: (String) 
     override fun serveHttp(session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response {
         if (session.uri == "/gn.png") { val f = logoFile?.takeIf { it.isFile } ?: return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.NOT_FOUND, "text/plain", "")
             return NanoHTTPD.newChunkedResponse(NanoHTTPD.Response.Status.OK, "image/png", f.inputStream()).also { it.addHeader("Cache-Control", "max-age=86400") } }
-        val path = when (session.uri.orEmpty()) { "/", "/index.html" -> "$slug/index.html"; "/kit.js" -> "kit/kit.js"; "/kit.css" -> "kit/kit.css"; "/logo.png" -> "$slug/logo.png"; else -> Regex("/av[0-9]{1,2}\\.jpg").matchEntire(session.uri.orEmpty())?.let { "kit" + it.value } ?: file(session.uri.orEmpty()) }
+        val path = when (session.uri.orEmpty()) { "/", "/index.html" -> "$slug/index.html"; "/kit.js" -> "kit/kit.js"; "/kit.css" -> "kit/kit.css"; "/rules.js" -> "kit/rules.js"; "/logo.png" -> "$slug/logo.png"; else -> Regex("/av[0-9]{1,2}\\.jpg").matchEntire(session.uri.orEmpty())?.let { "kit" + it.value } ?: file(session.uri.orEmpty()) }
         val stream = path?.let { asset(it) } ?: return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.NOT_FOUND, "text/plain", "Not found")
         val img = path.endsWith(".png") || path.endsWith(".jpg")
         val r = NanoHTTPD.newChunkedResponse(NanoHTTPD.Response.Status.OK, if (path.endsWith(".png")) "image/png" else if (path.endsWith(".jpg")) "image/jpeg" else if (path.endsWith(".html")) "text/html; charset=utf-8" else if (path.endsWith(".js")) "application/javascript; charset=utf-8" else "text/css; charset=utf-8", stream)

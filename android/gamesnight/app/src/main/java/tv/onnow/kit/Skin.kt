@@ -71,6 +71,13 @@ object Skin {
         if (extra.isNotEmpty()) line(cv, p, extra, t + 640f, 24f, 0xFFB9C6FF.toInt())
         p.textAlign = Paint.Align.LEFT
     }
+    /** The small room code in the top right corner of a running game, for anyone who dropped out. */
+    fun rejoin(cv: Canvas, p: Paint) {
+        val q = code() ?: return; p.shader = null; p.style = Paint.Style.FILL; p.color = 0xE6070B2C.toInt(); r.set(1622f, 8f, 1912f, 136f); cv.drawRoundRect(r, 18f, 18f, p)
+        p.color = Color.WHITE; r.set(1790f, 14f, 1906f, 130f); cv.drawRoundRect(r, 8f, 8f, p); r.set(1794f, 18f, 1902f, 126f); val f = p.isFilterBitmap; p.isFilterBitmap = false; cv.drawBitmap(q, null, r, p); p.isFilterBitmap = f
+        p.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD); p.textAlign = Paint.Align.RIGHT; p.textSize = 21f; p.color = Color.WHITE; cv.drawText("Dropped out?", 1780f, 54f, p); p.color = 0xFFFFD34D.toInt(); cv.drawText("Scan to rejoin", 1780f, 84f, p)
+        p.textSize = 16f; p.color = 0xFFB9C6FF.toInt(); cv.drawText("same Wi-Fi as the box", 1780f, 110f, p); p.textAlign = Paint.Align.LEFT
+    }
     /** A player's round photo with a coloured ring. */
     fun face(ctx: Context?, cv: Canvas, p: Paint, av: Int, cx: Float, cy: Float, rad: Float, ring: Int) = face(ctx, cv, p, null, av, cx, cy, rad, ring)
     /** The photo the player took in the room if there is one, otherwise the avatar they chose. */

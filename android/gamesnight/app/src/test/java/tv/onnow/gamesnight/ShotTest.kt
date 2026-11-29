@@ -144,6 +144,9 @@ class ShotTest {
         if (want("ta")) tv.onnow.tapple.Hub(0, asset).let { h -> shot("ta", h, tv.onnow.tapple.Table(ctx, h), { tv.onnow.tapple.Hud(ctx, h) }, four) {
             h.starter = 0; h.start(0, System.currentTimeMillis()); for (i in intArrayOf(0, 3, 11, 15)) h.press(h.cur, i, System.currentTimeMillis()); h.alive[3] = false; h.won[0] = 2; h.won[1] = 1; h.msg = "" } }
         tv.onnow.kit.Skin.roomUrl = "http://192.168.100.123:8200"
+        if (want("tt")) tv.onnow.trumps.Hub(0, asset).let { h -> shot("tt", h, tv.onnow.trumps.Table(ctx, h), { tv.onnow.trumps.Hud(ctx, h) }, four.take(2)) { h.hands[0][0] = 0; h.hands[1][0] = 1; h.turn = 0; h.step = 0; h.pick(0, 2, System.currentTimeMillis()); h.msg = "" } }
+        if (want("tt4")) tv.onnow.trumps.Hub(0, asset).let { h -> shot("tt4", h, tv.onnow.trumps.Table(ctx, h), { tv.onnow.trumps.Hud(ctx, h) }, four) { h.seats[1].on = false } }
+        if (want("tt0")) tv.onnow.trumps.Hub(0, asset).let { h -> shot("tt0", h, tv.onnow.trumps.Table(ctx, h), { tv.onnow.trumps.Hud(ctx, h) }, four.take(1)) { } }
         if (want("bg")) tv.onnow.backgammon.Hub(0, asset).let { h -> shot("bg", h, tv.onnow.backgammon.Table(ctx, h), { tv.onnow.backgammon.Hud(ctx, h) }, four.take(2)) { h.turn = 0; h.step = 0; h.roll(0, System.currentTimeMillis() - 2000, 6, 4); h.move(0, 23, 6, 0); h.b.bar[1] = 1; h.b.off[0] = 3; h.b.off[1] = 2; h.msg = "" } }
         if (want("bg0")) tv.onnow.backgammon.Hub(0, asset).let { h -> shot("bg0", h, tv.onnow.backgammon.Table(ctx, h), { tv.onnow.backgammon.Hud(ctx, h) }, four.take(1)) { } }
         if (want("so")) tv.onnow.solitaire.Hub(0, asset).let { h -> shot("so", h, tv.onnow.solitaire.Table(ctx, h), { tv.onnow.solitaire.Hud(ctx, h) }, four.take(1)) { h.rng.setSeed(7); h.begin(System.currentTimeMillis() - 95000); repeat(4) { h.d.deal() }; for (i in h.d.cols) { val t = h.d.best(i, 1); if (t >= 0) h.d.move(i, 1, t) } } }
