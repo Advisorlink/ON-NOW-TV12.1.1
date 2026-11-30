@@ -1814,3 +1814,9 @@ Recording: https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/
 - Tests: 21 GameTest + 3 ShotTest pass (new: scrabbleRules, scatterRules, dealRules, hangmanRules, incl. all-computer games); phone pages for all four driven in headless Chromium against serveGame (19 checks). NOT tested on a real HK1 or real phones.
 - Disk: removed 5 duplicate APK copies from .local_safety_net snapshot (byte-identical to launcher-backend/data/apks) to free ~385 MB.
 - OPEN (Reborn Play 3.9.95): native "Hide for 7 days" / Remind-me-later reset on app reopen is wrong on TV (pop-up returns every reopen); web is right.
+
+## 2026-11-30 — Games Night 3.9.2-22: 3D scenes for Scrabble, Hangman, Deal or No Deal
+- User rejected the flat look. Each game's `Table` is now a real GL Scene like the older games: Scrabble = tilted wooden board (board texture painted in setup, SLAB tiles + letter-face quads, wooden rack in front with tile backs); Hangman = SLAB gallows + chalk figure in front of an upright chalkboard wall; Deal = 24 SLAB cases on 4 gold shelves in front of the studio wall, opened cases become amount plates. Huds no longer paint an opaque `under` backdrop.
+- GOTCHA: upright textured quads use `flat(..., rx = 90f)`; rx = -90f draws them upside down. Helpers `paint()` / `Paint.mid()` live in scrabble/Scrabble.kt.
+- Scattergories left as the flat panel (its reference is a flat panel).
+- Tests: 21 + 3 unit tests pass; looks checked only in the software preview (ShotTest). NOT tested on a real HK1.

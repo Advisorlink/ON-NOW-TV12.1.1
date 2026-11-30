@@ -139,54 +139,52 @@ class Hub(port: Int, asset: (String) -> InputStream?) : GameHub(port, "scrabble"
     }
 }
 
-class Table(ctx: Context, h: Hub) : Scene(ctx, h) { override fun hot() = 0xE0202C; override fun setup() {}; override fun frame(now: Long) {} }
+fun paint(w: Int, h: Int, f: (Canvas, Paint) -> Unit): android.graphics.Bitmap { val b = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888); f(Canvas(b), Paint(Paint.ANTI_ALIAS_FLAG)); return b }
+fun Paint.mid(cv: Canvas, s: String, x: Float, y: Float, size: Float, c: Int) { shader = null; style = Paint.Style.FILL; color = c; textSize = size; textAlign = Paint.Align.CENTER; typeface = android.graphics.Typeface.DEFAULT_BOLD; cv.drawText(s, x, y - (descent() + ascent()) / 2, this) }
+
+/** The board lies tilted on the table: a wooden frame, cream squares, and thick tiles with the rack in front. */
+class Table(ctx: Context, h: Hub) : Scene(ctx, h) {
+    private val g = h; private var board = 0; private val face = IntArray(53); private val rf = android.graphics.RectF(0f, 0f, 0f, 0f)
+    override val tilt = 50.0; override val dist = 6.5f; override val lookZ = 0.3f
+    override fun hot() = 0xE0202C
+    private companion object { const val BW = 3f; const val C = BW / 15f }
+    override fun setup() {
+        board = tex(paint(960, 960) { cv, p -> p.color = 0xFFD9D2C2.toInt(); cv.drawRect(0f, 0f, 960f, 960f, p)
+            for (rr in 0 until 15) for (c in 0 until 15) { val pr = Hub.PREMIUM[rr][c]; val l = c * 64f; val t = rr * 64f
+                p.color = when (pr) { 'T' -> 0xFFD8323C.toInt(); 'D' -> 0xFFF08CA0.toInt(); 't' -> 0xFF2F7FE0.toInt(); 'd' -> 0xFF8CC8F0.toInt(); else -> 0xFFF4F0E6.toInt() }
+                rf.set(l + 2f, t + 2f, l + 62f, t + 62f); cv.drawRoundRect(rf, 5f, 5f, p)
+                if (rr == 7 && c == 7) p.mid(cv, "★", l + 32f, t + 32f, 40f, Color.WHITE) else if (pr != '.') p.mid(cv, when (pr) { 'T' -> "TW"; 'D' -> "DW"; 't' -> "TL"; else -> "DL" }, l + 32f, t + 32f, 24f, if (pr == 'd') 0xFF103050.toInt() else Color.WHITE) } }, true)
+        for (i in 0..52) face[i] = tex(paint(96, 96) { cv, p -> rf.set(0f, 0f, 96f, 96f); p.shader = LinearGradient(0f, 0f, 96f, 96f, 0xFFFAEBC4.toInt(), 0xFFE0C088.toInt(), Shader.TileMode.CLAMP); cv.drawRoundRect(rf, 10f, 10f, p); p.shader = null
+            if (i < 26) { p.mid(cv, "${'A' + i}", 44f, 46f, 66f, 0xFF20160A.toInt()); p.mid(cv, "${Hub.VAL[i]}", 78f, 78f, 22f, 0xFF20160A.toInt()) } else if (i < 52) p.mid(cv, "${'A' + (i - 26)}", 48f, 46f, 66f, 0xFF9A3A20.toInt()) }, true)
+    }
+    private fun cell(r: Int, c: Int): Char = if (g.phase != 0) g.board[r][c] else if (r == 7 && c in 5..9) "GAMES"[c - 5] else if (c == 7 && r in 6..11) "NMIGHT"[r - 6] else '.'
+    override fun frame(now: Long) {
+        val last = if (g.phase != 0) g.last.map { it.r * 15 + it.c }.toSet() else emptySet(); val n = if (g.phase == 2) g.racks[g.turn].size else 7; val rz = BW / 2 + 0.52f
+        useLit(); put(M.SLAB, 0x7A4A22, 0f, -0.12f, 0f, BW + 0.3f, 0.12f, BW + 0.3f, spec = 0.9f, rim = 0.6f); put(M.SLAB, 0x7A4A22, 0f, -0.12f, rz, 7 * 0.3f + 0.3f, 0.2f, 0.42f, spec = 0.9f, rim = 0.6f)
+        useFlat(false); flat(board, 0f, 0f, BW, BW); useLit()
+        for (r in 0 until 15) for (c in 0 until 15) if (cell(r, c) != '.') put(M.SLAB, if (r * 15 + c in last) 0xF2C24A else 0xD8B878, (c - 7) * C, 0f, (r - 7) * C, C * 0.94f, 0.05f, C * 0.94f, spec = 0.8f, rim = 0.4f)
+        for (i in 0 until n) put(M.SLAB, 0xD8B878, (i - (n - 1) / 2f) * 0.3f, 0.08f, rz, 0.27f, 0.06f, 0.27f, spec = 0.8f, rim = 0.4f)
+        useFlat(false)
+        for (r in 0 until 15) for (c in 0 until 15) { val ch = cell(r, c); if (ch != '.') { val hot = r * 15 + c in last; tint(if (hot) 0xFFE9A0 else 0xFFFFFF, 1f); flat(face[if (ch.isLowerCase()) 26 + (ch - 'a') else ch - 'A'], (c - 7) * C, (r - 7) * C, C * 0.9f, C * 0.9f, 0.052f) } }
+        tint(0xFFFFFF, 1f); for (i in 0 until n) flat(face[52], (i - (n - 1) / 2f) * 0.3f, rz, 0.255f, 0.255f, 0.142f)
+    }
+}
 
 class Hud(ctx: Context, h: Hub) : Overlay(ctx, h, "SCRABBLE", 0xFFE0202C.toInt()) {
     private val g = h
     override val how = "2 to 4 players; computers can fill in"
     override val logoArt = "scrabble/logo.png"; override val logoBox = floatArrayOf(1500f, 140f, 1890f, 290f); override val toastY = -70f; override val top = 230f; override val howY = -200f
-    override fun under(cv: Canvas, H: Float) { p.shader = LinearGradient(0f, 0f, 0f, H, 0xFF12307A.toInt(), 0xFF060E2A.toInt(), Shader.TileMode.CLAMP); cv.drawRect(0f, 0f, 1920f, H, p); p.shader = null }
-    private fun tile(cv: Canvas, l: Float, t: Float, s: Float, ch: Char, hot: Boolean) {
-        p.shader = null; p.style = Paint.Style.FILL; p.color = 0x66000000; r.set(l + 3f, t + 4f, l + s + 1f, t + s + 2f); cv.drawRoundRect(r, s * 0.14f, s * 0.14f, p)
-        r.set(l + 2f, t + 2f, l + s - 2f, t + s - 2f); p.shader = LinearGradient(l, t, l + s, t + s, if (hot) 0xFFFFF0B0.toInt() else 0xFFF6E2B4.toInt(), if (hot) 0xFFF2C24A.toInt() else 0xFFD8B878.toInt(), Shader.TileMode.CLAMP); cv.drawRoundRect(r, s * 0.14f, s * 0.14f, p); p.shader = null
-        val up = ch.uppercaseChar(); if (up in 'A'..'Z') { text(cv, "$up", l + s * 0.46f, t + s * 0.48f, s * 0.66f, if (ch.isLowerCase()) 0xFF8A3A20.toInt() else 0xFF20160A.toInt(), Paint.Align.CENTER)
-            if (!ch.isLowerCase()) text(cv, "${Hub.value(up)}", l + s * 0.8f, t + s * 0.78f, s * 0.24f, 0xFF20160A.toInt(), Paint.Align.CENTER) }
-    }
-    private fun wood(cv: Canvas, l: Float, t: Float, rt: Float, b: Float, rad: Float) {
-        p.style = Paint.Style.FILL; p.shader = null; p.color = 0x88000000.toInt(); r.set(l + 8f, t + 10f, rt + 8f, b + 10f); cv.drawRoundRect(r, rad, rad, p)
-        r.set(l, t, rt, b); p.shader = LinearGradient(l, t, rt, b, intArrayOf(0xFFB07A44.toInt(), 0xFF7A4A22.toInt(), 0xFF9A6634.toInt(), 0xFF5E3616.toInt()), floatArrayOf(0f, 0.4f, 0.7f, 1f), Shader.TileMode.CLAMP); cv.drawRoundRect(r, rad, rad, p); p.shader = null
-        p.style = Paint.Style.STROKE; p.strokeWidth = 3f; p.color = 0x55FFE0B0; cv.drawRoundRect(r, rad, rad, p); p.style = Paint.Style.FILL
-    }
-    /** Returns the square size and the board's top-left corner. */
-    private fun board(cv: Canvas, cell: (Int, Int) -> Char, last: Set<Int>, H: Float): FloatArray {
-        val s = minOf(60f, (H - 196f) / 15f); val x0 = 960f - s * 7.5f; val y0 = 34f
-        wood(cv, x0 - 26f, y0 - 26f, x0 + s * 15 + 26f, y0 + s * 15 + 26f, 16f); p.color = 0xFFD9D2C2.toInt(); r.set(x0 - 3f, y0 - 3f, x0 + s * 15 + 3f, y0 + s * 15 + 3f); cv.drawRect(r, p)
-        for (rr in 0 until 15) for (c in 0 until 15) { val l = x0 + c * s; val t = y0 + rr * s; val pr = Hub.PREMIUM[rr][c]
-            p.color = when (pr) { 'T' -> 0xFFD8323C.toInt(); 'D' -> 0xFFF08CA0.toInt(); 't' -> 0xFF2F7FE0.toInt(); 'd' -> 0xFF8CC8F0.toInt(); else -> 0xFFF4F0E6.toInt() }
-            r.set(l + 1.5f, t + 1.5f, l + s - 1.5f, t + s - 1.5f); cv.drawRoundRect(r, 4f, 4f, p)
-            val ch = cell(rr, c); if (ch != '.') tile(cv, l, t, s, ch, (rr * 15 + c) in last)
-            else if (rr == 7 && c == 7) text(cv, "★", l + s / 2, t + s / 2, s * 0.6f, 0xFFFFFFFF.toInt(), Paint.Align.CENTER)
-            else if (pr != '.') text(cv, when (pr) { 'T' -> "TW"; 'D' -> "DW"; 't' -> "TL"; else -> "DL" }, l + s / 2, t + s / 2, s * 0.34f, if (pr == 'd') 0xFF103050.toInt() else Color.WHITE, Paint.Align.CENTER) }
-        return floatArrayOf(s, x0, y0)
-    }
-    /** The wooden rack under the board: tile backs for the player whose turn it is. */
-    private fun rack(cv: Canvas, n: Int, H: Float, label: String) {
-        val w = 74f; val l = 960f - 7 * w / 2 - 30f; val t = H - 128f; wood(cv, l, t + 34f, l + 7 * w + 60f, t + 104f, 12f)
-        for (i in 0 until n) tile(cv, 960f - n * w / 2 + i * w, t - 4f, w - 4f, ' ', false)
-        text(cv, label, 960f, t + 80f, 28f, 0xFFFFE9C0.toInt(), Paint.Align.CENTER, 500f)
-    }
     private fun panel(cv: Canvas, t: Float, b: Float, title: String) { neon(cv, 1500f, t, 1890f, b, 22f, navy, 0xFFD8B878.toInt(), 3f); text(cv, title, 1695f, t + 36f, 30f, Color.WHITE, Paint.Align.CENTER) }
     private fun key(cv: Canvas, y0: Float) { var y = y0
         for ((c, n) in listOf(0xFFD8323C.toInt() to "TW  Triple word", 0xFFF08CA0.toInt() to "DW  Double word", 0xFF2F7FE0.toInt() to "TL  Triple letter", 0xFF8CC8F0.toInt() to "DL  Double letter")) { p.shader = null; p.color = c; r.set(1510f, y - 18f, 1546f, y + 18f); cv.drawRoundRect(r, 6f, 6f, p); text(cv, n, 1562f, y, 28f, Color.WHITE); y += 50f } }
-    override fun lobby(cv: Canvas, H: Float) { super.lobby(cv, H); board(cv, { rr, c -> if (rr == 7 && c in 5..9) "GAMES"[c - 5] else if (c == 7 && rr in 6..11) "NMIGHT"[rr - 6] else '.' }, emptySet(), H); rack(cv, 7, H, "Tap a tile, then a square, on your phone"); key(cv, 330f) }
+    override fun lobby(cv: Canvas, H: Float) { super.lobby(cv, H); key(cv, 330f) }
     override fun game(cv: Canvas, H: Float, now: Long) {
-        board(cv, { rr, c -> g.board[rr][c] }, g.last.map { it.r * 15 + it.c }.toSet(), H)
         val best = g.pts.maxOrNull() ?: 0
         g.seats.forEachIndexed { i, _ -> plate(cv, i, 30f, top + i * 120f, g.phase == 2 && g.turn == i, g.score(i), "${g.racks[i].size} tiles", best > 0 && g.pts[i] == best, 410f) }
         panel(cv, 310f, 470f, "Round ${g.plays / maxOf(1, g.seats.size) + 1}"); text(cv, "Tiles Left: ${g.bag.size}", 1695f, 420f, 40f, gold, Paint.Align.CENTER)
         panel(cv, 500f, 670f, "Last Play"); r.set(1524f, 566f, 1866f, 646f); p.shader = LinearGradient(0f, 566f, 0f, 646f, 0xFFFFF4D6.toInt(), 0xFFE8CF9A.toInt(), Shader.TileMode.CLAMP); cv.drawRoundRect(r, 14f, 14f, p); p.shader = null
         text(cv, g.lastText.ifEmpty { "No words yet" }, 1695f, 606f, 30f, ink, Paint.Align.CENTER, 320f); key(cv, 730f)
-        if (g.phase == 2) rack(cv, g.racks[g.turn].size, H, "${g.seats[g.turn].name}'s turn")
+        if (g.phase == 2) { neon(cv, 700f, 24f, 1220f, 84f, 28f, navy, gold, 3f); text(cv, "${g.seats[g.turn].name}'s turn", 960f, 54f, 34f, gold, Paint.Align.CENTER, 480f) }
     }
 }
 

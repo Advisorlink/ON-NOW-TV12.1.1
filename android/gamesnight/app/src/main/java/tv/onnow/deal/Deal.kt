@@ -84,13 +84,40 @@ class Hub(port: Int, asset: (String) -> InputStream?) : GameHub(port, "deal", as
     }
 }
 
-class Table(ctx: Context, h: Hub) : Scene(ctx, h) { override fun hot() = 0xFFC21F; override fun setup() {}; override fun frame(now: Long) {} }
+/** Twenty-four silver cases standing on four gold shelves in the studio. */
+class Table(ctx: Context, h: Hub) : Scene(ctx, h) {
+    private val g = h; private var wall = 0; private val num = IntArray(24); private val amt = IntArray(24); private val rf = android.graphics.RectF(0f, 0f, 0f, 0f)
+    override val tilt = 14.0; override val dist = 6.4f; override val lookY = 0.47f; override val lookZ = 0f; override val bgTint = floatArrayOf(0.25f, 0.25f, 0.35f)
+    override fun hot() = 0xFFC21F
+    override fun setup() {
+        wall = tex(hub.asset("deal/bg.jpg")!!.use { android.graphics.BitmapFactory.decodeStream(it) }, true)
+        for (i in 0 until 24) {
+            num[i] = tex(tv.onnow.scrabble.paint(160, 112) { cv, p -> rf.set(0f, 0f, 160f, 112f); p.shader = LinearGradient(0f, 0f, 160f, 112f, intArrayOf(0xFFF4F6FA.toInt(), 0xFFB4B8C2.toInt(), 0xFFE8EAF0.toInt(), 0xFF8A8E9A.toInt()), floatArrayOf(0f, 0.45f, 0.6f, 1f), Shader.TileMode.CLAMP); cv.drawRoundRect(rf, 10f, 10f, p); p.shader = null
+                p.color = 0xFF6A6E7A.toInt(); cv.drawRect(4f, 22f, 156f, 25f, p); p.color = 0xFF50545E.toInt(); cv.drawRect(24f, 12f, 40f, 34f, p); cv.drawRect(120f, 12f, 136f, 34f, p); p.midText(cv, "${i + 1}", 80f, 68f, 62f, 0xFF101014.toInt()) }, true)
+            amt[i] = tex(tv.onnow.scrabble.paint(160, 112) { cv, p -> rf.set(2f, 2f, 158f, 110f); p.color = 0xFF14141C.toInt(); cv.drawRoundRect(rf, 12f, 12f, p); p.style = Paint.Style.STROKE; p.strokeWidth = 4f; p.color = 0xFFFFD34D.toInt(); cv.drawRoundRect(rf, 12f, 12f, p); p.style = Paint.Style.FILL
+                val t = Hub.cash(Hub.AMOUNTS[i]); p.midText(cv, t, 80f, 56f, if (t.length > 7) 30f else 38f, Color.WHITE) }, true)
+        }
+    }
+    private fun Paint.midText(cv: Canvas, s: String, x: Float, y: Float, size: Float, c: Int) { shader = null; style = Paint.Style.FILL; color = c; textSize = size; textAlign = Paint.Align.CENTER; typeface = android.graphics.Typeface.DEFAULT_BOLD; cv.drawText(s, x, y - (descent() + ascent()) / 2, this) }
+    override fun frame(now: Long) {
+        useFlat(false); tint(0xFFFFFF, 0.8f); flat(wall, 0f, -1.6f, 10.4f, 5.8f, 1.2f, rx = 90f); tint(0xFFFFFF, 1f)
+        useLit()
+        for (j in 0 until 4) { val y = (3 - j) * 0.44f; val z = j * 0.2f; put(M.SLAB, 0xC8961E, 0f, y - 0.06f, z, 3.1f, 0.06f, 0.34f, spec = 1f, rim = 0.8f)
+            for (i in 0 until 6) { val c = j * 6 + i; if (c == g.own && g.phase != 0) continue; if (g.phase != 0 && g.opened[c]) continue; val x = (i - 2.5f) * 0.5f
+                put(M.SLAB, 0xD4D8E0, x, y, z, 0.4f, 0.3f, 0.12f, spec = 1f, rim = 0.6f); put(M.SLAB, 0x30323A, x, y + 0.3f, z, 0.15f, 0.045f, 0.03f, spec = 0.6f, rim = 0.3f) } }
+        useFlat(true)
+        for (j in 0 until 4) { val y = (3 - j) * 0.44f; val z = j * 0.2f
+            for (i in 0 until 6) { val c = j * 6 + i; val x = (i - 2.5f) * 0.5f; if (c == g.own && g.phase != 0) continue
+                if (g.phase != 0 && g.opened[c]) { tint(0xFFFFFF, if (c == g.last) 1f else 0.5f); flat(amt[Hub.AMOUNTS.indexOf(g.value[c])], x, z + 0.02f, 0.4f, 0.28f, y + 0.15f, rx = 90f) }
+                else { tint(0xFFFFFF, 1f); flat(num[c], x, z + 0.062f, 0.39f, 0.29f, y + 0.15f, rx = 90f) } } }
+        tint(0xFFFFFF, 1f)
+    }
+}
 
 class Hud(ctx: Context, h: Hub) : Overlay(ctx, h, "DEAL OR NO DEAL", 0xFFFFC21F.toInt()) {
-    private val g = h; private val bg = art("deal/bg.jpg")
+    private val g = h
     override val how = "1 to 6 players. ▲ ▼ changes how you play"
     override val logoArt = "deal/logo.png"; override val logoBox = floatArrayOf(560f, 14f, 1360f, 190f); override val toastY = 232f; override val top = 240f; override val howY = -170f
-    override fun under(cv: Canvas, H: Float) { bg?.let { r.set(0f, 0f, 1920f, H); p.shader = null; p.color = Color.WHITE; cv.drawBitmap(it, null, r, p) }; p.color = 0x55040616; cv.drawRect(0f, 0f, 1920f, H, p) }
     private fun ladder(cv: Canvas, gone: (Long) -> Boolean) {
         for (i in 0 until 24) { val rightCol = i >= 12; val x = if (rightCol) 1570f else 40f; val y = 262f + (i % 12) * 58f; val a = Hub.AMOUNTS[i]; val out = gone(a)
             val fill = if (out) 0x99101018.toInt() else if (rightCol) 0xF0B07A10.toInt() else 0xF0104AB8.toInt()
@@ -106,20 +133,13 @@ class Hud(ctx: Context, h: Hub) : Overlay(ctx, h, "DEAL OR NO DEAL", 0xFFFFC21F.
         p.color = 0xFF50545E.toInt(); r.set(l + w * 0.14f, t + h * 0.12f, l + w * 0.24f, t + h * 0.28f); cv.drawRect(r, p); r.set(l + w * 0.76f, t + h * 0.12f, l + w * 0.86f, t + h * 0.28f); cv.drawRect(r, p)
         text(cv, label, cx, cy + h * 0.1f, h * 0.52f, 0xFF101014.toInt(), Paint.Align.CENTER, w - 14f); if (small.isNotEmpty()) text(cv, small, cx, t + h + 22f, 24f, gold, Paint.Align.CENTER)
     }
-    private fun cases(cv: Canvas, opened: (Int) -> String?, own: Int, last: Int) {
-        for (j in 0 until 4) { val y = 300f + j * 128f; p.shader = LinearGradient(0f, y + 46f, 0f, y + 64f, 0xFFFFE08A.toInt(), 0xFF8A5A0A.toInt(), Shader.TileMode.CLAMP); r.set(420f, y + 46f, 1500f, y + 62f); cv.drawRoundRect(r, 8f, 8f, p); p.shader = null
-            for (i in 0 until 6) { val c = j * 6 + i; val cx = 510f + i * 180f; val v = opened(c)
-                if (c == own) { neon(cv, cx - 70f, y - 44f, cx + 70f, y + 40f, 12f, 0x66101018, gold, 2f); text(cv, "TAKEN", cx, y, 26f, gold, Paint.Align.CENTER) }
-                else if (v != null) { neon(cv, cx - 70f, y - 44f, cx + 70f, y + 40f, 12f, if (c == last) 0xF0401060.toInt() else 0x99101018.toInt(), if (c == last) Color.WHITE else 0xFF3A3A48.toInt(), 2f); text(cv, v, cx, y, 30f, if (c == last) Color.WHITE else 0xFF8A8A98.toInt(), Paint.Align.CENTER, 128f) }
-                else case(cv, cx, y, 132f, "${c + 1}", false) } }
-    }
     override fun lobby(cv: Canvas, H: Float) {
-        ladder(cv) { false }; cases(cv, { null }, -1, -1); val n = hub.lobby()
+        ladder(cv) { false }; val n = hub.lobby()
         neon(cv, 560f, 800f, 1360f, 900f, 20f, 0xF0101018.toInt(), gold, 4f); text(cv, if (n.isEmpty()) "Scan the code on the home screen to join" else "▲ ▼  ${hub.opts[hub.opt]}     OK to play", 960f, 850f, 40f, gold, Paint.Align.CENTER, 760f)
         text(cv, n.joinToString("   ") { it.name }, 960f, 940f, 34f, Color.WHITE, Paint.Align.CENTER, 1000f)
     }
     override fun game(cv: Canvas, H: Float, now: Long) {
-        ladder(cv) { a -> (0 until 24).any { g.opened[it] && g.value[it] == a } }; cases(cv, { if (g.opened[it]) Hub.cash(g.value[it]) else null }, g.own, g.last)
+        ladder(cv) { a -> (0 until 24).any { g.opened[it] && g.value[it] == a } }
         val name = if (g.together) "Team" else g.seats[g.who].name
         if (g.own >= 0) case(cv, 470f, 890f, 150f, "${g.own + 1}", true, if (g.together) "THE TEAM'S CASE" else "${name.uppercase()}'S CASE")
         if (!g.together) plate(cv, g.who, 1540f, 970f, true, w = 340f)

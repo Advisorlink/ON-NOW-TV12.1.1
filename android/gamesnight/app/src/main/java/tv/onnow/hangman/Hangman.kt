@@ -82,29 +82,31 @@ class Hub(port: Int, asset: (String) -> InputStream?) : GameHub(port, "hangman",
     }
 }
 
-class Table(ctx: Context, h: Hub) : Scene(ctx, h) { override fun hot() = 0x2E9BFF; override fun setup() {}; override fun frame(now: Long) {} }
+/** A wooden gallows standing in front of the chalkboard; the chalk figure gains a part with every wrong letter. */
+class Table(ctx: Context, h: Hub) : Scene(ctx, h) {
+    private val g = h; private var wall = 0
+    override val tilt = 12.0; override val dist = 7.6f; override val lookY = 1.1f; override val lookZ = 0f; override val bgTint = floatArrayOf(0.2f, 0.2f, 0.3f)
+    override fun hot() = 0x2E9BFF
+    override fun setup() { wall = tex(hub.asset("hangman/bg.jpg")!!.use { android.graphics.BitmapFactory.decodeStream(it) }, true) }
+    private fun limb(x: Float, y: Float, ang: Float, len: Float, w: Float = 0.055f, rgb: Int = 0xF2F2EC) { android.opengl.Matrix.setIdentityM(m, 0); android.opengl.Matrix.translateM(m, 0, x, y, 0.02f); android.opengl.Matrix.rotateM(m, 0, ang, 0f, 0f, 1f); android.opengl.Matrix.scaleM(m, 0, w, len, w); mesh(M.SLAB, rgb, 0.5f, 0.5f) }
+    override fun frame(now: Long) {
+        useFlat(false); tint(0xFFFFFF, 0.85f); flat(wall, 0f, -1.4f, 9.6f, 5.4f, 1.3f, rx = 90f); tint(0xFFFFFF, 1f)
+        val gx = -1.35f; val hx = gx + 0.55f; val wood = 0x8A5A30; val wrong = if (g.phase == 0) 3 else g.wrong
+        useLit(); put(M.SLAB, wood, gx, 0f, 0f, 1.5f, 0.14f, 0.6f, spec = 0.6f, rim = 0.5f); put(M.SLAB, 0x7A4C26, gx - 0.4f, 0.14f, 0f, 0.16f, 2.3f, 0.16f, spec = 0.6f, rim = 0.5f)
+        put(M.SLAB, wood, gx + 0.12f, 2.36f, 0f, 1.24f, 0.15f, 0.17f, spec = 0.6f, rim = 0.5f); limb(gx - 0.36f, 1.86f, -45f, 0.66f, 0.1f, 0x7A4C26); limb(hx, 2.06f, 0f, 0.3f, 0.03f, 0xC8A060)
+        if (wrong > 0) { put(M.DISC, 0xF2F2EC, hx, 1.86f, 0f, 0.42f, 0.06f, 0.42f, rx = 90f, spec = 0.5f, rim = 0.5f); put(M.DISC, 0x23232C, hx, 1.86f, 0.03f, 0.32f, 0.03f, 0.32f, rx = 90f, spec = 0.2f, rim = 0.1f) }
+        if (wrong > 1) limb(hx, 1.05f, 0f, 0.62f)
+        if (wrong > 2) limb(hx, 1.5f, 128f, 0.5f)
+        if (wrong > 3) limb(hx, 1.5f, -128f, 0.5f)
+        if (wrong > 4) limb(hx, 1.07f, 152f, 0.6f)
+        if (wrong > 5) limb(hx, 1.07f, -152f, 0.6f)
+    }
+}
 
 class Hud(ctx: Context, h: Hub) : Overlay(ctx, h, "HANGMAN", 0xFF2E9BFF.toInt()) {
-    private val g = h; private val bg = art("hangman/bg.jpg")
+    private val g = h
     override val how = "2 to 6 players; computers can fill in"
     override val logoArt = "hangman/logo.png"; override val logoBox = floatArrayOf(420f, 20f, 900f, 230f); override val toastY = -150f; override val top = 300f; override val howY = -320f
-    override fun under(cv: Canvas, H: Float) { bg?.let { r.set(0f, 0f, 1920f, H); p.shader = null; p.color = Color.WHITE; cv.drawBitmap(it, null, r, p) }; p.color = 0x66040616; cv.drawRect(0f, 0f, 1920f, H, p) }
-    private fun chalk(cv: Canvas, w: Float) { p.shader = null; p.style = Paint.Style.STROKE; p.strokeWidth = w; p.color = 0xFFF2F2EC.toInt(); p.strokeCap = Paint.Cap.ROUND }
-    private fun gallows(cv: Canvas, wrong: Int) {
-        val x = 520f; val y = 330f; p.shader = null; p.style = Paint.Style.FILL
-        fun beam(l: Float, t: Float, rt: Float, b: Float) { p.color = 0xFF4A2E18.toInt(); r.set(l + 6f, t + 6f, rt + 6f, b + 6f); cv.drawRoundRect(r, 6f, 6f, p); p.color = 0xFF8A5A30.toInt(); r.set(l, t, rt, b); cv.drawRoundRect(r, 6f, 6f, p); p.color = 0x33FFFFFF; r.set(l + 4f, t + 4f, rt - 4f, t + 10f); cv.drawRect(r, p) }
-        beam(x - 30f, y + 520f, x + 330f, y + 566f); beam(x + 30f, y, x + 76f, y + 524f); beam(x, y, x + 300f, y + 44f)
-        p.style = Paint.Style.STROKE; p.strokeWidth = 26f; p.color = 0xFF8A5A30.toInt(); cv.drawLine(x + 60f, y + 150f, x + 160f, y + 40f, p)
-        p.strokeWidth = 7f; p.color = 0xFFC8A060.toInt(); cv.drawLine(x + 250f, y + 44f, x + 250f, y + 118f, p)
-        val cx = x + 250f; chalk(cv, 8f)
-        if (wrong > 0) cv.drawCircle(cx, y + 160f, 42f, p)
-        if (wrong > 1) cv.drawLine(cx, y + 202f, cx, y + 340f, p)
-        if (wrong > 2) cv.drawLine(cx, y + 236f, cx - 66f, y + 290f, p)
-        if (wrong > 3) cv.drawLine(cx, y + 236f, cx + 66f, y + 290f, p)
-        if (wrong > 4) cv.drawLine(cx, y + 340f, cx - 54f, y + 440f, p)
-        if (wrong > 5) cv.drawLine(cx, y + 340f, cx + 54f, y + 440f, p)
-        p.style = Paint.Style.FILL
-    }
     private fun keys(cv: Canvas, used: (Char) -> Boolean, good: (Char) -> Boolean) {
         val rowsK = listOf("ABCDEFGHI", "JKLMNOPQR", "STUVWXYZ"); val s = 86f
         rowsK.forEachIndexed { j, row -> val x0 = 1400f - row.length * s / 2
@@ -120,11 +122,11 @@ class Hud(ctx: Context, h: Hub) : Overlay(ctx, h, "HANGMAN", 0xFF2E9BFF.toInt())
     private fun pill(cv: Canvas, a: String, b: String) { neon(cv, 1120f, 280f, 1680f, 350f, 22f, 0xE61A2038.toInt(), 0xFF8A94B8.toInt(), 3f); p.typeface = bold; p.textSize = 38f; val wa = p.measureText(a); val wb = p.measureText(b); val x = 1400f - (wa + wb) / 2
         text(cv, a, x, 315f, 38f, Color.WHITE); text(cv, b, x + wa, 315f, 38f, gold, max = 520f - wa) }
     private fun top(cv: Canvas, players: Int, round: String) { neon(cv, 1000f, 150f, 1880f, 226f, 26f, 0xE60A1A4A.toInt(), blue, 3f); text(cv, "Players: $players", 1200f, 188f, 38f, Color.WHITE, Paint.Align.CENTER); text(cv, "Round: $round", 1640f, 188f, 38f, gold, Paint.Align.CENTER) }
-    override fun lobby(cv: Canvas, H: Float) { super.lobby(cv, H); gallows(cv, 3); top(cv, hub.lobby().size + hub.cpu(), "-"); pill(cv, "", "Guess the word, letter by letter"); wordRows(cv, listOf("GAMES", "NIGHT")) }
+    override fun lobby(cv: Canvas, H: Float) { super.lobby(cv, H); top(cv, hub.lobby().size + hub.cpu(), "-"); pill(cv, "", "Guess the word!"); wordRows(cv, listOf("GAMES", "NIGHT")) }
     override fun game(cv: Canvas, H: Float, now: Long) {
         val best = g.pts.maxOrNull() ?: 0
         g.seats.forEachIndexed { i, _ -> plate(cv, i, 40f, top + i * 110f, g.phase == 2 && g.step == 0 && g.turn == i, g.score(i), if (i == g.setter) "set the word" else "", best > 0 && g.pts[i] == best, 420f) }
-        gallows(cv, g.wrong); top(cv, g.seats.size, "${minOf(g.roundNo + 1, g.rounds)} / ${g.rounds}")
+        top(cv, g.seats.size, "${minOf(g.roundNo + 1, g.rounds)} / ${g.rounds}")
         if (g.step == 4) { pill(cv, "", "${g.seats[g.setter].name} is choosing a word…"); keys(cv, { false }, { false }); return }
         pill(cv, "Category: ", g.cat); wordRows(cv, Hub.rows(g.board()))
         val bad = ('A'..'Z').filter { g.guessed[it - 'A'] && it !in g.word }
