@@ -1797,3 +1797,10 @@ Recording: https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/
 - Web: `lib/subscription.js`, `components/SubscriptionNotice.jsx` + css, TopNav words (`data-words`). `?expiryPreview=N` forces a preview N days out. Waits behind boot splash / other focus-trap modals (e.g. What's New).
 - craco dev cache moved to /tmp/webpack-cache (disk-full fix). Build: `VC=132 VN=3.9.93 bash /root/one_build.sh` (env re-provisioned by script).
 - Tested: web via Playwright (notice, D-pad focus, QR view, snooze, nav fits 1455/1920). Native: compiles + download hash verified only — NOT tested on a TV. 30-day threshold, 1-day/7-day snooze and wording are assistant defaults, not user-confirmed.
+
+## 2026-11-30 — Reborn Play 3.9.95-134: support panel, slide-out menu labels, remind-later rule
+- Top menu back to icon-only; the highlighted icon slides its name out beside it (native `TopNav.kt` AnimatedVisibility; web `.top-nav-label` max-width transition, sliding marker hidden).
+- Expiry pop-up: "Remind Me Later"/Back = hidden until the app is next opened (native `Expiry.dismissed`, reset in onUserLeaveHint / finishing onDestroy; web module flag). "Hide for 7 days" ticked = 7-day snooze.
+- New Support icon in top menu (after Refresh / Speed test) -> right-hand slide-in panel (`Support.kt`, web `SupportPanel.jsx` + css): Account Status (status, expiry, max connections from provider), amber expiring card with Renew Now / Contact Us (only inside 30 days), Get Support card with Telegram row + QR. OK on a button shows the big QR; Back returns, Back again slides the panel out. Focus trapped in panel.
+- Only Telegram channel exists (QR -> t.me/Rebornclientsupportbot). WhatsApp / Email / Notifications cards from the user's reference NOT built: no details supplied.
+- Tested: web Playwright (focus, navigation, scan view, close). Native compiled + download hash verified; NOT tested on a TV. Support button is not in the Live TV guide's hosted bar.

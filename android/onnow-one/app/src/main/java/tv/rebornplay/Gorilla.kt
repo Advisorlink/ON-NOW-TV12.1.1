@@ -90,7 +90,7 @@ object Gorilla {
         val info = o.optJSONObject("user_info") ?: throw IllegalStateException("Wrong username or password")
         if (info.optInt("auth", 0) != 1) throw IllegalStateException("Wrong username or password")
         if (info.optString("status", "Active") != "Active") throw IllegalStateException("Account is ${info.optString("status")}")
-        Expiry.note(info.optString("exp_date"))
+        Expiry.note(info.optString("exp_date")); Expiry.status = info.optString("status", "Active"); Expiry.connections = info.optString("max_connections").trim().toIntOrNull()
         return info
     }
 

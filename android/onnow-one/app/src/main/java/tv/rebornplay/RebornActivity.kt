@@ -79,7 +79,8 @@ class RebornActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent); pendingRoute = intent.getStringExtra("reborn_route") }
     override fun onResume() { super.onResume(); TrailerPlayer.suspended = false; Lockdown.enforce(this); resumeTick++ }
     override fun onPause() { super.onPause(); TrailerPlayer.halt(); Cloud.pushIfChanged(this) }
-    override fun onDestroy() { super.onDestroy(); tv.onnowtv.livetv.ReminderWatcher.detach(this); TrailerPlayer.release() }
+    override fun onUserLeaveHint() { super.onUserLeaveHint(); Expiry.dismissed = false }
+    override fun onDestroy() { super.onDestroy(); if (isFinishing) Expiry.dismissed = false; tv.onnowtv.livetv.ReminderWatcher.detach(this); TrailerPlayer.release() }
     private var softIdx = 15
     /** Fire TV / fixed-volume boxes ignore the system slider — turn the app's own sound up/down instead. */
     private fun softVolume(raise: Boolean): Int {
@@ -239,7 +240,7 @@ fun RebornApp(activity: Activity, route: () -> String?, consumeRoute: () -> Unit
         liveReady = false; stage = "loading"
     }
 
-    Box(Modifier.fillMaxSize().background(Bg0).onPreviewKeyEvent { Expiry.key(ctx, it) || Confirm.key(it) || SpeedTest.key(it) || TitleActions.key(it) }) {
+    Box(Modifier.fillMaxSize().background(Bg0).onPreviewKeyEvent { Expiry.key(ctx, it) || Support.key(it) || Confirm.key(it) || SpeedTest.key(it) || TitleActions.key(it) }) {
         when (stage) {
             "login" -> LoginScreen { user, pass ->
                 signOutQuiet(ctx)   // drop anything cached under a previous account (old channels, old catalogue)
@@ -282,7 +283,7 @@ fun RebornApp(activity: Activity, route: () -> String?, consumeRoute: () -> Unit
                         val activeId = when (val top = nav.stack.first()) { is Route.Home -> "home"; is Route.Tab -> if (top.type == "movie") "movies" else "tv"; is Route.HomeRows, is Route.LiveCategoryPick -> "settings"; is Route.BoxSet -> "boxsets"; else -> NAV_ITEMS.firstOrNull { it.route == top }?.id ?: "" }
                         TopNav(activeId, autoplay, rowNav, onItem = { item -> item.route?.let { nav.go(it) } },
                             onAutoplay = { autoplay = !autoplay; Prefs.setAutoplay(ctx, autoplay); toast = if (autoplay) "Auto play ON" else "Auto play OFF" }, onSpeedUp = { BoxBoost.show(activity, auto = false) },
-                            onSpeedTest = { HomePip.close(); TrailerPlayer.stop(); SpeedTest.show() }, onRefresh = askRefreshAll, onProfile = { stage = "profiles" })
+                            onSpeedTest = { HomePip.close(); TrailerPlayer.stop(); SpeedTest.show() }, onRefresh = askRefreshAll, onSupport = { Support.show() }, onProfile = { stage = "profiles" })
                     } } }
                 }
                 // Mini player floats over every page (same spot as on Home) until something is played or Back closes it on Home.
@@ -304,8 +305,9 @@ fun RebornApp(activity: Activity, route: () -> String?, consumeRoute: () -> Unit
                         allBefore = null
                     }
                 }
+                SupportPanel()
                 ConfirmDialog()
-                ExpiryDialog(onHome = nav.stack.last() is Route.Home)
+                ExpiryDialog(onHome = nav.stack.last() is Route.Home, resumeTick = resumeTick)
                 // Anything saved (My List, Continue Watching, reminders, actors, profiles) is uploaded within a minute, not only when the app closes.
                 LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(45_000); Cloud.pushIfChanged(ctx) } }
             }

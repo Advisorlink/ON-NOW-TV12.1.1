@@ -1,6 +1,7 @@
-import React, { useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { CirclePlay, Gauge, MoreHorizontal, Rocket } from 'lucide-react';
+import { CirclePlay, Gauge, Headset, MoreHorizontal, Rocket } from 'lucide-react';
+import SupportPanel from '@/components/SupportPanel';
 import SpeedTestModal from '@/components/SpeedTestModal';
 import { getAutoplay1080p, setAutoplay1080p } from '@/lib/prefs';
 import { speedUp } from '@/lib/speedUp';
@@ -33,21 +34,15 @@ export default function TopNav({ items }) {
     }, []);
     const location = useLocation();
     const navigate = useNavigate();
-    // Words sit beside the icons whenever the whole bar fits the screen; otherwise icons only.
-    const [words, setWords] = useState(true);
-    const [width, setWidth] = useState(() => window.innerWidth);
-    useEffect(() => {
-        const resize = () => { setWidth(window.innerWidth); setWords(true); };
-        window.addEventListener('resize', resize);
-        return () => window.removeEventListener('resize', resize);
-    }, []);
-    useLayoutEffect(() => {
-        const bar = motion.barRef.current;
-        if (words && bar && bar.offsetWidth > width - 24) setWords(false);
-    }, [words, width, items.length, compact]); // eslint-disable-line react-hooks/exhaustive-deps
     const currentFilter = new URLSearchParams(location.search).get('filter');
     const [autoplay, setAutoplay] = useState(getAutoplay1080p());
     const [speedTestOpen, setSpeedTestOpen] = useState(false);
+    const [supportOpen, setSupportOpen] = useState(false);
+    const closeSupport = () => {
+        setSupportOpen(false);
+        // Twice: entering the bar from outside lands on the current page's icon first.
+        requestAnimationFrame(() => { for (let i = 0; i < 2; i += 1) document.querySelector('[data-testid="top-nav-support"]')?.focus({ preventScroll: true }); });
+    };
     const closeSpeedTest = () => {
         setSpeedTestOpen(false);
         document.querySelector('[data-testid="top-nav-speed-test"], [data-testid="top-nav-more"]')?.focus({ preventScroll: true });
@@ -111,7 +106,6 @@ export default function TopNav({ items }) {
             <div
                 ref={motion.barRef}
                 data-testid="top-nav-items"
-                data-words={words && !compact ? 'true' : undefined}
                 className="top-nav-bar vesper-glass flex items-center gap-1 rounded-full pointer-events-auto"
                 style={{
                     padding: '6px 10px',
@@ -127,7 +121,6 @@ export default function TopNav({ items }) {
                         icon={item.icon}
                         label={item.label}
                         active={isActive(item)}
-                        words={words && !compact}
                         onClick={() => go(item.path)}
                     />
                 ))}
@@ -164,6 +157,13 @@ export default function TopNav({ items }) {
                         active={speedTestOpen}
                         onClick={() => setSpeedTestOpen(true)}
                     />
+                    <TopNavItem
+                        testid="top-nav-support"
+                        icon={Headset}
+                        label="Support"
+                        active={supportOpen}
+                        onClick={() => setSupportOpen(true)}
+                    />
                 </>}
                 <button
                     type="button"
@@ -180,11 +180,12 @@ export default function TopNav({ items }) {
             </div>
             {compact && moreOpen && <CompactNavMenu items={items.slice(4)} isActive={isActive} go={go} autoplay={autoplay} toggleAutoplay={toggleAutoplay} openSpeedTest={() => setSpeedTestOpen(true)} onClose={closeMore} />}
             {speedTestOpen && <SpeedTestModal onClose={closeSpeedTest} />}
+            {supportOpen && <SupportPanel onClose={closeSupport} />}
         </nav>
     );
 }
 
-function TopNavItem({ icon: Icon, label, active, accent = false, onClick, testid, words = false }) {
+function TopNavItem({ icon: Icon, label, active, accent = false, onClick, testid }) {
     const color = active
         ? (accent ? '#FFC350' : 'var(--vesper-accent, #5DC8FF)')
         : 'var(--vesper-text-2)';
@@ -195,42 +196,20 @@ function TopNavItem({ icon: Icon, label, active, accent = false, onClick, testid
             data-focus-style="pill"
             data-testid={testid}
             aria-label={label}
-            title={label}
             onClick={onClick}
-            className="top-nav-item relative flex items-center justify-center rounded-full"
+            className="top-nav-item flex items-center justify-center rounded-full"
             style={{
-                width: words ? 'auto' : 40,
-                padding: words ? '0 13px' : 0,
-                gap: 7,
+                minWidth: 40,
+                padding: '0 10px',
                 flexShrink: 0,
                 height: 40,
                 color,
                 background: active ? 'color-mix(in srgb, currentColor 14%, transparent)' : 'transparent',
             }}
         >
-            <Icon size={words ? 18 : 20} strokeWidth={active ? 2.4 : 2} style={{ flexShrink: 0 }} />
-            {words && <span data-testid={`${testid}-word`} className="font-sans" style={{ fontSize: 14, fontWeight: active ? 700 : 600, whiteSpace: 'nowrap', color: active ? 'var(--vesper-text)' : undefined }}>{label}</span>}
-            {/* Label pops in UNDER the icon — fixed-size buttons, so the
-                bar never grows, shifts or re-centres. */}
-                {!words && <span
-                    data-testid={`${testid}-label`}
-                    className="top-nav-label vesper-glass font-sans rounded-full"
-                    style={{
-                        position: 'absolute',
-                        top: 46,
-                        left: '50%',
-                        transform: 'translateX(-50%)',
-                        padding: '4px 12px',
-                        fontSize: 13,
-                        fontWeight: 600,
-                        whiteSpace: 'nowrap',
-                        color: 'var(--vesper-text)',
-                        border: '1px solid var(--vesper-line)',
-                        pointerEvents: 'none',
-                    }}
-                >
-                    {label}
-                </span>}
+            <Icon size={20} strokeWidth={active ? 2.4 : 2} style={{ flexShrink: 0 }} />
+            {/* The name slides out beside the icon while it is highlighted. */}
+            <span data-testid={`${testid}-label`} className="top-nav-label font-sans">{label}</span>
         </button>
     );
 }

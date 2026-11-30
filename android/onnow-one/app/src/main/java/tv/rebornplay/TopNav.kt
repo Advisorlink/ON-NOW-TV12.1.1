@@ -33,7 +33,7 @@ import com.composables.icons.lucide.*
  * and the label popping in underneath the focused icon.
  */
 @Composable
-fun TopNav(activeId: String, autoplay: Boolean, rowNav: RowNav? = null, onItem: (NavItem) -> Unit, onAutoplay: () -> Unit, onSpeedUp: () -> Unit, onSpeedTest: () -> Unit, onRefresh: () -> Unit = {}, onProfile: () -> Unit) {
+fun TopNav(activeId: String, autoplay: Boolean, rowNav: RowNav? = null, onItem: (NavItem) -> Unit, onAutoplay: () -> Unit, onSpeedUp: () -> Unit, onSpeedTest: () -> Unit, onRefresh: () -> Unit = {}, onSupport: (() -> Unit)? = null, onProfile: () -> Unit) {
     val ctx = LocalContext.current
     val profile = remember { Profiles.active(ctx) }
     var hover by remember { mutableStateOf<Pair<String, Float>?>(null) }   // label + centre x (px)
@@ -45,13 +45,14 @@ fun TopNav(activeId: String, autoplay: Boolean, rowNav: RowNav? = null, onItem: 
         Row(Modifier.align(Alignment.TopCenter).then(if (wide) Modifier else Modifier.padding(horizontal = 8.dp).horizontalScroll(rememberScrollState()))
             .glass().padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             NAV_ITEMS.forEach { item ->
-                NavButton(item.icon, item.label, item.id == activeId, onHover = hv, rowNav = rowNav, isHome = item.id == "home", words = wide) { onItem(item) }
+                NavButton(item.icon, item.label, item.id == activeId, onHover = hv, rowNav = rowNav, isHome = item.id == "home") { onItem(item) }
             }
             Spacer(Modifier.width(6.dp)); Box(Modifier.width(1.dp).height(22.dp).background(Line)); Spacer(Modifier.width(6.dp))
             NavButton(Lucide.CirclePlay, if (autoplay) "Auto play · ON" else "Auto play · OFF", autoplay, accent = true, onHover = hv, rowNav = rowNav, onClick = onAutoplay)
             NavButton(Lucide.Rocket, "Speed up", false, onHover = hv, rowNav = rowNav, onClick = onSpeedUp)
             NavButton(Lucide.Gauge, "Speed test", false, onHover = hv, rowNav = rowNav, onClick = onSpeedTest)
             NavButton(Lucide.RefreshCw, "Refresh", false, onHover = hv, rowNav = rowNav, onClick = onRefresh)
+            if (onSupport != null) NavButton(Lucide.Headset, "Support", Support.open, onHover = hv, rowNav = rowNav, onClick = onSupport)
             var pcx by remember { mutableStateOf(0f) }
             Focusable(Modifier.padding(start = 2.dp).onGloballyPositioned { pcx = it.positionInRoot().x + it.size.width / 2f }, onClick = onProfile, onFocus = { hv("Switch profile", pcx, it) }) { f ->
                 Box(Modifier.size(40.dp).focusScale(f, 1.04f).pillFocus(f).clip(CircleShape), contentAlignment = Alignment.Center) {
@@ -71,22 +72,20 @@ fun TopNav(activeId: String, autoplay: Boolean, rowNav: RowNav? = null, onItem: 
 }
 
 @Composable
-private fun NavButton(icon: ImageVector, label: String, active: Boolean, accent: Boolean = false, onHover: (String, Float, Boolean) -> Unit, rowNav: RowNav? = null, isHome: Boolean = false, words: Boolean = false, onClick: () -> Unit) {
+private fun NavButton(icon: ImageVector, label: String, active: Boolean, accent: Boolean = false, onHover: (String, Float, Boolean) -> Unit, rowNav: RowNav? = null, isHome: Boolean = false, onClick: () -> Unit) {
     var cx by remember { mutableStateOf(0f) }
     val req = remember { FocusRequester() }
     if (isHome) rowNav?.register(-1, req)
     Focusable(Modifier.onGloballyPositioned { cx = it.positionInRoot().x + it.size.width / 2f }, onClick = onClick, requester = req,
-        onFocus = { if (!words) onHover(label, cx, it); rowNav?.inNav = it; if (it) rowNav?.focused(-1, req) }) { f ->
+        onFocus = { rowNav?.inNav = it; if (it) rowNav?.focused(-1, req) }) { f ->
         val color = if (active) (if (accent) Amber else Blue) else Txt2
-        // Words sit beside the icons on a TV-width screen; phones keep the icon-only pill with the pop-up label.
-        if (words) Row(Modifier.height(40.dp).focusScale(f, 1.04f).pillFocus(f).clip(CircleShape)
-            .background(if (active) color.copy(alpha = 0.14f) else Color.Transparent).padding(horizontal = 13.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, null, Modifier.size(18.dp), tint = if (f && !active) Txt else color); Spacer(Modifier.width(7.dp))
-            Text(label, color = if (active || f) Txt else Txt2, fontFamily = Geist, fontWeight = if (active) FontWeight.Bold else FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1, softWrap = false)
-        }
-        else Box(Modifier.size(40.dp).focusScale(f, 1.04f).pillFocus(f).clip(CircleShape)
-            .background(if (active) color.copy(alpha = 0.14f) else Color.Transparent), contentAlignment = Alignment.Center) {
+        // Icon only; the name slides out beside the icon while it is highlighted.
+        Row(Modifier.height(40.dp).defaultMinSize(minWidth = 40.dp).pillFocus(f).clip(CircleShape)
+            .background(if (active) color.copy(alpha = 0.14f) else Color.Transparent).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
             Icon(icon, label, Modifier.size(20.dp), tint = if (f && !active) Txt else color)
+            androidx.compose.animation.AnimatedVisibility(f, enter = androidx.compose.animation.expandHorizontally(androidx.compose.animation.core.tween(180)) + androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.shrinkHorizontally(androidx.compose.animation.core.tween(140)) + androidx.compose.animation.fadeOut()) {
+                Text(label, color = Txt, fontFamily = Geist, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 8.dp))
+            }
         }
     }
 }

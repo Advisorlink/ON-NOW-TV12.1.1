@@ -24,7 +24,10 @@ export async function fetchExpiry(account) {
 
 export function daysLeft(expiry) { return Math.max(0, Math.floor((expiry.getTime() - Date.now()) / DAY)); }
 
-export function isSnoozed() { return Date.now() < Number(localStorage.getItem(KEY_SNOOZE) || 0); }
+let dismissed = false;
+/** Remind me later: gone until the app is next opened. */
+export function dismissForNow() { dismissed = true; }
+export function isSnoozed() { return dismissed || Date.now() < Number(localStorage.getItem(KEY_SNOOZE) || 0); }
 
 /** Hide the notice for `days`, but never past the day before expiry. */
 export function snooze(days, expiry) {

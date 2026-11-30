@@ -13,9 +13,10 @@
     box-shadow: none !important;
     transform: scale(1.04) !important;
 }
-.top-nav-label { opacity: 0; visibility: hidden; transition: opacity 100ms ease; }
-.top-nav-item:focus .top-nav-label,
-.top-nav-item:hover .top-nav-label { opacity: 1; visibility: visible; }
+.top-nav-focus-indicator { display: none; }
+.top-nav-label { max-width: 0; margin-left: 0; opacity: 0; overflow: hidden; white-space: nowrap; font-size: 14px; font-weight: 700; color: var(--vesper-text); transition: max-width 180ms ease-out, margin-left 180ms ease-out, opacity 140ms ease-out; }
+.top-nav-item:focus .top-nav-label, .top-nav-item:hover .top-nav-label { max-width: 170px; margin-left: 8px; opacity: 1; }
+[data-testid='top-nav'] .top-nav-item:focus { background: rgba(var(--vesper-blue-rgb), .16) !important; box-shadow: inset 0 0 0 1.5px var(--vesper-blue-bright), 0 0 16px rgba(var(--vesper-blue-rgb), .28) !important; transform: none !important; }
 @media (prefers-reduced-motion: reduce) {
     [data-testid='top-nav'] .top-nav-item[data-focusable='true'][data-focus-style='pill'], .top-nav-focus-indicator, .top-nav-label { transition: none !important; }
 }

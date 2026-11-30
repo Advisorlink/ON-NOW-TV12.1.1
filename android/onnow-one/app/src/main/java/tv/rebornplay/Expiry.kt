@@ -37,25 +37,31 @@ object Expiry {
     /** The provider's expiry (ms), set by every sign-in check; null when the account has no end date. */
     var at: Long? by mutableStateOf(null)
     var open by mutableStateOf(false)
+    var status by mutableStateOf("Active")
+    var connections: Int? by mutableStateOf(null)
+    fun expiring(): Boolean = at?.let { it - System.currentTimeMillis() <= WARN_DAYS * DAY } ?: false
     /** 0 the notice, 1 renew, 2 contact (both show the support code). */
     var view by mutableStateOf(0)
     /** 0 Renew, 1 Remind me later, 2 Contact us, 3 Hide for 7 days. */
     var sel by mutableStateOf(0)
     var hide by mutableStateOf(false)
     private var armed = false
+    /** Remind me later: gone until the app is next opened. */
+    var dismissed = false
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("reborn_expiry", Context.MODE_PRIVATE)
     fun note(expDate: String?) { at = expDate?.trim()?.toLongOrNull()?.takeIf { it > 0 }?.let { it * 1000 } }
     fun days(): Int = (((at ?: 0L) - System.currentTimeMillis()) / DAY).toInt().coerceAtLeast(0)
     fun date(): String = java.text.SimpleDateFormat("d MMM yyyy", java.util.Locale.UK).format(java.util.Date(at ?: 0L))
     fun maybeShow(ctx: Context) {
         val t = at ?: return; val now = System.currentTimeMillis()
-        if (open || t - now > WARN_DAYS * DAY || now < prefs(ctx).getLong("snooze", 0L)) return
+        if (open || dismissed || t - now > WARN_DAYS * DAY || now < prefs(ctx).getLong("snooze", 0L)) return
         view = 0; sel = 0; hide = false; armed = false; open = true
     }
-    /** Hides it until tomorrow, or for a week when ticked, but never past the day before expiry. */
+    /** Hides it until the app is next opened, or for a week when ticked (never past the day before expiry). */
     fun close(ctx: Context) {
-        val now = System.currentTimeMillis(); val until = minOf(now + (if (hide) 7 else 1) * DAY, maxOf(now + 3_600_000L, (at ?: now) - DAY))
-        prefs(ctx).edit().putLong("snooze", until).apply(); open = false; view = 0
+        val now = System.currentTimeMillis()
+        if (hide) prefs(ctx).edit().putLong("snooze", minOf(now + 7 * DAY, maxOf(now + 3_600_000L, (at ?: now) - DAY))).apply() else dismissed = true
+        open = false; view = 0
     }
     fun key(ctx: Context, e: KeyEvent): Boolean {
         if (!open) return false
@@ -76,7 +82,7 @@ object Expiry {
 }
 
 @Composable
-private fun ExpiryButton(icon: ImageVector, label: String, on: Boolean, primary: Boolean = false) {
+fun ExpiryButton(icon: ImageVector, label: String, on: Boolean, primary: Boolean = false) {
     val fg = if (primary) Color(0xFF04233A) else Color.White
     Row(Modifier.height(48.dp).focusScale(on, 1.06f).pillFocus(on).clip(CircleShape)
         .background(if (primary) Brush.verticalGradient(listOf(Color(0xFF7FE3FF), Color(0xFF35B6F2))) else Brush.verticalGradient(listOf(Color(0xB30A1838), Color(0xB30A1838))))
@@ -96,9 +102,9 @@ private fun ExpiryDate() {
 }
 
 @Composable
-fun ExpiryDialog(onHome: Boolean) {
+fun ExpiryDialog(onHome: Boolean, resumeTick: Int) {
     val ctx = LocalContext.current
-    LaunchedEffect(Expiry.at, onHome) { if (onHome) { kotlinx.coroutines.delay(1500); Expiry.maybeShow(ctx) } }
+    LaunchedEffect(Expiry.at, onHome, resumeTick) { if (onHome) { kotlinx.coroutines.delay(1500); Expiry.maybeShow(ctx) } }
     if (!Expiry.open) return
     BackHandler { if (Expiry.view != 0) Expiry.view = 0 else Expiry.close(ctx) }
     val shape = RoundedCornerShape(30.dp); val days = Expiry.days()

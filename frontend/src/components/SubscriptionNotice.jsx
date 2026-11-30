@@ -4,7 +4,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { ArrowLeft, Bell, CalendarClock, CalendarDays, Check, Headset, RefreshCw, X } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { isKidsApp } from '@/lib/profiles';
-import { SUPPORT_URL, WARN_DAYS, daysLeft, fetchExpiry, formatDate, isSnoozed, snooze } from '@/lib/subscription';
+import { SUPPORT_URL, WARN_DAYS, daysLeft, dismissForNow, fetchExpiry, formatDate, isSnoozed, snooze } from '@/lib/subscription';
 import './subscriptionNotice.css';
 
 /** "Subscription expiring soon" pop-up, shown on Home once the account is within WARN_DAYS of expiry. */
@@ -40,7 +40,7 @@ export default function SubscriptionNotice() {
     }, [ready, expiry, open]);
 
     const close = (days) => {
-        snooze(days, expiry);
+        if (days) snooze(days, expiry); else dismissForNow();
         setOpen(false);
         setView('main');
         requestAnimationFrame(() => {
@@ -49,7 +49,7 @@ export default function SubscriptionNotice() {
             target?.focus({ preventScroll: true });
         });
     };
-    const dismiss = () => close(hideWeek ? 7 : 1);
+    const dismiss = () => close(hideWeek ? 7 : 0);
 
     useEffect(() => {
         if (!open) return undefined;
