@@ -1804,3 +1804,13 @@ Recording: https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/
 - New Support icon in top menu (after Refresh / Speed test) -> right-hand slide-in panel (`Support.kt`, web `SupportPanel.jsx` + css): Account Status (status, expiry, max connections from provider), amber expiring card with Renew Now / Contact Us (only inside 30 days), Get Support card with Telegram row + QR. OK on a button shows the big QR; Back returns, Back again slides the panel out. Focus trapped in panel.
 - Only Telegram channel exists (QR -> t.me/Rebornclientsupportbot). WhatsApp / Email / Notifications cards from the user's reference NOT built: no details supplied.
 - Tested: web Playwright (focus, navigation, scan view, close). Native compiled + download hash verified; NOT tested on a TV. Support button is not in the Live TV guide's hosted bar.
+
+## 2026-11-30 — Games Night 3.9.1-21: Scrabble, Scattergories, Deal or No Deal, Hangman
+- 26 games now. New packages tv.onnow.{scrabble,scatter,deal,hangman} (one .kt each: Hub + flat Table + Hud + MainActivity), phone pages assets/<slug>/index.html, logos/backdrops/tiles generated (assets/<slug>/logo.png, bg.jpg, tiles/<slug>.jpg), registered in Home.GAMES, manifest, rules.js. Ports 8322/8302/8312/8292 (+1,+2).
+- User choices: Scattergories = players vote (answer out if > half of the other players reject; unique answers score 1); Scrabble = Collins CSW21 list bundled at assets/scrabble/words.txt (279,077 words, binary search), invalid plays bounce back with the reason; Deal = mode picked per game (Take turns / One contestant / Play together with majority vote); Hangman = Built-in (8 categories x 20) or Players set the word, picked at start; computers only in Scrabble (max 3) and Hangman (max 3).
+- Scrabble bot: DFS with prefix pruning, 900 ms cap, plays a move from the top 35%. Blank tiles: phone asks which letter.
+- Scatter phone page keeps typed text across the 1 s clock publishes by reusing cache.game while writing. GOTCHA: kit.js owns the global name `put`; game pages must not declare it.
+- Reference pictures: layouts follow them; Scrabble board is flat (not tilted 3D) and the TV rack shows tile backs, not the player's letters.
+- Tests: 21 GameTest + 3 ShotTest pass (new: scrabbleRules, scatterRules, dealRules, hangmanRules, incl. all-computer games); phone pages for all four driven in headless Chromium against serveGame (19 checks). NOT tested on a real HK1 or real phones.
+- Disk: removed 5 duplicate APK copies from .local_safety_net snapshot (byte-identical to launcher-backend/data/apks) to free ~385 MB.
+- OPEN (Reborn Play 3.9.95): native "Hide for 7 days" / Remind-me-later reset on app reopen is wrong on TV (pop-up returns every reopen); web is right.

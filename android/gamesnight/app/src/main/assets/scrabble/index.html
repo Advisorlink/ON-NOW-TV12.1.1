@@ -1,0 +1,48 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#060818">
+<title>Scrabble</title><link rel="stylesheet" href="kit.css">
+<style>
+body{--a1:rgba(224,32,44,.4);--a2:rgba(46,155,255,.3)}
+#game{gap:8px}
+.bd{display:grid;grid-template-columns:repeat(15,1fr);gap:1px;width:100%;background:#d9d2c2;border:5px solid #8a5a30;border-radius:8px;padding:2px;touch-action:manipulation}
+.bd i{aspect-ratio:1;font-style:normal;font-weight:900;font-size:min(3.6vw,15px);display:flex;align-items:center;justify-content:center;border-radius:2px;background:#f4f0e6;color:#d8323c;position:relative}
+.bd i.T{background:#d8323c;color:#fff}.bd i.D{background:#f08ca0;color:#fff}.bd i.t{background:#2f7fe0;color:#fff}.bd i.d{background:#8cc8f0;color:#103050}
+.bd i.T:empty::after{content:'TW'}.bd i.D:empty::after{content:'DW'}.bd i.t:empty::after{content:'TL'}.bd i.d:empty::after{content:'DL'}.bd i:empty::after{font-size:min(2vw,8px);opacity:.8}
+.bd i.on{background:linear-gradient(145deg,#f6e2b4,#d8b878);color:#20160a}.bd i.bl{color:#8a3a20}.bd i.new{background:linear-gradient(145deg,#fff0b0,#f2c24a)}.bd i.mine{background:linear-gradient(145deg,#b6ffd0,#35d06c);color:#06301a}
+.rk{display:flex;gap:6px;justify-content:center;width:100%;min-height:50px}
+.rk button{width:13%;aspect-ratio:1;border-radius:8px;font-size:24px;font-weight:900;color:#20160a;background:linear-gradient(145deg,#f6e2b4,#d8b878);border:2px solid #fff3d0;box-shadow:0 3px 6px rgba(0,0,0,.5);position:relative;padding:0}
+.rk button sub{position:absolute;right:4px;bottom:2px;font-size:10px}.rk button.sel{border-color:#35d06c;box-shadow:0 0 14px #35d06c;transform:translateY(-6px)}.rk button.sw{border-color:#ff4a55;box-shadow:0 0 14px #ff4a55;transform:translateY(-6px)}
+.note{width:100%;text-align:center;font-weight:800;font-size:14px;color:#ffd0d4;background:#5a1020;border:2px solid #ff4a55;border-radius:12px;padding:8px}
+.bar{display:flex;gap:6px;width:100%}.bar .mini{flex:1;padding:8px 2px;font-size:11px}
+</style></head><body>
+<script>
+const GAME={title:'SCRABBLE',accent:'#e0202c',logo:1};
+const PR=["T..d...T...d..T",".D...t...t...D.","..D...d.d...D..","d..D...d...D..d","....D.....D....",".t...t...t...t.","..d...d.d...d..","T..d...D...d..T","..d...d.d...d..",".t...t...t...t.","....D.....D....","d..D...d...D..d","..D...d.d...D..",".D...t...t...D.","T..d...T...d..T"];
+const VAL=[1,3,3,2,1,4,2,4,1,8,5,1,3,1,1,3,10,1,1,1,1,4,4,8,4,10];
+let lay=[],sel=-1,swapping=false,swp=[],order=null,note='',rackKey='';
+function free(S){const used=lay.map(p=>p.i);return order.map((ch,i)=>({ch,i})).filter(t=>!used.includes(t.i))}
+function re(){cache.game=null;render()}
+function R(i){if(swapping){swp=swp.includes(i)?swp.filter(x=>x!=i):swp.concat(i)}else sel=sel==i?-1:i;re()}
+function B(r,c){note='';const k=lay.findIndex(p=>p.r==r&&p.c==c);if(k>=0){lay.splice(k,1);re();return}
+ if(sel<0||S.board[r][c]!='.'||S.turn!=S.me)return;let l=order[sel],b=false;
+ if(l=='?'){l=(prompt('Which letter should the blank be?')||'').toUpperCase().replace(/[^A-Z]/g,'')[0];if(!l)return;b=true}
+ lay.push({r,c,l,b,i:sel});sel=-1;buzz(15);re()}
+function recall(){lay=[];sel=-1;swp=[];swapping=false;note='';re()}
+function shuffle(){const f=free().map(t=>t.i);for(let i=f.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));const a=order[f[i]];order[f[i]]=order[f[j]];order[f[j]]=a}re()}
+function play(){if(!lay.length)return;send({t:'play',tiles:lay.map(p=>({r:p.r,c:p.c,l:p.l,b:p.b}))});buzz(40)}
+function doSwap(){if(!swapping){swapping=true;lay=[];sel=-1;swp=[];re();return}if(swp.length)send({t:'swap',tiles:swp.map(i=>order[i]).join('')});swapping=false;swp=[];re()}
+function draw(S){const mine=S.turn==S.me,o=S.players[S.turn];
+ const key=[...S.rack].sort().join('');if(key!=rackKey||!order){rackKey=key;order=[...S.rack];lay=[];sel=-1;swp=[];swapping=false}
+ if(S.note)note=S.note;if(!mine){lay=[];sel=-1;swapping=false;note=''}
+ let h='<div class="bd" data-testid="scrabble-board">';
+ for(let r=0;r<15;r++)for(let c=0;c<15;c++){const ch=S.board[r][c],p=lay.find(x=>x.r==r&&x.c==c),pr=PR[r][c];
+  h+='<i data-testid="sq-'+r+'-'+c+'" class="'+(p?'on mine'+(p.b?' bl':''):ch!='.'?'on'+(ch==ch.toLowerCase()?' bl':'')+(S.last.includes(r*15+c)?' new':''):pr!='.'?pr:'')+'" onclick="B('+r+','+c+')">'+(p?p.l:ch!='.'?ch.toUpperCase():r==7&&c==7?'&#9733;':'')+'</i>'}
+ h+='</div>';
+ if(note)h+='<div class="note" data-testid="scrabble-note">'+esc(note)+'</div>';
+ h+='<div class="rk" data-testid="scrabble-rack">'+free().map(t=>'<button data-testid="rack-'+t.i+'" class="'+(swapping&&swp.includes(t.i)?'sw':sel==t.i?'sel':'')+'" onclick="R('+t.i+')">'+(t.ch=='?'?'&nbsp;':t.ch)+'<sub>'+(t.ch=='?'?'':VAL[t.ch.charCodeAt(0)-65])+'</sub></button>').join('')+'</div>';
+ h+='<button class="go green" data-testid="play-word-button" '+(mine&&lay.length&&!swapping?'':'disabled')+' onclick="play()">&#10003; Play Word</button>';
+ h+='<div class="bar"><button class="mini" data-testid="recall-button" onclick="recall()"><big>&#8617;</big>RECALL</button><button class="mini" data-testid="shuffle-button" onclick="shuffle()"><big>&#8644;</big>SHUFFLE</button><button class="mini" data-testid="swap-button" '+(mine&&S.bag>=7?'':'disabled')+' onclick="doSwap()"><big>&#9851;</big>'+(swapping?'SWAP '+swp.length:'SWAP')+'</button><button class="mini" data-testid="pass-button" '+(mine?'':'disabled')+' onclick="if(confirm(\'Pass your turn?\'))send({t:\'pass\'})"><big>&#9654;</big>PASS</button></div>';
+ h+='<div class="kv" style="width:100%"><span>Bag: '+S.bag+' tiles</span><b data-testid="my-total">'+esc(S.name)+': '+S.total+'</b></div>';
+ if(S.host)h+='<button class="mini" data-testid="end-button" onclick="if(confirm(\'End the game now?\'))send({t:\'end\'})"><big>&#9632;</big>END GAME</button>';
+ return{mine,who:mine?'Your turn!':o.name+"'s turn",hint:swapping?'Tap the tiles to swap, then SWAP again':mine?(sel>=0?'Now tap a square on the board':S.first?'Tap a tile, then a square. Cover the star!':'Tap a tile, then a square'):esc(S.lastText||''),html:h}}
+</script><script src="kit.js"></script></body></html>

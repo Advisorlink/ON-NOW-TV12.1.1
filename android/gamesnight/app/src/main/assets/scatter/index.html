@@ -1,0 +1,30 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#060818">
+<title>Scattergories</title><link rel="stylesheet" href="kit.css">
+<style>
+body{--a1:rgba(255,62,90,.45);--a2:rgba(140,60,255,.3)}
+.lt{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;border-radius:16px;border:2px solid #6fc0ff;background:#0a1250;padding:6px;font-weight:900;font-size:18px}.lt b{font-size:34px;color:#1038c0;background:linear-gradient(180deg,#fff,#b8d4ff);border-radius:10px;padding:0 14px}
+.q{display:flex;align-items:center;gap:8px;width:100%}.q i{flex:none;width:26px;height:26px;border-radius:50%;background:#d0202c;font-style:normal;font-weight:900;font-size:14px;display:flex;align-items:center;justify-content:center}.q span{flex:1;font-weight:800;font-size:13px;line-height:1.1}
+.q input{flex:1.25;width:auto;font-size:15px;padding:8px 10px;border-radius:10px;background:#f0f2ff;color:#14161e;border:2px solid #b8beea;text-align:left;box-shadow:none}.q input[disabled]{opacity:.6}
+#game{gap:7px}
+.v{display:flex;align-items:center;gap:10px;width:100%;padding:11px 14px;border-radius:16px;font-weight:800;font-size:17px;background:linear-gradient(180deg,#141a4a,#070920);border:2px solid #3a6cff;text-align:left}.v small{margin-left:auto;color:#ffb3b8;font-size:13px;white-space:nowrap}.v em{font-style:normal;color:#b9c6ff;font-size:13px;display:block}
+.v.x{border-color:#ff4a55;background:linear-gradient(180deg,#5a1020,#200810)}.v.x b{text-decoration:line-through}.v.bad{opacity:.45}
+</style></head><body>
+<script>
+const GAME={title:'SCATTERGORIES',accent:'#ff3ea5',logo:1};let key='';
+function A(i,el){send({t:'ans',i,v:el.value})}
+function clock(s){return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
+function draw(S){const k=S.round+S.letter;
+ if(S.step==0){let h='<div class="lt">Letter:<b data-testid="round-letter">'+S.letter+'</b>Round '+S.round+'</div>';
+  h+=S.cats.map((c,i)=>'<div class="q"><i>'+(i+1)+'</i><span>'+esc(c)+'</span><input maxlength="28" autocomplete="off" autocapitalize="words" data-testid="answer-'+(i+1)+'" '+(S.done?'disabled ':'')+'value="'+(key==k?'':esc(S.mine[i]))+'" oninput="A('+i+',this)"></div>').join('');
+  h+='<button class="go green" data-testid="submit-answers-button" '+(S.done?'disabled':'')+' onclick="send({t:\'done\'});buzz(40)">&#10003; '+(S.done?'Answers sent':'Submit Answers')+'</button>';
+  if(key!=k){key=k}else{h=cache.game&&!S.done?cache.game:h}
+  if(S.done)h=h.replace(/<input /g,'<input disabled ');
+  return{mine:!S.done,who:'Time left '+clock(S.left),hint:S.done?'Waiting for the others':'Every answer must start with '+S.letter,html:h}}
+ key='';
+ if(S.step==1){let h='<div class="lt"><b>'+S.letter+'</b><span data-testid="vote-category">'+(S.ci+1)+'. '+esc(S.cats[S.ci])+'</span></div>';
+  h+=S.list.map((a,i)=>{const mine=i==S.me,blank=!a.a.trim();return'<button class="v'+(a.me||a.out?' x':'')+(!a.ok?' bad':'')+'" data-testid="vote-answer-'+i+'" '+(mine||!a.ok?'disabled':'')+' onclick="send({t:\'rej\',s:'+i+'});buzz(20)"><span><em>'+esc(S.players[i].name)+(mine?' (you)':'')+'</em><b>'+(blank?'no answer':esc(a.a))+'</b></span><small>'+(!a.ok&&!blank?'wrong letter':a.rej?a.rej+' against':'')+'</small></button>'}).join('');
+  if(S.host)h+='<button class="go blue" data-testid="next-category-button" onclick="send({t:\'next\'})">Next category &#9654;</button>';
+  return{mine:false,who:'Vote: '+clock(S.left),hint:'Tap an answer that should NOT count',html:h}}
+ return{mine:false,who:'Round '+S.round+' scores',hint:'',html:'<div class="list" style="width:100%">'+S.players.map((p,i)=>'<div class="li glass" style="--c:'+COL[i%8]+'"><span>'+esc(p.name)+'</span><small>+'+S.gain[i]+' &nbsp; '+p.score+'</small></div>').join('')+'</div>'+(S.host?'<button class="mini" data-testid="end-button" onclick="if(confirm(\'End the game now?\'))send({t:\'end\'})"><big>&#9632;</big>END</button>':'')}}
+</script><script src="kit.js"></script></body></html>

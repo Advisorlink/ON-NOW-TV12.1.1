@@ -193,6 +193,55 @@ class GameTest {
         assertTrue(autoplay(h)); assertEquals(h.bank.max(), h.bank[h.winner])
     }
 
+    @Test fun hangmanRules() {
+        assertEquals(8, tv.onnow.hangman.Hub.CATS.size); for (c in tv.onnow.hangman.Hub.CATS) { assertEquals(c.first, 20, c.second.size); for (w in c.second) assertTrue(w, w.matches(Regex("[A-Z ]+")) && w.split(" ").all { it.length <= 13 }) }
+        val h = tv.onnow.hangman.Hub(0, asset); seat(h, 2); h.startGame(); val now = System.currentTimeMillis(); val t = h.turn; h.word = "HELLO WORLD"; h.guessed.fill(false)
+        assertTrue(h.letter(t, 'L', now)); assertEquals(300, h.pts[t]); assertEquals(t, h.turn); assertEquals("__LL_ ___L_", h.board())
+        assertFalse(h.letter(t, 'L', now)); assertTrue(h.letter(t, 'Z', now)); assertEquals(1, h.wrong); assertEquals(1 - t, h.turn)
+        for (c in "HEOWRD") assertTrue(h.letter(1 - t, c, now)); assertEquals(1, h.step); assertEquals(700 + 500, h.pts[1 - t])
+        val s = tv.onnow.hangman.Hub(0, asset); seat(s, 3); s.opt = 1; s.startGame(); assertEquals(4, s.step); assertEquals(3, s.rounds); val who = s.setter
+        assertFalse(s.setWord((who + 1) % 3, "CHEAT", "", now)); assertTrue(s.setWord(who, "x", "", now)); assertEquals(4, s.step)
+        assertTrue(s.setWord(who, "pine-apple!", "Fruit", now)); assertEquals("PINEAPPLE", s.word); assertEquals(0, s.step); assertNotEquals(who, s.turn)
+        repeat(6) { i -> val g = s.turn; assertNotEquals(who, g); assertTrue(s.letter(g, "ZXQJKW"[i], now)) }; assertEquals(1, s.step); assertEquals(500, s.pts[who])
+        repeat(4) { val g = tv.onnow.hangman.Hub(0, asset); seat(g, 1 + it % 3); g.bots = 1; g.opt = it % 2; g.startGame(); assertTrue(autoplay(g, 4000)); assertEquals(3, g.phase) }
+    }
+    @Test fun dealRules() {
+        val h = tv.onnow.deal.Hub(0, asset); seat(h, 1); h.startGame(); val now = System.currentTimeMillis(); assertEquals(24, h.value.toSet().size); assertEquals("$0.01", tv.onnow.deal.Hub.cash(1)); assertEquals("$500,000", tv.onnow.deal.Hub.cash(50000000))
+        assertTrue(h.pick(0, 4, now)); assertEquals(4, h.own); assertFalse(h.pick(0, 4, now)); assertEquals(6, h.toOpen)
+        for (c in listOf(0, 1, 2, 3, 5, 6)) assertTrue(h.pick(0, c, now)); assertEquals(2, h.step); assertTrue(h.offer > 0); assertTrue(h.offer < h.left().sumOf { h.value[it] } / h.left().size)
+        assertTrue(h.choose(0, false, now)); assertEquals(1, h.step); assertEquals(5, h.toOpen)
+        for (c in 7..11) h.pick(0, c, now); val offer = h.offer; assertTrue(h.choose(0, true, now)); assertEquals(4, h.step); assertEquals(offer, h.won[0]); synchronized(h.lock) { h.tick(now + 8000) }; assertEquals(3, h.phase)
+        val f = tv.onnow.deal.Hub(0, asset); seat(f, 1); f.startGame(); f.pick(0, 0, now); var c = 1
+        while (f.step != 3) { if (f.step == 1) f.pick(0, c++, now) else f.choose(0, false, now) }; assertEquals(2, f.left().size); val other = f.left().first { it != 0 }; f.choose(0, true, now); assertEquals(f.value[other], f.won[0])
+        val t = tv.onnow.deal.Hub(0, asset); seat(t, 3); t.opt = 2; t.startGame(); t.pick(0, 0, now); assertEquals(1, t.actor); assertFalse(t.pick(0, 1, now)); assertTrue(t.pick(1, 1, now))
+        var k = 2; while (t.step == 1) { t.pick(t.actor, k++, now) }; t.choose(0, true, now); t.choose(1, false, now); assertEquals(2, t.step); t.choose(2, true, now); assertEquals(4, t.step); assertTrue(t.won.all { it == t.offer })
+        repeat(6) { val g = tv.onnow.deal.Hub(0, asset); seat(g, 1 + it % 4); g.opt = it % 3; g.startGame(); assertTrue(autoplay(g, 4000)); assertEquals(3, g.phase) }
+    }
+    @Test fun scatterRules() {
+        assertTrue(tv.onnow.scatter.Hub.CATS.size >= 64); assertEquals(tv.onnow.scatter.Hub.CATS.size, tv.onnow.scatter.Hub.CATS.toSet().size); assertEquals("SIMPSONS", tv.onnow.scatter.Hub.norm("The Simpsons"))
+        val h = tv.onnow.scatter.Hub(0, asset); seat(h, 3); h.startGame(); val now = System.currentTimeMillis(); h.letter = 'S'; assertEquals(8, h.cats.size)
+        fun ans(s: Int, i: Int, v: String) = h.act(h.seats[s], s, "ans", org.json.JSONObject().put("i", i).put("v", v), now)
+        ans(0, 0, "Sausage"); ans(1, 0, "sausage "); ans(2, 0, "Spaghetti"); ans(0, 1, "The Shining"); ans(1, 1, "Jaws"); ans(2, 1, "Sqzzx")
+        for (s in 0..2) h.act(h.seats[s], s, "done", org.json.JSONObject(), now); assertEquals(1, h.step); assertEquals(0, h.ci)
+        h.act(h.seats[0], 0, "next", org.json.JSONObject(), now); assertEquals(listOf(0, 0, 1), h.pts.toList()); assertEquals(1, h.ci)
+        assertFalse(h.act(h.seats[0], 0, "rej", org.json.JSONObject().put("s", 1), now)); assertFalse(h.act(h.seats[2], 2, "rej", org.json.JSONObject().put("s", 2), now))
+        assertTrue(h.act(h.seats[0], 0, "rej", org.json.JSONObject().put("s", 2), now)); assertTrue(h.act(h.seats[1], 1, "rej", org.json.JSONObject().put("s", 2), now))
+        h.act(h.seats[0], 0, "next", org.json.JSONObject(), now); assertEquals(listOf(1, 0, 1), h.pts.toList())
+        repeat(3) { val g = tv.onnow.scatter.Hub(0, asset); seat(g, 2 + it); g.opt = it; g.startGame(); assertTrue(autoplay(g, 4000)); assertEquals(3, g.phase) }
+    }
+    @Test fun scrabbleRules() {
+        val h = tv.onnow.scrabble.Hub(0, asset); assertTrue(h.dict.size > 270000); assertTrue(h.isWord("QI")); assertTrue(h.isWord("ZA")); assertFalse(h.isWord("ZQ")); assertEquals(100, tv.onnow.scrabble.Hub.COUNT.sum() + 2)
+        seat(h, 2); h.startGame(); val now = System.currentTimeMillis(); assertEquals(86, h.bag.size); val t = h.turn
+        fun lay(w: String, r: Int, c: Int, down: Boolean = false, skip: Set<Int> = emptySet()) = w.indices.filter { it !in skip }.map { tv.onnow.scrabble.Lay(if (down) r + it else r, if (down) c else c + it, w[it], false) }
+        h.racks[t] = ArrayList("QUIZAEO".toList()); assertEquals("Wait for your turn", h.play(1 - t, lay("QUIZ", 7, 7), now))
+        assertTrue(h.play(t, lay("QUIZ", 5, 5), now).contains("centre")); assertTrue(h.play(t, lay("QZUI", 7, 4), now).contains("not in the word list")); assertEquals("You do not have those tiles", h.play(t, lay("QUIT", 7, 4), now))
+        assertEquals("", h.play(t, lay("QUIZ", 7, 4), now)); assertEquals((10 + 1 + 1 + 10) * 2, h.pts[t]); assertEquals(7, h.racks[t].size); assertEquals(1 - t, h.turn)
+        h.racks[1 - t] = ArrayList("ONESXYT".toList()); assertTrue(h.play(1 - t, lay("ONE", 0, 0), now).contains("join")); assertTrue(h.play(1 - t, listOf(tv.onnow.scrabble.Lay(6, 7, 'O', false), tv.onnow.scrabble.Lay(8, 7, 'E', false), tv.onnow.scrabble.Lay(9, 8, 'S', false)), now).contains("straight"))
+        assertEquals("", h.play(1 - t, lay("ZONES", 7, 7, true, setOf(0)), now)); assertEquals(10 + 1 + 1 + 1 + 2, h.pts[1 - t])
+        val g = tv.onnow.scrabble.Hub(0, asset); seat(g, 1); g.bots = 1; g.startGame(); val all = g.moves(g.turn, 3000); assertTrue(all.isNotEmpty()); assertTrue(all.all { m -> m.lays.any { it.r == 7 && it.c == 7 } })
+        assertTrue(autoplay(g, 4000)); assertEquals(3, g.phase); assertTrue(g.pts.max() > 60); for (row in g.board) for (w in String(row).uppercase().split('.')) if (w.length > 1) assertTrue(w, g.isWord(w))
+        for (c in 0..14) for (w in (0..14).map { g.board[it][c] }.joinToString("").uppercase().split('.')) if (w.length > 1) assertTrue(w, g.isWord(w))
+    }
     @Test fun trumpsRules() {
         val h = tv.onnow.trumps.Hub(0, asset); assertEquals(12, h.packs.size); for (p in h.packs) { assertEquals(p.name, 30, p.names.size); assertEquals(5, p.cats.size); assertEquals(30, p.names.toSet().size) }
         for (p in 0..11) for (i in 0..29) assertNotNull("picture $p/$i", asset("trumps/p${p}_$i.jpg")?.also { it.close() })
@@ -247,7 +296,7 @@ class GameTest {
     /** Not a test: -Dport=8300 keeps the six shared-kit games up for a browser on that port and the next four. */
     @Test fun serveGame() {
         val port = System.getProperty("port").orEmpty().toIntOrNull() ?: return
-        val hubs = listOf(tv.onnow.connect4.Hub(port, asset), tv.onnow.yahtzee.Hub(port + 1, asset), tv.onnow.draw.Hub(port + 2, asset), tv.onnow.trivia.Hub(port + 3, asset), tv.onnow.draughts.Hub(port + 4, asset), tv.onnow.wheel.Hub(port + 5, asset), tv.onnow.logo.Hub(port + 6, asset), tv.onnow.tapple.Hub(port + 7, asset), tv.onnow.cluedo.Hub(port + 8, asset), tv.onnow.backgammon.Hub(port + 9, asset), tv.onnow.solitaire.Hub(port + 10, asset), tv.onnow.trumps.Hub(port + 11, asset))
+        val hubs = listOf(tv.onnow.connect4.Hub(port, asset), tv.onnow.yahtzee.Hub(port + 1, asset), tv.onnow.draw.Hub(port + 2, asset), tv.onnow.trivia.Hub(port + 3, asset), tv.onnow.draughts.Hub(port + 4, asset), tv.onnow.wheel.Hub(port + 5, asset), tv.onnow.logo.Hub(port + 6, asset), tv.onnow.tapple.Hub(port + 7, asset), tv.onnow.cluedo.Hub(port + 8, asset), tv.onnow.backgammon.Hub(port + 9, asset), tv.onnow.solitaire.Hub(port + 10, asset), tv.onnow.trumps.Hub(port + 11, asset), tv.onnow.scrabble.Hub(port + 12, asset), tv.onnow.scatter.Hub(port + 13, asset), tv.onnow.deal.Hub(port + 14, asset), tv.onnow.hangman.Hub(port + 15, asset))
         hubs.forEach { it.logoFile = File("/tmp/gn.png"); it.start(30000, false) }; val end = System.currentTimeMillis() + 280_000
         while (System.currentTimeMillis() < end && !File("/tmp/gamesnight-stop").exists()) Thread.sleep(300)
         hubs.forEach { it.shutdown() }
