@@ -17,6 +17,7 @@ export default function useTopNavMotion() {
         });
         button.setAttribute('data-focused', 'true');
         // offsetLeft is stable: labels never mount/unmount or resize buttons.
+        marker.style.width = `${button.offsetWidth}px`;
         marker.style.transform = `translate3d(${button.offsetLeft}px, ${button.offsetTop}px, 0)`;
         marker.style.opacity = '1';
     };

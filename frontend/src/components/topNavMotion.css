@@ -1,5 +1,5 @@
 .top-nav-bar { position: relative; isolation: isolate; }
-.top-nav-focus-indicator { position: absolute; left: 0; top: 0; width: 40px; height: 40px; border-radius: 50%; pointer-events: none; opacity: 0; background: rgba(var(--vesper-blue-rgb), .14); border: 1.5px solid var(--vesper-blue-bright); box-shadow: 0 0 16px rgba(var(--vesper-blue-rgb), .28); will-change: transform; transition: transform 160ms cubic-bezier(.22,1,.36,1), opacity 100ms ease; }
+.top-nav-focus-indicator { position: absolute; left: 0; top: 0; width: 40px; height: 40px; border-radius: 999px; pointer-events: none; opacity: 0; background: rgba(var(--vesper-blue-rgb), .14); border: 1.5px solid var(--vesper-blue-bright); box-shadow: 0 0 16px rgba(var(--vesper-blue-rgb), .28); will-change: transform; transition: transform 160ms cubic-bezier(.22,1,.36,1), width 160ms cubic-bezier(.22,1,.36,1), opacity 100ms ease; }
 /* Don't animate a new blur on every icon. The one ring glides beneath
    fixed-size buttons; icons use only a small compositor scale. */
 [data-testid='top-nav'] .top-nav-item[data-focusable='true'][data-focus-style='pill'] {

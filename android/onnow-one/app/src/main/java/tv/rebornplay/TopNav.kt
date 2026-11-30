@@ -45,7 +45,7 @@ fun TopNav(activeId: String, autoplay: Boolean, rowNav: RowNav? = null, onItem: 
         Row(Modifier.align(Alignment.TopCenter).then(if (wide) Modifier else Modifier.padding(horizontal = 8.dp).horizontalScroll(rememberScrollState()))
             .glass().padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             NAV_ITEMS.forEach { item ->
-                NavButton(item.icon, item.label, item.id == activeId, onHover = hv, rowNav = rowNav, isHome = item.id == "home") { onItem(item) }
+                NavButton(item.icon, item.label, item.id == activeId, onHover = hv, rowNav = rowNav, isHome = item.id == "home", words = wide) { onItem(item) }
             }
             Spacer(Modifier.width(6.dp)); Box(Modifier.width(1.dp).height(22.dp).background(Line)); Spacer(Modifier.width(6.dp))
             NavButton(Lucide.CirclePlay, if (autoplay) "Auto play · ON" else "Auto play · OFF", autoplay, accent = true, onHover = hv, rowNav = rowNav, onClick = onAutoplay)
@@ -71,14 +71,20 @@ fun TopNav(activeId: String, autoplay: Boolean, rowNav: RowNav? = null, onItem: 
 }
 
 @Composable
-private fun NavButton(icon: ImageVector, label: String, active: Boolean, accent: Boolean = false, onHover: (String, Float, Boolean) -> Unit, rowNav: RowNav? = null, isHome: Boolean = false, onClick: () -> Unit) {
+private fun NavButton(icon: ImageVector, label: String, active: Boolean, accent: Boolean = false, onHover: (String, Float, Boolean) -> Unit, rowNav: RowNav? = null, isHome: Boolean = false, words: Boolean = false, onClick: () -> Unit) {
     var cx by remember { mutableStateOf(0f) }
     val req = remember { FocusRequester() }
     if (isHome) rowNav?.register(-1, req)
     Focusable(Modifier.onGloballyPositioned { cx = it.positionInRoot().x + it.size.width / 2f }, onClick = onClick, requester = req,
-        onFocus = { onHover(label, cx, it); rowNav?.inNav = it; if (it) rowNav?.focused(-1, req) }) { f ->
+        onFocus = { if (!words) onHover(label, cx, it); rowNav?.inNav = it; if (it) rowNav?.focused(-1, req) }) { f ->
         val color = if (active) (if (accent) Amber else Blue) else Txt2
-        Box(Modifier.size(40.dp).focusScale(f, 1.04f).pillFocus(f).clip(CircleShape)
+        // Words sit beside the icons on a TV-width screen; phones keep the icon-only pill with the pop-up label.
+        if (words) Row(Modifier.height(40.dp).focusScale(f, 1.04f).pillFocus(f).clip(CircleShape)
+            .background(if (active) color.copy(alpha = 0.14f) else Color.Transparent).padding(horizontal = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, Modifier.size(18.dp), tint = if (f && !active) Txt else color); Spacer(Modifier.width(7.dp))
+            Text(label, color = if (active || f) Txt else Txt2, fontFamily = Geist, fontWeight = if (active) FontWeight.Bold else FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1, softWrap = false)
+        }
+        else Box(Modifier.size(40.dp).focusScale(f, 1.04f).pillFocus(f).clip(CircleShape)
             .background(if (active) color.copy(alpha = 0.14f) else Color.Transparent), contentAlignment = Alignment.Center) {
             Icon(icon, label, Modifier.size(20.dp), tint = if (f && !active) Txt else color)
         }

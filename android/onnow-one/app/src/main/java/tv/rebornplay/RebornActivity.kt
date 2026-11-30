@@ -239,7 +239,7 @@ fun RebornApp(activity: Activity, route: () -> String?, consumeRoute: () -> Unit
         liveReady = false; stage = "loading"
     }
 
-    Box(Modifier.fillMaxSize().background(Bg0).onPreviewKeyEvent { Confirm.key(it) || SpeedTest.key(it) || TitleActions.key(it) }) {
+    Box(Modifier.fillMaxSize().background(Bg0).onPreviewKeyEvent { Expiry.key(ctx, it) || Confirm.key(it) || SpeedTest.key(it) || TitleActions.key(it) }) {
         when (stage) {
             "login" -> LoginScreen { user, pass ->
                 signOutQuiet(ctx)   // drop anything cached under a previous account (old channels, old catalogue)
@@ -305,6 +305,7 @@ fun RebornApp(activity: Activity, route: () -> String?, consumeRoute: () -> Unit
                     }
                 }
                 ConfirmDialog()
+                ExpiryDialog(onHome = nav.stack.last() is Route.Home)
                 // Anything saved (My List, Continue Watching, reminders, actors, profiles) is uploaded within a minute, not only when the app closes.
                 LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(45_000); Cloud.pushIfChanged(ctx) } }
             }

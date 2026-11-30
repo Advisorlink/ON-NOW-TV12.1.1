@@ -56,6 +56,11 @@ let webpackConfig = {
         ],
       };
 
+      // Dev build cache lives outside the project so it cannot fill the app disk.
+      if (process.env.NODE_ENV !== 'production' && webpackConfig.cache && typeof webpackConfig.cache === 'object') {
+        webpackConfig.cache.cacheDirectory = path.join(require('os').tmpdir(), 'fe-webpack-cache');
+      }
+
       // Add health check plugin to webpack if enabled
       if (config.enableHealthCheck && healthPluginInstance) {
         webpackConfig.plugins.push(healthPluginInstance);

@@ -57,6 +57,7 @@ import { GlobalFocusRestore } from '@/hooks/useFocusRestore';
 import Onboarding from '@/components/Onboarding';
 import BootSplash from '@/components/BootSplash';
 import WhatsNewModal from '@/components/WhatsNewModal';
+import SubscriptionNotice from '@/components/SubscriptionNotice';
 import { AuthProvider } from '@/contexts/AuthContext';
 import LoginGate from '@/components/LoginGate';
 import CloudRestoreMount from '@/components/CloudRestoreMount';
@@ -1023,6 +1024,7 @@ function App() {
                                 React tree. */}
                             <OnboardingGate />
                             <WhatsNewModal />
+                            <SubscriptionNotice />
                                 </LoginGate>
                             </MobilePlatformRoot>
                         </AuthProvider>

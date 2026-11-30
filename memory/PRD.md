@@ -1789,3 +1789,11 @@ Recording: https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/
 - Cluedo logo/tile redone: white "Cluedo" with red u. Draughts: lower chess-style camera. Home Games tab: 8 tiles per row (22 games).
 - Tests: 20 unit tests pass (trumpsRules checks all 360 pictures exist). Top Trumps phone + rules panel exercised in a browser; room-page rules button and older-game rejoin QR compile-checked only. Not tested on HK1.
 - User reference pictures (Top Trumps / Cluedo) artifacts: 1e938814..., cd1b714d... (private again).
+
+## 2026-11-30 — Reborn Play 3.9.93-132: expiring-subscription notice + worded top menu
+- Expiry source = provider `player_api.php` `user_info.exp_date` (unix seconds), already returned by the existing login check; no extra API access needed. Null/0 exp_date = no notice (never a made-up date). Test login confirmed to return exp_date.
+- Native: `Expiry.kt` (state, key handling, `ExpiryDialog`), fed by `Gorilla.login` -> `Expiry.note`; shown on Home 1.5 s after load when <= 30 days left (WARN_DAYS). Buttons: Renew Now / Remind Me Later / Contact Us + "Hide for 7 days". Renew + Contact show QR (`res/drawable-nodpi/reborn_support_qr.png` -> https://t.me/Rebornclientsupportbot). Snooze = 1 day (7 if ticked), never past the day before expiry; prefs `reborn_expiry`.
+- Native `TopNav.kt`: icon + word buttons on TV-width screens (>=1000dp); phones keep icon-only pill with pop-up label.
+- Web: `lib/subscription.js`, `components/SubscriptionNotice.jsx` + css, TopNav words (`data-words`). `?expiryPreview=N` forces a preview N days out. Waits behind boot splash / other focus-trap modals (e.g. What's New).
+- craco dev cache moved to /tmp/webpack-cache (disk-full fix). Build: `VC=132 VN=3.9.93 bash /root/one_build.sh` (env re-provisioned by script).
+- Tested: web via Playwright (notice, D-pad focus, QR view, snooze, nav fits 1455/1920). Native: compiles + download hash verified only — NOT tested on a TV. 30-day threshold, 1-day/7-day snooze and wording are assistant defaults, not user-confirmed.

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { CirclePlay, Gauge, MoreHorizontal, Rocket } from 'lucide-react';
 import SpeedTestModal from '@/components/SpeedTestModal';
@@ -33,6 +33,18 @@ export default function TopNav({ items }) {
     }, []);
     const location = useLocation();
     const navigate = useNavigate();
+    // Words sit beside the icons whenever the whole bar fits the screen; otherwise icons only.
+    const [words, setWords] = useState(true);
+    const [width, setWidth] = useState(() => window.innerWidth);
+    useEffect(() => {
+        const resize = () => { setWidth(window.innerWidth); setWords(true); };
+        window.addEventListener('resize', resize);
+        return () => window.removeEventListener('resize', resize);
+    }, []);
+    useLayoutEffect(() => {
+        const bar = motion.barRef.current;
+        if (words && bar && bar.offsetWidth > width - 24) setWords(false);
+    }, [words, width, items.length, compact]); // eslint-disable-line react-hooks/exhaustive-deps
     const currentFilter = new URLSearchParams(location.search).get('filter');
     const [autoplay, setAutoplay] = useState(getAutoplay1080p());
     const [speedTestOpen, setSpeedTestOpen] = useState(false);
@@ -99,6 +111,7 @@ export default function TopNav({ items }) {
             <div
                 ref={motion.barRef}
                 data-testid="top-nav-items"
+                data-words={words && !compact ? 'true' : undefined}
                 className="top-nav-bar vesper-glass flex items-center gap-1 rounded-full pointer-events-auto"
                 style={{
                     padding: '6px 10px',
@@ -114,6 +127,7 @@ export default function TopNav({ items }) {
                         icon={item.icon}
                         label={item.label}
                         active={isActive(item)}
+                        words={words && !compact}
                         onClick={() => go(item.path)}
                     />
                 ))}
@@ -170,7 +184,7 @@ export default function TopNav({ items }) {
     );
 }
 
-function TopNavItem({ icon: Icon, label, active, accent = false, onClick, testid }) {
+function TopNavItem({ icon: Icon, label, active, accent = false, onClick, testid, words = false }) {
     const color = active
         ? (accent ? '#FFC350' : 'var(--vesper-accent, #5DC8FF)')
         : 'var(--vesper-text-2)';
@@ -185,17 +199,20 @@ function TopNavItem({ icon: Icon, label, active, accent = false, onClick, testid
             onClick={onClick}
             className="top-nav-item relative flex items-center justify-center rounded-full"
             style={{
-                width: 40,
+                width: words ? 'auto' : 40,
+                padding: words ? '0 13px' : 0,
+                gap: 7,
                 flexShrink: 0,
                 height: 40,
                 color,
                 background: active ? 'color-mix(in srgb, currentColor 14%, transparent)' : 'transparent',
             }}
         >
-            <Icon size={20} strokeWidth={active ? 2.4 : 2} />
+            <Icon size={words ? 18 : 20} strokeWidth={active ? 2.4 : 2} style={{ flexShrink: 0 }} />
+            {words && <span data-testid={`${testid}-word`} className="font-sans" style={{ fontSize: 14, fontWeight: active ? 700 : 600, whiteSpace: 'nowrap', color: active ? 'var(--vesper-text)' : undefined }}>{label}</span>}
             {/* Label pops in UNDER the icon — fixed-size buttons, so the
                 bar never grows, shifts or re-centres. */}
-                <span
+                {!words && <span
                     data-testid={`${testid}-label`}
                     className="top-nav-label vesper-glass font-sans rounded-full"
                     style={{
@@ -213,7 +230,7 @@ function TopNavItem({ icon: Icon, label, active, accent = false, onClick, testid
                     }}
                 >
                     {label}
-                </span>
+                </span>}
         </button>
     );
 }

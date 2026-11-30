@@ -183,6 +183,24 @@ export async function authenticate(provider) {
     return res.data;
 }
 
+/** The provider's own account block (exp_date, status, …), or null. */
+export async function getUserInfo(provider) {
+    try {
+        const r = await fetch(directApiUrl(provider), { method: 'GET', cache: 'no-store', credentials: 'omit' });
+        if (r.ok) {
+            const info = (await r.json())?.user_info;
+            if (info) return info;
+        }
+    } catch (e) { void e; }
+    try {
+        const res = await axios.post(`${API}/auth`, {
+            host: provider.host, port: provider.port, scheme: provider.scheme,
+            username: provider.username, password: provider.password,
+        });
+        return res.data?.user_info || null;
+    } catch { return null; }
+}
+
 export async function getCategories(provider, type = 'live') {
     const action = type === 'live' ? 'get_live_categories'
         : type === 'vod' ? 'get_vod_categories'
