@@ -425,6 +425,8 @@ class LauncherConfig(BaseModel):
     # that ignore the field still work — older Launcher builds
     # never deserialize it.
     qr_videos: list[QrVideo] = []
+    # The fixed promo banner on the home screen (new-look launcher).
+    promo: Optional[dict] = None
 
 
 # ════════════════════════════════════════════════════════════════════
@@ -978,6 +980,7 @@ def _build_config(store: dict) -> LauncherConfig:
             for v in store.get("qr_videos", [])
             if v.get("visible", True)
         ],
+        promo=_promo_public(store),
     )
 
 
@@ -2932,6 +2935,70 @@ def clear_tile_hero(key: str) -> dict:
     tile["hero_url"] = None
     _save_store(store)
     return {"ok": True, "generation": store["generation"]}
+
+
+PROMO_DEFAULT = {"enabled": True, "title": "Christmas Deal", "subtitle": "Last orders before Christmas. Hurry to get yours in time!",
+                 "phone": "0401082755", "sms_text": "Hi, I'd like to order", "image_url": None, "qr_image_url": None}
+
+
+def _promo(store: dict) -> dict:
+    return {**PROMO_DEFAULT, **(store.get("promo") or {})}
+
+
+def _promo_public(store: dict) -> dict:
+    p = _promo(store)
+    return {"enabled": bool(p["enabled"]), "title": p["title"], "subtitle": p["subtitle"], "phone": p["phone"],
+            "sms_text": p["sms_text"], "image_url": _abs(p["image_url"]), "qr_url": _abs(p["qr_image_url"])}
+
+
+@app.get("/api/admin/promo", dependencies=[Depends(require_admin)])
+def get_promo() -> dict:
+    return _promo_public(_load_store())
+
+
+@app.put("/api/admin/promo", dependencies=[Depends(require_admin)])
+def save_promo(payload: dict = Body(...)) -> dict:
+    """Save the promo banner text and phone number; the scan-to-order code is remade to text that number."""
+    store = _load_store()
+    p = _promo(store)
+    p["enabled"] = bool(payload.get("enabled", p["enabled"]))
+    for k, n in (("title", 60), ("subtitle", 140), ("sms_text", 120)):
+        if k in payload:
+            p[k] = str(payload[k] or "").strip()[:n]
+    if "phone" in payload:
+        p["phone"] = "".join(c for c in str(payload["phone"] or "") if c.isdigit() or c == "+")[:16]
+    _delete_tile_asset_file(p.get("qr_image_url"))
+    p["qr_image_url"] = None
+    if p["phone"]:
+        name = f"promo-qr-{uuid.uuid4().hex[:8]}.png"
+        _generate_qr_png(DATA_DIR / "wallpapers" / name, f"SMSTO:{p['phone']}:{p['sms_text']}")
+        p["qr_image_url"] = f"/assets/wallpapers/{name}"
+    store["promo"] = p
+    _save_store(store)
+    return _promo_public(store)
+
+
+@app.post("/api/admin/promo/image", dependencies=[Depends(require_admin)])
+async def upload_promo_image(file: UploadFile = File(...)) -> dict:
+    store = _load_store()
+    p = _promo(store)
+    new_path = await _save_tile_asset(file, "hero", "promo")
+    _delete_tile_asset_file(p.get("image_url"))
+    p["image_url"] = new_path
+    store["promo"] = p
+    _save_store(store)
+    return _promo_public(store)
+
+
+@app.delete("/api/admin/promo/image", dependencies=[Depends(require_admin)])
+def clear_promo_image() -> dict:
+    store = _load_store()
+    p = _promo(store)
+    _delete_tile_asset_file(p.get("image_url"))
+    p["image_url"] = None
+    store["promo"] = p
+    _save_store(store)
+    return _promo_public(store)
 
 
 @app.post("/api/admin/notify/image", dependencies=[Depends(require_admin)])

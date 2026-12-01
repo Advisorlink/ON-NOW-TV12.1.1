@@ -1829,3 +1829,11 @@ Recording: https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/
 - Build: `VC=n VN=x bash /root/neon_build.sh` (copies project to /tmp/neonbuild). Download slug `newlook`.
 - Preview trick: copy NeonHome.kt + stubs into gamesnight MAIN source set and render through its test graphics shim (test source set cannot compile it). Run `python3 tools/merge.py` first.
 - NOT tested on a box. QR video panel and the launcher self-update pill are not shown in the new look. Test app must be activated again (new device registration) and registers as a second Home app.
+
+## 2026-12-01 — Launcher New Look 3.1.0-3: classic layout + one fixed promo banner (replaces NeonHome)
+- User rejected the full Games Night restyle: wants the ORIGINAL V2 launcher exactly (same tiles, top buttons, engine) plus ONE fixed promo rectangle between top bar and tiles, same on every tile, with "Scan to order" QR that opens a text message to 0401082755.
+- NeonHome.kt, assets/hero, assets/neon and all hooks removed. New `PromoBanner.kt` (canvas view) added in `MainActivity.applyPromo()` only when `BuildConfig.NEON` (-Pneon=true test app `tv.onnow.launcher.neon`); the per-tile heading block (featured_panel) is hidden (alpha 0) while the promo shows; per-tile wallpapers still change behind.
+- Built-in default: assets/promo/default.jpg (generated Christmas art) + assets/promo/qr.png (SMSTO:0401082755). `PromoRemote` in LauncherConfig.kt; config key `promo` {enabled,title,subtitle,phone,sms_text,image_url,qr_url}.
+- Backend: GET/PUT /api/admin/promo (QR regenerated server-side), POST/DELETE /api/admin/promo/image; admin Notify tab has "Home screen promo banner" form. Per-tile hero_url endpoints/admin slot from the previous step are still present but unused by the app now.
+- Classic NotificationPopup now shows the notification picture when image_url is set (both builds).
+- Tested: backend + admin locally (curl, headless browser, QR decoded); banner rendered in software preview. NOT tested on a box; position/size inside the real layout unverified.

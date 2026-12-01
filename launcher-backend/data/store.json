@@ -1,5 +1,5 @@
 {
-  "generation": 1010,
+  "generation": 1015,
   "dock_tiles": [
     {
       "key": "movies",
@@ -641,5 +641,14 @@
     "button_focus_bg_color": "#25365b",
     "button_text_color": "#ffffff",
     "button_focus_text_color": "#04060b"
+  },
+  "promo": {
+    "enabled": true,
+    "title": "Christmas Deal",
+    "subtitle": "Last orders before Christmas. Hurry to get yours in time!",
+    "phone": "0401082755",
+    "sms_text": "Hi, I would like to order",
+    "image_url": null,
+    "qr_image_url": "/assets/wallpapers/promo-qr-bb16771d.png"
   }
 }

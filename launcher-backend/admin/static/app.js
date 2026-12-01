@@ -1102,17 +1102,6 @@ function renderDock(store) {
                         ${t.wallpaper_url ? `<button class="ghost" data-act="clear-wallpaper" data-key="${escapeAttr(t.key)}">Remove</button>` : ''}
                     </div>
                 </div>
-                <div class="media-slot">
-                    <div class="media-label">Hero banner <small>(new home screen, very wide: 1860×475. Empty = built-in art)</small></div>
-                    <div class="media-preview wallpaper">${t.hero_url ? `<img src="${escapeAttr(t.hero_url)}" alt="">` : '<div class="empty">Using built-in art</div>'}</div>
-                    <div class="media-actions">
-                        <label class="uploader sm">
-                            <input type="file" data-act="upload-hero" data-key="${escapeAttr(t.key)}"
-                                   accept="image/jpeg,image/png,image/webp" hidden data-testid="hero-upload-${escapeAttr(t.key)}">
-                            <span>${t.hero_url ? 'Replace' : 'Upload'}</span>
-                        </label>
-                        ${t.hero_url ? `<button class="ghost" data-act="clear-hero" data-key="${escapeAttr(t.key)}" data-testid="hero-clear-${escapeAttr(t.key)}">Remove</button>` : ''}
-                    </div>
                 </div>
             </div>
             <div class="tile-apk-row">
@@ -2527,6 +2516,32 @@ $('#qrVideoForm')?.addEventListener('submit', async (e) => {
         toast('QR generated');
         renderQrVideos();
     } catch (err) { toast('Failed: ' + err.message, true); }
+});
+
+/* ─────────────  Promo banner  ───────────── */
+function showPromo(p) {
+    $('#promoEnabled').checked = !!p.enabled; $('#promoTitle').value = p.title || ''; $('#promoSubtitle').value = p.subtitle || '';
+    $('#promoPhone').value = p.phone || ''; $('#promoSms').value = p.sms_text || '';
+    $('#promoPreview').innerHTML = p.image_url ? `<img src="${escapeAttr(p.image_url)}" alt="">` : '<div class="empty">Using built-in picture</div>';
+    $('#promoQr').src = p.qr_url || ''; $('#promoQr').style.display = p.qr_url ? '' : 'none';
+}
+api('/api/admin/promo').then(showPromo).catch(() => {});
+$('#promoForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+        showPromo(await api('/api/admin/promo', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+            enabled: $('#promoEnabled').checked, title: $('#promoTitle').value, subtitle: $('#promoSubtitle').value, phone: $('#promoPhone').value, sms_text: $('#promoSms').value }) }));
+        toast('Promo banner saved');
+    } catch (err) { toast('Failed: ' + err.message, true); }
+});
+$('#promoImgFile').addEventListener('change', async (e) => {
+    const f = e.target.files && e.target.files[0]; if (!f) return;
+    const form = new FormData(); form.append('file', f);
+    try { showPromo(await api('/api/admin/promo/image', { method: 'POST', body: form })); toast('Promo picture uploaded'); } catch (err) { toast('Failed: ' + err.message, true); }
+    e.target.value = '';
+});
+$('#promoImgClear').addEventListener('click', async () => {
+    try { showPromo(await api('/api/admin/promo/image', { method: 'DELETE' })); } catch (err) { toast('Failed: ' + err.message, true); }
 });
 
 /* ─────────────  Notifications  ───────────── */

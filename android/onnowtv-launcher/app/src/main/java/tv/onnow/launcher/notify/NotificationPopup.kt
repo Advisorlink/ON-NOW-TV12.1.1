@@ -58,8 +58,13 @@ object NotificationPopup {
             orientation = LinearLayout.VERTICAL
             setPadding(pad, pad, pad, pad)
             setBackgroundColor(Color.parseColor("#0F1B30"))
+            notif.imageUrl?.takeIf { it.isNotBlank() }?.let { url ->
+                val pic = android.widget.ImageView(activity).apply { adjustViewBounds = true; maxHeight = (260 * dp).toInt(); setPadding(0, 0, 0, (14 * dp).toInt()); visibility = android.view.View.GONE }
+                addView(pic, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+                tv.onnow.launcher.ImageLoader.loadBitmap(activity, url) { b -> if (b != null) { pic.setImageBitmap(b); pic.visibility = android.view.View.VISIBLE } }
+            }
             addView(title)
-            addView(body)
+            if (notif.body.isNotBlank()) addView(body)
             val btnSpacer = FrameLayout(activity).apply {
                 setPadding(0, (24 * dp).toInt(), 0, 0)
                 addView(ok, FrameLayout.LayoutParams(

@@ -66,8 +66,7 @@ class MainActivity : AppCompatActivity() {
     private val handler = Handler(Looper.getMainLooper())
     private lateinit var repo: LauncherRepository
     private lateinit var dockAdapter: DockAdapter
-    /** The new-look home screen (test build only); it draws over the classic layout and reuses all of its actions. */
-    private var neon: NeonHome? = null
+    private var promo: PromoBanner? = null
     private val shownNotificationIds = mutableSetOf<String>()
     private var configPollJob: Job? = null
     private var hasReceivedFirstConfig = false
@@ -160,7 +159,6 @@ class MainActivity : AppCompatActivity() {
         // Hydrate from disk cache so the launcher renders the LAST
         // known remote config the moment the user opens it — even on
         // cold start with no network yet.
-        if (BuildConfig.NEON) attachNeon()
         repo.loadCached()?.let { onConfigUpdated(it) }
 
         // Always-on phone-remote host.  Registers this box with a
@@ -232,7 +230,6 @@ class MainActivity : AppCompatActivity() {
             promotePendingBuildIds()
             dockAdapter.notifyDataSetChanged()
         }
-        neon?.let { it.vpnOn = vpnActive(); it.refresh(); if (currentFocus == null || currentFocus === binding.root) it.requestFocus() }
     }
 
     override fun onPause() {
@@ -349,20 +346,16 @@ class MainActivity : AppCompatActivity() {
 
     /* ──────────────────────────  Dock  ───────────────────────── */
 
-    private fun attachNeon() {
-        val v = NeonHome(this)
-        v.onOpen = { onTileSelected(it) }
-        v.stateOf = { computeTileInstallState(it).ordinal }
-        v.onAction = { when (it) { "boost" -> binding.topbarBtnBoost.performClick(); "vpn" -> binding.topbarBtnVpn.performClick(); "speed" -> binding.topbarBtnSpeed.performClick()
-            "remote" -> binding.remoteIcon.performClick(); "support" -> binding.supportIcon.performClick(); else -> binding.wifiIcon.performClick() } }
-        val root = binding.root as android.view.ViewGroup
-        // Above the classic home, below its full-screen overlays (offline, boost).
-        root.addView(v, root.indexOfChild(binding.dock) + 1, androidx.constraintlayout.widget.ConstraintLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT))
-        binding.topbar.descendantFocusability = android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS; binding.dock.descendantFocusability = android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS
-        // The classic status pill and update pill float at 20dp; sit above them, and keep the full-screen overlays above this.
-        val dp = resources.displayMetrics.density; v.elevation = 21 * dp
-        findViewById<View>(R.id.offline_overlay)?.elevation = 30 * dp; findViewById<View>(R.id.boost_overlay)?.elevation = 30 * dp
-        v.requestFocus(); neon = v
+    /** One fixed promo banner between the top bar and the tiles; it replaces the per-tile heading block. */
+    private fun applyPromo(p: tv.onnow.launcher.data.PromoRemote) {
+        val v = promo ?: PromoBanner(this).also {
+            val lp = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams(0, 0); val dp = resources.displayMetrics.density
+            lp.topToBottom = R.id.topbar; lp.bottomToTop = R.id.dock; lp.startToStart = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID; lp.endToEnd = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID
+            lp.setMargins((48 * dp).toInt(), (10 * dp).toInt(), (48 * dp).toInt(), (26 * dp).toInt())
+            val root = binding.root as android.view.ViewGroup; root.addView(it, root.indexOfChild(binding.featuredPanel), lp); promo = it
+        }
+        v.visibility = if (p.enabled) View.VISIBLE else View.GONE; binding.featuredPanel.alpha = if (p.enabled) 0f else 1f
+        if (p.enabled) v.set(p)
     }
     private fun bindDock() {
         // v2.8.22 — Default LinearLayoutManager.  The previous
@@ -1021,9 +1014,6 @@ class MainActivity : AppCompatActivity() {
                             tileInstallInFlight = false
                             if (::dockAdapter.isInitialized) {
                                 dockAdapter.notifyDataSetChanged()
-                    neon?.refresh()
-                        neon?.refresh()
-                                neon?.refresh()
                             }
                         }
                     }, 90_000L)
@@ -1263,8 +1253,6 @@ class MainActivity : AppCompatActivity() {
         for (n in config.notifications) {
             if (n.id in shownNotificationIds) continue
             shownNotificationIds.add(n.id)
-            val nv = neon
-            if (nv != null) { nv.notify(n) { lifecycleScope.launch { repo.ackNotification(n.id) } }; continue }
             NotificationPopup.show(this, n) {
                 lifecycleScope.launch { repo.ackNotification(n.id) }
             }
@@ -1351,10 +1339,9 @@ class MainActivity : AppCompatActivity() {
         // the first render (no flash of old size).
         applyLayoutSettings(config.layout)
         binding.dock.adapter?.notifyDataSetChanged()
-        neon?.setItems(dockItems.toList())
         // Wallpaper + featured panel for the currently focused
         // (or first) tile.
-        if (neon == null) binding.dock.post {
+        binding.dock.post {
             val pos = (binding.dock.layoutManager as? LinearLayoutManager)
                 ?.findFirstVisibleItemPosition() ?: 0
             val tile = dockItems.getOrNull(pos) ?: dockItems.firstOrNull()
@@ -1371,6 +1358,7 @@ class MainActivity : AppCompatActivity() {
         applyTopBarBranding(config.appstore)
         // v2.8.24 — Refresh the on-home QR overlay panel.
         applyQrVideos(config.qrVideos)
+        if (BuildConfig.NEON) applyPromo(config.promo ?: tv.onnow.launcher.data.PromoRemote())
     }
 
     /** v2.8.24 — Update the QR video list + repaint the overlay
@@ -1990,9 +1978,6 @@ class MainActivity : AppCompatActivity() {
     private var dockPendingTarget: Int = -1
 
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
-        val nv = neon
-        if (nv != null && currentFocus === nv) { if (event.action == android.view.KeyEvent.ACTION_DOWN && nv.key(event.keyCode)) return true
-            if (event.action == android.view.KeyEvent.ACTION_UP && nv.owns(event.keyCode)) return true }
         if (event.action == android.view.KeyEvent.ACTION_DOWN && ::binding.isInitialized) {
             val dock = binding.dock
             val focused = currentFocus
@@ -2070,10 +2055,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** Toggle the green/red status dot on the VPN pill. */
-    private fun vpnActive(): Boolean = try { val cm = getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
-        cm.allNetworks.any { cm.getNetworkCapabilities(it)?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN) == true } } catch (_: Throwable) { false }
     private fun refreshVpnDot() {
-        neon?.vpnOn = vpnActive()
         try {
             val cm = getSystemService(CONNECTIVITY_SERVICE)
                 as android.net.ConnectivityManager
@@ -2150,7 +2132,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun paintWifiIcon(online: Boolean) {
-        neon?.online = online
         binding.wifiIcon.setImageResource(
             if (online) R.drawable.ic_wifi
             else        R.drawable.ic_wifi_off
@@ -2160,7 +2141,6 @@ class MainActivity : AppCompatActivity() {
         // fades out the moment connectivity returns.  See
         // showOfflineOverlay() / hideOfflineOverlay() below.
         if (online) hideOfflineOverlay() else showOfflineOverlay()
-        if (online) neon?.let { v -> v.post { v.requestFocus() } }
     }
 
     /* ─────────────────────  Offline overlay  ─────────────────────── */
@@ -2560,8 +2540,6 @@ class MainActivity : AppCompatActivity() {
                     // (e.g. version-bump pills) settles correctly.
                     if (::dockAdapter.isInitialized) {
                         dockAdapter.notifyDataSetChanged()
-                    neon?.refresh()
-                        neon?.refresh()
                     }
                     // v2.12.13 — Still resolve an awaited seamless
                     // install (tiles pinned without a build_id).
@@ -2588,7 +2566,6 @@ class MainActivity : AppCompatActivity() {
                     .apply()
                 if (::dockAdapter.isInitialized) {
                     dockAdapter.notifyDataSetChanged()
-                    neon?.refresh()
                 }
                 // v2.12.13 — Seamless install UX: this broadcast IS the
                 // "install finished" signal for detached root / device-
@@ -2638,7 +2615,6 @@ class MainActivity : AppCompatActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        neon?.let { it.home(); return }
         binding.dock.post {
             binding.dock.findViewHolderForAdapterPosition(0)?.itemView?.requestFocus()
         }

@@ -962,6 +962,24 @@
     <!-- NOTIFY TAB -->
     <section id="tab-notify" class="tab-panel">
         <div class="panel-head">
+            <h2>Home screen promo banner</h2>
+            <p>The wide rectangle on the new-look home screen. Same on every tile. Best picture size: 1728×360 (very wide). Scanning the code opens a text message to your number.</p>
+        </div>
+        <form id="promoForm" class="notify-form" data-testid="promo-form">
+            <label><input type="checkbox" id="promoEnabled" data-testid="promo-enabled"> Show the promo banner</label>
+            <input id="promoTitle" placeholder="Headline (leave empty if your picture already has the words)" maxlength="60" data-testid="promo-title">
+            <input id="promoSubtitle" placeholder="Second line" maxlength="140" data-testid="promo-subtitle">
+            <input id="promoPhone" placeholder="Phone number for Scan to Order" maxlength="16" data-testid="promo-phone">
+            <input id="promoSms" placeholder="Message the customer's phone starts with" maxlength="120" data-testid="promo-sms">
+            <div class="media-preview wallpaper" id="promoPreview" data-testid="promo-preview"></div>
+            <div class="media-actions">
+                <label class="uploader sm"><input type="file" id="promoImgFile" accept="image/jpeg,image/png,image/webp" hidden data-testid="promo-image-upload"><span>Upload picture</span></label>
+                <button type="button" class="ghost" id="promoImgClear" data-testid="promo-image-clear">Use built-in picture</button>
+                <img id="promoQr" alt="" style="height:72px;border-radius:6px" data-testid="promo-qr">
+            </div>
+            <button type="submit" data-testid="promo-save">Save promo banner</button>
+        </form>
+        <div class="panel-head">
             <h2>Broadcast notification</h2>
             <p>A popup that every launcher device shows on screen. Each device dismisses with OK.</p>
         </div>
@@ -1167,7 +1185,7 @@
 
 <!-- v2.10.49a — Cache-bust the JS so the bug-fixed `_abs()` (and the
      Vesper Logins tab) load even if the browser cached an old copy. -->
-<script src="static/app.js?v=2.11.0"></script>
+<script src="static/app.js?v=2.11.2"></script>
 <script>
     /* v2.16.29 — "Live" tab controller.
        Polls /api/admin/presence/active every 10s.  Renders one row

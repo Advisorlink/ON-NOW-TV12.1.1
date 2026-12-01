@@ -27,6 +27,8 @@ data class LauncherConfig(
        backend only sends entries flagged `visible`.  When empty the
        launcher hides the on-home QR overlay entirely. */
     val qrVideos: List<QrVideoRemote> = emptyList(),
+    /** The promo banner; null when the server is too old to send one, and the built-in promo shows. */
+    val promo: PromoRemote? = null,
 )
 
 /**
@@ -390,5 +392,9 @@ fun parseLauncherConfig(json: String): LauncherConfig {
         appstore = appstore,
         v2ai = v2ai,
         qrVideos = qrList,
+        promo = root.optJSONObject("promo")?.let { PromoRemote(it.optBoolean("enabled", true), it.optString("title"), it.optString("subtitle"), it.optString("phone"), it.optStringOrNull("image_url"), it.optStringOrNull("qr_url")) },
     )
 }
+
+/** The fixed promo banner on the home screen. A null picture or code falls back to the ones built into the app. */
+data class PromoRemote(val enabled: Boolean = true, val title: String = "Christmas Deal", val subtitle: String = "Last orders before Christmas. Hurry to get yours in time!", val phone: String = "0401082755", val imageUrl: String? = null, val qrUrl: String? = null)
