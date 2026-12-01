@@ -53,9 +53,9 @@ class PromoBanner(ctx: Context) : View(ctx) {
         }
         val phone = promo.phone.trim()
         if (phone.isNotEmpty()) {
-            val l = W - 316f; r.set(l, 18f, W - 18f, 342f); p.color = 0xE6060822.toInt(); cv.drawRoundRect(r, 22f, 22f, p); val cx = l + 149f
-            qr?.let { r.set(cx - 104f, 30f, cx + 104f, 238f); p.color = Color.WHITE; cv.drawRoundRect(r, 12f, 12f, p); r.set(cx - 98f, 36f, cx + 98f, 232f); cv.drawBitmap(it, null, r, p) }
-            text(cv, "SCAN TO ORDER", cx, 266f, 27f, Color.WHITE, Paint.Align.CENTER); text(cv, pretty(phone), cx, 308f, 36f, 0xFF6FE0FF.toInt(), Paint.Align.CENTER)
+            val l = W - 262f; r.set(l, 44f, W - 22f, 316f); p.color = 0xD9060822.toInt(); cv.drawRoundRect(r, 20f, 20f, p); val cx = l + 120f
+            qr?.let { r.set(cx - 88f, 56f, cx + 88f, 232f); p.color = Color.WHITE; cv.drawRoundRect(r, 10f, 10f, p); r.set(cx - 83f, 61f, cx + 83f, 227f); cv.drawBitmap(it, null, r, p) }
+            text(cv, "SCAN TO ORDER", cx, 256f, 23f, Color.WHITE, Paint.Align.CENTER); text(cv, pretty(phone), cx, 290f, 29f, 0xFF6FE0FF.toInt(), Paint.Align.CENTER)
         }
         r.set(1.5f, 1.5f, W - 1.5f, 358.5f); p.style = Paint.Style.STROKE; p.strokeWidth = 3f; p.color = 0xB36FE0FF.toInt(); cv.drawRoundRect(r, 28f, 28f, p); p.style = Paint.Style.FILL
         cv.restore()
