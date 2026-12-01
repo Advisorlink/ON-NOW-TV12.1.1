@@ -159,6 +159,7 @@ class MainActivity : AppCompatActivity() {
         // Hydrate from disk cache so the launcher renders the LAST
         // known remote config the moment the user opens it — even on
         // cold start with no network yet.
+        if (BuildConfig.NEON) attachBackdrop()
         repo.loadCached()?.let { onConfigUpdated(it) }
 
         // Always-on phone-remote host.  Registers this box with a
@@ -346,6 +347,26 @@ class MainActivity : AppCompatActivity() {
 
     /* ──────────────────────────  Dock  ───────────────────────── */
 
+    /** New look: a plain gradient replaces the per-tile background pictures, with a top-bar button to try each one. */
+    private fun attachBackdrop() {
+        val looks = listOf(
+            "Ice Blue" to intArrayOf(0xFF0A1A4A.toInt(), 0xFF2E7BE0.toInt(), 0xFFBFE6FF.toInt()), "Sky" to intArrayOf(0xFF1450D0.toInt(), 0xFF6FC0FF.toInt(), 0xFFE8F6FF.toInt()),
+            "Ocean" to intArrayOf(0xFF03122E.toInt(), 0xFF0B4FA8.toInt(), 0xFF35C4F2.toInt()), "Midnight" to intArrayOf(0xFF1A3A8A.toInt(), 0xFF0B1A4A.toInt(), 0xFF040616.toInt()),
+            "Aurora" to intArrayOf(0xFF7A2EE0.toInt(), 0xFF2E5BFF.toInt(), 0xFF6FE0FF.toInt()), "Frost" to intArrayOf(0xFFFFFFFF.toInt(), 0xFFCFE8FF.toInt(), 0xFF5AA8F0.toInt()),
+            "Christmas" to intArrayOf(0xFF0B1A3A.toInt(), 0xFF7A0A1E.toInt(), 0xFFC8102E.toInt()), "Twilight" to intArrayOf(0xFF0A1A4A.toInt(), 0xFF2E5BFF.toInt(), 0xFFFF7AC8.toInt()))
+        val prefs = getSharedPreferences("new_look", MODE_PRIVATE); val dp = resources.displayMetrics.density; val root = binding.root as android.view.ViewGroup
+        val back = View(this); val C = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID
+        root.addView(back, root.indexOfChild(binding.tileWallpaperScrim) + 1, androidx.constraintlayout.widget.ConstraintLayout.LayoutParams(0, 0).apply { topToTop = C; bottomToBottom = C; startToStart = C; endToEnd = C })
+        val label = android.widget.TextView(this).apply { setTextColor(Color.WHITE); textSize = 13f; typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL) }
+        val pill = android.widget.LinearLayout(this).apply { id = View.generateViewId(); gravity = android.view.Gravity.CENTER_VERTICAL; setPadding((18 * dp).toInt(), 0, (18 * dp).toInt(), 0); setBackgroundResource(R.drawable.bg_topbar_btn)
+            isFocusable = true; isClickable = true; nextFocusDownId = R.id.dock; nextFocusLeftId = R.id.topbar_btn_speed; addView(label) }
+        (binding.topbarBtnSpeed.parent as android.widget.LinearLayout).addView(pill, android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.WRAP_CONTENT, (44 * dp).toInt()).apply { marginStart = (10 * dp).toInt() })
+        binding.topbarBtnSpeed.nextFocusRightId = pill.id
+        fun show(i: Int) { val (name, colors) = looks[i]; label.text = "Background: $name"
+            back.background = android.graphics.drawable.GradientDrawable(if (i % 2 == 0) android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM else android.graphics.drawable.GradientDrawable.Orientation.TL_BR, colors) }
+        show(prefs.getInt("look", 0).coerceIn(0, looks.size - 1))
+        pill.setOnClickListener { val i = (prefs.getInt("look", 0) + 1) % looks.size; prefs.edit().putInt("look", i).apply(); show(i) }
+    }
     /** One fixed promo banner between the top bar and the tiles; it replaces the per-tile heading block. */
     private fun applyPromo(p: tv.onnow.launcher.data.PromoRemote) {
         val v = promo ?: PromoBanner(this).also {
