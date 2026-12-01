@@ -1837,3 +1837,4 @@ Recording: https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/
 - Backend: GET/PUT /api/admin/promo (QR regenerated server-side), POST/DELETE /api/admin/promo/image; admin Notify tab has "Home screen promo banner" form. Per-tile hero_url endpoints/admin slot from the previous step are still present but unused by the app now.
 - Classic NotificationPopup now shows the notification picture when image_url is set (both builds).
 - Tested: backend + admin locally (curl, headless browser, QR decoded); banner rendered in software preview. NOT tested on a box; position/size inside the real layout unverified.
+- 2026-12-01 New Look 3.1.1-4: built-in promo picture now uses the user's real ON NOW TV box photo (AI-edited: red bow + Christmas scene; packaging wording removed). Uploaded artifact 105b1cb4 was set public only as an edit reference.
