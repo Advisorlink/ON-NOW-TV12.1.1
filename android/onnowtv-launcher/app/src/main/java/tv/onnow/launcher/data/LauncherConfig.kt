@@ -122,6 +122,8 @@ data class DockTileRemote(
     /* v0.2 — fullscreen background painted behind the dock when
        this tile is the focused one. */
     val wallpaperUrl: String?,
+    /** Wide banner for the new home screen; null means the built-in art. */
+    val heroUrl: String? = null,
     /* v0.3 — per-tile APK metadata.  Sideloaded by the launcher when
        the user taps a tile whose `targetPackage` isn't installed. */
     val apkUrl: String?,
@@ -239,6 +241,7 @@ fun parseLauncherConfig(json: String): LauncherConfig {
             iconUrl        = o.optStringOrNull("icon_url"),
             imageUrl       = o.optStringOrNull("image_url"),
             wallpaperUrl   = o.optStringOrNull("wallpaper_url"),
+            heroUrl        = o.optStringOrNull("hero_url"),
             apkUrl         = o.optStringOrNull("apk_url"),
             apkFilename    = o.optStringOrNull("apk_filename"),
             apkPackageId   = o.optStringOrNull("apk_package_id"),

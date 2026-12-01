@@ -161,6 +161,8 @@ class DockTile(BaseModel):
     # /api/admin/dock/{key}/image and /api/admin/dock/{key}/wallpaper.
     image_url: Optional[str]     = None
     wallpaper_url: Optional[str] = None
+    # Wide hero banner for the new home screen; when empty the app uses its built-in art.
+    hero_url: Optional[str]      = None
     # v0.3 — Per-tile APK.  When the user taps the tile, the launcher
     # first tries to launch `target_package` if installed; if not, and
     # `apk_url` is set, the launcher downloads + sideloads the APK
@@ -882,6 +884,7 @@ def _build_config(store: dict) -> LauncherConfig:
                 key=t["key"], label=t["label"], sub=t["sub"],
                 image_url=_abs(t.get("image_url")),
                 wallpaper_url=_abs(t.get("wallpaper_url")),
+                hero_url=_abs(t.get("hero_url")),
                 apk_url=_abs(t.get("apk_url")),
                 apk_filename=t.get("apk_filename"),
                 apk_package_id=t.get("apk_package_id"),
@@ -2732,6 +2735,7 @@ def set_dock(dock_tiles: list[DockTile]) -> dict:
         t["key"]: {
             "image_url": t.get("image_url"),
             "wallpaper_url": t.get("wallpaper_url"),
+            "hero_url": t.get("hero_url"),
             "apk_url": t.get("apk_url"),
             "apk_filename": t.get("apk_filename"),
             "apk_build_id": t.get("apk_build_id"),
@@ -2744,6 +2748,7 @@ def set_dock(dock_tiles: list[DockTile]) -> dict:
         prev = existing_assets.get(d["key"], {})
         d["image_url"]    = prev.get("image_url")
         d["wallpaper_url"] = prev.get("wallpaper_url")
+        d["hero_url"]     = prev.get("hero_url")
         d["apk_url"]      = prev.get("apk_url")
         d["apk_filename"] = prev.get("apk_filename")
         # v2.10.81 — preserve the per-tile build-id across dock saves
@@ -2821,6 +2826,7 @@ def delete_dock_tile(key: str) -> dict:
     # Delete any uploaded assets for this tile.
     _delete_tile_asset_file(tile.get("image_url"))
     _delete_tile_asset_file(tile.get("wallpaper_url"))
+    _delete_tile_asset_file(tile.get("hero_url"))
     _delete_tile_asset_file(tile.get("apk_url"))
     store["dock_tiles"] = [t for t in tiles if t["key"] != key]
     _save_store(store)
@@ -2838,8 +2844,8 @@ def _find_tile(store: dict, key: str) -> dict:
 async def _save_tile_asset(file: UploadFile, kind: str, key: str) -> str:
     """Persist a tile image (kind='image') or wallpaper (kind='wallpaper')
     JPEG to disk and return the public `/assets/...` path."""
-    if kind not in {"image", "wallpaper"}:
-        raise HTTPException(400, "kind must be image or wallpaper")
+    if kind not in {"image", "wallpaper", "hero", "notify"}:
+        raise HTTPException(400, "kind must be image, wallpaper or hero")
     if not file.filename:
         raise HTTPException(400, "filename missing")
     ext = Path(file.filename).suffix.lower() or ".jpg"
@@ -2848,7 +2854,8 @@ async def _save_tile_asset(file: UploadFile, kind: str, key: str) -> str:
     folder_name = "tile_images" if kind == "image" else "wallpapers"
     # Tag the file with the tile key + a short random suffix so the new
     # upload doesn't shadow the old one in the browser's HTTP cache.
-    fname = f"tile-{key}-{uuid.uuid4().hex[:8]}{ext}"
+    prefix = "hero" if kind == "hero" else "notify" if kind == "notify" else "tile"
+    fname = f"{prefix}-{key}-{uuid.uuid4().hex[:8]}{ext}"
     target = DATA_DIR / folder_name / fname
     async with aiofiles.open(target, "wb") as f:
         while chunk := await file.read(1024 * 1024):
@@ -2903,6 +2910,34 @@ async def upload_tile_wallpaper(key: str, file: UploadFile = File(...)) -> dict:
     tile["wallpaper_url"] = new_path
     _save_store(store)
     return {"ok": True, "wallpaper_url": _abs(new_path), "generation": store["generation"]}
+
+
+@app.post("/api/admin/dock/{key}/hero", dependencies=[Depends(require_admin)])
+async def upload_tile_hero(key: str, file: UploadFile = File(...)) -> dict:
+    """Upload the wide hero banner the new home screen shows for this tile."""
+    store = _load_store()
+    tile = _find_tile(store, key)
+    new_path = await _save_tile_asset(file, "hero", key)
+    _delete_tile_asset_file(tile.get("hero_url"))
+    tile["hero_url"] = new_path
+    _save_store(store)
+    return {"ok": True, "hero_url": _abs(new_path), "generation": store["generation"]}
+
+
+@app.delete("/api/admin/dock/{key}/hero", dependencies=[Depends(require_admin)])
+def clear_tile_hero(key: str) -> dict:
+    store = _load_store()
+    tile = _find_tile(store, key)
+    _delete_tile_asset_file(tile.get("hero_url"))
+    tile["hero_url"] = None
+    _save_store(store)
+    return {"ok": True, "generation": store["generation"]}
+
+
+@app.post("/api/admin/notify/image", dependencies=[Depends(require_admin)])
+async def upload_notification_image(file: UploadFile = File(...)) -> dict:
+    """Upload a picture for a pop-up notification; returns the URL to send with it."""
+    return {"ok": True, "image_url": _abs(await _save_tile_asset(file, "notify", "img"))}
 
 
 @app.delete("/api/admin/dock/{key}/wallpaper", dependencies=[Depends(require_admin)])
@@ -5165,9 +5200,9 @@ def qr_play_page(qid: str) -> HTMLResponse:
 def push_notification(payload: dict) -> dict:
     title = payload.get("title", "").strip()
     body  = payload.get("body", "").strip()
-    if not title or not body:
-        raise HTTPException(400, "title + body required")
     image_url   = payload.get("image_url")
+    if not title or not (body or image_url):
+        raise HTTPException(400, "title plus a message or a picture required")
     ttl_seconds = int(payload.get("ttl_seconds", 3600))    # default 1 hour
     nid = uuid.uuid4().hex[:12]
     entry = {

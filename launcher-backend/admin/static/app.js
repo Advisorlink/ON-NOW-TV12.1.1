@@ -1102,6 +1102,18 @@ function renderDock(store) {
                         ${t.wallpaper_url ? `<button class="ghost" data-act="clear-wallpaper" data-key="${escapeAttr(t.key)}">Remove</button>` : ''}
                     </div>
                 </div>
+                <div class="media-slot">
+                    <div class="media-label">Hero banner <small>(new home screen, very wide: 1860×475. Empty = built-in art)</small></div>
+                    <div class="media-preview wallpaper">${t.hero_url ? `<img src="${escapeAttr(t.hero_url)}" alt="">` : '<div class="empty">Using built-in art</div>'}</div>
+                    <div class="media-actions">
+                        <label class="uploader sm">
+                            <input type="file" data-act="upload-hero" data-key="${escapeAttr(t.key)}"
+                                   accept="image/jpeg,image/png,image/webp" hidden data-testid="hero-upload-${escapeAttr(t.key)}">
+                            <span>${t.hero_url ? 'Replace' : 'Upload'}</span>
+                        </label>
+                        ${t.hero_url ? `<button class="ghost" data-act="clear-hero" data-key="${escapeAttr(t.key)}" data-testid="hero-clear-${escapeAttr(t.key)}">Remove</button>` : ''}
+                    </div>
+                </div>
             </div>
             <div class="tile-apk-row">
                 <div class="media-label">APK <small>(installed + launched when this tile is tapped — leave blank to just open <code>target package</code>)</small></div>
@@ -1205,6 +1217,7 @@ function bindDockHandlers() {
             const act = inp.dataset.act;        // upload-image | upload-wallpaper | upload-apk
             const kind = act === 'upload-image' ? 'image'
                        : act === 'upload-wallpaper' ? 'wallpaper'
+                       : act === 'upload-hero' ? 'hero'
                        : 'apk';
             // Disable the picker so the operator can't fire a second
             // upload mid-flight (would invalidate the progress UI).
@@ -1245,6 +1258,7 @@ function bindDockHandlers() {
                 }
                 const friendly = kind === 'image' ? 'Tile image'
                               : kind === 'wallpaper' ? 'Wallpaper'
+                              : kind === 'hero' ? 'Hero banner'
                               : 'APK';
                 // v2.10.59 — Surface the manifest-extracted metadata
                 // so the operator sees the package + version the
@@ -1283,6 +1297,7 @@ function bindDockHandlers() {
             const act = b.dataset.act;          // clear-image | clear-wallpaper | clear-apk
             const kind = act === 'clear-image' ? 'image'
                        : act === 'clear-wallpaper' ? 'wallpaper'
+                       : act === 'clear-hero' ? 'hero'
                        : 'apk';
             if (!confirm(`Remove ${kind} for "${key}"?`)) return;
             try {
@@ -2515,13 +2530,23 @@ $('#qrVideoForm')?.addEventListener('submit', async (e) => {
 });
 
 /* ─────────────  Notifications  ───────────── */
+$('#notifyImgFile').addEventListener('change', async (e) => {
+    const f = e.target.files && e.target.files[0];
+    if (!f) return;
+    const form = new FormData(); form.append('file', f);
+    try {
+        const r = await api('/api/admin/notify/image', { method: 'POST', body: form });
+        $('#notifyImg').value = r.image_url; toast('Picture uploaded');
+    } catch (err) { toast('Failed: ' + err.message, true); }
+    e.target.value = '';
+});
 $('#notifyForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const title = $('#notifyTitle').value.trim();
     const body  = $('#notifyBody').value.trim();
     const image = $('#notifyImg').value.trim();
     const ttl   = parseInt($('#notifyTtl').value, 10);
-    if (!title || !body) return;
+    if (!title || !(body || image)) return;
     try {
         await api('/api/admin/notify', {
             method: 'POST',

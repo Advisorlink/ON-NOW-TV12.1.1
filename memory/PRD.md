@@ -1820,3 +1820,12 @@ Recording: https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/
 - GOTCHA: upright textured quads use `flat(..., rx = 90f)`; rx = -90f draws them upside down. Helpers `paint()` / `Paint.mid()` live in scrabble/Scrabble.kt.
 - Scattergories left as the flat panel (its reference is a flat panel).
 - Tests: 21 + 3 unit tests pass; looks checked only in the software preview (ShotTest). NOT tested on a real HK1.
+
+## 2026-12-01 — Launcher "New Look" test app 3.0.1-2 (Games Night style home)
+- User asked to rebuild the ON NOW TV V2 launcher home in the Games Night look/engine. Choices: separate test app first; one scrolling tile row with big hero above; tiles unchanged; new hero art per tile, changeable from admin; notification pop-up that can carry a picture.
+- `android/onnowtv-launcher`: `-Pneon=true` => applicationId `tv.onnow.launcher.neon`, label "OnNow TV V2 New Look", `BuildConfig.NEON`. `NeonHome.kt` = single Canvas view (1920-wide scale, same drawing style as gamesnight Home.kt) added over the classic layout in `MainActivity.attachNeon()`; it reuses every classic action (onTileSelected, install/update state, Boost/VPN/Speed/Remote/Support/Wi-Fi via performClick). Classic build unchanged when the flag is off (verified it still builds as tv.onnow.launcher).
+- Hero art: 9 generated banners in `assets/hero/<movies|sports|music|kids|google|youtube|apps|settings|default>.jpg` (1860x475), matched by tile key; `hero_url` from the server overrides. Logo `assets/neon/logo.png`.
+- Launcher backend: per-tile `hero_url` (+ POST/DELETE `/api/admin/dock/{key}/hero`, files `wallpapers/hero-*`), `/api/admin/notify/image` upload, notification may be picture-only; admin UI has "Hero banner" slot per tile and a picture upload on Notify. Tested locally (curl + headless browser). Live server needs Save to GitHub + redeploy before these admin features exist there.
+- Build: `VC=n VN=x bash /root/neon_build.sh` (copies project to /tmp/neonbuild). Download slug `newlook`.
+- Preview trick: copy NeonHome.kt + stubs into gamesnight MAIN source set and render through its test graphics shim (test source set cannot compile it). Run `python3 tools/merge.py` first.
+- NOT tested on a box. QR video panel and the launcher self-update pill are not shown in the new look. Test app must be activated again (new device registration) and registers as a second Home app.

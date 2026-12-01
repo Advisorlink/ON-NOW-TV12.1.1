@@ -15,6 +15,11 @@ android {
         // Fallback values for local builds.
         versionCode = (project.findProperty("versionCode") as String?)?.toInt() ?: 1
         versionName = (project.findProperty("versionName") as String?) ?: "0.1.0"
+        // -Pneon=true builds the new-look test app, which installs beside the normal launcher.
+        val neon = project.findProperty("neon") == "true"
+        if (neon) applicationIdSuffix = ".neon"
+        buildConfigField("boolean", "NEON", "$neon")
+        manifestPlaceholders["appLabel"] = if (neon) "OnNow TV V2 New Look" else "@string/app_name"
     }
 
     buildTypes {
@@ -76,6 +81,7 @@ android {
 
     buildFeatures {
         viewBinding = true
+        buildConfig = true
     }
 }
 

@@ -62,4 +62,5 @@ data class DockItem(
      * common rebuild-no-bump case the operator was complaining
      * about). */
     val apkBuildId: String? = null,
+    val heroUrl: String? = null,
 )

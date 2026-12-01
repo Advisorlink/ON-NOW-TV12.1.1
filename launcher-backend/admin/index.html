@@ -967,8 +967,9 @@
         </div>
         <form id="notifyForm" class="notify-form">
             <input  id="notifyTitle" placeholder="Title (e.g. Update available)" required>
-            <textarea id="notifyBody" placeholder="Body (e.g. A new version is ready to install)" required></textarea>
-            <input  id="notifyImg" placeholder="Image URL (optional)">
+            <textarea id="notifyBody" placeholder="Message (optional when you add a picture)"></textarea>
+            <input  id="notifyImg" placeholder="Picture link (optional), or upload one below" data-testid="notify-image-url">
+            <label class="uploader sm"><input type="file" id="notifyImgFile" accept="image/jpeg,image/png,image/webp" hidden data-testid="notify-image-upload"><span>Upload a picture for the pop-up</span></label>
             <div class="row">
                 <label>Lifetime
                     <select id="notifyTtl">
@@ -1166,7 +1167,7 @@
 
 <!-- v2.10.49a — Cache-bust the JS so the bug-fixed `_abs()` (and the
      Vesper Logins tab) load even if the browser cached an old copy. -->
-<script src="static/app.js?v=2.10.62"></script>
+<script src="static/app.js?v=2.11.0"></script>
 <script>
     /* v2.16.29 — "Live" tab controller.
        Polls /api/admin/presence/active every 10s.  Renders one row
