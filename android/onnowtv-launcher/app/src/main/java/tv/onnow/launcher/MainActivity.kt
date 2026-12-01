@@ -347,26 +347,12 @@ class MainActivity : AppCompatActivity() {
 
     /* ──────────────────────────  Dock  ───────────────────────── */
 
-    /** New look: one rich backdrop replaces the per-tile background pictures, with a top-bar button to try each one. */
+    /** New look: one fixed rich backdrop replaces the per-tile background pictures. */
     private fun attachBackdrop() {
-        val looks = listOf("Sapphire Silk" to "silk", "Gold Lights" to "gold", "Blue Glass" to "glass", "Aurora" to "aurora", "Black Marble" to "marble", "Carbon" to "carbon", "Royal Satin" to "b01", "Liquid Metal" to "b02", "Home Cinema" to "b04", "Deep Ocean" to "b05", "Crystal" to "b06", "Milky Way" to "b07", "Blue Smoke" to "b08", "Titanium" to "b09", "Fibre Light" to "b10", "Black Lacquer" to "b11", "Navy Leather" to "b12", "Paper Waves" to "b13", "Nebula" to "b15", "Stage Lights" to "b16", "Skyscraper" to "b17", "Rain Drops" to "b18", "Neon Trails" to "b19", "Blue Agate" to "b20", "Rose Gold" to "b21", "Emerald Velvet" to "b22", "Burgundy Silk" to "b23", "Purple Glass" to "b24", "Ocean Sunset" to "b25", "Snowy Forest" to "b26", "Christmas Gold" to "b27", "Penthouse" to "b28", "Stadium" to "b29", "Sapphire Spheres" to "b30", "Honeycomb" to "b31", "Soft Lights" to "b32", "Contours" to "b33", "Earth at Night" to "b34", "Moonlit Sea" to "b35", "Frosted Glass" to "b36", "Gold Dust" to "b37", "Blue Mesh" to "b38", "Ink Clouds" to "b39", "Light Corridor" to "b40")
-        // The per-tile heading block is gone for good in this look; the promo banner owns that space.
         (binding.featuredPanel.parent as? android.view.ViewGroup)?.removeView(binding.featuredPanel)
-        val prefs = getSharedPreferences("new_look", MODE_PRIVATE); val dp = resources.displayMetrics.density; val root = binding.root as android.view.ViewGroup
-        val back = View(this); val C = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID
+        val root = binding.root as android.view.ViewGroup; val back = View(this); val C = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID
         root.addView(back, root.indexOfChild(binding.tileWallpaperScrim) + 1, androidx.constraintlayout.widget.ConstraintLayout.LayoutParams(0, 0).apply { topToTop = C; bottomToBottom = C; startToStart = C; endToEnd = C })
-        val label = android.widget.TextView(this).apply { setTextColor(Color.WHITE); textSize = 13f; typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL) }
-        val pill = android.widget.LinearLayout(this).apply { id = View.generateViewId(); gravity = android.view.Gravity.CENTER_VERTICAL; setPadding((18 * dp).toInt(), 0, (18 * dp).toInt(), 0); setBackgroundResource(R.drawable.bg_topbar_btn)
-            isFocusable = true; isClickable = true; nextFocusDownId = R.id.dock; nextFocusLeftId = R.id.topbar_btn_speed; addView(label) }
-        (binding.topbarBtnSpeed.parent as android.widget.LinearLayout).addView(pill, android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.WRAP_CONTENT, (44 * dp).toInt()).apply { marginStart = (10 * dp).toInt() })
-        binding.topbarBtnSpeed.nextFocusRightId = pill.id
-        fun show(i: Int) { val (name, file) = looks[i]; label.text = "Background ${i + 1}/${looks.size}: $name"
-            back.background = try { assets.open("bg/$file.jpg").use { android.graphics.drawable.BitmapDrawable(resources, android.graphics.BitmapFactory.decodeStream(it, null, android.graphics.BitmapFactory.Options().apply { inPreferredConfig = android.graphics.Bitmap.Config.RGB_565 })) } } catch (_: Throwable) { android.graphics.drawable.ColorDrawable(0xFF040616.toInt()) } }
-        show(prefs.getInt("look", 0).coerceIn(0, looks.size - 1))
-        fun step(d: Int) { val i = (prefs.getInt("look", 0) + d + looks.size) % looks.size; prefs.edit().putInt("look", i).apply(); show(i) }
-        pill.setOnClickListener { step(1) }
-        // OK goes forward; Up goes back one.
-        pill.setOnKeyListener { _, code, e -> if (code == android.view.KeyEvent.KEYCODE_DPAD_UP) { if (e.action == android.view.KeyEvent.ACTION_DOWN) step(-1); true } else false }
+        back.background = try { assets.open("bg/b30.jpg").use { android.graphics.drawable.BitmapDrawable(resources, android.graphics.BitmapFactory.decodeStream(it, null, android.graphics.BitmapFactory.Options().apply { inPreferredConfig = android.graphics.Bitmap.Config.RGB_565 })) } } catch (_: Throwable) { android.graphics.drawable.ColorDrawable(0xFF040616.toInt()) }
     }
     /** One fixed promo banner between the top bar and the tiles; it replaces the per-tile heading block. */
     private fun applyPromo(p: tv.onnow.launcher.data.PromoRemote) {

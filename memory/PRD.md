@@ -1841,3 +1841,8 @@ Recording: https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/
 - 2026-12-01 New Look 3.1.2-5: MainActivity.attachBackdrop() (NEON only) covers the per-tile wallpaper with a full-screen gradient; top-bar pill 'Background: <name>' after Speed Test cycles 8 gradients (Ice Blue, Sky, Ocean, Midnight, Aurora, Frost, Christmas, Twilight), saved in prefs 'new_look'. Not tested on a box. Once the user picks one, remove the button and fix that gradient.
 - 2026-12-01 New Look 3.1.3-6: user rejected flat gradients ('cheap'). Backdrop now = 6 generated premium images in assets/bg (silk, gold, glass, aurora, marble, carbon), cycled by the top-bar Background button. featured_panel is REMOVED from the layout in the NEON build (alpha trick was being undone, tile text showed over the banner). QR panel in PromoBanner made smaller. Promo headline text kept (admin-editable; empty = none). Not tested on a box.
 - 2026-12-01 New Look 3.1.4-7: 44 bundled backgrounds in assets/bg (6 earlier + 38 new b01..b40; b03 framed and b14 failed, skipped). Top-bar pill shows 'Background n/44: Name'; OK = next, Up = previous. Tile heading text was already removed from layout in 3.1.3 (user may have been on an older build). Not tested on a box.
+
+## Launcher New Look 3.1.5 (build 8) - Dec 2026
+- Background fixed to #34 "Sapphire Spheres" (`assets/bg/b30.jpg`); top-row Background button removed (`MainActivity.attachBackdrop()`).
+- The other 43 backgrounds moved out of the APK to `android/onnowtv-launcher/bg-spare/` (APK 16MB -> 10.7MB).
+- Built and download link verified (HTTP 200, hash match). NOT tested on a real box.
