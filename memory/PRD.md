@@ -1876,3 +1876,9 @@ Recording: https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/
 
 ## Reborn Play 3.9.98 (build 137) - 2 Dec 2026
 - Same code as 3.9.97 built with TESTLOGIN=1 (owner's login pre-filled on the sign-in screen). TEST BUILD ONLY: must be rebuilt without TESTLOGIN before any customer hand-out; the /api/dl/one link and the Reborn Setup installer currently serve this test build.
+
+## Reborn Play 3.9.99 (build 138) - 2 Dec 2026
+- User feedback: no QR/message under the login card; wants the full pop-up screen instead.
+- Removed support QR from login card. Any refused login (sign-in, app start, in-session) now opens the full ExpiredScreen: `refused == null` => "Your Subscription Has Expired" (service confirmed); otherwise "We Couldn't Sign You In" (may be expired OR wrong details; provider gives the same refusal for both). Saved login kept so "Try Logging In Again" works. Network/server faults still show as text on the login card.
+- Built with TESTLOGIN=1 (owner's login pre-filled): TEST BUILD ONLY, rebuild clean before customers. Compiled only; not run on a TV.
+- Disk: /app ~95MB free, .git 6.2GB of loose objects is the bulk.

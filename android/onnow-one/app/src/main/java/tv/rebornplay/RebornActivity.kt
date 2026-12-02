@@ -114,11 +114,12 @@ fun RebornApp(activity: Activity, route: () -> String?, consumeRoute: () -> Unit
     var toast by remember { mutableStateOf<String?>(null) }
     val nav = remember { Nav() }
     // A failed account check: expired goes to its own screen (login kept for "try again"); a refused login goes back to sign-in.
+    var refused by remember { mutableStateOf<String?>(null) }
     val kick: (Throwable) -> Boolean = { e ->
         val x = if (e is LiveLoader.BadLogin) Gorilla.rejection(ctx, Gorilla.user(ctx)) else e
         when (x) {
-            is Gorilla.Expired -> { stage = "expired"; true }
-            is Gorilla.Rejected -> { signOutQuiet(ctx); token = null; toast = x.message; stage = "login"; true }
+            is Gorilla.Expired -> { refused = null; stage = "expired"; true }
+            is Gorilla.Rejected -> { refused = x.message; stage = "expired"; true }
             else -> false
         }
     }
@@ -185,7 +186,7 @@ fun RebornApp(activity: Activity, route: () -> String?, consumeRoute: () -> Unit
         val live = launch {
             if (!newBuild && LiveStore.ensureLoaded(ctx)) liveReady = true
             else runCatching { LiveLoader.load(ctx) { }; LiveStore.refreshFromHolder(ctx) }.onSuccess { liveReady = true }
-                .onFailure { if (it is LiveLoader.BadLogin) loadError = if (Gorilla.rejection(ctx, Gorilla.user(ctx)) is Gorilla.Expired) "expired" else it.message else liveReady = true }
+                .onFailure { if (it is LiveLoader.BadLogin) kick(it) else liveReady = true }
         }
         val home = launch {
             if (Cache.home == null) runCatching { loadHome(ctx) }.onSuccess { Cache.home = it }
@@ -194,9 +195,9 @@ fun RebornApp(activity: Activity, route: () -> String?, consumeRoute: () -> Unit
             if (homeError == null) launch(Dispatchers.IO) { runCatching { BoxSets.ensure(ctx) } }
         }
         live.join(); home.join()
+        if (stage == "expired") return@LaunchedEffect
         LiveLoader.keepFresh(ctx) { LiveStore.refreshFromHolder(ctx) }
-        if (loadError == "expired") stage = "expired"
-        else if (loadError != null) { signOutQuiet(ctx); token = null; stage = "login" }
+        if (loadError != null) { signOutQuiet(ctx); token = null; stage = "login" }
         else if (homeError == null) { if (liveReady) bootPrefs.edit().putLong("loaded_build", build).apply(); stage = "profiles" }   // else: stay here and show the reason + Try again
     }
     toast?.let { LaunchedEffect(it) { Toast.makeText(ctx, it, Toast.LENGTH_SHORT).show(); toast = null } }
@@ -263,15 +264,15 @@ fun RebornApp(activity: Activity, route: () -> String?, consumeRoute: () -> Unit
 
     Box(Modifier.fillMaxSize().background(Bg0).onPreviewKeyEvent { Expiry.key(ctx, it) || Support.key(it) || Confirm.key(it) || SpeedTest.key(it) || TitleActions.key(it) }) {
         when (stage) {
-            "expired" -> ExpiredScreen(
+            "expired" -> ExpiredScreen(refused,
+                onConfirmed = { refused = null },
                 onRenewed = { homeReady = false; liveReady = false; bootTick++; stage = "loading" },
-                onRejected = { signOutQuiet(ctx); token = null; toast = it; stage = "login" },
                 onOtherLogin = { signOutQuiet(ctx); token = null; stage = "login" })
-            "login" -> LoginScreen(onExpired = { user, pass ->
+            "login" -> LoginScreen(onExpired = { user, pass, why ->
                 signOutQuiet(ctx)
                 RebornSession.save(ctx, "xtream", user); token = "xtream"
                 tv.onnowtv.livetv.data.AuthStore.saveCredentials(ctx, user, pass)
-                stage = "expired"
+                refused = why; stage = "expired"
             }) { user, pass ->
                 signOutQuiet(ctx)   // drop anything cached under a previous account (old channels, old catalogue)
                 RebornSession.save(ctx, "xtream", user); token = "xtream"
