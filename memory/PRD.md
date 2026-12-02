@@ -1869,3 +1869,7 @@ Recording: https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/
 - Login screen card now carries the support QR (reachable without login).
 - Compiled only. NOT tested against a really expired account or on a TV. Unknown how the provider answers an expired login (404 vs status Expired); a box with no saved end date that gets a 404 still shows "Wrong username or password".
 - Still open: "Hide for 7 days" on the expiring-soon pop-up reported not sticking.
+
+## Live launcher: Games Night "Coming Soon" tile - 2 Dec 2026
+- Added 12th dock tile `games-night` on LIVE admin (after `music`), target_package `tv.onnow.gamesnight`, no APK attached. Tile art `games-night-tile.png` (1672x941) and wallpaper `games-night-home.jpg` (1920x1080, copy composited by `android/onnowtv-launcher/promo-wallpaper/games_night.py`). Copies in `launcher-backend/data/wallpapers/`.
+- Dock is now full (12 max). Verified through live public config only; not seen on a box.
