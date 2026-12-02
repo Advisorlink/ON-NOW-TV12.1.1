@@ -242,6 +242,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        forcedHomeUpdateDialog?.dismiss()
         // v1 — Release the Wi-Fi callback so we don't leak
         // the lambda + ConnectivityManager reference once the
         // launcher activity is finally torn down.
@@ -2653,7 +2654,27 @@ class MainActivity : AppCompatActivity() {
                 binding.homeUpdatePill.text =
                     if (ver.isNotEmpty()) "HOME UPDATE · $ver" else "HOME UPDATE"
             }
+            if (show && info != null && info.optString("package_id") == packageName) showForcedHomeUpdate(info)
         }
+    }
+
+    private var forcedHomeUpdateDialog: android.app.Dialog? = null
+
+    /** A home screen update can't be skipped: one Update button, Back does nothing. */
+    private fun showForcedHomeUpdate(info: org.json.JSONObject) {
+        if (forcedHomeUpdateDialog?.isShowing == true || isFinishing || isDestroyed) return
+        val view = layoutInflater.inflate(R.layout.dialog_update_confirm, null, false)
+        view.findViewById<android.widget.TextView>(R.id.update_dialog_title).text = "Update Home Screen"
+        view.findViewById<android.widget.TextView>(R.id.update_dialog_message).text = "A new version of your home screen is ready. Press Update to install it now. It only takes a moment."
+        view.findViewById<View>(R.id.update_dialog_reassurance).visibility = View.GONE
+        view.findViewById<View>(R.id.update_dialog_btn_cancel).visibility = View.GONE
+        val btn = view.findViewById<android.widget.Button>(R.id.update_dialog_btn_install)
+        val dialog = android.app.AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert).setView(view).setCancelable(false).create()
+        dialog.setCanceledOnTouchOutside(false)
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent); dialog.window?.setDimAmount(0.85f)
+        btn.setOnClickListener { dialog.dismiss(); downloadAndInstallHomeUpdateFromHome(info) }
+        forcedHomeUpdateDialog = dialog
+        dialog.show(); btn.requestFocus()
     }
 
     private suspend fun fetchHomeUpdateInfoHome(): org.json.JSONObject? =

@@ -1851,3 +1851,7 @@ Recording: https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/
 - Promo subtitle default: "Last orders before Christmas. Hurry to get yours in time. Special Christmas offer available." (app `PromoRemote` default + backend `PROMO_DEFAULT` + preview store); subtitle wraps to 4 lines.
 - Scan-to-order SMS text: "Hi Jason, I'd like to order a Christmas deal." Bundled `assets/promo/qr.png` regenerated (decoded and verified). Production VPS launcher backend NOT updated (app falls back to built-in defaults).
 - NOT tested on a real box/phone.
+
+## Launcher New Look 3.1.7 (build 10) - Dec 2026
+- Forced "Update Home Screen" pop-up: `MainActivity.showForcedHomeUpdate()` fires from `refreshHomeUpdatePill()` when `/api/launcher/home-update/info` has_update=true AND its `package_id` equals this app's package (so the .neon test app is never trapped by the real launcher's update). Non-cancelable, single Update button, re-appears on the next 30s poll if the install fails or is cancelled. Applies to both classic and neon builds.
+- Only compiled; pop-up NOT exercised on a device. Boxes already in the field only get the pop-up for updates AFTER they install a build containing this.
