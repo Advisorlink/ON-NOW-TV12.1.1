@@ -1862,7 +1862,7 @@ Recording: https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/
 - Restore: `launcher-backend/backup-pre-christmas-2026/` holds the 11 original wallpapers + `restore.json` (key->file map and original layout). Re-upload each via POST /api/admin/dock/{key}/wallpaper and POST the saved layout to /api/admin/layout.
 - Verified via live public config (all 11 URLs serve the new file, flags false). Not seen on a physical box.
 
-## Reborn Play 3.9.96 (build 135) - expired account handling (PDF spec 1 Dec 2026)
+## Reborn Play 3.9.97 (build 136; 3.9.96 + expired-screen title made to fit on one line) - expired account handling (PDF spec 1 Dec 2026)
 - `Gorilla.login(user, pass, ctx)` now throws `Gorilla.Expired` (provider status "Expired", or a refused login for an account whose provider end date this box saved in prefs `reborn_expiry`/`exp_<user>` and has passed), `Gorilla.Rejected` (wrong details / disabled), or plain messages for network vs server faults. `Gorilla.rejection()` shared by LiveLoader.BadLogin paths.
 - `ExpiredScreen` (Expiry.kt): full screen, real Telegram QR (decoded = https://t.me/Rebornclientsupportbot), "Try Logging In Again" (re-checks without restart, keeps saved login), "Use a Different Login". Stage "expired" in RebornActivity.
 - In-session: timer at the end date re-checks with the provider (every 2 min, 20 tries); on confirmation closes the player and shows ExpiredScreen.

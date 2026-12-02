@@ -164,13 +164,13 @@ fun ExpiredScreen(onRenewed: () -> Unit, onRejected: (String?) -> Unit, onOtherL
     }
     Box(Modifier.fillMaxSize()) {
         ScreenBackdrop()
-        Row(Modifier.fillMaxSize().padding(horizontal = 72.dp, vertical = 36.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxSize().padding(horizontal = 56.dp, vertical = 36.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 BrandLogo(40.dp); Spacer(Modifier.height(18.dp))
                 Mono("Account status", 12.sp, Color(0xFFFFB74A))
                 Row(Modifier.padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Lucide.TriangleAlert, null, Modifier.size(46.dp), tint = Color(0xFFFFB74A)); Spacer(Modifier.width(16.dp))
-                    Text("Your Subscription Has Expired", color = Color.White, fontFamily = Geist, fontWeight = FontWeight.ExtraBold, fontSize = 36.sp, lineHeight = 40.sp)
+                    Icon(Lucide.TriangleAlert, null, Modifier.size(40.dp), tint = Color(0xFFFFB74A)); Spacer(Modifier.width(14.dp))
+                    Text("Your Subscription Has Expired", color = Color.White, fontFamily = Geist, fontWeight = FontWeight.ExtraBold, fontSize = 30.sp, lineHeight = 34.sp, maxLines = 1)
                 }
                 Text("Your subscription is no longer active. To continue using Reborn Play, please contact our support team to arrange a renewal.", color = Color.White.copy(alpha = 0.88f), fontFamily = Geist, fontSize = 19.sp, lineHeight = 27.sp, modifier = Modifier.padding(top = 16.dp).widthIn(max = 560.dp))
                 if (Expiry.at != null) Text("Expired on ${Expiry.date()}  ·  Account: ${Gorilla.user(ctx)}", color = Color.White.copy(alpha = 0.7f), fontFamily = Geist, fontSize = 15.sp, modifier = Modifier.padding(top = 12.dp))
@@ -180,12 +180,12 @@ fun ExpiredScreen(onRenewed: () -> Unit, onRejected: (String?) -> Unit, onOtherL
                 Focusable(onClick = onOtherLogin) { f -> ExpiryButton(Lucide.LogIn, "Use a Different Login", f) }
                 note?.let { Text(it, color = Color(0xFFFFC9A0), fontFamily = Geist, fontSize = 15.sp, modifier = Modifier.padding(top = 14.dp).widthIn(max = 560.dp)) }
             }
-            Spacer(Modifier.width(48.dp))
-            Column(Modifier.width(330.dp).clip(RoundedCornerShape(26.dp)).background(Color(0xCC0A1838)).border(1.5.dp, Color(0x8C6EC8FF), RoundedCornerShape(26.dp)).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Spacer(Modifier.width(40.dp))
+            Column(Modifier.width(300.dp).clip(RoundedCornerShape(26.dp)).background(Color(0xCC0A1838)).border(1.5.dp, Color(0x8C6EC8FF), RoundedCornerShape(26.dp)).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Mono("Scan to contact support", 12.sp, Color(0xFF6FD2FF))
-                Image(painterResource(R.drawable.reborn_support_qr), "Support code", Modifier.padding(vertical = 16.dp).size(250.dp).clip(RoundedCornerShape(16.dp)))
-                Text("Open your phone camera and scan the QR code.", color = Color.White, fontFamily = Geist, fontSize = 15.sp, textAlign = TextAlign.Center)
-                Text("Telegram: @Rebornclientsupportbot", color = Color.White.copy(alpha = 0.8f), fontFamily = Geist, fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
+                Image(painterResource(R.drawable.reborn_support_qr), "Support code", Modifier.padding(vertical = 16.dp).size(230.dp).clip(RoundedCornerShape(16.dp)))
+                Text("Open your phone camera and scan the QR code.", color = Color.White, fontFamily = Geist, fontSize = 14.sp, textAlign = TextAlign.Center)
+                Text("Telegram: @Rebornclientsupportbot", color = Color.White.copy(alpha = 0.8f), fontFamily = Geist, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
             }
         }
     }
