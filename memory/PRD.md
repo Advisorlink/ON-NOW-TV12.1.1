@@ -1873,3 +1873,6 @@ Recording: https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/
 ## Live launcher: Games Night "Coming Soon" tile - 2 Dec 2026
 - Added 12th dock tile `games-night` on LIVE admin (after `music`), target_package `tv.onnow.gamesnight`, no APK attached. Tile art `games-night-tile.png` (1672x941) and wallpaper `games-night-home.jpg` (1920x1080, copy composited by `android/onnowtv-launcher/promo-wallpaper/games_night.py`). Copies in `launcher-backend/data/wallpapers/`.
 - Dock is now full (12 max). Verified through live public config only; not seen on a box.
+
+## Reborn Play 3.9.98 (build 137) - 2 Dec 2026
+- Same code as 3.9.97 built with TESTLOGIN=1 (owner's login pre-filled on the sign-in screen). TEST BUILD ONLY: must be rebuilt without TESTLOGIN before any customer hand-out; the /api/dl/one link and the Reborn Setup installer currently serve this test build.
