@@ -2937,8 +2937,8 @@ def clear_tile_hero(key: str) -> dict:
     return {"ok": True, "generation": store["generation"]}
 
 
-PROMO_DEFAULT = {"enabled": True, "title": "Christmas Deal", "subtitle": "Last orders before Christmas. Hurry to get yours in time!",
-                 "phone": "0401082755", "sms_text": "Hi, I'd like to order", "image_url": None, "qr_image_url": None}
+PROMO_DEFAULT = {"enabled": True, "title": "Christmas Deal", "subtitle": "Last orders before Christmas. Hurry to get yours in time. Special Christmas offer available.",
+                 "phone": "0401082755", "sms_text": "Hi Jason, I'd like to order a Christmas deal.", "image_url": None, "qr_image_url": None}
 
 
 def _promo(store: dict) -> dict:

@@ -1846,3 +1846,8 @@ Recording: https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/
 - Background fixed to #34 "Sapphire Spheres" (`assets/bg/b30.jpg`); top-row Background button removed (`MainActivity.attachBackdrop()`).
 - The other 43 backgrounds moved out of the APK to `android/onnowtv-launcher/bg-spare/` (APK 16MB -> 10.7MB).
 - Built and download link verified (HTTP 200, hash match). NOT tested on a real box.
+
+## Launcher New Look 3.1.6 (build 9) - Dec 2026
+- Promo subtitle default: "Last orders before Christmas. Hurry to get yours in time. Special Christmas offer available." (app `PromoRemote` default + backend `PROMO_DEFAULT` + preview store); subtitle wraps to 4 lines.
+- Scan-to-order SMS text: "Hi Jason, I'd like to order a Christmas deal." Bundled `assets/promo/qr.png` regenerated (decoded and verified). Production VPS launcher backend NOT updated (app falls back to built-in defaults).
+- NOT tested on a real box/phone.

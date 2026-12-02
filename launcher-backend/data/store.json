@@ -1,5 +1,5 @@
 {
-  "generation": 1015,
+  "generation": 1016,
   "dock_tiles": [
     {
       "key": "movies",
@@ -645,10 +645,10 @@
   "promo": {
     "enabled": true,
     "title": "Christmas Deal",
-    "subtitle": "Last orders before Christmas. Hurry to get yours in time!",
+    "subtitle": "Last orders before Christmas. Hurry to get yours in time. Special Christmas offer available.",
     "phone": "0401082755",
-    "sms_text": "Hi, I would like to order",
+    "sms_text": "Hi Jason, I'd like to order a Christmas deal.",
     "image_url": null,
-    "qr_image_url": "/assets/wallpapers/promo-qr-bb16771d.png"
+    "qr_image_url": "/assets/wallpapers/promo-qr-7b6e1413.png"
   }
 }

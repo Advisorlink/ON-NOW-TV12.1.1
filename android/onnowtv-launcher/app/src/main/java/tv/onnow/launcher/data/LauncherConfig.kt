@@ -397,4 +397,4 @@ fun parseLauncherConfig(json: String): LauncherConfig {
 }
 
 /** The fixed promo banner on the home screen. A null picture or code falls back to the ones built into the app. */
-data class PromoRemote(val enabled: Boolean = true, val title: String = "Christmas Deal", val subtitle: String = "Last orders before Christmas. Hurry to get yours in time!", val phone: String = "0401082755", val imageUrl: String? = null, val qrUrl: String? = null)
+data class PromoRemote(val enabled: Boolean = true, val title: String = "Christmas Deal", val subtitle: String = "Last orders before Christmas. Hurry to get yours in time. Special Christmas offer available.", val phone: String = "0401082755", val imageUrl: String? = null, val qrUrl: String? = null)

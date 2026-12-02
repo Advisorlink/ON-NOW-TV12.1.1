@@ -46,7 +46,7 @@ class PromoBanner(ctx: Context) : View(ctx) {
         val title = promo.title.trim(); val sub = promo.subtitle.trim()
         if (title.isNotEmpty() || sub.isNotEmpty()) {
             p.shader = LinearGradient(0f, 0f, W * 0.6f, 0f, intArrayOf(0xF2060822.toInt(), 0xB3060822.toInt(), 0), floatArrayOf(0f, 0.6f, 1f), Shader.TileMode.CLAMP); cv.drawRoundRect(r, 28f, 28f, p); p.shader = null
-            val heads = wrap(title, 68f, W * 0.46f, 2, italic); val subs = wrap(sub, 32f, W * 0.42f, 3, plain); var y = 180f - (heads.size * 78f + subs.size * 44f + (if (subs.isNotEmpty() && heads.isNotEmpty()) 12f else 0f)) / 2 + 39f
+            val heads = wrap(title, 68f, W * 0.46f, 2, italic); val subs = wrap(sub, 32f, W * 0.42f, 4, plain); var y = 180f - (heads.size * 78f + subs.size * 44f + (if (subs.isNotEmpty() && heads.isNotEmpty()) 12f else 0f)) / 2 + 39f
             for (l in heads) { text(cv, l, 56f, y, 68f, Color.WHITE, face = italic); y += 78f }
             y += -39f + 12f + 22f
             for (l in subs) { text(cv, l, 58f, y, 32f, 0xFFD8E2FF.toInt(), face = plain); y += 44f }
