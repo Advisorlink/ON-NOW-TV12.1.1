@@ -1855,3 +1855,9 @@ Recording: https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/
 ## Launcher New Look 3.1.7 (build 10) - Dec 2026
 - Forced "Update Home Screen" pop-up: `MainActivity.showForcedHomeUpdate()` fires from `refreshHomeUpdatePill()` when `/api/launcher/home-update/info` has_update=true AND its `package_id` equals this app's package (so the .neon test app is never trapped by the real launcher's update). Non-cancelable, single Update button, re-appears on the next 30s poll if the install fails or is cancelled. Applies to both classic and neon builds.
 - Only compiled; pop-up NOT exercised on a device. Boxes already in the field only get the pop-up for updates AFTER they install a build containing this.
+
+## Live launcher Christmas wallpaper push - 2 Dec 2026
+- Composite 1920x1080 image (background b30 "Sapphire Spheres" + Christmas promo banner at x96..1824,y196..560) built by `android/onnowtv-launcher/promo-wallpaper/r.py` -> `christmas-home.jpg`.
+- Pushed to LIVE admin (https://onnowhub.com/launcher) as the wallpaper of all 11 dock tiles; layout flags featured_show_heading/subheading/description set to false. No launcher update needed.
+- Restore: `launcher-backend/backup-pre-christmas-2026/` holds the 11 original wallpapers + `restore.json` (key->file map and original layout). Re-upload each via POST /api/admin/dock/{key}/wallpaper and POST the saved layout to /api/admin/layout.
+- Verified via live public config (all 11 URLs serve the new file, flags false). Not seen on a physical box.
