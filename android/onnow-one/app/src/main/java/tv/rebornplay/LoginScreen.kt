@@ -40,7 +40,8 @@ import org.json.JSONObject
 
 /** Sign-in — the same two-column layout as LoginScreen.jsx, Reborn-branded. */
 @Composable
-fun LoginScreen(onDone: (user: String, pass: String) -> Unit) {
+fun LoginScreen(onExpired: (user: String, pass: String) -> Unit, onDone: (user: String, pass: String) -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     // Test copies carry a login so the boxes arrive filled in; normal builds carry nothing.
     val preset = remember { runCatching { String(android.util.Base64.decode(tv.vesper.app.BuildConfig.TEST_LOGIN, android.util.Base64.DEFAULT)).split("\n") }.getOrDefault(emptyList()) }
     var user by remember { mutableStateOf(preset.getOrNull(0).orEmpty()) }; var pass by remember { mutableStateOf(preset.getOrNull(1).orEmpty()) }
@@ -53,9 +54,9 @@ fun LoginScreen(onDone: (user: String, pass: String) -> Unit) {
         if (!busy && user.isNotBlank() && pass.isNotBlank()) {
             busy = true; err = null
             scope.launch {
-                runCatching { withContext(Dispatchers.IO) { Gorilla.login(user.trim(), pass.trim()) } }
+                runCatching { withContext(Dispatchers.IO) { Gorilla.login(user.trim(), pass.trim(), ctx) } }
                     .onSuccess { onDone(user.trim(), pass.trim()) }
-                    .onFailure { err = it.message ?: "Sign-in failed" }
+                    .onFailure { if (it is Gorilla.Expired) onExpired(user.trim(), pass.trim()) else err = it.message ?: "Sign-in failed" }
                 busy = false
             }
         }
@@ -99,7 +100,11 @@ fun LoginScreen(onDone: (user: String, pass: String) -> Unit) {
                     }
                 }
                 Spacer(Modifier.height(16.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) { Text("Need an account? Contact support.", color = Txt3, fontFamily = Geist, fontSize = 11.sp); Spacer(Modifier.weight(1f)); Mono("Secure", 9.sp, Blue) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(tv.vesper.app.R.drawable.reborn_support_qr), "Support code", Modifier.size(84.dp).clip(RoundedCornerShape(8.dp)))
+                    Spacer(Modifier.width(14.dp))
+                    Column { Text("Need help or want to renew?", color = Txt, fontFamily = Geist, fontWeight = FontWeight.Bold, fontSize = 13.sp); Text("Scan with your phone camera to message support on Telegram.", color = Txt2, fontFamily = Geist, fontSize = 11.sp) }
+                }
             }
             }
         }

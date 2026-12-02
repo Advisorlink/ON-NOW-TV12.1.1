@@ -82,15 +82,40 @@ object Gorilla {
     private fun body(c: HttpURLConnection): java.io.InputStream = if (c.contentEncoding?.contains("gzip", true) == true) java.util.zip.GZIPInputStream(c.inputStream, 1 shl 16) else c.inputStream
     private fun get(url: String): String = fetch(url) { c -> body(c).bufferedReader(Charsets.UTF_8).use { it.readText() } }
 
-    /** player_api auth. Throws with a human message on bad credentials. */
-    fun login(user: String, pass: String): JSONObject {
-        val body = runCatching { get("$BASE/player_api.php?username=${enc(user)}&password=${enc(pass)}") }
-            .getOrElse { throw IllegalStateException(if (it.message?.contains("HTTP 40") == true) "Wrong username or password" else "Can't reach the service right now") }
-        val o = runCatching { JSONObject(body) }.getOrElse { throw IllegalStateException("Wrong username or password") }
-        val info = o.optJSONObject("user_info") ?: throw IllegalStateException("Wrong username or password")
-        if (info.optInt("auth", 0) != 1) throw IllegalStateException("Wrong username or password")
-        if (info.optString("status", "Active") != "Active") throw IllegalStateException("Account is ${info.optString("status")}")
-        Expiry.note(info.optString("exp_date")); Expiry.status = info.optString("status", "Active"); Expiry.connections = info.optString("max_connections").trim().toIntOrNull()
+    /** The provider itself says the subscription has ended (or refused a login whose end date it gave this box has passed). */
+    class Expired : IllegalStateException("Your subscription has expired")
+    /** The provider refused the login for another reason: wrong details, or a disabled account. */
+    class Rejected(msg: String = "Wrong username or password") : IllegalStateException(msg)
+    private fun expKey(user: String) = "exp_" + user.trim().lowercase()
+    private fun expPrefs(ctx: Context) = ctx.getSharedPreferences("reborn_expiry", Context.MODE_PRIVATE)
+    /** A refused login only counts as "expired" when the provider gave this box that account's end date and it has passed. */
+    fun rejection(ctx: Context?, user: String): IllegalStateException {
+        val at = ctx?.let { expPrefs(it).getLong(expKey(user), 0L) } ?: 0L
+        return if (at in 1 until System.currentTimeMillis()) { Expiry.at = at; Expiry.status = "Expired"; Expired() } else Rejected()
+    }
+
+    /** player_api auth. Throws Expired, Rejected, or a plain message for connection and service faults. */
+    fun login(user: String, pass: String, ctx: Context? = null): JSONObject {
+        val body = runCatching { get("$BASE/player_api.php?username=${enc(user)}&password=${enc(pass)}") }.getOrElse { e ->
+            val m = e.message.orEmpty()
+            throw when {
+                m.contains("HTTP 40") -> rejection(ctx, user)
+                m.contains("Service error HTTP") -> IllegalStateException("The service is having a problem right now. Please try again in a few minutes.")
+                else -> IllegalStateException("Can't connect to the service. Check your internet connection and try again.")
+            }
+        }
+        val o = runCatching { JSONObject(body) }.getOrElse { throw IllegalStateException("The service sent an unexpected reply. Please try again in a few minutes.") }
+        val info = o.optJSONObject("user_info")
+        val status = info?.optString("status").orEmpty()
+        val exp = info?.optString("exp_date")?.trim()?.toLongOrNull()?.takeIf { it > 0 }?.let { it * 1000 }
+        if (status.equals("Expired", true)) {
+            if (exp != null) { Expiry.at = exp; ctx?.let { expPrefs(it).edit().putLong(expKey(user), exp).apply() } }
+            Expiry.status = "Expired"; throw Expired()
+        }
+        if (info == null || info.optInt("auth", 0) != 1) throw rejection(ctx, user)
+        if (status.isNotEmpty() && !status.equals("Active", true)) throw Rejected("This account is ${status.lowercase()}. Please contact support.")
+        Expiry.note(info.optString("exp_date")); Expiry.status = "Active"; Expiry.connections = info.optString("max_connections").trim().toIntOrNull()
+        ctx?.let { expPrefs(it).edit().putLong(expKey(user), exp ?: 0L).apply() }
         return info
     }
 
