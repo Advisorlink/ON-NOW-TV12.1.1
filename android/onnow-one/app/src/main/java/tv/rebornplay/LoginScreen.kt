@@ -40,7 +40,7 @@ import org.json.JSONObject
 
 /** Sign-in — the same two-column layout as LoginScreen.jsx, Reborn-branded. */
 @Composable
-fun LoginScreen(onExpired: (user: String, pass: String, refused: String?) -> Unit, onDone: (user: String, pass: String) -> Unit) {
+fun LoginScreen(onExpired: (user: String, pass: String) -> Unit, onDone: (user: String, pass: String) -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     // Test copies carry a login so the boxes arrive filled in; normal builds carry nothing.
     val preset = remember { runCatching { String(android.util.Base64.decode(tv.vesper.app.BuildConfig.TEST_LOGIN, android.util.Base64.DEFAULT)).split("\n") }.getOrDefault(emptyList()) }
@@ -56,7 +56,7 @@ fun LoginScreen(onExpired: (user: String, pass: String, refused: String?) -> Uni
             scope.launch {
                 runCatching { withContext(Dispatchers.IO) { Gorilla.login(user.trim(), pass.trim(), ctx) } }
                     .onSuccess { onDone(user.trim(), pass.trim()) }
-                    .onFailure { if (it is Gorilla.Expired) onExpired(user.trim(), pass.trim(), null) else if (it is Gorilla.Rejected) onExpired(user.trim(), pass.trim(), it.message) else err = it.message ?: "Sign-in failed" }
+                    .onFailure { if (it is Gorilla.Expired) onExpired(user.trim(), pass.trim()) else err = it.message ?: "Sign-in failed" }
                 busy = false
             }
         }

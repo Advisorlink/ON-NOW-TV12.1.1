@@ -1882,3 +1882,9 @@ Recording: https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/
 - Removed support QR from login card. Any refused login (sign-in, app start, in-session) now opens the full ExpiredScreen: `refused == null` => "Your Subscription Has Expired" (service confirmed); otherwise "We Couldn't Sign You In" (may be expired OR wrong details; provider gives the same refusal for both). Saved login kept so "Try Logging In Again" works. Network/server faults still show as text on the login card.
 - Built with TESTLOGIN=1 (owner's login pre-filled): TEST BUILD ONLY, rebuild clean before customers. Compiled only; not run on a TV.
 - Disk: /app ~95MB free, .git 6.2GB of loose objects is the bulk.
+
+## Reborn Play 3.9.100 (build 139) - 3 Dec 2026
+- User correction: expired = centred pop-up matching his reference image; wrong details = plain "Wrong username or password" on the login card (3.9.99's "We Couldn't Sign You In" screen removed).
+- `ExpiredScreen` rewritten as a centred card: REBORN PLAY / ACCOUNT STATUS header, amber "!", title, body, QR panel (QR left, text right), wide cyan TRY LOGGING IN AGAIN. Back = use a different login. Shown only for `Gorilla.Expired`.
+- Still TESTLOGIN=1 build (owner's login pre-filled): rebuild clean before customers. Compiled only; never seen with a real expired account.
+- Open question: what the provider returns for an expired login (needs an expired test account).
