@@ -1888,3 +1888,11 @@ Recording: https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/
 - `ExpiredScreen` rewritten as a centred card: REBORN PLAY / ACCOUNT STATUS header, amber "!", title, body, QR panel (QR left, text right), wide cyan TRY LOGGING IN AGAIN. Back = use a different login. Shown only for `Gorilla.Expired`.
 - Still TESTLOGIN=1 build (owner's login pre-filled): rebuild clean before customers. Compiled only; never seen with a real expired account.
 - Open question: what the provider returns for an expired login (needs an expired test account).
+
+## Reborn Play 3.9.101 (build 140) - 3 Dec 2026 - expired detection that actually works
+- PROVEN: provider (gorillaposition.xyz) answers the owner's now-expired test account with the SAME bare nginx 404 as an unknown user / wrong password (player_api, get.php, panel_api, xmltv all identical). The app alone cannot tell them apart.
+- Fix: `POST /api/reborn/account/status` in `backend/reborn_cloud.py` ("did this exact login use to work?"). New collection `reborn_accounts` {account hash, pw HMAC, exp_ms, last_ok}, written on every successful `_verify`. Legacy fallbacks: matching login still held in `reborn_devices`; else username present in `reborn_sync` (password can't be checked for those). 20/min per IP.
+- App: `Gorilla.refused()` -> `Cloud.onceWorked()`; a refused login that used to work throws `Gorilla.Expired` -> centred pop-up. Otherwise "Wrong username or password".
+- Preview curl: test account -> known:true, unknown user -> known:false.
+- BLOCKER: the app calls onnowhub.com then rebrand-app-5.emergent.host; both return 404 for the new endpoint until the backend is PUBLISHED. Until then the pop-up cannot appear on a box with no saved end date.
+- Still TESTLOGIN=1 build.

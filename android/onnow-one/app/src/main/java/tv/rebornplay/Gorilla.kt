@@ -94,12 +94,21 @@ object Gorilla {
         return if (at in 1 until System.currentTimeMillis()) { Expiry.at = at; Expiry.status = "Expired"; Expired() } else Rejected()
     }
 
+    /** Sign-in refused (call off the main thread): a login that used to work and is now refused has run out. */
+    private fun refused(ctx: Context?, user: String, pass: String): IllegalStateException {
+        val local = rejection(ctx, user); if (local is Expired) return local
+        val exp = runCatching { Cloud.onceWorked(user, pass) }.getOrNull() ?: return local
+        Expiry.at = exp.takeIf { it > 0 }; Expiry.status = "Expired"
+        if (exp > 0) ctx?.let { expPrefs(it).edit().putLong(expKey(user), exp).apply() }
+        return Expired()
+    }
+
     /** player_api auth. Throws Expired, Rejected, or a plain message for connection and service faults. */
     fun login(user: String, pass: String, ctx: Context? = null): JSONObject {
         val body = runCatching { get("$BASE/player_api.php?username=${enc(user)}&password=${enc(pass)}") }.getOrElse { e ->
             val m = e.message.orEmpty()
             throw when {
-                m.contains("HTTP 40") -> rejection(ctx, user)
+                m.contains("HTTP 40") -> refused(ctx, user, pass)
                 m.contains("Service error HTTP") -> IllegalStateException("The service is having a problem right now. Please try again in a few minutes.")
                 else -> IllegalStateException("Can't connect to the service. Check your internet connection and try again.")
             }
@@ -112,7 +121,7 @@ object Gorilla {
             if (exp != null) { Expiry.at = exp; ctx?.let { expPrefs(it).edit().putLong(expKey(user), exp).apply() } }
             Expiry.status = "Expired"; throw Expired()
         }
-        if (info == null || info.optInt("auth", 0) != 1) throw rejection(ctx, user)
+        if (info == null || info.optInt("auth", 0) != 1) throw refused(ctx, user, pass)
         if (status.isNotEmpty() && !status.equals("Active", true)) throw Rejected("This account is ${status.lowercase()}. Please contact support.")
         Expiry.note(info.optString("exp_date")); Expiry.status = "Active"; Expiry.connections = info.optString("max_connections").trim().toIntOrNull()
         ctx?.let { expPrefs(it).edit().putLong(expKey(user), exp ?: 0L).apply() }

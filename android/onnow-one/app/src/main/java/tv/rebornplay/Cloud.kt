@@ -32,6 +32,11 @@ object Cloud {
 
     private fun creds(ctx: Context) = JSONObject().put("username", Gorilla.user(ctx)).put("password", Gorilla.pass(ctx))
 
+    /** Blocking. Did this exact login use to work? Returns its end date (0 = not known), or null when it never worked / can't be checked. */
+    fun onceWorked(user: String, pass: String): Long? {
+        val r = post("/api/reborn/account/status", JSONObject().put("username", user).put("password", pass)) ?: return null
+        return if (r.optBoolean("known")) r.optLong("exp_ms", 0L) else null
+    }
     suspend fun remember(ctx: Context) = withContext(Dispatchers.IO) { val d = deviceId(ctx); if (d.length >= 8) post("/api/reborn/device/remember", creds(ctx).put("device_id", d)); Unit }
     suspend fun forget(ctx: Context) = withContext(Dispatchers.IO) { val d = deviceId(ctx); if (d.length >= 8) post("/api/reborn/device/forget", JSONObject().put("device_id", d)); Unit }
     /** Fresh install on a box we've seen before → its saved login. */

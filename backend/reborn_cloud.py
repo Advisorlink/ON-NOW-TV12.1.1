@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import hmac
 import json
 import os
 import time
@@ -10,7 +11,7 @@ from typing import Any, Dict, Optional
 
 import httpx
 from cryptography.fernet import Fernet, InvalidToken
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
 router = APIRouter(prefix="/api/reborn", tags=["reborn"])
@@ -55,9 +56,25 @@ async def _verify(username: str, password: str) -> None:
         ok = False
     if not ok:
         raise HTTPException(401, "login not accepted")
+    await _note_account(username, password, (r.json().get("user_info") or {}).get("exp_date"))
     if len(_VERIFIED) > 5000:
         _VERIFIED.clear()
     _VERIFIED[key] = time.time() + 6 * 3600
+
+
+def _pw(username: str, password: str) -> str:
+    return hmac.new(os.environ["JWT_SECRET"].encode(), f"{username.strip().lower()}\n{password}".encode(), hashlib.sha256).hexdigest()
+
+
+async def _note_account(username: str, password: str, exp_date: Any = None) -> None:
+    """Remember that the service accepted this exact login, and when it runs out."""
+    doc: Dict[str, Any] = {"account": _account_id(username), "pw": _pw(username, password), "last_ok": int(time.time() * 1000)}
+    try:
+        if int(exp_date or 0) > 0:
+            doc["exp_ms"] = int(exp_date) * 1000
+    except (TypeError, ValueError):
+        pass
+    await _db()["reborn_accounts"].update_one({"account": doc["account"]}, {"$set": doc}, upsert=True)
 
 
 class Login(BaseModel):
@@ -99,6 +116,45 @@ class Push(Login):
 
 def _dev(device_id: str) -> str:
     return hashlib.sha256(("reborn-device:" + device_id).encode()).hexdigest()
+
+
+_HITS: Dict[str, list] = {}
+
+
+@router.post("/account/status")
+async def account_status(body: Login, request: Request):
+    """The service refuses expired and unknown logins the same way; this says whether this exact login used to work."""
+    ip = (request.headers.get("x-forwarded-for") or (request.client.host if request.client else "")).split(",")[0].strip()
+    now = time.time()
+    hits = [t for t in _HITS.get(ip, []) if t > now - 60]
+    if len(hits) >= 20:
+        raise HTTPException(429, "slow down")
+    if len(_HITS) > 5000:
+        _HITS.clear()
+    _HITS[ip] = hits + [now]
+    acct, user = _account_id(body.username), body.username.strip().lower()
+    doc = await _db()["reborn_accounts"].find_one({"account": acct}, {"_id": 0, "pw": 1, "exp_ms": 1})
+    if doc:
+        return {"known": hmac.compare_digest(doc.get("pw", ""), _pw(body.username, body.password)), "exp_ms": doc.get("exp_ms")}
+    # Logins saved before this record existed: a box that still holds this exact login.
+    seen_user = False
+    async for d in _db()["reborn_devices"].find({"secret": {"$nin": ["", None]}}, {"_id": 0, "secret": 1}):
+        try:
+            c = json.loads(_fernet().decrypt(d["secret"].encode()))
+        except (InvalidToken, ValueError):
+            continue
+        if str(c.get("u", "")).strip().lower() != user:
+            continue
+        seen_user = True
+        if c.get("p") == body.password:
+            await _note_account(body.username, body.password)
+            return {"known": True, "exp_ms": None}
+    if seen_user:
+        return {"known": False, "exp_ms": None}
+    # Oldest records hold the username only (saved lists), so the password can't be checked.
+    if await _db()["reborn_sync"].find_one({"account": acct}, {"_id": 1}):
+        return {"known": True, "exp_ms": None}
+    return {"known": False, "exp_ms": None}
 
 
 @router.post("/device/remember")
