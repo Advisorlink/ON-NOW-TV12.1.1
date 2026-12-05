@@ -178,7 +178,7 @@ fun RebornPlayerDock(st: DockState) {
                         else -> false
                     }
                 }, contentAlignment = Alignment.CenterStart) {
-                    val frac = (shown.toFloat() / dur).coerceIn(0f, 1f)
+                    val frac = if (st.durationMs <= 0L) 0f else (shown.toFloat() / dur).coerceIn(0f, 1f)   // length not known yet (still loading): empty, not full
                     val thumb = d(if (barOn) 30f else 24f)
                     Box(Modifier.fillMaxWidth().height(d(8f)).clip(CircleShape).background(Color.White.copy(alpha = 0.34f))) {
                         Box(Modifier.fillMaxHeight().fillMaxWidth(frac).background(if (barOn) Blue else Color.White))

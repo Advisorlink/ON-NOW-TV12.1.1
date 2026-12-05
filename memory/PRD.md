@@ -1923,3 +1923,13 @@ Recording: https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/
 - Fix (`ExoPlayerActivity.kt`): resume uses `SeekParameters.PREVIOUS_SYNC`, restored to DEFAULT on first STATE_READY (`resumeSyncSeek`). Resume now begins up to a few seconds earlier than the saved spot. Shared file: V2 apps get it on their next build.
 - UNVERIFIED: not timed on a device (no working test account). If still slow, likely the MKV index fetch / provider response; needs a working login to measure.
 - Also includes the `PlayerNextUp.handoff` addition (no behaviour change in Reborn). Still TESTLOGIN=1.
+
+## Games Night 3.10.0 (build 23) - 5 Dec 2026 - self-update
+- `gamesnight/.../Updater.kt`: on home-screen resume (max every 15 min) reads live launcher config `apks`, picks highest `version_name` with package `tv.onnow.gamesnight`, downloads to cache in the background, then full-screen "New Games Have Arrived" (Update Now / Later). Installs via PackageInstaller session; `UpdateReceiver` opens the Android confirm screen and relaunches after MY_PACKAGE_REPLACED. Manifest: REQUEST_INSTALL_PACKAGES + receiver.
+- Owner workflow: upload each new Games Night APK in the existing admin App Store section (no new admin section built; live admin is on the VPS and can't be changed from here). versionName must go up each build.
+- Version compare unit-tested; download/install flow NOT run on a box. Boxes need 3.10.0 installed once by hand.
+
+## Reborn Play 3.9.104 (build 143) - 5 Dec 2026
+- User: Continue Watching "skips the bar all the way to the end" and doesn't resume. Found: PlayerDock bar divided by 1 when duration unknown, so it drew FULL during the resume load. Now empty until the length is known.
+- Reverted 3.9.103's PREVIOUS_SYNC resume change (unverified, could not rule it out as the cause of "doesn't continue").
+- Root cause of slow/never-starting resume still UNKNOWN; cannot test (test account expired). Need: working login, and whether it eventually plays.

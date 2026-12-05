@@ -83,7 +83,7 @@ class MainActivity : Activity() {
         }.apply { isDaemon = true; start() }
     }
 
-    override fun onResume() { super.onResume(); probe++; hub?.let { h -> Thread { h.setGame(0, "") }.start() }; ui.post(watchNet); home?.invalidate() }
+    override fun onResume() { super.onResume(); probe++; hub?.let { h -> Thread { h.setGame(0, "") }.start() }; ui.post(watchNet); home?.invalidate(); Updater.check(this) }
     override fun onPause() { ui.removeCallbacks(watchNet); super.onPause() }
     override fun onDestroy() { probe++; hub?.shutdown(); super.onDestroy() }
 
