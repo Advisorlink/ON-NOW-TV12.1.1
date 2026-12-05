@@ -40,6 +40,10 @@ class Home(ctx: Context, private val hub: Hub) : View(ctx) {
             GameInfo("scatter", "Scattergories", "tv.onnow.scatter", intArrayOf(8302, 8303, 8304)),
             GameInfo("deal", "Deal or No Deal", "tv.onnow.deal", intArrayOf(8312, 8313, 8314)),
             GameInfo("hangman", "Hangman", "tv.onnow.hangman", intArrayOf(8292, 8293, 8294)),
+            GameInfo("bingo", "Bingo", "tv.onnow.bingo", intArrayOf(8332, 8333, 8334)),
+            GameInfo("million", "Who Wants to Be a Millionaire?", "tv.onnow.million", intArrayOf(8352, 8353, 8354)),
+            GameInfo("trouble", "Trouble", "tv.onnow.trouble", intArrayOf(8362, 8363, 8364)),
+            GameInfo("dominoes", "Dominoes", "tv.onnow.dominoes", intArrayOf(8342, 8343, 8344)),
             GameInfo("cluedo", "Cluedo", "tv.onnow.cluedo", intArrayOf(8252, 8253, 8254)),
             GameInfo("backgammon", "Backgammon", "tv.onnow.backgammon", intArrayOf(8262, 8263, 8264)),
             GameInfo("solitaire", "Solitaire", "tv.onnow.solitaire", intArrayOf(8272, 8273, 8274)))

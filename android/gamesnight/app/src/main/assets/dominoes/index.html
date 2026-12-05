@@ -1,0 +1,25 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#060818">
+<title>Dominoes</title><link rel="stylesheet" href="kit.css">
+<style>
+body{--a1:rgba(46,155,255,.4);--a2:rgba(255,190,90,.22)}
+.hd{display:flex;flex-wrap:wrap;gap:7px;justify-content:center;width:100%}
+.dm{width:44px;padding:3px;border-radius:8px;background:linear-gradient(180deg,#fffbee,#e2d8bd);border:2px solid #8a7a52;box-shadow:0 3px 0 #6a5c3c}
+.dm.fit{border-color:#3cd26e;box-shadow:0 0 12px #3cd26e}.dm.pick{border-color:#ffd24a;box-shadow:0 0 16px #ffd24a;transform:translateY(-8px)}.dm.no{opacity:.55}
+.dm span{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;padding:3px;height:38px}.dm span i{border-radius:50%}.dm span i.o{background:#15161c}
+.dm hr{border:0;border-top:2px solid #b08a2e;margin:0 3px}
+.ends{display:flex;justify-content:space-around;font-weight:900;font-size:16px}
+</style></head><body>
+<script>
+const GAME={title:'DOMINOES',accent:'#2e9bff',logo:1};let pick=-1;
+function half(n){let h='<span>';for(let i=0;i<9;i++)h+='<i'+(PIPS[n].includes(i)?' class="o"':'')+'></i>';return h+'</span>'}
+function P(t){pick=pick==t?-1:t;cache.game=null;render()}
+function draw(S){const mine=S.turn==S.me&&S.step==0,o=S.players[S.turn],can=S.hand.some(t=>t[2]>0);
+ if(!S.hand.some(t=>t[3]==pick&&t[2]>0)||!mine)pick=-1;const pk=S.hand.find(t=>t[3]==pick),both=pk&&pk[2]==3&&S.ends.length&&S.ends[0]!=S.ends[1];
+ let h='<div class="panel"><div class="kv"><span>'+esc(S.round)+'</span><b>Boneyard: '+S.bone+'</b></div>'+(S.ends.length?'<div class="ends" data-testid="open-ends"><span>Left end: '+S.ends[0]+'</span><span>Right end: '+S.ends[1]+'</span></div>':'<div class="ends">Table is empty: play any tile</div>')+'</div>';
+ h+='<div class="panel"><h4>You: '+S.hand.length+' tiles</h4><div class="hd" data-testid="my-hand">'+S.hand.map(t=>'<button class="dm '+(mine?(t[2]?'fit':'no'):'')+(pick==t[3]?' pick':'')+'" data-testid="tile-'+t[0]+'-'+t[1]+'" '+(mine&&t[2]?'':'disabled')+' onclick="P('+t[3]+')">'+half(t[0])+'<hr>'+half(t[1])+'</button>').join('')+'</div></div>';
+ if(both)h+='<div class="row"><button class="go green" data-testid="play-left-button" onclick="send({t:\'play\',s:0,tile:pick})">&#9664; Left ('+S.ends[0]+')</button><button class="go green" data-testid="play-right-button" onclick="send({t:\'play\',s:1,tile:pick})">Right ('+S.ends[1]+') &#9654;</button></div>';
+ else h+='<button class="go green" data-testid="play-tile-button" '+(mine&&pk?'':'disabled')+' onclick="send({t:\'play\',s:1,tile:pick})">&#9654; Play Tile</button>';
+ h+='<div class="row"><button class="mini" data-testid="draw-button" '+(mine&&!can&&S.bone>0?'':'disabled')+' onclick="send({t:\'draw\'});buzz(20)"><big>+</big>DRAW TILE</button><button class="mini" data-testid="pass-button" '+(mine&&!can&&S.bone==0?'':'disabled')+' onclick="send({t:\'pass\'})"><big>&#8635;</big>PASS</button>'+(S.host?'<button class="mini" data-testid="end-button" onclick="if(confirm(\'End the game now?\'))send({t:\'end\'})"><big>&#9632;</big>END</button>':'')+'</div>';
+ return{mine,who:S.step==1?'Round over':mine?'Your turn!':o.name+"'s turn",hint:mine?(can?'Tap a glowing tile, then Play Tile':S.bone>0?'Nothing fits: draw a tile':'Nothing fits: pass'):'',html:h}}
+</script><script src="kit.js"></script></body></html>

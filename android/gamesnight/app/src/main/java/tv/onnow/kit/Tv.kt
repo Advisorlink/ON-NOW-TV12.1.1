@@ -27,7 +27,7 @@ import kotlin.math.exp
 import kotlin.math.sin
 
 /** Meshes in kit/mesh.bin. */
-object M { const val DIE = 0; const val PIPS = 1; const val TRAY = 2; const val SLAB = 3; const val DISC = 4; const val PAWN = 5; const val GRID = 6; const val ROD = 7; const val WEDGE = 8; const val PLATE = 9 }
+object M { const val DIE = 0; const val PIPS = 1; const val TRAY = 2; const val SLAB = 3; const val DISC = 4; const val PAWN = 5; const val GRID = 6; const val ROD = 7; const val WEDGE = 8; const val PLATE = 9; const val BALL = 10 }
 
 /** The 3D table. A game draws its pieces in frame(); the board top is y = 0 and +z comes toward the viewer. */
 abstract class Scene(val ctx: Context, val hub: GameHub) : GLSurfaceView.Renderer {

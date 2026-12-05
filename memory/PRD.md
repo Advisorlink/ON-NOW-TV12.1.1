@@ -1933,3 +1933,16 @@ Recording: https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/
 - User: Continue Watching "skips the bar all the way to the end" and doesn't resume. Found: PlayerDock bar divided by 1 when duration unknown, so it drew FULL during the resume load. Now empty until the length is known.
 - Reverted 3.9.103's PREVIOUS_SYNC resume change (unverified, could not rule it out as the cause of "doesn't continue").
 - Root cause of slow/never-starting resume still UNKNOWN; cannot test (test account expired). Need: working login, and whether it eventually plays.
+
+## Games Night 3.11.0 (build 24) - 5 Dec 2026 - Bingo, Dominoes, Millionaire, Trouble + admin "Games Night" tab
+- New games (all 3D scene + phone controller + computer players): `tv.onnow.bingo` (ports 8332-4), `tv.onnow.million` (8352-4, group mode chosen at start, 75-question bank `assets/million/questions.txt`, 4 lifelines), `tv.onnow.trouble` (8362-4), `tv.onnow.dominoes` (8342-4). Registered in Home.kt. 
+- Verified: GameTest rule tests pass for all four; ShotTest TV pictures reviewed (gamesnight/shots/); phone pages driven in a browser against real hubs (GameTest.serveGame -Dport=8500 -> +16..+19).
+- NOT verified: anything on a real TV/Fire Stick, including the update prompt -> install -> relaunch.
+- Launcher admin: new "Games Night" tab (`launcher-backend/admin/index.html` + `admin/static/app.js`, uses existing endpoints only): shows live version, uploads a new APK, rejects wrong package / not-higher version, removes older Games Night entries. Tested in preview admin only. LIVE VPS admin does not have it until those two files are copied to the VPS; the App Store tab there does the same job meanwhile.
+- Live App Store still lists Games Night 3.3.0 and 3.9.2 (neither has the updater). 3.11.0 NOT uploaded to live yet (needs owner go-ahead).
+- Downloads: `/api/dl/gamesnight/<code>` = 3.11.0-24; new slug `gnprev` (android/gamesnight-prev/test-artifacts) = 3.10.0-23, kept only so the update flow can be tried (install 3.10.0, upload 3.11.0, reopen).
+- build.sh deletes older APKs in test-artifacts: copy any you need first.
+
+## Open - Reborn Play Continue Watching (not fixed)
+- User: resume does not start where left off, bar jumps to the end. Only the "bar full while length unknown" display was changed (3.9.104). Root cause NOT found: code path read (Store.ContinueWatching -> launchPlayer startAtMs -> ExoPlayerActivity setMediaItem(item,startPos) / VLC+MPV setMedia; progress saved by maybePersistProgress + finish()). Needs a playable account or device log to reproduce.
+- Reborn Play test APK 3.9.104-143 still has the owner's login prefilled: build a clean one before customers get it.

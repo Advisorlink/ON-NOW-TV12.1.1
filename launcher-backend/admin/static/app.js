@@ -2990,3 +2990,58 @@ if (_restoreBtn) _restoreBtn.addEventListener('click', async () => {
         _restoreBtn.disabled = false;
     }
 });
+
+
+/* ───────────── Games Night updates tab ───────────── */
+(function setupGamesNight() {
+    const PKG = 'tv.onnow.gamesnight';
+    const zone = $('#gnDropZone'), input = $('#gnFile'), browse = $('#gnBrowse'), prog = $('#gnProgress');
+    if (!zone || !input) return;
+    const parts = (v) => String(v || '0').split(/[.-]/).map((x) => parseInt(x, 10) || 0);
+    const newer = (a, b) => {
+        const x = parts(a), y = parts(b);
+        for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0; }
+        return false;
+    };
+    const mine = (store) => (store.apks || []).filter((a) => a.package_id === PKG)
+        .sort((a, b) => (newer(a.version_name, b.version_name) ? -1 : 1));
+    async function show() {
+        try {
+            const list = mine(await api('/api/admin/store'));
+            $('#gnLive').textContent = list.length ? 'Version ' + list[0].version_name : 'No Games Night APK uploaded yet';
+            $('#gnLiveNote').textContent = list.length
+                ? 'Boxes on an older version are offered this one when Games Night is opened.'
+                : 'Upload one below to start offering updates.';
+            return list;
+        } catch (e) { $('#gnLive').textContent = 'Could not load: ' + e.message; return []; }
+    }
+    async function upload(f) {
+        prog.hidden = false;
+        if (!/\.apk$/i.test(f.name)) { prog.textContent = 'That is not an APK file.'; return; }
+        const before = await show();
+        try {
+            const r = await uploadInChunks({
+                file: f, kind: 'apk',
+                onProgress: ({ stage, pct }) => { prog.textContent = stage === 'upload' ? `Uploading ${f.name} · ${pct}%` : 'Checking the file…'; },
+            });
+            const a = r.apk || {};
+            const bad = a.package_id !== PKG ? 'That file is not Games Night, so it was not added.'
+                : (before.length && !newer(a.version_name, before[0].version_name))
+                    ? `Version ${a.version_name} is not higher than the live version ${before[0].version_name}, so it was not added.` : '';
+            if (bad) {
+                if (a.id) await api('/api/admin/apks/' + a.id, { method: 'DELETE' });
+                prog.textContent = bad; toast(bad, true);
+            } else {
+                for (const old of before) await api('/api/admin/apks/' + old.id, { method: 'DELETE' });
+                prog.textContent = `Version ${a.version_name} is live. Boxes will offer it when Games Night is next opened.`;
+                toast('Games Night ' + a.version_name + ' is live');
+            }
+        } catch (e) { prog.textContent = 'Upload failed: ' + e.message; toast('Upload failed: ' + e.message, true); }
+        await refreshAll(); await show();
+    }
+    zone.addEventListener('click', (e) => { if (e.target !== input) input.click(); });
+    ['dragenter', 'dragover', 'dragleave', 'drop'].forEach((ev) => zone.addEventListener(ev, (e) => e.preventDefault()));
+    zone.addEventListener('drop', (e) => { const f = e.dataTransfer?.files?.[0]; if (f) upload(f); });
+    input.addEventListener('change', () => { const f = input.files?.[0]; input.value = ''; if (f) upload(f); });
+    document.addEventListener('click', (e) => { if (e.target.closest('.tab[data-tab="gamesnight"]')) show(); });
+})();

@@ -1,0 +1,22 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#060818">
+<title>Bingo</title><link rel="stylesheet" href="kit.css">
+<style>
+body{--a1:rgba(176,77,255,.45);--a2:rgba(46,155,255,.28)}
+.bc{display:grid;grid-template-columns:repeat(5,1fr);gap:3px;width:100%;background:#fff;padding:3px;border-radius:12px}
+.bc b{color:#fff;font-size:22px;font-weight:900;text-align:center;padding:5px 0;border-radius:6px}
+.bc button{background:#fff;color:#14161e;font-size:22px;font-weight:900;padding:11px 0;border:0;border-radius:6px;position:relative}
+.bc button.d{background:radial-gradient(circle,#c98cff 0 58%,#fff 60%);color:#3a0c66}.bc button.fr{background:#6a2cc8;color:#ffd24a}
+.balls{display:flex;gap:6px;align-items:center;justify-content:center}.balls i{font-style:normal;font-weight:900;color:#14161e;background:radial-gradient(circle,#fff 0 56%,var(--c) 58%);border-radius:50%;width:38px;height:38px;display:flex;align-items:center;justify-content:center;font-size:14px}
+.balls i:first-child{width:62px;height:62px;font-size:22px}
+.bingo{background:linear-gradient(180deg,#ffc54a,#e07a00)!important;border-color:#ffe6a0!important;color:#2a1400!important;font-size:26px!important}
+</style></head><body>
+<script>
+const BC=['#e8202e','#1e6cf0','#f2b41a','#1fa84a','#8a3ce0'],GAME={title:'BINGO',accent:'#b04dff',logo:1};
+function draw(S){
+ let h='<div class="panel"><div class="kv"><span>'+esc(S.game)+'</span><b style="color:#ffe27a">Pattern: '+esc(S.pat)+'</b></div><div class="balls" data-testid="called-balls">'+(S.last.length?S.last.map(n=>'<i style="--c:'+BC[Math.floor((n-1)/15)]+'">'+'BINGO'[Math.floor((n-1)/15)]+n+'</i>').join(''):'Get ready: first ball coming up')+'</div></div>';
+ h+='<div class="bc" data-testid="bingo-card">'+[...'BINGO'].map((c,i)=>'<b style="background:'+BC[i]+'">'+c+'</b>').join('')+S.card.map((n,i)=>i==12?'<button class="fr" disabled>&#9733;</button>':'<button class="'+(S.dab[i]?'d':'')+'" data-testid="cell-'+n+'" onclick="send({t:\'dab\',i:'+i+'});buzz(15)">'+n+'</button>').join('')+'</div>';
+ h+='<div class="row"><button class="mini" data-testid="auto-dab-button" onclick="send({t:\'auto\',on:'+(!S.auto)+'})"><big>&#9889;</big>AUTO DAB: '+(S.auto?'ON':'OFF')+'</button>'+(S.host?'<button class="mini" data-testid="end-button" onclick="if(confirm(\'End the game now?\'))send({t:\'end\'})"><big>&#9632;</big>END</button>':'')+'</div>';
+ h+='<button class="go bingo" data-testid="bingo-button" '+(S.step==0?'':'disabled')+' onclick="send({t:\'bingo\'});buzz([60,40,60])">BINGO!</button>';
+ return{mine:false,who:S.step==1?'We have a winner!':'Balls called: '+S.n+' of 75',hint:S.auto?'Auto Dab is on: just shout BINGO! when your pattern is done':'Tap each called number on your card, then shout BINGO!',html:h}}
+</script><script src="kit.js"></script></body></html>

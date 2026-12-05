@@ -1,5 +1,5 @@
 {
-  "generation": 1016,
+  "generation": 1021,
   "dock_tiles": [
     {
       "key": "movies",
@@ -186,6 +186,16 @@
       "apk_url": "/assets/apks/326c59fcfab6_test_upload2.apk",
       "description": null,
       "added_at": 1786001193
+    },
+    {
+      "id": "7ae959bff8f3",
+      "name": "ON NOW Games Night",
+      "package_id": "tv.onnow.gamesnight",
+      "version_name": "3.11.0",
+      "icon_url": "/assets/apk_icons/7ae959bff8f3.png",
+      "apk_url": "/assets/apks/7ae959bff8f3_onnow-gamesnight-3.11.0-24.apk",
+      "description": null,
+      "added_at": 1796478784
     }
   ],
   "notifications": [],
@@ -374,6 +384,16 @@
       "device_id": "smoketest",
       "last_seen": 1782499278,
       "last_generation": 659
+    },
+    "x": {
+      "device_id": "x",
+      "last_seen": 1796478619,
+      "last_generation": 1016
+    },
+    "t": {
+      "device_id": "t",
+      "last_seen": 1796478796,
+      "last_generation": 1021
     }
   },
   "layout": {

@@ -36,7 +36,8 @@ for x0, x1, y0, y1 in ((-3.5, 3.5, 3.0, 3.0), (-3.5, 3.5, -3.0, -3.0), (-3.5, -3
     a, b, c, d = (x0, y0, Z), (x1, y1, Z), (x1, y1, -Z), (x0, y0, -Z)
     for q in (a, b, c, a, c, d): grid.append(q + n)
 
-meshes = [die, pips, tray, unit, disc, pawn, grid, rod, wedge, plate]
+ball = lathe([(0.5 * math.sin(math.pi * i / 12), 0.5 - 0.5 * math.cos(math.pi * i / 12)) for i in range(13)], 20)
+meshes = [die, pips, tray, unit, disc, pawn, grid, rod, wedge, plate, ball]
 with open(sys.argv[1], "wb") as f:
     f.write(struct.pack("<i", len(meshes)))
     for m in meshes: f.write(struct.pack("<i", len(m)))

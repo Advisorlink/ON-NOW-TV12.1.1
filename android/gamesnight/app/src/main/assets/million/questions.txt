@@ -1,0 +1,75 @@
+0|Which planet is known as the Red Planet?|Mars|Venus|Jupiter|Saturn
+0|How many days are there in a leap year?|366|365|364|367
+0|What colour do you get by mixing blue and yellow?|Green|Purple|Orange|Brown
+0|Which animal is known as the King of the Jungle?|Lion|Tiger|Elephant|Gorilla
+0|How many legs does a spider have?|Eight|Six|Ten|Twelve
+0|What is the capital of France?|Paris|Rome|Madrid|Berlin
+0|Which fruit is dried to make a sultana?|Grape|Plum|Apricot|Fig
+0|What is frozen water called?|Ice|Steam|Mist|Dew
+0|Which ocean lies off the east coast of Australia?|Pacific|Atlantic|Indian|Arctic
+0|How many sides does a triangle have?|Three|Four|Five|Six
+0|In which sport would you perform a slam dunk?|Basketball|Tennis|Cricket|Golf
+0|What is the opposite of north?|South|East|West|Up
+0|Which bird is a symbol of peace?|Dove|Eagle|Crow|Magpie
+0|What do bees make?|Honey|Milk|Silk|Wax paper
+0|How many minutes are in one hour?|60|100|30|90
+0|Which Australian animal carries its young in a pouch and hops?|Kangaroo|Emu|Platypus|Dingo
+0|What is the largest mammal in the world?|Blue whale|African elephant|Giraffe|Hippopotamus
+0|Which instrument has black and white keys?|Piano|Violin|Trumpet|Drums
+0|What is the first month of the year?|January|December|March|June
+0|Which shape has four equal sides and four right angles?|Square|Circle|Triangle|Oval
+0|Who lives in a pineapple under the sea?|SpongeBob SquarePants|Patrick Star|Nemo|Ariel
+0|What is the main ingredient in guacamole?|Avocado|Tomato|Pea|Cucumber
+0|How many players are on the field for one soccer team?|Eleven|Nine|Thirteen|Fifteen
+0|Which season comes after summer?|Autumn|Winter|Spring|Monsoon
+0|What is the tallest animal on Earth?|Giraffe|Elephant|Ostrich|Camel
+1|What is the capital city of Canada?|Ottawa|Toronto|Vancouver|Montreal
+1|Which element has the chemical symbol O?|Oxygen|Gold|Osmium|Iron
+1|Who painted the Mona Lisa?|Leonardo da Vinci|Michelangelo|Raphael|Vincent van Gogh
+1|In which year did the Titanic sink?|1912|1905|1918|1923
+1|Which is the largest planet in our solar system?|Jupiter|Saturn|Neptune|Earth
+1|What is the hardest natural substance?|Diamond|Granite|Quartz|Steel
+1|Which country gave the Statue of Liberty to the United States?|France|Britain|Spain|Italy
+1|How many strings does a standard guitar have?|Six|Four|Five|Eight
+1|What is the longest river in the world?|The Nile|The Amazon|The Yangtze|The Mississippi
+1|Which gas do plants absorb from the air?|Carbon dioxide|Oxygen|Nitrogen|Helium
+1|Who wrote Romeo and Juliet?|William Shakespeare|Charles Dickens|Jane Austen|Oscar Wilde
+1|What is the smallest country in the world?|Vatican City|Monaco|Malta|San Marino
+1|Which Australian city hosted the 2000 Summer Olympics?|Sydney|Melbourne|Brisbane|Perth
+1|How many bones are in the adult human body?|206|186|226|256
+1|Which metal is liquid at room temperature?|Mercury|Lead|Tin|Zinc
+1|What is the capital of Japan?|Tokyo|Kyoto|Osaka|Seoul
+1|Which band released the album Abbey Road?|The Beatles|The Rolling Stones|Queen|Pink Floyd
+1|What currency is used in the United Kingdom?|Pound sterling|Euro|Dollar|Franc
+1|Which desert is the largest hot desert in the world?|The Sahara|The Gobi|The Kalahari|The Simpson
+1|How many time zones does mainland Australia have?|Three|Two|Four|Five
+1|Who was the first person to walk on the Moon?|Neil Armstrong|Buzz Aldrin|Yuri Gagarin|John Glenn
+1|Which organ pumps blood around the body?|The heart|The liver|The lungs|The kidneys
+1|What is the square root of 144?|12|14|11|16
+1|Which language has the most native speakers?|Mandarin Chinese|English|Spanish|Hindi
+1|In which country would you find Machu Picchu?|Peru|Mexico|Chile|Bolivia
+2|Which chemical element has the atomic number 79?|Gold|Silver|Platinum|Mercury
+2|Who composed The Four Seasons?|Antonio Vivaldi|Johann Sebastian Bach|Wolfgang Amadeus Mozart|Franz Schubert
+2|In which year did the Berlin Wall fall?|1989|1987|1991|1985
+2|What is the capital of Kazakhstan?|Astana|Almaty|Tashkent|Bishkek
+2|Which scientist proposed the three laws of planetary motion?|Johannes Kepler|Galileo Galilei|Isaac Newton|Tycho Brahe
+2|What is the only mammal capable of true sustained flight?|The bat|The flying squirrel|The sugar glider|The colugo
+2|Who was the first Prime Minister of Australia?|Edmund Barton|Alfred Deakin|Robert Menzies|Billy Hughes
+2|Which novel begins with the line "Call me Ishmael"?|Moby-Dick|Treasure Island|Robinson Crusoe|Heart of Darkness
+2|What is the deepest known point in the Earth's oceans?|Challenger Deep|Tonga Trench|Puerto Rico Trench|Java Trench
+2|Which country has the most natural lakes?|Canada|Russia|Finland|Brazil
+2|Which artist painted The Persistence of Memory?|Salvador Dalí|Pablo Picasso|René Magritte|Joan Miró
+2|How many keys are on a standard full-size piano?|88|76|84|92
+2|What is the longest bone in the human body?|The femur|The tibia|The humerus|The spine
+2|Which empire was ruled by Suleiman the Magnificent?|The Ottoman Empire|The Mughal Empire|The Persian Empire|The Byzantine Empire
+2|Which planet has the shortest day?|Jupiter|Mercury|Mars|Saturn
+2|In Greek mythology, who was the god of the sea?|Poseidon|Hades|Apollo|Hermes
+2|Which particle carries a negative electric charge?|The electron|The proton|The neutron|The photon
+2|Which city is home to the Uffizi Gallery?|Florence|Venice|Milan|Rome
+2|What is the national animal of Scotland?|The unicorn|The red deer|The golden eagle|The lion
+2|Who discovered penicillin?|Alexander Fleming|Louis Pasteur|Marie Curie|Howard Florey
+2|Which sea has no coastline?|The Sargasso Sea|The Dead Sea|The Caspian Sea|The Coral Sea
+2|What is the most abundant gas in the Earth's atmosphere?|Nitrogen|Oxygen|Argon|Carbon dioxide
+2|Which year did Australian decimal currency begin?|1966|1956|1971|1960
+2|Which composer wrote the opera The Magic Flute?|Wolfgang Amadeus Mozart|Giuseppe Verdi|Richard Wagner|Giacomo Puccini
+2|What is the smallest prime number?|2|1|3|0

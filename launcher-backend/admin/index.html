@@ -210,6 +210,7 @@
             <button class="tab"        data-tab="layout">Layout</button>
             <button class="tab"        data-tab="devices">Devices</button>
             <button class="tab"        data-tab="apks">App Store</button>
+            <button class="tab"        data-tab="gamesnight" data-testid="admin-tab-gamesnight">Games Night</button>
             <button class="tab"        data-tab="v2ai">V2 AI</button>
             <button class="tab"        data-tab="qrvideos">QR Videos</button>
             <button class="tab"        data-tab="notify">Notify</button>
@@ -746,6 +747,24 @@
     </div>
 
     <!-- V2 AI TAB (v2.8.39 — split out from App Store) -->
+    <section id="tab-gamesnight" class="tab-panel" data-testid="gamesnight-panel">
+        <div class="panel-head">
+            <h2>Games Night updates</h2>
+            <p>Drop the newest Games Night APK here. Every box that already has Games Night will show "New Games Have Arrived" the next time it is opened and can update with one press. The version must be higher than the one that is live.</p>
+        </div>
+        <div class="appstore-colors-section">
+            <h3 class="appstore-colors-title">Live now</h3>
+            <p id="gnLive" data-testid="gamesnight-live-version" style="font-size:22px;font-weight:700;margin:6px 0;">Checking…</p>
+            <p id="gnLiveNote" class="appstore-colors-hint" data-testid="gamesnight-live-note"></p>
+        </div>
+        <div id="gnDropZone" class="apk-drop" data-testid="gamesnight-dropzone" style="margin-top:16px;border:2px dashed #2BB6FF;border-radius:14px;padding:34px;text-align:center;cursor:pointer;">
+            <strong>Drop the new Games Night APK here</strong>
+            <div style="margin-top:8px;"><button id="gnBrowse" type="button" class="apk-drop-link" data-testid="gamesnight-browse-button">Choose file</button></div>
+            <input id="gnFile" type="file" accept=".apk" hidden data-testid="gamesnight-file-input">
+            <p id="gnProgress" data-testid="gamesnight-upload-status" style="margin-top:12px;" hidden></p>
+        </div>
+    </section>
+
     <section id="tab-v2ai" class="tab-panel">
         <div class="panel-head">
             <h2>V2 AI</h2>
@@ -1185,7 +1204,7 @@
 
 <!-- v2.10.49a — Cache-bust the JS so the bug-fixed `_abs()` (and the
      Vesper Logins tab) load even if the browser cached an old copy. -->
-<script src="static/app.js?v=2.11.2"></script>
+<script src="static/app.js?v=2.11.3"></script>
 <script>
     /* v2.16.29 — "Live" tab controller.
        Polls /api/admin/presence/active every 10s.  Renders one row

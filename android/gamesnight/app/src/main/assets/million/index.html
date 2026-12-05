@@ -1,0 +1,31 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#060818">
+<title>Who Wants to Be a Millionaire?</title><link rel="stylesheet" href="kit.css">
+<style>
+body{--a1:rgba(46,107,255,.5);--a2:rgba(255,190,60,.2)}
+.lg{max-height:150px}.lg.sm{max-height:74px}
+.qq{font-size:18px;font-weight:800;text-align:center;line-height:1.3}
+.an{display:flex;flex-direction:column;gap:8px;width:100%}
+.an button{display:flex;align-items:center;gap:12px;text-align:left;border-radius:40px;padding:12px 18px;font-size:17px;font-weight:800;color:#fff;background:linear-gradient(180deg,#0c2a8a,#061040);border:2px solid #8fb4ff}
+.an button b{color:#ffd24a;font-size:19px}.an button.pick{background:linear-gradient(180deg,#ffc54a,#e08a00);color:#1a1200;border-color:#fff}.an button.pick b{color:#1a1200}
+.an button.ok{background:linear-gradient(180deg,#35d06c,#0f7a35);border-color:#fff}.an button.gone{opacity:.25}.an button[disabled]{opacity:.8}.an button.gone[disabled]{opacity:.25}
+.an button em{margin-left:auto;font-style:normal;color:#ffe27a;font-size:14px}
+.ll{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;width:100%}.ll button{border-radius:14px;padding:9px 2px;font-size:11px;font-weight:800;color:#fff;background:rgba(255,255,255,.08);border:2px solid #8fb4ff}.ll button big{display:block;font-size:17px}.ll button[disabled]{opacity:.3}
+.fr{font-weight:800;color:#ffe27a;text-align:center}
+</style></head><body>
+<script>
+const GAME={title:'MILLIONAIRE',accent:'#2e6bff',logo:1},LL=[['ASK','Ask Audience'],['50:50','50:50'],['&#9742;','Phone a Friend'],['&#8635;','Switch Question']];let pick=-1,pq='';
+function P(i){pick=pick==i?-1:i;cache.game=null;render()}
+function draw(S){const can=S.in&&S.ans<0&&S.step==0;if(pq!=S.q||!can){pq=S.q;if(!can)pick=-1}
+ const hotName=S.hot>=0?S.players[S.hot].name:'';
+ let h='<div class="panel"><div class="kv"><span>Question '+(S.qn+1)+' of 15</span><b style="color:#ffe27a">'+esc(S.money)+'</b></div><div class="qq" data-testid="question-text">'+esc(S.q)+'</div></div>';
+ h+='<div class="an" data-testid="answers">'+S.opts.map((o,i)=>{const gone=S.hide.includes(i),ok=S.right==i,mineA=S.ans==i||pick==i;return'<button class="'+(ok?'ok':mineA?'pick':'')+(gone?' gone':'')+'" data-testid="answer-'+'ABCD'[i]+'" '+(can&&!gone?'':'disabled')+' onclick="P('+i+')"><b>'+'ABCD'[i]+'</b>'+(gone?'':esc(o))+(S.poll&&!gone?'<em>'+S.poll[i]+'%</em>':'')+'</button>'}).join('')+'</div>';
+ if(S.friend)h+='<div class="panel fr" data-testid="friend-says">&#9742; Your friend says: "'+esc(S.friend)+'"</div>';
+ if(can){h+='<button class="go green" data-testid="final-answer-button" '+(pick>=0?'':'disabled')+' onclick="send({t:\'lock\',a:pick});buzz(30)">&#10003; Final Answer'+(pick>=0?': '+'ABCD'[pick]:'')+'</button>';
+  h+='<div class="ll" data-testid="lifelines">'+LL.map((l,k)=>'<button data-testid="lifeline-'+k+'" '+(S.used[k]||(k==3&&S.hot<0)?'disabled':'')+' onclick="send({t:\'life\',k:'+k+'})"><big>'+l[0]+'</big>'+l[1]+'</button>').join('')+'</div>';
+  h+='<div class="row"><button class="mini" data-testid="walk-away-button" onclick="if(confirm(\'Walk away with '+S.prize+'?\'))send({t:\'walk\'})"><big>&#10140;</big>WALK AWAY</button></div>'}
+ h+='<div class="kv" style="width:100%"><b data-testid="my-prize">'+esc(S.name)+': '+S.prize+'</b><span>'+S.left+'s</span></div>';
+ if(S.host)h+='<div class="row"><button class="mini" data-testid="end-button" onclick="if(confirm(\'End the game now?\'))send({t:\'end\'})"><big>&#9632;</big>END</button></div>';
+ const who=S.step==1?(S.ans==S.right&&S.ans>=0?'Correct!':S.in?'Not this time':'Answer revealed'):can?'Your answer?':S.ans>=0?'Locked in: '+'ABCD'[S.ans]:S.hot>=0&&S.hot!=S.me?hotName+' is in the hot seat':S.out?'You are out with '+S.prize:'Waiting';
+ return{mine:can,who,hint:can?'Tap an answer, then Final Answer':'',html:h}}
+</script><script src="kit.js"></script></body></html>

@@ -1,0 +1,23 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#060818">
+<title>Trouble</title><link rel="stylesheet" href="kit.css">
+<style>
+body{--a1:rgba(255,46,58,.45);--a2:rgba(46,123,255,.3)}
+.pop{width:210px;height:210px;border-radius:50%;font-size:46px;font-weight:900;font-style:italic;color:#fff;background:radial-gradient(circle at 35% 30%,#ff8088,#e0101e 55%,#7a0610);border:8px solid #2a0508;box-shadow:0 0 0 6px #ff5a64,0 0 40px #ff2e3a,inset 0 -14px 24px rgba(0,0,0,.4);margin:6px auto}
+.pop:active{transform:scale(.94)}.pop[disabled]{filter:grayscale(.8);opacity:.5}
+.roll{display:flex;align-items:center;justify-content:center;gap:14px;font-weight:900;font-size:19px}
+.pg{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;width:100%}
+.pg button{border-radius:14px;padding:10px 2px;background:rgba(255,255,255,.07);border:2px solid rgba(255,255,255,.25);font-weight:800;font-size:12px;color:#fff}
+.pg button b{display:block;width:30px;height:38px;margin:0 auto 6px;border-radius:15px 15px 8px 8px;background:var(--c);box-shadow:inset -5px -6px 8px rgba(0,0,0,.35)}
+.pg button.ok{border-color:#fff;box-shadow:0 0 16px var(--c)}.pg button[disabled]{opacity:.4}
+</style></head><body>
+<script>
+const TC=['#ff2e3a','#2e7bff','#ffc81f','#2fcb4f'],GAME={title:'TROUBLE',accent:'#ff2e3a',logo:1};
+function where(r){return r<0?'In base':r>27?'Home':'Space '+(r+1)}
+function draw(S){const mine=S.turn==S.me,o=S.players[S.turn],c=TC[S.col[S.me]],pg=S.pegs[S.me];
+ let h='<button class="pop" data-testid="pop-button" '+(mine&&S.step==0?'':'disabled')+' onclick="send({t:\'pop\'});buzz(40)">POP!</button>';
+ if(S.pops)h+='<div class="panel roll" data-testid="roll-result">'+dieHtml(S.die)+'<span>'+(mine?'You':esc(o.name))+' popped a '+S.die+'</span></div>';
+ h+='<div class="panel"><h4>'+(mine&&S.step==1?'Choose a peg to move':'Your pegs')+'</h4><div class="pg" style="--c:'+c+'">'+pg.map((r,i)=>{const ok=S.can.includes(i);return'<button class="'+(ok?'ok':'')+'" data-testid="peg-'+i+'" '+(ok?'':'disabled')+' onclick="send({t:\'move\',i:'+i+'});buzz(20)"><b></b>'+where(r)+'</button>'}).join('')+'</div></div>';
+ if(S.host)h+='<div class="row"><button class="mini" data-testid="end-button" onclick="if(confirm(\'End the game now?\'))send({t:\'end\'})"><big>&#9632;</big>END</button></div>';
+ return{mine,who:mine?'Your turn!':o.name+"'s turn",hint:mine?(S.step==0?'Press POP! to roll the die':S.step==1?'Tap one of the glowing pegs':'No peg can move'):'A 6 brings a peg out of base',html:h}}
+</script><script src="kit.js"></script></body></html>

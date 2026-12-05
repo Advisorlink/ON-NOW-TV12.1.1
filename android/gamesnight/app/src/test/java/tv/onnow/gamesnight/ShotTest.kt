@@ -52,7 +52,8 @@ class ShotTest {
                 if (nx * (scene.eye[0] - w[0][0]) + ny * (scene.eye[1] - w[0][1]) + nz * (scene.eye[2] - w[0][2]) < 0) { nx = -nx; ny = -ny; nz = -nz }
                 val k = 0.35f + 0.75f * maxOf(0f, nx * 0.25f + ny * 0.85f + nz * 0.46f)
                 val p = Path2D.Float(); p.moveTo(s[0][0], s[0][1]); p.lineTo(s[1][0], s[1][1]); p.lineTo(s[2][0], s[2][1]); p.closePath()
-                tris += Tri((s[0][2] + s[1][2] + s[2][2]) / 3, p, Color(minOf(255, ((o.rgb shr 16 and 255) * k).toInt()), minOf(255, ((o.rgb shr 8 and 255) * k).toInt()), minOf(255, ((o.rgb and 255) * k).toInt())))
+                val big = maxOf(Math.abs(s[0][0] - s[1][0]), Math.abs(s[0][0] - s[2][0]), Math.abs(s[1][0] - s[2][0])) > 500f   // table-sized faces go down first
+                tris += Tri((s[0][2] + s[1][2] + s[2][2]) / 3 + (if (big) 1000f else 0f), p, Color(minOf(255, ((o.rgb shr 16 and 255) * k).toInt()), minOf(255, ((o.rgb shr 8 and 255) * k).toInt()), minOf(255, ((o.rgb and 255) * k).toInt())))
             } else {
                 flush(); val a = screen(world(o.m, -0.5f, 0f, -0.5f)); val b = screen(world(o.m, 0.5f, 0f, -0.5f)); val c = screen(world(o.m, -0.5f, 0f, 0.5f)); if (a == null || b == null || c == null) continue
                 val al = o.c!![3].coerceIn(0f, 1f)
@@ -146,6 +147,14 @@ class ShotTest {
         tv.onnow.kit.Skin.roomUrl = "http://192.168.100.123:8200"
         if (want("tt")) tv.onnow.trumps.Hub(0, asset).let { h -> shot("tt", h, tv.onnow.trumps.Table(ctx, h), { tv.onnow.trumps.Hud(ctx, h) }, four.take(2)) { h.hands[0][0] = 0; h.hands[1][0] = 1; h.turn = 0; h.step = 0; h.pick(0, 2, System.currentTimeMillis()); h.msg = "" } }
         if (want("hm")) tv.onnow.hangman.Hub(0, asset).let { h -> shot("hm", h, tv.onnow.hangman.Table(ctx, h), { tv.onnow.hangman.Hud(ctx, h) }, four) { h.word = "JURASSIC PARK"; h.cat = "Movies"; h.guessed.fill(false); for (c in "JRASPBTM") h.guessed[c - 'A'] = true; h.wrong = 3; h.turn = 0; h.pts[0] = 1250; h.pts[1] = 980; h.pts[2] = 760; h.pts[3] = 540; h.msg = "" } }
+        if (want("tr")) tv.onnow.trouble.Hub(0, asset).let { h -> shot("tr", h, tv.onnow.trouble.Table(ctx, h), { tv.onnow.trouble.Hud(ctx, h) }, four) { h.pegs[0] = intArrayOf(3, 12, -1, 29); h.pegs[1] = intArrayOf(8, -1, -1, 20); h.pegs[2] = intArrayOf(25, 28, 30, -1); h.pegs[3] = intArrayOf(0, 16, -1, -1); h.turn = 0; h.step = 1; h.die = 5; h.popAt = 0; h.msg = "" } }
+        if (want("tr0")) tv.onnow.trouble.Hub(0, asset).let { h -> shot("tr0", h, tv.onnow.trouble.Table(ctx, h), { tv.onnow.trouble.Hud(ctx, h) }, four.take(2)) { } }
+        if (want("dm")) tv.onnow.dominoes.Hub(0, asset).let { h -> shot("dm", h, tv.onnow.dominoes.Table(ctx, h), { tv.onnow.dominoes.Hud(ctx, h) }, four) { h.rng.setSeed(5); h.deal(System.currentTimeMillis()); repeat(60) { h.auto(h.turn, System.currentTimeMillis()) }; h.pts[0] = 42; h.pts[1] = 36; h.msg = "" } }
+        if (want("dm0")) tv.onnow.dominoes.Hub(0, asset).let { h -> shot("dm0", h, tv.onnow.dominoes.Table(ctx, h), { tv.onnow.dominoes.Hud(ctx, h) }, four.take(2)) { } }
+        if (want("bi")) tv.onnow.bingo.Hub(0, asset).let { h -> shot("bi", h, tv.onnow.bingo.Table(ctx, h), { tv.onnow.bingo.Hud(ctx, h) }, four) { for (n in intArrayOf(71, 52, 36, 27, 9, 14)) h.called += n; h.calledAt = 0; h.wins[1] = 1; h.msg = "" } }
+        if (want("bi0")) tv.onnow.bingo.Hub(0, asset).let { h -> shot("bi0", h, tv.onnow.bingo.Table(ctx, h), { tv.onnow.bingo.Hud(ctx, h) }, four.take(2)) { } }
+        if (want("ml")) tv.onnow.million.Hub(0, asset).let { h -> shot("ml", h, tv.onnow.million.Table(ctx, h), { tv.onnow.million.Hud(ctx, h) }, four) { h.qn = 4; h.q = h.bank[0]; h.options = listOf("Venus", "Mars", "Jupiter", "Saturn"); h.right = 1; h.ans[0] = 1; h.ans[2] = 0; for (i in 0..3) h.prize[i] = 500; h.until = System.currentTimeMillis() + 21000; h.msg = "" } }
+        if (want("ml0")) tv.onnow.million.Hub(0, asset).let { h -> shot("ml0", h, tv.onnow.million.Table(ctx, h), { tv.onnow.million.Hud(ctx, h) }, four.take(2)) { } }
         if (want("hm0")) tv.onnow.hangman.Hub(0, asset).let { h -> shot("hm0", h, tv.onnow.hangman.Table(ctx, h), { tv.onnow.hangman.Hud(ctx, h) }, four.take(2)) { } }
         if (want("dl")) tv.onnow.deal.Hub(0, asset).let { h -> shot("dl", h, tv.onnow.deal.Table(ctx, h), { tv.onnow.deal.Hud(ctx, h) }, four.take(1)) { val now = System.currentTimeMillis(); h.pick(0, 6, now); for (c in listOf(0, 3, 9, 13, 20, 22)) h.pick(0, c, now); h.msg = "" } }
         if (want("dl1")) tv.onnow.deal.Hub(0, asset).let { h -> shot("dl1", h, tv.onnow.deal.Table(ctx, h), { tv.onnow.deal.Hud(ctx, h) }, four) { val now = System.currentTimeMillis(); h.pick(0, 6, now); h.pick(0, 2, now); h.pick(0, 17, now); h.msg = "" } }
