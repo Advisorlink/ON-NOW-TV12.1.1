@@ -1910,3 +1910,9 @@ Recording: https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/
 - V2 episodes that need a stream lookup (`v2://` urls) can't be swapped in place: new `PlayerNextUp.handoff` closes the player and `EpisodeQueue` relaunches the next episode through `launchPlayer` (lookup then play). Direct line episodes (http) still swap in place.
 - No expired screen in V2: `onnow-v2/src/Gorilla.kt` has stub Expired/Rejected + 3-arg login; `Cloud.onceWorked` returns null. gen.py patches updated for the new RebornActivity text.
 - Compiled only; NOT run on a TV. Reborn Play itself not rebuilt after the handoff addition (no behaviour change there: its episode urls are http).
+
+## ON NOW TV V2 (new app) 1.0.12 (build 13) - 5 Dec 2026 - Continue Watching starts without the stream search
+- Cause: Continue Watching stores the title (`v2://…`), so every resume re-ran the full stream lookup (`Gorilla.ranked`) before the player opened.
+- Fix (`onnow-v2/src/Gorilla.kt`): the stream picked for each title + its Swap list are saved in prefs `v2_last_stream`; a resume (startAtMs > 0) within 6 hours launches that stream immediately. Older than 6 h, or a fresh Play, searches as before.
+- Risk: a saved link that has died within 6 h opens a player that won't start; Swap stream still lists the alternatives. No automatic fallback.
+- Compiled only; NOT run on a TV. Reborn Play unchanged (its resume already plays the saved link directly).

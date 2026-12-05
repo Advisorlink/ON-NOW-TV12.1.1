@@ -358,6 +358,11 @@ object Gorilla {
     private fun lineFirst(meta: Item, url: String): List<Src2> =
         listOf(Src2(url, "ON NOW TV Direct", "ON NOW TV Direct", "HD", true, true, "", 0, 0, 0, 0.0, -1)) + (alts[meta.id] ?: emptyList())
 
+    private fun picks(ctx: Context) = ctx.applicationContext.getSharedPreferences("v2_last_stream", Context.MODE_PRIVATE)
+    private fun lastPick(ctx: Context, url: String): Pair<String, String>? = runCatching {
+        val o = JSONObject(picks(ctx).getString(url, null) ?: return null)
+        if (System.currentTimeMillis() - o.optLong("t") > 6 * 3600_000L) null else o.getString("u") to o.getString("s")
+    }.getOrNull()
     @Volatile private var resolving = false
     /** Play button → find the streams for this title, pick the best one, hand every option to the player's Swap stream list. */
     fun resolveThenPlay(activity: Activity, meta: Item, title: String, url: String, cwId: String, startAtMs: Long) {
@@ -365,6 +370,11 @@ object Gorilla {
             val list = lineFirst(meta, url)
             sources[url] = JSONArray().apply { list.take(40).forEach { x -> put(JSONObject().put("url", x.url).put("label", x.label).put("addonSource", x.source).put("quality", x.quality).put("pmCached", x.cached).put("isEnglish", x.english).put("size", x.size)) } }.toString()
             ready.add(url); launchPlayer(activity, meta, title, url, cwId, startAtMs); return
+        }
+        // Resuming: the stream found last time is reused straight away (for 6 hours), so there is no search to wait for.
+        if (startAtMs > 0L) lastPick(activity, url)?.let { (u, list) ->
+            sources[u] = list; stable[u] = url
+            launchPlayer(activity, meta, title, u, cwId, startAtMs); return
         }
         if (resolving) return
         resolving = true
@@ -382,6 +392,7 @@ object Gorilla {
             val best = list.first()
             sources[best.url] = JSONArray().apply { list.take(40).forEach { x -> put(JSONObject().put("url", x.url).put("label", x.label).put("addonSource", x.source).put("quality", x.quality).put("pmCached", x.cached).put("isEnglish", x.english).put("size", x.size)) } }.toString()
             if (url.startsWith(SCHEMA)) stable[best.url] = url else ready.add(best.url)
+            runCatching { picks(activity)?.edit()?.putString(url, JSONObject().put("u", best.url).put("s", sources[best.url]).put("t", System.currentTimeMillis()).toString())?.apply() }
             launchPlayer(activity, meta, title, best.url, cwId, startAtMs)
         }
     }
