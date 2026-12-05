@@ -1904,3 +1904,9 @@ Recording: https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/
 - Pop-up: `NextUpCard` bottom-right while controls are hidden; Back hides it for that episode (ExoPlayerActivity.onKeyDown); opening the controls shows the "Next episode" button at the right, pre-focused.
 - V2 shares these player files; hook is null there so V2 behaviour is unchanged (V2 not rebuilt).
 - Compiled only, TESTLOGIN=1 build. NOT run on a TV; cannot play with the expired test account.
+
+## ON NOW TV V2 (new app, tv.onnowtv.v2one) 1.0.11 (build 12) - 5 Dec 2026
+- Picks up everything from Reborn Play 3.9.102 through gen.py: Watched / Continue watching / Watching episode tags, resume from the episode list, "Continue S# E#" button, next-episode corner card + pre-focused Next episode button (last 5 minutes).
+- V2 episodes that need a stream lookup (`v2://` urls) can't be swapped in place: new `PlayerNextUp.handoff` closes the player and `EpisodeQueue` relaunches the next episode through `launchPlayer` (lookup then play). Direct line episodes (http) still swap in place.
+- No expired screen in V2: `onnow-v2/src/Gorilla.kt` has stub Expired/Rejected + 3-arg login; `Cloud.onceWorked` returns null. gen.py patches updated for the new RebornActivity text.
+- Compiled only; NOT run on a TV. Reborn Play itself not rebuilt after the handoff addition (no behaviour change there: its episode urls are http).

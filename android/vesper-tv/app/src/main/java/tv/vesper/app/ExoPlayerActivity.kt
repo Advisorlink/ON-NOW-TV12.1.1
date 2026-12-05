@@ -2248,6 +2248,12 @@ class ExoPlayerActivity : ComponentActivity(),
         val primedCw  = nextEpisodePrimedCwId
         val primedTitle = nextEpisodePrimedTitle
         val appNext = PlayerNextUp.after?.invoke(cwId)?.takeIf { it.cwId == primedCw }
+        if (appNext != null && PlayerNextUp.handoff?.invoke(appNext) == true) {
+            lastProgressSaveAt = 0L
+            val d = pbDurationMs().coerceAtLeast(0L)
+            if (cwId.isNotBlank() && d > 0L) maybePersistProgress(d, d)
+            finish(); return
+        }
         // v2.10.40 — Defensive: if the prime job somehow stashed the
         // URL of the CURRENT episode (addon returned a generic /
         // fallback pool, or the show's next episode ID resolved to

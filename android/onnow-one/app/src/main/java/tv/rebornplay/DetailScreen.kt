@@ -52,6 +52,7 @@ fun launchPlayer(activity: Activity, meta: Item, title: String, url: String, cwI
 object EpisodeQueue {
     @Volatile private var show: Item? = null
     @Volatile private var list: List<Episode> = emptyList()
+    @Volatile var host: java.lang.ref.WeakReference<Activity>? = null
     fun set(meta: Item, episodes: List<Episode>) { show = meta; list = episodes.sortedWith(compareBy({ if (it.season == 0) Int.MAX_VALUE else it.season }, { it.episode })) }
     fun clear() { show = null; list = emptyList() }
     private fun label(e: Episode) = "S${e.season} E${e.episode} · ${e.title}"
@@ -61,6 +62,12 @@ object EpisodeQueue {
             val i = l.indexOfFirst { it.id == cwId }; if (i < 0) return@after null
             val n = l.drop(i + 1).firstOrNull { it.url != null && it.season != 0 } ?: return@after null
             tv.vesper.app.NextUpItem(n.url!!, n.id, "${m.name} · ${label(n)}", label(n), n.thumb ?: m.background ?: m.poster.orEmpty())
+        }
+        tv.vesper.app.PlayerNextUp.handoff = handoff@{ n ->
+            val m = show ?: return@handoff false; val a = host?.get() ?: return@handoff false
+            if (n.url.startsWith("http")) return@handoff false
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ launchPlayer(a, m, n.title, n.url, n.cwId) }, 350)
+            true
         }
         tv.vesper.app.PlayerNextUp.onSwitched = { n -> show?.let { m -> ContinueWatching.record(app, n.cwId, m, n.label, n.url) } }
     }
@@ -76,7 +83,7 @@ fun resumeEntry(activity: Activity, e: CwEntry) {
         return
     }
     val title = if (e.item.type == "series" && e.label.isNotBlank()) "${e.item.name} · ${e.label}" else e.item.name
-    EpisodeQueue.clear()
+    EpisodeQueue.clear(); EpisodeQueue.host = java.lang.ref.WeakReference(activity)
     // Resumed from Home: fetch the show's episode list in the background so "next episode" is ready by the credits.
     if (e.item.type == "series") kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch { runCatching { Gorilla.seriesInfo(activity.applicationContext, e.item) }.getOrNull()?.let { (m, eps) -> if (eps.isNotEmpty()) EpisodeQueue.set(m, eps) } }
     launchPlayer(activity, e.item, title, e.url, e.cwId, e.positionMs)
@@ -134,7 +141,7 @@ fun DetailScreen(activity: Activity, initial: Item, onBack: () -> Unit, onHome: 
     fun playMovie() { val url = meta.playUrl ?: run { error = "This title has no playable file yet"; return }; EpisodeQueue.clear(); launchPlayer(activity, meta, meta.name, url, meta.id) }
     fun playEpisode(e: Episode) {
         val url = e.url ?: run { error = "This episode has no playable file yet"; return }
-        EpisodeQueue.set(meta, episodes)
+        EpisodeQueue.set(meta, episodes); EpisodeQueue.host = java.lang.ref.WeakReference(activity)
         launchPlayer(activity, meta, "${meta.name} · S${e.season} E${e.episode} · ${e.title}", url, e.id, resumeAt(e.id))
     }
 

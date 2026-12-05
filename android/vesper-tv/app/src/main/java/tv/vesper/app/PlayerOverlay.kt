@@ -139,6 +139,8 @@ class NextUpItem(val url: String, val cwId: String, val title: String, val label
 object PlayerNextUp {
     var after: ((String) -> NextUpItem?)? = null
     var onSwitched: ((NextUpItem) -> Unit)? = null
+    /** True = the app starts this one itself (its link has to be looked up first); the player just closes. */
+    var handoff: ((NextUpItem) -> Boolean)? = null
     var label by androidx.compose.runtime.mutableStateOf("")
     /** Back was pressed on the corner card: it stays away for this episode (the button in the controls remains). */
     var dismissed by androidx.compose.runtime.mutableStateOf(false)

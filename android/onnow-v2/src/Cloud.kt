@@ -16,6 +16,7 @@ object Cloud {
     private fun p(ctx: Context) = ctx.getSharedPreferences("v2_cloud", Context.MODE_PRIVATE)
     private fun str(o: JSONObject, k: String): String? = o.optString(k).takeIf { it.isNotBlank() && it != "null" }
 
+    fun onceWorked(user: String, pass: String): Long? = null
     suspend fun remember(ctx: Context) {}
     suspend fun forget(ctx: Context) {}
     suspend fun recall(ctx: Context): Pair<String, String>? = null

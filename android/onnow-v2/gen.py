@@ -94,12 +94,12 @@ patch(OUT / "vesper-tv/app/src/main/java/tv/vesper/app/security/IntegrityGuard.k
       "running != expected && running != expectedOnePackage()", f'running != expected && running != expectedOnePackage() && running != "{PKG_NEW}"')
 
 # ---- sign-in: the Live TV line can be mapped to a different login on the V2 server -----------------
-patch(SRC / "RebornActivity.kt", "tv.onnowtv.livetv.data.AuthStore.saveCredentials(ctx, user, pass)", "Gorilla.saveLive(ctx, user, pass)")
+patch(SRC / "RebornActivity.kt", "tv.onnowtv.livetv.data.AuthStore.saveCredentials(ctx, user, pass)", "Gorilla.saveLive(ctx, user, pass)", count=2)
 
 # An account whose Live TV line isn't working still signs in and gets movies & shows.
 R = SRC / "RebornActivity.kt"
-patch(R, 'if (it is LiveLoader.BadLogin) { signOutQuiet(ctx); token = null; toast = it.message; stage = "login" }', 'android.util.Log.w("OnNowV2", "live tv: ${it.message}")')
-patch(R, "if (it is LiveLoader.BadLogin) loadError = it.message else liveReady = true", "liveReady = true")
+patch(R, '.onFailure { kick(it) }', '.onFailure { android.util.Log.w("OnNowV2", "live tv: ${it.message}") }')
+patch(R, "if (it is LiveLoader.BadLogin) kick(it) else liveReady = true", "liveReady = true")
 
 # ---- playback: streams are looked up when Play is pressed, every option goes to Swap stream ---------
 D = SRC / "DetailScreen.kt"

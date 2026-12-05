@@ -47,6 +47,13 @@ object Gorilla {
     fun token(): String = saved("token").orEmpty()
 
     // ---- sign-in -------------------------------------------------------------------------------
+    // Same shapes as Reborn Play's sign-in so the shared screens build; V2 has no "expired" screen, so Expired is never thrown.
+    class Expired : IllegalStateException("expired")
+    class Rejected(msg: String = "Wrong username or password") : IllegalStateException(msg)
+    fun rejection(ctx: Context?, user: String): IllegalStateException = Rejected()
+    fun login(user: String, pass: String, ctx: Context?): JSONObject = try { login(user, pass) } catch (e: IllegalStateException) {
+        val m = e.message.orEmpty(); if (m.startsWith("Wrong") || m.startsWith("Account")) throw Rejected(m) else throw e
+    }
     fun login(user: String, pass: String): JSONObject {
         val (code, body) = try {
             val c = (URL(RebornApi.BASE + "/api/auth/login").openConnection() as HttpURLConnection).apply {
