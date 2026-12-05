@@ -1916,3 +1916,10 @@ Recording: https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/
 - Fix (`onnow-v2/src/Gorilla.kt`): the stream picked for each title + its Swap list are saved in prefs `v2_last_stream`; a resume (startAtMs > 0) within 6 hours launches that stream immediately. Older than 6 h, or a fresh Play, searches as before.
 - Risk: a saved link that has died within 6 h opens a player that won't start; Swap stream still lists the alternatives. No automatic fallback.
 - Compiled only; NOT run on a TV. Reborn Play unchanged (its resume already plays the saved link directly).
+
+## Reborn Play 3.9.103 (build 142) - 5 Dec 2026 - Continue Watching start-up
+- User: Continue Watching in Reborn Play opens but takes too long to start from the saved position.
+- Finding: no stream search in Reborn (saved link opened directly). Default engine is ExoPlayer (EXO_FFMPEG), which resumed with an EXACT seek: decodes from the previous keyframe to the saved second before showing a frame. The MPV engine already had a keyframe-start fix; ExoPlayer did not.
+- Fix (`ExoPlayerActivity.kt`): resume uses `SeekParameters.PREVIOUS_SYNC`, restored to DEFAULT on first STATE_READY (`resumeSyncSeek`). Resume now begins up to a few seconds earlier than the saved spot. Shared file: V2 apps get it on their next build.
+- UNVERIFIED: not timed on a device (no working test account). If still slow, likely the MKV index fetch / provider response; needs a working login to measure.
+- Also includes the `PlayerNextUp.handoff` addition (no behaviour change in Reborn). Still TESTLOGIN=1.

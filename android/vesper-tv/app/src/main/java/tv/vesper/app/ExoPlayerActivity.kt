@@ -104,6 +104,7 @@ class ExoPlayerActivity : ComponentActivity(),
      *  intent-reading block for details. */
     private var trailerAudioUrl: String = ""
     private var startAtMs: Long = 0L
+    private var resumeSyncSeek = false
     private var synopsis: String = ""
     private var year: String = ""
     private var runtime: String = ""
@@ -1522,6 +1523,8 @@ class ExoPlayerActivity : ComponentActivity(),
                     // mid-playback network blip doesn't kick the
                     // user to a different stream.
                     firstReadyReachedForCurrentStream = true
+                    // Playing now: later skips and scrubs go back to landing exactly where asked.
+                    if (resumeSyncSeek) { resumeSyncSeek = false; player.setSeekParameters(androidx.media3.exoplayer.SeekParameters.DEFAULT) }
                     cancelBufferStallWatchdog()
                     errorAdvanceJob?.cancel()
                     errorAdvanceCount = 0
@@ -1582,6 +1585,9 @@ class ExoPlayerActivity : ComponentActivity(),
             player.setMediaSource(merged, startPos)
             Log.i(TAG, "trailer HD DASH pair: video=$streamUrl audio=$trailerAudioUrl")
         } else {
+            // Resume: start on the nearest earlier keyframe. An exact start decodes (and throws away) everything from that
+            // keyframe up to the saved second before the first picture shows, which is the wait on Continue Watching.
+            if (startPos > 0L) { resumeSyncSeek = true; player.setSeekParameters(androidx.media3.exoplayer.SeekParameters.PREVIOUS_SYNC) }
             player.setMediaItem(item, startPos)
         }
         player.prepare()
