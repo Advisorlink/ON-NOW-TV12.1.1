@@ -48,6 +48,24 @@ fun launchPlayer(activity: Activity, meta: Item, title: String, url: String, cwI
         meta.genres.joinToString(", "), meta.type, startAtMs, cwId, one, 0)
 }
 
+/** The episode list of the series being played, so the player can offer the next one. */
+object EpisodeQueue {
+    @Volatile private var show: Item? = null
+    @Volatile private var list: List<Episode> = emptyList()
+    fun set(meta: Item, episodes: List<Episode>) { show = meta; list = episodes.sortedWith(compareBy({ if (it.season == 0) Int.MAX_VALUE else it.season }, { it.episode })) }
+    fun clear() { show = null; list = emptyList() }
+    private fun label(e: Episode) = "S${e.season} E${e.episode} · ${e.title}"
+    fun install(app: android.content.Context) {
+        tv.vesper.app.PlayerNextUp.after = after@{ cwId ->
+            val m = show ?: return@after null; val l = list
+            val i = l.indexOfFirst { it.id == cwId }; if (i < 0) return@after null
+            val n = l.drop(i + 1).firstOrNull { it.url != null && it.season != 0 } ?: return@after null
+            tv.vesper.app.NextUpItem(n.url!!, n.id, "${m.name} · ${label(n)}", label(n), n.thumb ?: m.background ?: m.poster.orEmpty())
+        }
+        tv.vesper.app.PlayerNextUp.onSwitched = { n -> show?.let { m -> ContinueWatching.record(app, n.cwId, m, n.label, n.url) } }
+    }
+}
+
 /** Relaunch a Continue Watching entry exactly where it was left. */
 fun resumeEntry(activity: Activity, e: CwEntry) {
     if (e.item.type == "replay") {
@@ -58,6 +76,9 @@ fun resumeEntry(activity: Activity, e: CwEntry) {
         return
     }
     val title = if (e.item.type == "series" && e.label.isNotBlank()) "${e.item.name} · ${e.label}" else e.item.name
+    EpisodeQueue.clear()
+    // Resumed from Home: fetch the show's episode list in the background so "next episode" is ready by the credits.
+    if (e.item.type == "series") kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch { runCatching { Gorilla.seriesInfo(activity.applicationContext, e.item) }.getOrNull()?.let { (m, eps) -> if (eps.isNotEmpty()) EpisodeQueue.set(m, eps) } }
     launchPlayer(activity, e.item, title, e.url, e.cwId, e.positionMs)
 }
 
@@ -97,8 +118,25 @@ fun DetailScreen(activity: Activity, initial: Item, onBack: () -> Unit, onHome: 
     BackHandler(onBack = onBack)
     BackHandler(enabled = shown) { shown = false }
 
-    fun playMovie() { val url = meta.playUrl ?: run { error = "This title has no playable file yet"; return }; launchPlayer(activity, meta, meta.name, url, meta.id) }
-    fun playEpisode(e: Episode) { val url = e.url ?: run { error = "This episode has no playable file yet"; return }; launchPlayer(activity, meta, "${meta.name} · S${e.season} E${e.episode} · ${e.title}", url, e.id) }
+    // Watched / watching marks are re-read every time this page comes back from the player.
+    var seenTick by remember { mutableStateOf(0) }
+    val owner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    DisposableEffect(owner) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, ev -> if (ev == androidx.lifecycle.Lifecycle.Event.ON_RESUME) seenTick++ }
+        owner.lifecycle.addObserver(obs); onDispose { owner.lifecycle.removeObserver(obs) }
+    }
+    val progress = remember(episodes, seenTick) { episodes.associate { it.id to ContinueWatching.fraction(ctx, it.id) } }
+    val currentId = remember(episodes, seenTick) { ContinueWatching.currentFor(ctx, initial.id) }
+    val current = episodes.firstOrNull { it.id == currentId }
+    LaunchedEffect(current?.id) { current?.let { season = it.season } }
+    /** Part-watched titles pick up where they stopped; finished or untouched ones start at the beginning. */
+    fun resumeAt(id: String): Long = if (ContinueWatching.fraction(ctx, id).let { it > 0.02f && it < 0.95f }) ContinueWatching.position(ctx, id) else 0L
+    fun playMovie() { val url = meta.playUrl ?: run { error = "This title has no playable file yet"; return }; EpisodeQueue.clear(); launchPlayer(activity, meta, meta.name, url, meta.id) }
+    fun playEpisode(e: Episode) {
+        val url = e.url ?: run { error = "This episode has no playable file yet"; return }
+        EpisodeQueue.set(meta, episodes)
+        launchPlayer(activity, meta, "${meta.name} · S${e.season} E${e.episode} · ${e.title}", url, e.id, resumeAt(e.id))
+    }
 
     fun playTrailer() {
         if (trailerBusy) return
@@ -125,7 +163,6 @@ fun DetailScreen(activity: Activity, initial: Item, onBack: () -> Unit, onHome: 
         val titleSp = (cfg.screenWidthDp * 0.046f).coerceIn(44f, 72f)
         val btnH = (cfg.screenWidthDp * 0.04f).dp.coerceIn(50.dp, 60.dp)
         val pinned = !compact && !(isSeries && shown)
-        val progress = remember(shown) { ContinueWatching.entries(ctx).associate { it.cwId to it.fraction } }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = pad, end = pad, top = if (compact) 20.dp else 40.dp, bottom = if (pinned) 0.dp else 60.dp)) {
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -149,7 +186,8 @@ fun DetailScreen(activity: Activity, initial: Item, onBack: () -> Unit, onHome: 
                         val h = if (compact) 46.dp else btnH
                         if (external) Pill(if (notify) "We'll notify you" else "Notify me in HD", icon = if (notify) Lucide.BellRing else Lucide.Bell, primary = !notify, height = h, fontSize = 16.sp, requester = primary) { notify = NotifyList.toggle(ctx, meta) }
                         else if (!isSeries) Pill(if (!ready) "Loading…" else "Play movie", icon = Lucide.Play, primary = true, height = h, fontSize = 16.sp, requester = primary, enabled = ready && meta.playUrl != null) { playMovie() }
-                        Pill(if (trailerBusy) "Loading…" else if (isSeries) "Play Trailer" else "Trailer", icon = Lucide.Clapperboard, height = h, fontSize = 15.sp, requester = if (isSeries && !external) primary else null) { playTrailer() }
+                        if (isSeries && current != null) Pill("Continue S${current.season} E${current.episode}", icon = Lucide.Play, primary = true, height = h, fontSize = 16.sp, requester = primary) { playEpisode(current) }
+                        Pill(if (trailerBusy) "Loading…" else if (isSeries) "Play Trailer" else "Trailer", icon = Lucide.Clapperboard, height = h, fontSize = 15.sp, requester = if (isSeries && !external && current == null) primary else null) { playTrailer() }
                         if (!external) Pill(if (inList) "In My List" else "My List", icon = if (inList) Lucide.Check else Lucide.Plus, height = h, fontSize = 15.sp) { inList = Library.toggle(ctx, meta) }
                         if (!external && !Match.isHd(meta)) Pill(if (notify) "We'll notify you" else "Notify me in HD", icon = if (notify) Lucide.BellRing else Lucide.Bell, height = h, fontSize = 15.sp) { notify = NotifyList.toggle(ctx, meta) }
                         // Vesper: the seasons start on the same line as the buttons.
@@ -174,7 +212,7 @@ fun DetailScreen(activity: Activity, initial: Item, onBack: () -> Unit, onHome: 
             if (isSeries && episodes.isNotEmpty()) {
                 if (shown) item { Mono("Season $season · ${episodes.count { it.season == season }} episodes", 10.sp, Txt3, 0.24f, Modifier.padding(top = 20.dp, bottom = 12.dp)) }
                 if (shown) items(episodes.filter { it.season == season }, key = { it.id }) { e ->
-                    Box(Modifier.fillMaxWidth().padding(bottom = 14.dp)) { EpisodeRow(e, wideArt, progress[e.id] ?: 0f) { playEpisode(e) } }
+                    Box(Modifier.fillMaxWidth().padding(bottom = 14.dp)) { EpisodeRow(e, wideArt, progress[e.id] ?: 0f, e.id == currentId) { playEpisode(e) } }
                 }
             }
         }
@@ -186,7 +224,7 @@ fun DetailScreen(activity: Activity, initial: Item, onBack: () -> Unit, onHome: 
 
 /** SeriesEpisodes.jsx EpisodeCard — 16:9 still on the left (S·E badge, play disc, resume bar), title / date / overview on the right. */
 @Composable
-private fun EpisodeRow(e: Episode, fallbackArt: String?, fraction: Float, onClick: () -> Unit) {
+private fun EpisodeRow(e: Episode, fallbackArt: String?, fraction: Float, isCurrent: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(16.dp); val ts = RoundedCornerShape(12.dp)
     val thumbW = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp * 0.18f).dp.coerceIn(180.dp, 280.dp)
     Focusable(onClick = onClick) { f ->
@@ -197,7 +235,8 @@ private fun EpisodeRow(e: Episode, fallbackArt: String?, fraction: Float, onClic
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to Color(0xB306080F))))
                 Box(Modifier.align(Alignment.BottomStart).padding(8.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xC706080F)).padding(horizontal = 8.dp, vertical = 4.dp)) { Mono("S${e.season} · E${e.episode}", 9.sp, Txt, 0.18f) }
                 if (fraction >= 0.95f) Box(Modifier.align(Alignment.TopEnd).padding(8.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xF022C55E)).padding(horizontal = 8.dp, vertical = 4.dp)) { Mono("Watched", 9.sp, Color(0xFF06260F), 0.14f) }
-                else if (fraction > 0.02f) Box(Modifier.align(Alignment.BottomCenter).padding(start = 8.dp, end = 8.dp, bottom = 4.dp).fillMaxWidth().height(4.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.16f))) { Box(Modifier.fillMaxHeight().fillMaxWidth(fraction).background(Blue)) }
+                else if (fraction > 0.02f) Box(Modifier.align(Alignment.TopEnd).padding(8.dp).clip(RoundedCornerShape(6.dp)).background(if (isCurrent) Blue else Color(0xF0FFB74A)).padding(horizontal = 8.dp, vertical = 4.dp)) { Mono(if (isCurrent) "Continue watching" else "Watching", 9.sp, if (isCurrent) Bg0 else Color(0xFF2A1A00), 0.14f) }
+                if (fraction > 0.02f && fraction < 0.95f) Box(Modifier.align(Alignment.BottomCenter).padding(start = 8.dp, end = 8.dp, bottom = 4.dp).fillMaxWidth().height(4.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.16f))) { Box(Modifier.fillMaxHeight().fillMaxWidth(fraction).background(Blue)) }
                 if (f) Box(Modifier.align(Alignment.Center).size(52.dp).clip(CircleShape).background(Blue.copy(alpha = 0.92f)), contentAlignment = Alignment.Center) { Icon(Lucide.Play, null, Modifier.size(22.dp), tint = Bg0) }
             }
             Spacer(Modifier.width(20.dp))

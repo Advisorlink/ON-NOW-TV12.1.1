@@ -50,6 +50,7 @@ class RebornActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         Rebrand.install(application); Crash.install(application)
         tv.vesper.app.PlayerDockSkin.dock = { RebornPlayerDock(it) }; tv.vesper.app.PlayerDockSkin.logo = { PlayerLogo.url }; tv.vesper.app.PlayerDockSkin.brand = "REBORN PLAY"
+        EpisodeQueue.install(applicationContext)
         // Categories offered inside the full-screen Live TV channel list (PIN-locked ones are left out).
         tv.onnowtv.livetv.ui.StripGroups.provider = {
             val locked = tv.onnowtv.livetv.data.ParentalLock.lockedIds(applicationContext)

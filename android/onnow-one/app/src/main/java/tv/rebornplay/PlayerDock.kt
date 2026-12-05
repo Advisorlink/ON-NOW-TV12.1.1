@@ -108,7 +108,9 @@ fun RebornPlayerDock(st: DockState) {
         val look = PlayerLook.style; val cover = st.info.poster
         val coverShape = RoundedCornerShape(d(12f))
         val playFocus = remember { FocusRequester() }
-        LaunchedEffect(Unit) { runCatching { playFocus.requestFocus() } }
+        val nextFocus = remember { FocusRequester() }
+        // Near the credits the controls open with "Next episode" already highlighted.
+        LaunchedEffect(Unit) { runCatching { if (st.hasNextEp) nextFocus.requestFocus() else playFocus.requestFocus() }.onFailure { runCatching { playFocus.requestFocus() } } }
 
         // scrub: Left / Right move a marker, the jump happens once you pause on it
         var pending by remember { mutableStateOf<Long?>(null) }
@@ -201,7 +203,7 @@ fun RebornPlayerDock(st: DockState) {
                 Spacer(Modifier.width(d(12f)))
                 Volume(ctx, u, st.onActivity)
                 Spacer(Modifier.weight(1f))
-                if (st.hasNextEp) { Pill(Icons.Filled.SkipNext, "Next episode", u, st.onNextEp); Spacer(Modifier.width(d(12f))) }
+                if (st.hasNextEp) { Pill(Icons.Filled.SkipNext, "Next episode", u, st.onNextEp, nextFocus); Spacer(Modifier.width(d(12f))) }
                 Pill(Icons.Outlined.ClosedCaption, "Subs", u, st.onSubs)
                 Spacer(Modifier.width(d(12f)))
                 val layout = st.audios.firstOrNull { it.selected }?.label.orEmpty().lowercase().let { l ->
@@ -234,10 +236,10 @@ private fun Round(icon: ImageVector, caption: String?, u0: Float, onClick: () ->
 }
 
 @Composable
-private fun Pill(icon: ImageVector, label: String, u0: Float, onClick: () -> Unit) {
+private fun Pill(icon: ImageVector, label: String, u0: Float, onClick: () -> Unit, requester: FocusRequester? = null) {
     val u = u0 * 0.78f   // controls are drawn smaller than the design mock-up, in line with the rest of the app
     var on by remember { mutableStateOf(false) }
-    Row(Modifier.height((94 * u).dp).btn(on, u).onFocusChanged { on = it.isFocused }.focusable().onOk(onClick)
+    Row(Modifier.height((94 * u).dp).btn(on, u).then(if (requester != null) Modifier.focusRequester(requester) else Modifier).onFocusChanged { on = it.isFocused }.focusable().onOk(onClick)
         .padding(start = (28 * u).dp, end = (30 * u).dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, null, tint = Color.White, modifier = Modifier.size((32 * u).dp))
         Spacer(Modifier.width((12 * u).dp))

@@ -147,6 +147,11 @@ object ContinueWatching {
         val o = JSONObject(ctx.getSharedPreferences("onnowtv_progress", Context.MODE_PRIVATE).getString(cwId, null) ?: return null)
         o.optLong("positionMs") to o.optLong("durationMs")
     }.getOrNull()
+    /** How far through one title or episode (0..1), straight from the player's own record: finished ones included. */
+    fun fraction(ctx: Context, cwId: String): Float = progress(ctx, cwId)?.let { (p, d) -> if (d > 0) (p.toFloat() / d).coerceIn(0f, 1f) else 0f } ?: 0f
+    fun position(ctx: Context, cwId: String): Long = progress(ctx, cwId)?.first ?: 0L
+    /** The episode of this series the Continue Watching row would resume. */
+    fun currentFor(ctx: Context, itemId: String): String? = entries(ctx).firstOrNull { it.item.id == itemId }?.cwId
     fun record(ctx: Context, cwId: String, item: Item, label: String, url: String) {
         val a = JSONArray(p(ctx).getString(key(ctx), "[]"))
         val rest = (0 until a.length()).map { a.getJSONObject(it) }.filter { it.optString("cwId") != cwId && it.optString("itemId") != item.id }.take(19)

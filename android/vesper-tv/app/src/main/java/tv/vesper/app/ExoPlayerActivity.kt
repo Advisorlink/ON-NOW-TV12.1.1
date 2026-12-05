@@ -1925,7 +1925,17 @@ class ExoPlayerActivity : ComponentActivity(),
         //   • prime  kicks off at remaining ≤ 360_000 ms (6 min)
         //   • pill   surfaces  at remaining ≤ 300_000 ms (5 min)
         // The pill threshold also gates the next-episode thumbnail.
-        if (isSeriesEpisode && lengthMs > 0L) {
+        val appNext = PlayerNextUp.after?.invoke(id)
+        if (appNext != null && lengthMs > 0L) {
+            // The app knows its own episode list: same 5-minute timing, nothing to look up.
+            val show = (lengthMs - timeMs) in 0..300_000
+            if (show != hasNextEpisodeFlow.value) {
+                hasNextEpisodeFlow.value = show
+                nextEpThumbnailFlow.value = if (show) appNext.thumb else ""
+                if (show) { PlayerNextUp.label = appNext.label; PlayerNextUp.dismissed = false }
+            }
+            if (show) { nextEpisodePrimedUrl = appNext.url; nextEpisodePrimedSubUrl = ""; nextEpisodePrimedTitle = appNext.label; nextEpisodePrimedCwId = appNext.cwId }
+        } else if (isSeriesEpisode && lengthMs > 0L) {
             val remaining = lengthMs - timeMs
             val nextSE = computeNextEpisode()
             val show = remaining in 0..300_000 && nextSE != null
@@ -2237,6 +2247,7 @@ class ExoPlayerActivity : ComponentActivity(),
         val primedUrl = nextEpisodePrimedUrl
         val primedCw  = nextEpisodePrimedCwId
         val primedTitle = nextEpisodePrimedTitle
+        val appNext = PlayerNextUp.after?.invoke(cwId)?.takeIf { it.cwId == primedCw }
         // v2.10.40 — Defensive: if the prime job somehow stashed the
         // URL of the CURRENT episode (addon returned a generic /
         // fallback pool, or the show's next episode ID resolved to
@@ -2269,7 +2280,7 @@ class ExoPlayerActivity : ComponentActivity(),
                 val showNamePart = streamTitle
                     .substringBeforeLast(" · S", missingDelimiterValue = streamTitle)
                     .ifBlank { streamTitle }
-                val newTitle = if (primedTitle.isNotBlank() && showNamePart.isNotBlank()) {
+                val newTitle = if (appNext != null) appNext.title else if (primedTitle.isNotBlank() && showNamePart.isNotBlank()) {
                     "$showNamePart · $primedTitle"
                 } else {
                     primedTitle.ifBlank { streamTitle }
@@ -2360,6 +2371,7 @@ class ExoPlayerActivity : ComponentActivity(),
                 nextEpisodePrimedCwId = ""
                 nextEpThumbnailFlow.value = ""
 
+                appNext?.let { n -> runCatching { PlayerNextUp.onSwitched?.invoke(n) } }
                 Log.i(TAG, "swapped in-place to primed next episode: $cwId")
                 return
             } catch (t: Throwable) {
@@ -2394,6 +2406,8 @@ class ExoPlayerActivity : ComponentActivity(),
                 // no 5 s auto-hide wait); a second BACK exits.
                 if (controlsVisibleFlow.value) {
                     hideControlsFlow.value = System.currentTimeMillis()
+                } else if (PlayerNextUp.cardShowing) {
+                    PlayerNextUp.dismissed = true
                 } else {
                     onBackFromPlayer()
                 }

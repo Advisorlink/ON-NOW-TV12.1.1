@@ -134,6 +134,17 @@ class DockState(
     val onNextEp: () -> Unit, val onActivity: () -> Unit,
 )
 
+/** What an app says plays after the current item (its own episode list). */
+class NextUpItem(val url: String, val cwId: String, val title: String, val label: String, val thumb: String)
+object PlayerNextUp {
+    var after: ((String) -> NextUpItem?)? = null
+    var onSwitched: ((NextUpItem) -> Unit)? = null
+    var label by androidx.compose.runtime.mutableStateOf("")
+    /** Back was pressed on the corner card: it stays away for this episode (the button in the controls remains). */
+    var dismissed by androidx.compose.runtime.mutableStateOf(false)
+    @Volatile var cardShowing = false
+}
+
 /** An app built on this player can supply its own control bar; left null, the standard one is used. */
 object PlayerDockSkin { var dock: (@Composable (DockState) -> Unit)? = null; var logo: (() -> String)? = null; var brand: String = "ON NOW TV V2"
     /** Optional extra row in the player settings sheet: label, current value, action. */
@@ -408,6 +419,13 @@ fun PlayerOverlay(
                 onClose     = { bump(); onClose() },
             )
         }
+
+        // ── Next episode card: bottom-right, on its own, while the controls are hidden ──
+        val nextCard = PlayerNextUp.after != null && hasNext && !PlayerNextUp.dismissed && !dockVisible && sheet == SheetKind.None && !showFullLoader && !inParty
+        LaunchedEffect(nextCard) { PlayerNextUp.cardShowing = nextCard }
+        androidx.compose.runtime.DisposableEffect(Unit) { onDispose { PlayerNextUp.cardShowing = false } }
+        AnimatedVisibility(visible = nextCard, enter = fadeIn(tween(260)) + slideInHorizontally(tween(260)) { it / 3 }, exit = fadeOut(tween(200)),
+            modifier = Modifier.align(Alignment.BottomEnd)) { NextUpCard(nextEpThumb.ifBlank { info.backdrop }, PlayerNextUp.label) }
 
         // ── Picker sheet (Audio / Subs / Stream / Info) ───────────
         AnimatedVisibility(
@@ -1226,6 +1244,26 @@ private fun ControlDock(
  *     the previous small-icon variant looked the same focused or
  *     not, which is why we made the whole pill swap colours.
  */
+@Composable
+private fun NextUpCard(thumb: String, label: String) {
+    val shape = RoundedCornerShape(16.dp); val accent = Color(0xFF5DC8FF)
+    Row(Modifier.padding(end = 44.dp, bottom = 40.dp).clip(shape).background(Color(0xEB0A1222)).border(1.5.dp, accent.copy(alpha = 0.7f), shape).padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.width(168.dp).height(94.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF06080F))) {
+            if (thumb.isNotBlank()) AsyncImage(model = thumb, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        }
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.widthIn(max = 250.dp).padding(end = 8.dp)) {
+            Text("UP NEXT", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+            if (label.isNotBlank()) Text(label, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp))
+            Row(Modifier.padding(top = 9.dp).clip(CircleShape).background(accent).padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.SkipNext, null, tint = Color(0xFF06202B), modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
+                Text("Play Next Episode", color = Color(0xFF06202B), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
 @Composable
 private fun NextEpisodePill(onClick: () -> Unit) {
     val focusRequester = remember { FocusRequester() }

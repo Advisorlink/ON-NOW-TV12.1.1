@@ -1896,3 +1896,11 @@ Recording: https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/
 - Preview curl: test account -> known:true, unknown user -> known:false.
 - BLOCKER: the app calls onnowhub.com then rebrand-app-5.emergent.host; both return 404 for the new endpoint until the backend is PUBLISHED. Until then the pop-up cannot appear on a box with no saved end date.
 - Still TESTLOGIN=1 build.
+
+## Reborn Play 3.9.102 (build 141) - 4 Dec 2026 - episode tags, resume from episode list, next-episode pop-up
+- Episode list (DetailScreen.EpisodeRow): tags Watched (>=95%), Continue watching (the episode the Home row would resume), Watching (other part-watched). Progress now read per episode from the player's `onnowtv_progress` store (`ContinueWatching.fraction/position/currentFor`); before, Watched could never show. Re-read on ON_RESUME.
+- Clicking a part-watched episode resumes at its saved position; series page gets a "Continue S# E#" primary button and opens that season.
+- Next episode: Reborn had none (shared player only understood V2 `tt…:s1e5` ids). Added app hook `PlayerNextUp` (vesper-tv PlayerOverlay.kt) fed by `EpisodeQueue` (DetailScreen.kt; also filled in the background when resuming from Home). Same timing as V2: last 5 minutes. In-place swap via existing `jumpToPrimedNextEpisode`; new episode recorded to Continue Watching.
+- Pop-up: `NextUpCard` bottom-right while controls are hidden; Back hides it for that episode (ExoPlayerActivity.onKeyDown); opening the controls shows the "Next episode" button at the right, pre-focused.
+- V2 shares these player files; hook is null there so V2 behaviour is unchanged (V2 not rebuilt).
+- Compiled only, TESTLOGIN=1 build. NOT run on a TV; cannot play with the expired test account.
