@@ -296,7 +296,7 @@ class GameTest {
     /** Not a test: -Dport=8300 keeps the six shared-kit games up for a browser on that port and the next four. */
     @Test fun serveGame() {
         val port = System.getProperty("port").orEmpty().toIntOrNull() ?: return
-        val hubs = listOf(tv.onnow.connect4.Hub(port, asset), tv.onnow.yahtzee.Hub(port + 1, asset), tv.onnow.draw.Hub(port + 2, asset), tv.onnow.trivia.Hub(port + 3, asset), tv.onnow.draughts.Hub(port + 4, asset), tv.onnow.wheel.Hub(port + 5, asset), tv.onnow.logo.Hub(port + 6, asset), tv.onnow.tapple.Hub(port + 7, asset), tv.onnow.cluedo.Hub(port + 8, asset), tv.onnow.backgammon.Hub(port + 9, asset), tv.onnow.solitaire.Hub(port + 10, asset), tv.onnow.trumps.Hub(port + 11, asset), tv.onnow.scrabble.Hub(port + 12, asset), tv.onnow.scatter.Hub(port + 13, asset), tv.onnow.deal.Hub(port + 14, asset), tv.onnow.hangman.Hub(port + 15, asset), tv.onnow.bingo.Hub(port + 16, asset), tv.onnow.million.Hub(port + 17, asset), tv.onnow.trouble.Hub(port + 18, asset), tv.onnow.dominoes.Hub(port + 19, asset))
+        val hubs = listOf(tv.onnow.connect4.Hub(port, asset), tv.onnow.yahtzee.Hub(port + 1, asset), tv.onnow.draw.Hub(port + 2, asset), tv.onnow.trivia.Hub(port + 3, asset), tv.onnow.draughts.Hub(port + 4, asset), tv.onnow.wheel.Hub(port + 5, asset), tv.onnow.logo.Hub(port + 6, asset), tv.onnow.tapple.Hub(port + 7, asset), tv.onnow.cluedo.Hub(port + 8, asset), tv.onnow.backgammon.Hub(port + 9, asset), tv.onnow.solitaire.Hub(port + 10, asset), tv.onnow.trumps.Hub(port + 11, asset), tv.onnow.scrabble.Hub(port + 12, asset), tv.onnow.scatter.Hub(port + 13, asset), tv.onnow.deal.Hub(port + 14, asset), tv.onnow.hangman.Hub(port + 15, asset), tv.onnow.bingo.Hub(port + 16, asset), tv.onnow.million.Hub(port + 17, asset), tv.onnow.trouble.Hub(port + 18, asset), tv.onnow.dominoes.Hub(port + 19, asset), tv.onnow.cah.Hub(port + 20, asset), tv.onnow.tod.Hub(port + 21, asset), tv.onnow.meme.Hub(port + 22, asset), tv.onnow.never.Hub(port + 23, asset), tv.onnow.five18.Hub(port + 24, asset))
         hubs.forEach { it.logoFile = File("/tmp/gn.png"); it.start(30000, false) }; val end = System.currentTimeMillis() + 280_000
         while (System.currentTimeMillis() < end && !File("/tmp/gamesnight-stop").exists()) Thread.sleep(300)
         hubs.forEach { it.shutdown() }
@@ -330,6 +330,30 @@ class GameTest {
         assertFalse(h.tap(0, 0)); assertTrue(h.shout(0, now)); assertEquals(0, h.wins[0]); assertEquals(0, h.step)
         for (i in 0..4) { h.called += h.cards[0][i]; if (i != 2) assertTrue(h.tap(0, i)) }; assertTrue(h.shout(0, now)); assertEquals(0, h.wins[0]); h.tap(0, 2); assertTrue(h.shout(0, now)); assertEquals(1, h.wins[0]); assertEquals(1, h.step)
         repeat(3) { val g = tv.onnow.bingo.Hub(0, asset); seat(g, 2); g.bots = 2; g.opt = it; g.startGame(); assertTrue(autoplay(g)); assertEquals(3, g.phase); assertEquals(g.plan.size, g.wins.sum()) }
+    }
+    @Test fun adultRules() {
+        fun J(k: String, v: Int) = org.json.JSONObject().put(k, v)
+        val now = System.currentTimeMillis()
+        for (f in listOf("cah_black", "cah_white", "meme", "truth", "dare", "never", "five")) { val lines = File(root, "adult/$f.txt").readLines().filter { it.isNotBlank() }
+            assertTrue(f, lines.all { it.length > 4 && it[1] == '|' && it[0] in '0'..'2' }); for (l in 0..2) assertTrue("$f level $l", lines.count { it[0] == '0' + l } >= 12); assertEquals(f, lines.size, lines.toSet().size) }
+        val mild = File(root, "adult/cah_white.txt").readLines().filter { it.startsWith("0|") }.map { it.substring(2).trim() }.toSet()
+        val h = tv.onnow.cah.Hub(0, asset); seat(h, 2); h.startGame(); assertEquals("three are needed", 0, h.phase)
+        seat(h, 4); h.opt = 0; h.startGame(); assertEquals(2, h.phase); assertTrue(h.hands.all { it.size == 6 }); assertTrue("Mild deals only mild cards", h.hands.flatMap { it }.all { it in mild }); assertTrue(h.prompt.contains("____"))
+        val j = h.judge; val others = (0..3).filter { it != j }; val card = h.hands[others[0]][2]; assertFalse("the judge does not play", h.act(h.seats[j], j, "play", J("i", 0), now))
+        for (s in others) assertTrue(h.act(h.seats[s], s, "play", J("i", 2), now)); assertEquals(1, h.step); assertFalse(h.act(h.seats[others[0]], others[0], "play", J("i", 0), now))
+        assertFalse("only the judge picks", h.act(h.seats[others[0]], others[0], "pick", J("i", 0), now)); assertTrue(h.act(h.seats[j], j, "pick", J("i", h.order.indexOf(others[0])), now))
+        assertEquals(1, h.pts[others[0]]); assertEquals(card, h.played[others[0]]); h.tick(now + 8000); assertEquals(0, h.step); assertEquals((j + 1) % 4, h.judge); assertEquals(1, h.roundNo); assertTrue(h.hands.all { it.size == 6 })
+        val x = tv.onnow.cah.Hub(0, asset); seat(x, 3); x.opt = 2; x.startGame(); assertTrue("Extreme deals no mild cards", x.hands.flatMap { it }.none { it in mild })
+        val m = tv.onnow.meme.Hub(0, asset); seat(m, 3); m.startGame(); assertTrue(m.pic in 0..16); assertEquals("meme/m3.jpg", m.file("/m3.jpg")); assertNull(m.file("/../kit/kit.js")); for (i in 0..16) assertTrue(File(root, "meme/m$i.jpg").isFile)
+        val t = tv.onnow.tod.Hub(0, asset); seat(t, 2); t.startGame(); assertEquals(0, t.turn); assertFalse(t.act(t.seats[1], 1, "choose", J("k", 1), now)); assertTrue(t.act(t.seats[0], 0, "choose", J("k", 1), now)); assertEquals(1, t.kind); assertTrue(t.card.length > 10)
+        assertFalse("only the host may skip someone else", t.act(t.seats[1], 1, "skip", J("k", 0), now)); assertTrue(t.act(t.seats[0], 0, "done", J("k", 0), now)); assertEquals(1, t.pts[0]); t.tick(now + 4000); assertEquals(1, t.turn)
+        assertTrue(t.act(t.seats[1], 1, "choose", J("k", 0), now)); assertTrue(t.act(t.seats[1], 1, "skip", J("k", 0), now)); assertEquals(0, t.skips[1]); assertEquals(0, t.pts[1]); t.tick(now + 4000); assertEquals(0, t.turn); assertEquals(1, t.roundNo)
+        t.act(t.seats[0], 0, "choose", J("k", 0), now); t.act(t.seats[0], 0, "done", J("k", 0), now); t.tick(now + 4000); t.act(t.seats[1], 1, "choose", J("k", 0), now); assertFalse("one skip each", t.act(t.seats[1], 1, "skip", J("k", 0), now)); assertTrue(t.act(t.seats[0], 0, "skip", J("k", 0), now))
+        val n = tv.onnow.never.Hub(0, asset); seat(n, 3); n.startGame(); assertTrue(n.act(n.seats[0], 0, "ans", J("v", 1), now)); assertFalse(n.act(n.seats[0], 0, "ans", J("v", 0), now)); n.act(n.seats[1], 1, "ans", J("v", 0), now); assertEquals(0, n.step)
+        n.act(n.seats[2], 2, "ans", J("v", 1), now); assertEquals(1, n.step); assertEquals(listOf(1, 0, 1), n.pts.toList())
+        val f = tv.onnow.five18.Hub(0, asset); seat(f, 3); f.startGame(); assertFalse(f.act(f.seats[1], 1, "go", J("v", 0), now)); assertTrue(f.act(f.seats[0], 0, "go", J("v", 0), now)); repeat(3) { assertTrue(f.act(f.seats[0], 0, "tap", J("v", 0), now)) }; assertFalse(f.act(f.seats[0], 0, "tap", J("v", 0), now))
+        f.tick(now + 6000); assertEquals(2, f.step); assertFalse("you cannot vote for yourself", f.act(f.seats[0], 0, "vote", J("v", 1), now)); f.act(f.seats[1], 1, "vote", J("v", 1), now); f.act(f.seats[2], 2, "vote", J("v", 0), now); assertEquals(3, f.step); assertTrue("a tie goes to the player", f.pass); assertEquals(1, f.pts[0])
+        repeat(3) { o -> for (g in listOf<GameHub>(tv.onnow.cah.Hub(0, asset), tv.onnow.meme.Hub(0, asset), tv.onnow.tod.Hub(0, asset), tv.onnow.never.Hub(0, asset), tv.onnow.five18.Hub(0, asset))) { seat(g, 3 + o); g.opt = o; g.startGame(); assertTrue(autoplay(g, 4000)); assertEquals(3, g.phase); assertTrue(g.winner >= 0) } }
     }
     @Test fun millionRules() {
         val M = tv.onnow.million.Hub

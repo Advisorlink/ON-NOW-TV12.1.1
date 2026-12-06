@@ -1,0 +1,18 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#0a0208">
+<title>Cards Against Humanity</title><link rel="stylesheet" href="kit.css"></head><body class="x18">
+<script>
+const GAME={title:'CARDS AGAINST HUMANITY',accent:'#ff2d46',logo:1,sec:'<span class="age">18+ ADULTS ONLY</span>',cols:['#ff2d46','#b04dff','#ff2d46','#b04dff','#ff2d46','#b04dff','#ff2d46','#b04dff']};
+const END=S=>S.host?'<button class="mini" style="flex:none;width:100%" data-testid="end-button" onclick="if(confirm(\'End the game now?\'))send({t:\'end\'})">&#9632; END GAME</button>':'';
+const HDR=S=>'<div class="note" data-testid="round-info">Round '+S.round+' &middot; '+S.level+'</div>';
+const MEME=false;
+function draw(S){
+ const top=HDR(S)+(MEME?'<img class="pic" data-testid="meme-picture" src="m'+S.pic+'.jpg" alt="">':'<div class="blk" data-testid="prompt-card"><small>FILL THE BLANK</small>'+esc(S.prompt)+'</div>');
+ if(S.step==0){
+  if(S.isJudge)return{mine:false,who:'You are the judge',hint:S.sent+' of '+S.need+' cards in ('+S.left+')',html:top+'<div class="note">Wait for everyone to play a card</div>'+END(S)};
+  if(S.played)return{mine:false,who:'Card played',hint:'Waiting for the others ('+S.left+')',html:top+END(S)};
+  return{mine:true,who:'Play your best card',hint:S.left+' seconds left',html:top+S.hand.map((c,i)=>'<button class="wc" data-testid="hand-card-'+i+'" onclick="send({t:\'play\',i:'+i+'});buzz(30)">'+esc(c)+'</button>').join('')+END(S)}}
+ if(S.step==1)return{mine:S.isJudge,who:S.isJudge?'Pick the winner':esc(S.judgeName)+' is choosing',hint:S.isJudge?'Tap the funniest card ('+S.left+')':'',
+  html:top+S.cards.map((c,i)=>'<button class="wc" data-testid="answer-card-'+i+'" '+(S.isJudge?'':'disabled')+' onclick="send({t:\'pick\',i:'+i+'});buzz(30)">'+esc(c)+'</button>').join('')+END(S)};
+ return{mine:false,who:S.bestName+' wins the round',hint:'',html:top+S.cards.map((c,i)=>'<button class="wc'+(i==S.best?' win':'')+'" disabled data-testid="answer-card-'+i+'">'+esc(c)+(i==S.best?'<em>WINNER: '+esc(S.bestName)+'</em>':'')+'</button>').join('')+END(S)}}
+</script><script src="kit.js"></script></body></html>

@@ -1946,3 +1946,13 @@ Recording: https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/
 ## Open - Reborn Play Continue Watching (not fixed)
 - User: resume does not start where left off, bar jumps to the end. Only the "bar full while length unknown" display was changed (3.9.104). Root cause NOT found: code path read (Store.ContinueWatching -> launchPlayer startAtMs -> ExoPlayerActivity setMediaItem(item,startPos) / VLC+MPV setMedia; progress saved by maybePersistProgress + finish()). Needs a playable account or device log to reproduce.
 - Reborn Play test APK 3.9.104-143 still has the owner's login prefilled: build a clean one before customers get it.
+
+## Games Night 3.12.0 (build 25) - 6 Dec 2026 - Adults Only section (PIN) + 5 adult games
+- Home has a third tab "Adults 18+" (Home.kt): first visit asks to set a 4-digit PIN (enter twice), then the PIN is asked every time the tab is opened; it locks on leaving the tab, on Back, and when the app comes back from anything except an adult game (MainActivity.inGame). PIN stored hashed in SharedPreferences "gn"/"pin18". 5 wrong tries = 30 s pause. "Forgot PIN" takes the owner's 8-digit reset code (hash in Home.RESET; the code itself is in /app/memory/gn_reset_code.txt - never put it in the app or docs). Adult games are in Home.ADULT, never in the family library.
+- Games (all in tv.onnow.adult.* shared kit: AdultHub = Mild/Wild/Extreme spice option + decks in assets/adult/*.txt as "level|text"; Stage = 3D lounge table, cards/props as real objects; AdultHud = red/purple HUD): cah (8372, Cards Against Humanity, 3+ players), tod (8382, Truth or Dare, bottle), meme (8392, What Do You Meme?, 17 generated pictures assets/meme), never (8402, Never Have I Ever, cups), five18 (8412, 5 Second Rule Uncensored, stopwatch). No computer players (party games).
+- Logos/tiles are cropped from the owner's reference pictures (artifacts 41ce97e2, c861b95f, 624d4194, cb389e56, fcff61c4).
+- Verified: GameTest.adultRules, ShotTest.adultsOnlyPin (PIN/lock/reset/lockout), TV pictures (shots/sheet3.jpg, adult_*.jpg), all five phone pages driven with 2-3 browsers against real hubs. NOT verified on a real TV.
+- Fixed in this build: kit/rules.js had a syntax error in 3.11.0 (the "? Rules" button on phones did nothing).
+- 3.12.0 is NOT in the live App Store (waiting for owner). Live = 3.11.0.
+- Known gap: on a box where no PIN has been set, whoever opens the tab first chooses the PIN.
+- Tests: /tmp/rt.sh pattern = merge.py, delete /tmp/gamesnight-build/app/tmp/kotlin-classes/debugUnitTest, gradlew :app:testDebugUnitTest -Dshots=/tmp/shots -Dgame=x.

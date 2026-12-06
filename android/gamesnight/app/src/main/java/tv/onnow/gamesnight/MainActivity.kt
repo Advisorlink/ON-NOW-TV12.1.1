@@ -21,6 +21,7 @@ class MainActivity : Activity() {
     private var hub: Hub? = null
     private var home: Home? = null
     private var port = 0
+    private var inGame = false
     @Volatile private var probe = 0
     private val ui = Handler(Looper.getMainLooper())
     private val watchNet = object : Runnable { override fun run() { home?.url = localIp()?.let { "http://$it:$port" }; tv.onnow.kit.Skin.roomUrl = home?.url; ui.postDelayed(this, 3000) } }
@@ -60,6 +61,8 @@ class MainActivity : Activity() {
         hub = h
         val v = Home(this, h); home = v
         v.onLaunch = { launch(it) }
+        val store = getSharedPreferences("gn", MODE_PRIVATE)
+        v.loadPin = { store.getString("pin18", null) }; v.savePin = { store.edit().putString("pin18", it).apply() }
         setContentView(v)
         h.onChange = { v.postInvalidate() }
         if (logoFile().exists()) showLogo() else fetchLogo()
@@ -70,6 +73,7 @@ class MainActivity : Activity() {
         val h = hub ?: return
         try { startActivity(Intent().setClassName(this, g.pkg + ".MainActivity")) }
         catch (_: Exception) { home?.say("${g.title} could not be opened"); return }
+        inGame = true
         val token = ++probe
         Thread {
             val end = System.currentTimeMillis() + 25000
@@ -83,7 +87,7 @@ class MainActivity : Activity() {
         }.apply { isDaemon = true; start() }
     }
 
-    override fun onResume() { super.onResume(); probe++; hub?.let { h -> Thread { h.setGame(0, "") }.start() }; ui.post(watchNet); home?.invalidate(); Updater.check(this) }
+    override fun onResume() { super.onResume(); if (!inGame) home?.lock(); inGame = false; probe++; hub?.let { h -> Thread { h.setGame(0, "") }.start() }; ui.post(watchNet); home?.invalidate(); Updater.check(this) }
     override fun onPause() { ui.removeCallbacks(watchNet); super.onPause() }
     override fun onDestroy() { probe++; hub?.shutdown(); super.onDestroy() }
 

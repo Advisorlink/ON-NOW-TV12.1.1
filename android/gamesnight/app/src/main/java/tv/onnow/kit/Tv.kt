@@ -42,6 +42,8 @@ abstract class Scene(val ctx: Context, val hub: GameHub) : GLSurfaceView.Rendere
     private val full = floatArrayOf(0f, 0f, 1f, 1f)
     open val tilt = 50.0; open val dist = 4.75f; open val lookY = 0.05f; open val lookZ = 0.06f; open val lookX = 0f
     open val felt = 0x0B4A36
+    /** The picture behind the table. */
+    open val backdrop = "kit/bg.jpg"
     /** Colour wash over the backdrop: a deep blue stage. */
     open val bgTint = floatArrayOf(0.42f, 0.46f, 0.95f)
     var dt = 0f; private var lastAt = 0L; private val spark = intArrayOf(0x6FE0FF, 0xFF4FC0, 0xB06EFF, 0xFFD27A)
@@ -82,7 +84,7 @@ abstract class Scene(val ctx: Context, val hub: GameHub) : GLSurfaceView.Rendere
         bb.position(4 + n * 4)
         val id = IntArray(1); GLES20.glGenBuffers(1, id, 0); vbo = id[0]
         GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, vbo); GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, bb.remaining(), bb, GLES20.GL_STATIC_DRAW); GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0)
-        val bg = hub.asset("kit/bg.jpg")!!.use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.RGB_565 })!! }
+        val bg = hub.asset(backdrop)!!.use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.RGB_565 })!! }
         texBg = tex(Bitmap.createScaledBitmap(bg, 2048, 1024, true), false); glow = tex(glowMap(), false)
         GLES20.glDisable(GLES20.GL_CULL_FACE); GLES20.glDepthFunc(GLES20.GL_LEQUAL); GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA); GLES20.glClearColor(0f, 0f, 0f, 1f)
         setup()

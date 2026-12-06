@@ -1,0 +1,66 @@
+0|called in sick when I was really hungover.
+0|been kicked out of a pub or club.
+0|lied about my age.
+0|fallen asleep at work.
+0|drunk-dialled an ex.
+0|been on a blind date.
+0|pretended to like a gift I hated.
+0|thrown up in a taxi or an Uber.
+0|ghosted someone.
+0|sung karaoke in public.
+0|lost my phone on a night out.
+0|snooped through someone else's phone.
+0|eaten food off the floor.
+0|cried at work.
+0|faked being sick to get out of a date.
+0|been in a fight.
+0|woken up still wearing last night's clothes.
+0|had a crush on a teacher or a boss.
+0|forgotten someone's name straight after meeting them.
+0|peed in a pool.
+0|got a tattoo I regret.
+0|stolen something from a hotel.
+1|hooked up with a friend's ex.
+1|kissed someone I had only just met.
+1|done the walk of shame.
+1|been skinny dipping.
+1|sent a nude.
+1|kissed more than one person in a night.
+1|had a friends-with-benefits arrangement.
+1|been caught making out by a parent.
+1|used a dating app at work.
+1|lied about my number.
+1|flirted my way out of trouble.
+1|had a crush on someone in this room.
+1|kissed a colleague.
+1|sent a flirty text to the wrong person.
+1|played strip poker.
+1|had a holiday fling.
+1|gone back to an ex I swore I never would.
+1|been on two dates in one day.
+1|woken up next to someone and forgotten their name.
+1|pashed a stranger on a dance floor.
+1|slid into a celebrity's DMs.
+1|bought something from an adult shop.
+2|had a one-night stand.
+2|done it in a car.
+2|joined the mile high club.
+2|been caught in the act.
+2|done it somewhere public.
+2|had a threesome.
+2|used handcuffs or a blindfold.
+2|faked it.
+2|filmed myself.
+2|called out the wrong name in bed.
+2|done it at work.
+2|slept with two people in the same day.
+2|done it in my parents' bed.
+2|been to a strip club.
+2|hooked up with someone in this room.
+2|done it on a beach.
+2|had a bedroom injury.
+2|role played.
+2|sexted at work.
+2|done it with the neighbours able to hear.
+2|slept with someone whose name I never knew.
+2|done it in a pool or a spa.

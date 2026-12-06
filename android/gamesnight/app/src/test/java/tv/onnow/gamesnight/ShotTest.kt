@@ -34,7 +34,7 @@ class ShotTest {
         scene.onSurfaceCreated(null, null); scene.onSurfaceChanged(null, 1920, 1080); ops.clear(); scene.onDrawFrame(null)
         val out = Bitmap.createBitmap(1920, 1080, Bitmap.Config.ARGB_8888); val g = out.img.createGraphics()
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON); g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR)
-        g.drawImage(java.awt.image.RescaleOp(scene.bgTint, FloatArray(3), null).filter(javax.imageio.ImageIO.read(File(root, "kit/bg.jpg")), null), 0, 0, 1920, 1080, null)
+        g.drawImage(java.awt.image.RescaleOp(scene.bgTint, FloatArray(3), null).filter(javax.imageio.ImageIO.read(File(root, scene.backdrop)), null), 0, 0, 1920, 1080, null)
         val raw = File(root, "kit/mesh.bin").readBytes(); val bb = ByteBuffer.wrap(raw).order(ByteOrder.LITTLE_ENDIAN); val n = bb.getInt(0); val cnt = IntArray(n) { bb.getInt(4 + it * 4) }; val first = IntArray(n); for (i in 1 until n) first[i] = first[i - 1] + cnt[i - 1]
         val base = 4 + n * 4; fun v(i: Int, k: Int) = bb.getFloat(base + i * 24 + k * 4)
         fun world(m: FloatArray, x: Float, y: Float, z: Float) = floatArrayOf(m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14])
@@ -124,6 +124,29 @@ class ShotTest {
         home.key(K); home.key(android.view.KeyEvent.KEYCODE_DPAD_RIGHT); repeat(40) { home.javaClass.getDeclaredMethod("onDraw", Canvas::class.java).apply { isAccessible = true }.invoke(home, Canvas(Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888))) }; check("home_all")
         hub.runCatching { stop() }
     }
+    /** Adults Only stays shut without the PIN, locks again when left, and the owner's code clears a forgotten PIN. */
+    @Test fun adultsOnlyPin() {
+        Skin.loader = { p -> File(root, p).takeIf { it.isFile }?.inputStream() }
+        val ctx = object : android.content.ContextWrapper(null) {}; val hub = Hub(0) { null }; val home = Home(ctx, hub); var saved: String? = null; home.loadPin = { saved }; home.savePin = { saved = it }
+        var launched: GameInfo? = null; home.onLaunch = { launched = it }; val K = android.view.KeyEvent.KEYCODE_0
+        val U = android.view.KeyEvent.KEYCODE_DPAD_UP; val D = android.view.KeyEvent.KEYCODE_DPAD_DOWN; val R = android.view.KeyEvent.KEYCODE_DPAD_RIGHT; val OK = android.view.KeyEvent.KEYCODE_DPAD_CENTER; val B = android.view.KeyEvent.KEYCODE_BACK
+        fun k(vararg c: Int) = c.forEach { home.key(it) }
+        fun type(s: String) = s.forEach { home.key(K + (it - '0')) }
+        fun open() = home.javaClass.getDeclaredField("open").apply { isAccessible = true }.getBoolean(home)
+        fun snap(name: String) { val dir = System.getProperty("shots").orEmpty().takeIf { it.isNotEmpty() } ?: return
+            val out = Bitmap.createBitmap(1920, 1080, Bitmap.Config.ARGB_8888); repeat(30) { home.javaClass.getDeclaredMethod("onDraw", Canvas::class.java).apply { isAccessible = true }.invoke(home, Canvas(out)) }
+            val small = java.awt.image.BufferedImage(1280, 720, java.awt.image.BufferedImage.TYPE_INT_RGB); val sg = small.createGraphics(); sg.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR); sg.drawImage(out.img, 0, 0, 1280, 720, null); javax.imageio.ImageIO.write(small, "jpg", File(dir, "$name.jpg")) }
+        org.junit.Assert.assertTrue("adult games are not in the family library", Home.GAMES.none { g -> Home.ADULT.any { it.slug == g.slug } })
+        k(U, U, R, R); org.junit.Assert.assertFalse(open()); k(OK); snap("adult_set"); org.junit.Assert.assertNull(launched)
+        type("1234"); type("1235"); org.junit.Assert.assertNull("a mistyped confirmation saves nothing", saved); org.junit.Assert.assertFalse(open())
+        type("1234"); type("1234"); org.junit.Assert.assertEquals(Home.sha("onnow-gn-pin:1234"), saved); org.junit.Assert.assertTrue(open()); k(R); snap("adult_open"); k(OK); org.junit.Assert.assertEquals("tod", launched?.slug)
+        home.lock(); org.junit.Assert.assertFalse("locks when left", open()); type("0000"); org.junit.Assert.assertFalse(open()); snap("adult_wrong"); type("1234"); org.junit.Assert.assertTrue(open())
+        k(B); org.junit.Assert.assertFalse("Back locks it", open()); launched = null; k(OK); org.junit.Assert.assertEquals("monopoly", launched?.slug); k(U, U, R, R); org.junit.Assert.assertFalse(open())
+        k(D, D, D, D, R, OK); snap("adult_reset"); type("00000000"); org.junit.Assert.assertNotNull(saved); type(File("/app/memory/gn_reset_code.txt").readText().trim()); org.junit.Assert.assertNull("the owner's code clears the PIN", saved); org.junit.Assert.assertFalse(open())
+        type("4321"); type("4321"); org.junit.Assert.assertEquals(Home.sha("onnow-gn-pin:4321"), saved); org.junit.Assert.assertTrue(open())
+        home.lock(); repeat(5) { type("0000") }; type("4321"); org.junit.Assert.assertFalse("five misses pause the keypad", open())
+        hub.runCatching { stop() }
+    }
     @Test fun shots() {
         if (System.getProperty("shots").orEmpty().isEmpty()) return
         val ctx = object : android.content.ContextWrapper(null) {}; val four = listOf("Trav", "Ems", "Damien", "Clarissa"); val only = System.getProperty("game").orEmpty()
@@ -149,6 +172,15 @@ class ShotTest {
         if (want("hm")) tv.onnow.hangman.Hub(0, asset).let { h -> shot("hm", h, tv.onnow.hangman.Table(ctx, h), { tv.onnow.hangman.Hud(ctx, h) }, four) { h.word = "JURASSIC PARK"; h.cat = "Movies"; h.guessed.fill(false); for (c in "JRASPBTM") h.guessed[c - 'A'] = true; h.wrong = 3; h.turn = 0; h.pts[0] = 1250; h.pts[1] = 980; h.pts[2] = 760; h.pts[3] = 540; h.msg = "" } }
         if (want("tr")) tv.onnow.trouble.Hub(0, asset).let { h -> shot("tr", h, tv.onnow.trouble.Table(ctx, h), { tv.onnow.trouble.Hud(ctx, h) }, four) { h.pegs[0] = intArrayOf(3, 12, -1, 29); h.pegs[1] = intArrayOf(8, -1, -1, 20); h.pegs[2] = intArrayOf(25, 28, 30, -1); h.pegs[3] = intArrayOf(0, 16, -1, -1); h.turn = 0; h.step = 1; h.die = 5; h.popAt = 0; h.msg = "" } }
         if (want("tr0")) tv.onnow.trouble.Hub(0, asset).let { h -> shot("tr0", h, tv.onnow.trouble.Table(ctx, h), { tv.onnow.trouble.Hud(ctx, h) }, four.take(2)) { } }
+        val t0 = System.currentTimeMillis()
+        if (want("xc0")) tv.onnow.cah.Hub(0, asset).let { h -> shot("xc0", h, tv.onnow.adult.JudgeTable(ctx, h), { tv.onnow.adult.JudgeHud(ctx, h, "CARDS AGAINST HUMANITY", "cah") }, four) { } }
+        if (want("xc")) tv.onnow.cah.Hub(0, asset).let { h -> shot("xc", h, tv.onnow.adult.JudgeTable(ctx, h), { tv.onnow.adult.JudgeHud(ctx, h, "CARDS AGAINST HUMANITY", "cah") }, four) { for (s in 0..3) if (s != h.judge) h.act(h.seats[s], s, "play", org.json.JSONObject().put("i", 0), t0); h.msg = "" } }
+        if (want("xm")) tv.onnow.meme.Hub(0, asset).let { h -> shot("xm", h, tv.onnow.adult.JudgeTable(ctx, h), { tv.onnow.adult.JudgeHud(ctx, h, "WHAT DO YOU MEME?", "meme") }, four) { h.pic = 0; for (s in 0..3) if (s != h.judge) h.act(h.seats[s], s, "play", org.json.JSONObject().put("i", 0), t0); h.act(h.seats[h.judge], h.judge, "pick", org.json.JSONObject().put("i", 1), t0); h.msg = "" } }
+        if (want("xt1")) tv.onnow.tod.Hub(0, asset).let { h -> shot("xt1", h, tv.onnow.tod.Table(ctx, h), { tv.onnow.tod.Hud(ctx, h) }, four) { } }
+        if (want("xt")) tv.onnow.tod.Hub(0, asset).let { h -> shot("xt", h, tv.onnow.tod.Table(ctx, h), { tv.onnow.tod.Hud(ctx, h) }, four) { h.act(h.seats[0], 0, "choose", org.json.JSONObject().put("k", 1), t0) } }
+        if (want("xn1")) tv.onnow.never.Hub(0, asset).let { h -> shot("xn1", h, tv.onnow.never.Table(ctx, h), { tv.onnow.never.Hud(ctx, h) }, four) { h.act(h.seats[0], 0, "ans", org.json.JSONObject().put("v", 1), t0) } }
+        if (want("xn")) tv.onnow.never.Hub(0, asset).let { h -> shot("xn", h, tv.onnow.never.Table(ctx, h), { tv.onnow.never.Hud(ctx, h) }, four) { for (s in 0..3) h.act(h.seats[s], s, "ans", org.json.JSONObject().put("v", if (s == 2) 0 else 1), t0) } }
+        if (want("xf")) tv.onnow.five18.Hub(0, asset).let { h -> shot("xf", h, tv.onnow.five18.Table(ctx, h), { tv.onnow.five18.Hud(ctx, h) }, four) { h.act(h.seats[0], 0, "go", org.json.JSONObject().put("v", 0), t0); h.act(h.seats[0], 0, "tap", org.json.JSONObject().put("v", 0), t0); h.act(h.seats[0], 0, "tap", org.json.JSONObject().put("v", 0), t0) } }
         if (want("dm")) tv.onnow.dominoes.Hub(0, asset).let { h -> shot("dm", h, tv.onnow.dominoes.Table(ctx, h), { tv.onnow.dominoes.Hud(ctx, h) }, four) { h.rng.setSeed(5); h.deal(System.currentTimeMillis()); repeat(60) { h.auto(h.turn, System.currentTimeMillis()) }; h.pts[0] = 42; h.pts[1] = 36; h.msg = "" } }
         if (want("dm0")) tv.onnow.dominoes.Hub(0, asset).let { h -> shot("dm0", h, tv.onnow.dominoes.Table(ctx, h), { tv.onnow.dominoes.Hud(ctx, h) }, four.take(2)) { } }
         if (want("bi")) tv.onnow.bingo.Hub(0, asset).let { h -> shot("bi", h, tv.onnow.bingo.Table(ctx, h), { tv.onnow.bingo.Hud(ctx, h) }, four) { for (n in intArrayOf(71, 52, 36, 27, 9, 14)) h.called += n; h.calledAt = 0; h.wins[1] = 1; h.msg = "" } }

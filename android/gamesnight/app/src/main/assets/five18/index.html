@@ -1,0 +1,16 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#0a0208">
+<title>5 Second Rule Uncensored</title><link rel="stylesheet" href="kit.css"></head><body class="x18">
+<script>
+const GAME={title:'5 SECOND RULE UNCENSORED',accent:'#ff2d46',logo:1,sec:'<span class="age">18+ ADULTS ONLY</span>',cols:['#ff2d46','#b04dff','#ff2d46','#b04dff','#ff2d46','#b04dff','#ff2d46','#b04dff']};
+const END=S=>S.host?'<button class="mini" style="flex:none;width:100%" data-testid="end-button" onclick="if(confirm(\'End the game now?\'))send({t:\'end\'})">&#9632; END GAME</button>':'';
+const HDR=S=>'<div class="note" data-testid="round-info">Round '+S.round+' &middot; '+S.level+'</div>';
+function draw(S){const mine=S.me==S.turn,nm=esc(S.turnName),card='<div class="blk" data-testid="question-card"><small>5 SECONDS</small>'+esc(S.card)+'</div>';
+ if(S.step==0)return mine?{mine:true,who:'Your turn!',hint:'Press GO, then say three answers out loud',html:HDR(S)+'<button class="big d" data-testid="go-button" onclick="send({t:\'go\'});buzz(60)">GO!</button>'+END(S)}
+  :{mine:false,who:nm+' is up next',hint:'Get ready to listen',html:HDR(S)+END(S)};
+ if(S.step==1)return mine?{mine:true,who:S.left+' seconds!',hint:'Tap once for each answer you say',html:HDR(S)+card+'<button class="big y" data-testid="tap-button" '+(S.got>=3?'disabled':'')+' onclick="send({t:\'tap\'});buzz(20)">'+(S.got>=3?'All three!':'Answer '+(S.got+1)+' of 3')+'</button>'}
+  :{mine:false,who:nm+': '+S.left+' seconds!',hint:'Listen carefully',html:HDR(S)+card+END(S)};
+ if(S.step==2){if(mine)return{mine:false,who:'The room is voting',hint:S.yes+' yes, '+S.no+' no',html:HDR(S)+card+END(S)};const v=S.voted;
+  return{mine:v<0,who:'Did '+nm+' name three?',hint:v<0?'Vote now ('+S.left+')':'Vote sent',html:HDR(S)+card+'<div class="two"><button class="big y'+(v==1?' on':'')+'" data-testid="vote-yes-button" '+(v<0?'':'disabled')+' onclick="send({t:\'vote\',v:1});buzz(30)">YES</button><button class="big d'+(v==0?' on':'')+'" data-testid="vote-no-button" '+(v<0?'':'disabled')+' onclick="send({t:\'vote\',v:0});buzz(30)">NO</button></div>'+END(S)}}
+ return{mine:false,who:S.pass?nm+' gets the point!':'No point for '+nm,hint:'',html:HDR(S)+card+END(S)}}
+</script><script src="kit.js"></script></body></html>

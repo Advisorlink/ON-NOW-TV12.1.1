@@ -1,0 +1,17 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#0a0208">
+<title>Truth Or Dare</title><link rel="stylesheet" href="kit.css"></head><body class="x18">
+<script>
+const GAME={title:'TRUTH OR DARE',accent:'#ff2d46',logo:1,sec:'<span class="age">18+ ADULTS ONLY</span>',cols:['#ff2d46','#b04dff','#ff2d46','#b04dff','#ff2d46','#b04dff','#ff2d46','#b04dff']};
+const END=S=>S.host?'<button class="mini" style="flex:none;width:100%" data-testid="end-button" onclick="if(confirm(\'End the game now?\'))send({t:\'end\'})">&#9632; END GAME</button>':'';
+const HDR=S=>'<div class="note" data-testid="round-info">Round '+S.round+' &middot; '+S.level+'</div>';
+function draw(S){const mine=S.me==S.turn,nm=esc(S.turnName);
+ if(S.step==0)return mine?{mine:true,who:'Your turn!',hint:'Truth or Dare? ('+S.left+')',html:HDR(S)+'<button class="big t" data-testid="truth-button" onclick="send({t:\'choose\',k:0});buzz(30)">? TRUTH</button><button class="big d" data-testid="dare-button" onclick="send({t:\'choose\',k:1});buzz(30)">DARE</button>'+END(S)}
+  :{mine:false,who:nm+' is choosing',hint:'Truth or Dare?',html:HDR(S)+END(S)};
+ const card='<div class="blk" data-testid="challenge-card" style="border-color:'+(S.kind?'#ff2d46':'#b04dff')+'"><small>'+(S.kind?'DARE':'TRUTH')+' FOR '+nm.toUpperCase()+'</small>'+esc(S.card)+'</div>';
+ if(S.step==1){let h=HDR(S)+card;
+  if(mine)h+='<button class="go green" data-testid="done-button" onclick="send({t:\'done\'});buzz(40)">&#10003; Done</button><button class="ghost" data-testid="skip-button" '+(S.skips>0?'':'disabled')+' onclick="send({t:\'skip\'})">'+(S.skips>0?'Skip (1 left)':'No skips left')+'</button>';
+  else if(S.host)h+='<button class="ghost" data-testid="skip-button" onclick="send({t:\'skip\'})">They chickened out: skip</button>';
+  return{mine:mine,who:mine?'Your '+(S.kind?'dare':'truth'):nm+"'s "+(S.kind?'dare':'truth'),hint:mine?'Press Done when you have finished':'',html:h+END(S)}}
+ return{mine:false,who:S.done?nm+' did it! +1':nm+' skipped',hint:'',html:HDR(S)+card+END(S)}}
+</script><script src="kit.js"></script></body></html>

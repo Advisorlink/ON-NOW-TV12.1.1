@@ -47,6 +47,16 @@ class Home(ctx: Context, private val hub: Hub) : View(ctx) {
             GameInfo("cluedo", "Cluedo", "tv.onnow.cluedo", intArrayOf(8252, 8253, 8254)),
             GameInfo("backgammon", "Backgammon", "tv.onnow.backgammon", intArrayOf(8262, 8263, 8264)),
             GameInfo("solitaire", "Solitaire", "tv.onnow.solitaire", intArrayOf(8272, 8273, 8274)))
+        /** Behind the PIN: never listed in the family library. */
+        val ADULT = listOf(
+            GameInfo("cah", "Cards Against Humanity", "tv.onnow.cah", intArrayOf(8372, 8373, 8374)),
+            GameInfo("tod", "Truth or Dare", "tv.onnow.tod", intArrayOf(8382, 8383, 8384)),
+            GameInfo("meme", "What Do You Meme?", "tv.onnow.meme", intArrayOf(8392, 8393, 8394)),
+            GameInfo("never", "Never Have I Ever", "tv.onnow.never", intArrayOf(8402, 8403, 8404)),
+            GameInfo("five18", "5 Second Rule Uncensored", "tv.onnow.five18", intArrayOf(8412, 8413, 8414)))
+        /** Hash of the owner's 8-digit code that clears a forgotten PIN. */
+        const val RESET = "0011835aa19844ff0e7c00385a50bedcf32456b7164b4f41d43df986c751d5a4"
+        fun sha(s: String) = java.security.MessageDigest.getInstance("SHA-256").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
         const val TW = 354f; const val TH = 221f; const val GAP = 22f
     }
     var onLaunch: (GameInfo) -> Unit = {}
@@ -58,16 +68,60 @@ class Home(ctx: Context, private val hub: Hub) : View(ctx) {
     private var tab = 0; private var row = 2; private var col = 0; private var sel = 0; private var overlay = false
     private var note = ""; private var noteAt = 0L
     private val n = GAMES.size
-    private val scale = FloatArray(n) { 1f }; private var scroll = 0f
+    private val all = GAMES + ADULT
+    private val scale = FloatArray(all.size) { 1f }; private var scroll = 0f
+    private var mem: String? = null
+    /** Where the hashed PIN is kept; the activity points these at the box's storage. */
+    var loadPin: () -> String? = { mem }; var savePin: (String?) -> Unit = { mem = it }
+    private var open = false; private var asel = 0
+    /** 0 choose a PIN, 1 confirm it, 2 enter it, 3 the owner's reset code. */
+    private var mode = 0; private var buf = ""; private var first = ""; private var pinMsg = ""; private var fails = 0; private var waitUntil = 0L; private var kr = 0; private var kc = 1
+    private fun cur() = if (tab == 2) n + asel else sel
+    private fun startPin() { mode = if (loadPin() == null) 0 else 2; buf = ""; first = ""; pinMsg = ""; kr = 0; kc = 1 }
+    private fun setTab(t: Int) { if (t == tab) return; tab = t; open = false; if (t == 2) startPin() }
+    /** Adults Only locks again whenever it is left. */
+    fun lock() { if (tab == 2) { open = false; startPin(); row = 0; invalidate() } }
+    private fun unlock() { open = true; fails = 0; buf = ""; row = 2; asel = 0 }
+    private fun miss(s: String) { buf = ""; fails++; pinMsg = s; if (fails >= 5) { fails = 0; waitUntil = System.currentTimeMillis() + 30000; pinMsg = "Too many tries. Wait 30 seconds"; postInvalidateDelayed(30100) } }
+    private fun digit(c: Char) {
+        if (System.currentTimeMillis() < waitUntil) return
+        val need = if (mode == 3) 8 else 4; if (buf.length >= need) return; buf += c; pinMsg = ""
+        if (buf.length < need) return
+        when (mode) {
+            0 -> { first = buf; buf = ""; mode = 1 }
+            1 -> if (buf == first) { savePin(sha("onnow-gn-pin:$buf")); unlock() } else { buf = ""; first = ""; mode = 0; pinMsg = "Those did not match. Start again" }
+            2 -> if (sha("onnow-gn-pin:$buf") == loadPin()) unlock() else miss("Wrong PIN")
+            else -> if (sha("onnow-gn-18:$buf") == RESET) { savePin(null); fails = 0; buf = ""; first = ""; mode = 0; pinMsg = "PIN cleared. Choose a new one" } else miss("That reset code is not right")
+        }
+    }
+    private fun pinKey(code: Int): Boolean {
+        when (code) {
+            in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 -> digit('0' + (code - KeyEvent.KEYCODE_0))
+            in KeyEvent.KEYCODE_NUMPAD_0..KeyEvent.KEYCODE_NUMPAD_9 -> digit('0' + (code - KeyEvent.KEYCODE_NUMPAD_0))
+            KeyEvent.KEYCODE_DEL -> buf = buf.dropLast(1)
+            KeyEvent.KEYCODE_BACK -> if (mode == 3) { mode = 2; buf = ""; pinMsg = "" } else { setTab(0); row = 2 }
+            KeyEvent.KEYCODE_DPAD_LEFT -> if (row == 0) { setTab(1); col = 1 } else kc = maxOf(0, kc - 1)
+            KeyEvent.KEYCODE_DPAD_RIGHT -> if (row == 1) kc = minOf(2, kc + 1)
+            KeyEvent.KEYCODE_DPAD_UP -> if (row == 1) { if (kr == 0) row = 0 else kr-- }
+            KeyEvent.KEYCODE_DPAD_DOWN -> if (row == 0) row = 1 else kr = minOf(3, kr + 1)
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_BUTTON_A ->
+                if (row == 0) row = 1 else if (kr < 3) digit("123456789"[kr * 3 + kc]) else when (kc) { 0 -> buf = buf.dropLast(1); 1 -> digit('0')
+                    else -> if (mode == 2) { mode = 3; buf = ""; pinMsg = "" } else if (mode == 3) { mode = 2; buf = ""; pinMsg = "" } }
+            else -> return false
+        }
+        invalidate(); return true
+    }
     private val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val bold = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD); private val italic = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD_ITALIC)
     private val r = RectF(); private val mx = Matrix()
     private fun load(name: String) = tv.onnow.kit.Skin.open(ctx(), name).use { BitmapFactory.decodeStream(it) }
     private fun ctx() = context
-    private val tiles = GAMES.map { load("tiles/${it.slug}.jpg") }
+    private val tiles = all.map { load("tiles/${it.slug}.jpg") }
     private val shaders = tiles.map { BitmapShader(it, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP) }
     private val hero = load("hero.jpg"); private val heroShader = BitmapShader(hero, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
     private var bg: Bitmap? = null
+    private val abg by lazy { load("adult/bg.jpg") }; private val ahero by lazy { load("adult/hero.jpg") }; private val aheroShader by lazy { BitmapShader(ahero, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP) }
+    private val red = 0xFFFF2D46.toInt(); private val purple = 0xFFB04DFF.toInt(); private val rose = 0xFFFFC2CC.toInt()
     private val navy = 0xF0080A24.toInt(); private val soft = 0xFFB9C6FF.toInt(); private val blue = 0xFF2E9BFF.toInt(); private val cyan = 0xFF6FE0FF.toInt(); private val pink = 0xFFFF2E9A.toInt()
 
     private fun makeQr(s: String): Bitmap {
@@ -80,16 +134,17 @@ class Home(ctx: Context, private val hub: Hub) : View(ctx) {
 
     /** Returns true when the key was used. Back on the home screen is left alone so it closes the app. */
     fun key(code: Int): Boolean {
+        if (tab == 2 && !open) return pinKey(code)
         val before = tab * 1000 + row * 100 + col * 10 + sel
         when (code) {
-            KeyEvent.KEYCODE_BACK -> { if (overlay) overlay = false else if (tab == 1) { tab = 0; row = 2 } else return false }
+            KeyEvent.KEYCODE_BACK -> { if (overlay) overlay = false else if (tab != 0) { setTab(0); row = 2 } else return false }
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_BUTTON_A ->
-                if (overlay) overlay = false else if (row == 1 && col == 1) overlay = true else if (row != 0) onLaunch(GAMES[sel])
+                if (overlay) overlay = false else if (row == 1 && col == 1) overlay = true else if (row != 0) onLaunch(if (tab == 2) ADULT[asel] else GAMES[sel])
             KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> { if (overlay) return true
                 val d = if (code == KeyEvent.KEYCODE_DPAD_LEFT) -1 else 1
-                when (row) { 0 -> { tab = (tab + d).coerceIn(0, 1); col = tab }; 1 -> col = (col + d).coerceIn(0, 1); else -> sel = (sel + d).coerceIn(0, n - 1) } }
+                when (row) { 0 -> { setTab((tab + d).coerceIn(0, 2)); col = minOf(tab, 1) }; 1 -> col = (col + d).coerceIn(0, 1); else -> if (tab == 2) asel = (asel + d).coerceIn(0, ADULT.size - 1) else sel = (sel + d).coerceIn(0, n - 1) } }
             KeyEvent.KEYCODE_DPAD_UP -> { if (overlay) return true
-                if (row == 2 && tab == 1 && sel >= 8) sel -= 8 else if (row == 2 && tab == 0) { row = 1; col = 0 } else { row = 0; col = tab } }
+                if (row == 2 && tab == 1 && sel >= 8) sel -= 8 else if (row == 2 && tab == 0) { row = 1; col = 0 } else { row = 0; col = minOf(tab, 1) } }
             KeyEvent.KEYCODE_DPAD_DOWN -> { if (overlay) return true
                 if (row == 0) { row = if (tab == 0) 1 else 2; col = 0 } else if (row == 1) row = 2 else if (tab == 1 && sel + 8 < n) sel += 8 }
             else -> return false
@@ -117,7 +172,7 @@ class Home(ctx: Context, private val hub: Hub) : View(ctx) {
     private fun tile(cv: Canvas, i: Int, x: Float, y: Float) {
         val s = scale[i]; val w = TW * s; val h = TH * s; val l = x - (w - TW) / 2; val t = y - (h - TH) / 2
         picture(cv, shaders[i], tiles[i], l, t, w, h, 26f)
-        if (row == 2 && i == sel) neon(cv, l, t, l + w, t + h, 26f, 0, Color.WHITE, 6f) else neon(cv, l, t, l + w, t + h, 26f, 0, if (i % 2 == 0) blue else pink, 3f)
+        if (row == 2 && i == cur()) neon(cv, l, t, l + w, t + h, 26f, 0, Color.WHITE, 6f) else neon(cv, l, t, l + w, t + h, 26f, 0, if (i >= n) (if (i % 2 == 0) purple else red) else if (i % 2 == 0) blue else pink, 3f)
     }
     private fun code(cv: Canvas, l: Float, t: Float, size: Float) {
         p.shader = null; p.style = Paint.Style.FILL; p.color = Color.WHITE; r.set(l - 12, t - 12, l + size + 12, t + size + 12); cv.drawRoundRect(r, 22f, 22f, p)
@@ -138,22 +193,64 @@ class Home(ctx: Context, private val hub: Hub) : View(ctx) {
         return b
     }
 
+    private fun badge(cv: Canvas, cx: Float, cy: Float, rad: Float) {
+        p.shader = null; p.style = Paint.Style.FILL; p.color = 0xF01A0408.toInt(); cv.drawCircle(cx, cy, rad, p)
+        p.style = Paint.Style.STROKE; p.strokeWidth = rad * 0.3f; p.color = 0x44FF2D46; cv.drawCircle(cx, cy, rad, p); p.strokeWidth = rad * 0.09f; p.color = red; cv.drawCircle(cx, cy, rad, p); p.style = Paint.Style.FILL
+        text(cv, "18+", cx, cy - rad * 0.2f, rad * 0.62f, Color.WHITE, Paint.Align.CENTER); text(cv, "ADULTS", cx, cy + rad * 0.26f, rad * 0.22f, Color.WHITE, Paint.Align.CENTER); text(cv, "ONLY", cx, cy + rad * 0.5f, rad * 0.22f, Color.WHITE, Paint.Align.CENTER)
+    }
+    /** The Adults Only tab: the PIN pad while locked, then the five games. */
+    private fun adults(cv: Canvas, H: Float, count: String, who: String) {
+        brand(cv, 40f, 8f, 300f)
+        if (!open) {
+            val need = if (mode == 3) 8 else 4
+            neon(cv, 600f, 124f, 1320f, H - 96f, 50f, 0xF216060F.toInt(), red, 5f); badge(cv, 960f, 204f, 62f)
+            text(cv, arrayOf("Set a PIN", "Enter it again", "Enter PIN", "Reset code")[mode], 960f, 306f, 46f, Color.WHITE, Paint.Align.CENTER)
+            text(cv, arrayOf("Choose 4 digits to lock Adults Only", "Confirm your new PIN", "Adults Only is locked", "Enter the 8-digit code from your provider")[mode], 960f, 352f, 22f, rose, Paint.Align.CENTER, 660f)
+            val sp = if (need == 8) 48f else 64f
+            for (i in 0 until need) { val cx = 960f + (i - (need - 1) / 2f) * sp; p.shader = null; p.color = if (i < buf.length) Color.WHITE else red
+                p.style = if (i < buf.length) Paint.Style.FILL else Paint.Style.STROKE; p.strokeWidth = 4f; cv.drawCircle(cx, 408f, 15f, p); p.style = Paint.Style.FILL }
+            for (rr in 0..3) for (c in 0..2) { val label = if (rr < 3) "${rr * 3 + c + 1}" else when (c) { 0 -> "⌫"; 1 -> "0"; else -> if (mode == 2) "Forgot PIN" else if (mode == 3) "Cancel" else "" }
+                val l = 960f + (c - 1) * 196f - 90f; val t = 456f + rr * 100f; val hot = row == 1 && kr == rr && kc == c
+                neon(cv, l, t, l + 180f, t + 86f, 24f, if (hot) 0xFFB01428.toInt() else 0xE6200814.toInt(), if (hot) Color.WHITE else purple, if (hot) 6f else 3f)
+                text(cv, label, l + 90f, t + 43f, if (label.length > 1) 24f else 44f, Color.WHITE, Paint.Align.CENTER, 160f) }
+            text(cv, pinMsg.ifEmpty { if (row == 0) "Press OK or ▼ to use the keypad" else "" }, 960f, 892f, 26f, if (pinMsg.isEmpty()) rose else 0xFFFFD34D.toInt(), Paint.Align.CENTER, 660f)
+            text(cv, "▲ ▼ ◀ ▶   Move        OK   Press        Back   Leave", 52f, H - 60f, 26f, soft)
+            return
+        }
+        picture(cv, aheroShader, ahero, 30f, 135f, 1448f, 475f, 40f)
+        p.shader = LinearGradient(30f, 0f, 1000f, 0f, 0xF00A0206.toInt(), 0, Shader.TileMode.CLAMP); r.set(30f, 135f, 1478f, 610f); cv.drawRoundRect(r, 40f, 40f, p); p.shader = null
+        neon(cv, 30f, 135f, 1478f, 610f, 40f, 0, red, 4f); badge(cv, 170f, 250f, 62f)
+        text(cv, "ADULTS ONLY", 260f, 250f, 76f, face = italic); text(cv, "Party games for grown-ups", 115f, 372f, 40f, face = italic)
+        text(cv, "Choose the spice in every game: Mild, Wild or Extreme", 115f, 432f, 26f, rose, max = 1000f)
+        neon(cv, 110f, 484f, 650f, 548f, 32f, 0xE6200814.toInt(), purple, 3f); text(cv, "PIN protected  ·  locks when you leave", 380f, 516f, 22f, Color.WHITE, Paint.Align.CENTER, 520f)
+        neon(cv, 1502f, 135f, 1890f, 610f, 40f, 0xCC16060F.toInt(), red, 4f)
+        text(cv, "Your Room", 1532f, 186f, 36f); neon(cv, 1780f, 164f, 1862f, 208f, 22f, 0, purple, 3f); text(cv, count, 1821f, 186f, 26f, Color.WHITE, Paint.Align.CENTER)
+        code(cv, 1564f, 222f, 264f)
+        text(cv, "Scan to join, then pick a game", 1696f, 518f, 20f, Color.WHITE, Paint.Align.CENTER, 364f)
+        text(cv, "Your phone must be on the same", 1696f, 545f, 20f, 0xFFFFD34D.toInt(), Paint.Align.CENTER, 364f); text(cv, "Wi-Fi network as this box", 1696f, 570f, 20f, 0xFFFFD34D.toInt(), Paint.Align.CENTER, 364f); text(cv, who, 1696f, 596f, 16f, rose, Paint.Align.CENTER, 364f)
+        text(cv, "After Dark Library", 52f, 668f, 44f); text(cv, "${asel + 1} / ${ADULT.size}", 500f, 672f, 26f, rose); text(cv, ADULT[asel].title, 1868f, 670f, 34f, Color.WHITE, Paint.Align.RIGHT, 900f)
+        for (i in ADULT.indices) if (i != asel) tile(cv, n + i, 30f + i * (TW + GAP), 722f)
+        tile(cv, n + asel, 30f + asel * (TW + GAP), 722f)
+        text(cv, "◀ ▶   Browse Games        OK   Play        Back   Lock and leave", 52f, H - 60f, 26f, soft)
+    }
+
     override fun onDraw(cv: Canvas) {
         val s = hub.snap; val now = System.currentTimeMillis()
         val k = tv.onnow.kit.Skin.w(this) / 1920f; cv.save(); cv.scale(k, k); val H = tv.onnow.kit.Skin.h(this) / k
         val back = bg ?: backdrop().also { bg = it }
         r.set(0f, 0f, 1920f, H); p.shader = null; cv.drawBitmap(back, null, r, p)
+        if (tab == 2) { cv.drawBitmap(abg, null, r, p); p.color = 0x99080206.toInt(); cv.drawRect(0f, 0f, 1920f, H, p) }
         var moving = false
-        for (i in 0 until n) { val to = if (row == 2 && i == sel) 1.08f else 1f; if (abs(to - scale[i]) > 0.002f) { scale[i] += (to - scale[i]) * 0.3f; moving = true } else scale[i] = to }
+        for (i in scale.indices) { val to = if (row == 2 && i == cur()) 1.08f else 1f; if (abs(to - scale[i]) > 0.002f) { scale[i] += (to - scale[i]) * 0.3f; moving = true } else scale[i] = to }
         val want = (sel - 2).coerceIn(0, n - 5) * (TW + GAP); if (abs(want - scroll) > 0.5f) { scroll += (want - scroll) * 0.25f; moving = true } else scroll = want
 
-        neon(cv, 575f, 34f, 975f, 100f, 33f, 0x66080A24, 0xFF3A56C8.toInt(), 3f)
-        for (i in 0..1) { val l = 579f + i * 198f
-            if (tab == i) neon(cv, l, 38f, l + 194f, 96f, 29f, 0xFF10308A.toInt(), if (row == 0) Color.WHITE else blue, if (row == 0) 5f else 4f)
-            text(cv, if (i == 0) "Home" else "Games", l + 97f, 67f, 30f, Color.WHITE, Paint.Align.CENTER) }
+        neon(cv, 575f, 34f, 1173f, 100f, 33f, 0x66080A24, if (tab == 2) red else 0xFF3A56C8.toInt(), 3f)
+        for (i in 0..2) { val l = 579f + i * 198f
+            if (tab == i) neon(cv, l, 38f, l + 194f, 96f, 29f, if (i == 2) 0xFF8A1020.toInt() else 0xFF10308A.toInt(), if (row == 0) Color.WHITE else if (i == 2) red else blue, if (row == 0) 5f else 4f)
+            text(cv, arrayOf("Home", "Games", "Adults 18+")[i], l + 97f, 67f, if (i == 2) 27f else 30f, if (i == 2 && tab != 2) rose else Color.WHITE, Paint.Align.CENTER) }
         val count = "${minOf(8, s.names.size)}/8"; val addr = url.orEmpty().removePrefix("http://"); val who = if (s.names.isNotEmpty()) s.names.joinToString(", ") else if (addr.isEmpty()) "Use your phone camera" else "or type $addr"
 
-        if (tab == 0) {
+        if (tab == 2) adults(cv, H, count, who) else if (tab == 0) {
             picture(cv, heroShader, hero, 30f, 135f, 1448f, 475f, 40f)
             p.shader = LinearGradient(30f, 0f, 900f, 0f, 0xE6060822.toInt(), 0, Shader.TileMode.CLAMP); r.set(30f, 135f, 1478f, 610f); cv.drawRoundRect(r, 40f, 40f, p); p.shader = null
             neon(cv, 30f, 135f, 1478f, 610f, 40f, 0, 0xFF8A5CFF.toInt(), 4f)
