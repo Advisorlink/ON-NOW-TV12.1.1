@@ -335,7 +335,8 @@ private fun EpisodeStrip(u: Float, onActivity: () -> Unit, onPeek: (Episode?) ->
                     .border(d(if (on) 4f else 1.5f), if (on) Glow else Color.White.copy(alpha = 0.22f), shape)
                     .onFocusChanged { if (it.isFocused) { focused = i; onPeek(e); onActivity() } else if (focused == i) { focused = -1; onPeek(null) } }.focusable()
                     .onOk { if (now) onActivity() else EpisodeQueue.play(player, e) }) {
-                    AsyncImage(EpisodeQueue.art(e), e.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                    AsyncImage(EpisodeQueue.showArt(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)   // stays visible if this episode has no still of its own
+                    if (e.thumb != null) AsyncImage(e.thumb, e.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.85f))))
                     val tag = when { now -> "WATCHING" to Glow; frac >= 0.95f -> "WATCHED" to Color(0xFF22C55E); frac > 0.02f -> "CONTINUE" to Color(0xFFFFB74A); else -> null }
                     if (tag != null) Text(tag.first, color = if (now) Color.White else Ink, fontFamily = Geist, fontWeight = FontWeight.Bold, fontSize = (15 * u).sp, letterSpacing = (1 * u).sp,

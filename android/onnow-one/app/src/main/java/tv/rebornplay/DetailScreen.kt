@@ -65,6 +65,7 @@ object EpisodeQueue {
     fun season(): List<Episode> { val l = list; val s = l.firstOrNull { it.id == current }?.season ?: return emptyList(); return l.filter { it.season == s && it.url != null } }
     /** The show's own description, for when the player was opened without one. */
     fun about(): String = show?.description.orEmpty()
+    fun showArt(): String = show?.background ?: show?.poster.orEmpty()
     fun art(e: Episode): String = e.thumb ?: show?.background ?: show?.poster.orEmpty()
     /** Leave the episode on screen and start [e], from where it was left if it was part-watched. */
     fun play(player: Activity?, e: Episode) {

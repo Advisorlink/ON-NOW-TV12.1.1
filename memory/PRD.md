@@ -1977,3 +1977,7 @@ Recording: https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/
 - Player dock: description falls back to the show's own (EpisodeQueue.about()) when the player was opened without one; highlighting an episode in the strip shows "S E · title" + that episode's overview in its place.
 - Pause "not working": cause unknown (reported while the box was on the LibVLC fallback). Icon now flips to the requested state for VLC/MPV; each Play/Pause press posts reborn_diag kind=play_pause (engine, was_playing).
 - Still TESTLOGIN=1.
+
+## 8 Dec 2026 - Reborn Play 3.9.108 (147): each episode's own picture
+- Provider sends no episode images (0 of 12 sampled series), so every card fell back to the show's backdrop. `Gorilla.stills()` (inside seriesInfo, 6 s cap, cached): Tmdb.resolve -> /api/tmdb/imdb/tv/{id} -> /api/meta/series/{imdb} (onnowhub) -> merge thumbnail + overview by season/episode. Applies to the series page and the player's episode strip (strip keeps show art underneath if a still is missing). Chain checked from the pod for Below Deck; NOT seen on a TV. Shows TMDB can't match keep the show art.
+- User confirmed 3.9.107 "perfect" (episodes stay on ExoPlayer, descriptions). Still TESTLOGIN=1.

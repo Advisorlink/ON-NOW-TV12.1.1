@@ -298,6 +298,22 @@ object Gorilla {
         ).also { infoCache[item.id] = it }
     }
 
+    private val stillCache = java.util.concurrent.ConcurrentHashMap<String, Map<Pair<Int, Int>, Episode>>()
+    /** The service sends no pictures for episodes, so each episode's own still (and its description, if missing) is looked up by show, season and episode number. */
+    private suspend fun stills(ctx: Context, item: Item, eps: List<Episode>): List<Episode> {
+        if (eps.all { it.thumb != null }) return eps
+        val found = stillCache[item.id] ?: runCatching {
+            val prefs = ctx.getSharedPreferences("episode_stills", Context.MODE_PRIVATE)
+            val imdb = prefs.getString(item.id, null) ?: run {
+                val tmdb = Tmdb.resolve(ctx, item) ?: return@runCatching emptyMap()
+                RebornApi.obj("/api/tmdb/imdb/tv/$tmdb").optString("imdb_id").takeIf { it.startsWith("tt") }?.also { prefs.edit().putString(item.id, it).apply() } ?: return@runCatching emptyMap()
+            }
+            RebornApi.meta("", "series", imdb).second.associateBy { it.season to it.episode }.also { if (it.isNotEmpty()) stillCache[item.id] = it }
+        }.getOrDefault(emptyMap())
+        if (found.isEmpty()) return eps
+        return eps.map { e -> val m = found[e.season to e.episode]; if (m == null) e else e.copy(thumb = e.thumb ?: m.thumb?.takeIf { it.startsWith("http") }, overview = e.overview ?: m.overview?.takeIf { it.isNotBlank() }) }
+    }
+
     suspend fun seriesInfo(ctx: Context, item: Item): Pair<Item, List<Episode>> = withContext(Dispatchers.IO) {
         val sid = item.id.substringAfter(':')
         val o = runCatching { JSONObject(get(api(ctx, "get_series_info", "&series_id=$sid"))) }.getOrNull() ?: return@withContext item to emptyList()
@@ -315,6 +331,8 @@ object Gorilla {
             }
         }
         val backdrop = firstHttp(info, "backdrop_path") ?: firstHttp(info, "cover_big")
+        val withArt = kotlinx.coroutines.withTimeoutOrNull(6000) { stills(ctx, item, eps) } ?: eps
+        eps.clear(); eps.addAll(withArt)
         item.copy(background = backdrop ?: item.background, description = info.optString("plot").takeIf { it.isNotBlank() } ?: item.description,
             trailerYt = info.optString("youtube_trailer").takeIf { it.isNotBlank() } ?: item.trailerYt) to eps.sortedWith(compareBy({ it.season }, { it.episode }))
     }
