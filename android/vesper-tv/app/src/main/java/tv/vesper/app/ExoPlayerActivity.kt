@@ -1313,6 +1313,12 @@ class ExoPlayerActivity : ComponentActivity(),
             .build()
         val httpFactory = androidx.media3.datasource.okhttp.OkHttpDataSource.Factory(okClient!!)
             .setUserAgent("Vesper-ExoPlayer/2.7.43")
+            .setTransferListener(object : androidx.media3.datasource.TransferListener {
+                override fun onTransferInitializing(source: androidx.media3.datasource.DataSource, dataSpec: androidx.media3.datasource.DataSpec, isNetwork: Boolean) = StartTrace.asking()
+                override fun onTransferStart(source: androidx.media3.datasource.DataSource, dataSpec: androidx.media3.datasource.DataSpec, isNetwork: Boolean) = StartTrace.opened(dataSpec.position)
+                override fun onBytesTransferred(source: androidx.media3.datasource.DataSource, dataSpec: androidx.media3.datasource.DataSpec, isNetwork: Boolean, bytesTransferred: Int) = StartTrace.read(bytesTransferred)
+                override fun onTransferEnd(source: androidx.media3.datasource.DataSource, dataSpec: androidx.media3.datasource.DataSpec, isNetwork: Boolean) {}
+            })
             .setDefaultRequestProperties(
                 mapOf(
                     "Accept-Language" to "en,en-US;q=0.9",
@@ -1565,6 +1571,19 @@ class ExoPlayerActivity : ComponentActivity(),
         // a valid timestamp.  The "> 5_000" threshold preserves the
         // existing UX (skip resume for the first 5 s of a stream).
         val startPos = if (startAtMs > 5_000L) startAtMs else 0L
+        StartTrace.begin(engine.token, startPos, streamUrl)
+        player.addListener(object : Player.Listener {
+            override fun onPlaybackStateChanged(state: Int) { StartTrace.mark(if (state == Player.STATE_READY) "ready_ms" else if (state == Player.STATE_BUFFERING) "buffering_ms" else "state$state") }
+            override fun onTracksChanged(tracks: androidx.media3.common.Tracks) { StartTrace.mark("tracks_ms") }
+            override fun onRenderedFirstFrame() { StartTrace.mark("frame_ms") }
+            override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) { StartTrace.mark("jump${reason}_ms") }
+            override fun onPlayerError(error: PlaybackException) { StartTrace.note("error", error.errorCodeName) }
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                if (!isPlaying) return
+                player.videoFormat?.let { StartTrace.note("video", "${it.sampleMimeType} ${it.width}x${it.height}") }; player.audioFormat?.let { StartTrace.note("audio", "${it.sampleMimeType}") }
+                StartTrace.note("at_s", player.currentPosition / 1000); StartTrace.finish("playing")
+            }
+        })
         // v2.12.1 — YouTube HD trailer path: NewPipeExtractor returned a
         // video-only 1080p+ URL plus a separate audio-only URL.  Build a
         // MergingMediaSource so ExoPlayer plays them together.  Merged
@@ -1800,6 +1819,7 @@ class ExoPlayerActivity : ComponentActivity(),
         if (useVlc || useMpv) {
             val subUrl = intent.getStringExtra(VlcPlayerActivity.EXTRA_SUB_URL) ?: ""
             val startPos = if (startAtMs > 5_000L) startAtMs else 0L
+            StartTrace.begin(engine.token, startPos, streamUrl)
             composeView.post {
                 if (useVlc) {
                     vlcEngine?.setMedia(streamUrl, startPos, subUrl, live = isLive)
@@ -2435,6 +2455,7 @@ class ExoPlayerActivity : ComponentActivity(),
     override fun onPause()   { super.onPause();   try { pbPause() } catch (_: Exception) {} }
     override fun onResume()  { super.onResume();  hideSystemUi(); try { pbPlay() } catch (_: Exception) {} }
     override fun onDestroy() {
+        StartTrace.finish("closed")
         midStallJob?.cancel()
         altStreamsRefreshJob?.cancel()
         runCatching { stallHelp.dismiss() }
@@ -2573,6 +2594,7 @@ class ExoPlayerActivity : ComponentActivity(),
     /* ─── v2.16.40 — VLC engine listener + track plumbing ────────── */
 
     override fun onVlcPlaying() {
+        StartTrace.finish("playing")
         runOnUiThread {
             isLoadingFlow.value = false
             isPlayingFlow.value = true
@@ -3145,6 +3167,7 @@ class ExoPlayerActivity : ComponentActivity(),
     /* ─── v2.16.42 — MPV engine listener + track plumbing ────────── */
 
     override fun onMpvPlaying() {
+        StartTrace.finish("playing")
         runOnUiThread {
             isLoadingFlow.value = false
             isPlayingFlow.value = true

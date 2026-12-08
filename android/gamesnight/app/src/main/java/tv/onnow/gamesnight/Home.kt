@@ -133,6 +133,37 @@ class Home(ctx: Context, private val hub: Hub) : View(ctx) {
     fun say(s: String) { note = s; noteAt = System.currentTimeMillis(); invalidate(); postInvalidateDelayed(3600) }
 
     /** Returns true when the key was used. Back on the home screen is left alone so it closes the app. */
+    private var tx = 0f; private var ty = 0f; private var drag = false
+    /** Touchscreens: tap a tab, button, key or game; drag the game row to browse. */
+    override fun onTouchEvent(e: android.view.MotionEvent): Boolean {
+        val k = tv.onnow.kit.Skin.w(this) / 1920f; val x = e.x / k; val y = e.y / k
+        when (e.actionMasked) {
+            android.view.MotionEvent.ACTION_DOWN -> { tx = x; ty = y; drag = false }
+            android.view.MotionEvent.ACTION_MOVE -> if (abs(x - tx) > 60f) { drag = true
+                val step = ((tx - x) / (TW + GAP) * 1.5f).toInt()
+                if (step != 0 && ty > 690f && tab != 1 && (tab != 2 || open)) { if (tab == 2) asel = (asel + step).coerceIn(0, ADULT.size - 1) else sel = (sel + step).coerceIn(0, n - 1); row = 2; tx = x; invalidate() } }
+            android.view.MotionEvent.ACTION_UP -> if (!drag) tap(x, y)
+        }
+        return true
+    }
+    /** A tap at (x, y) on the 1920-wide layout. */
+    fun tap(x: Float, y: Float) {
+        if (overlay) { overlay = false; invalidate(); return }
+        if (y in 30f..104f && x in 579f..1173f) { val i = ((x - 579f) / 198f).toInt().coerceIn(0, 2); setTab(i); col = minOf(i, 1); row = if (i == 2 && !open) 1 else 2; invalidate(); return }
+        if (tab == 2 && !open) {
+            for (rr in 0..3) for (c in 0..2) { val l = 960f + (c - 1) * 196f - 90f; val t = 456f + rr * 100f; if (x in l..l + 180f && y in t..t + 86f) { row = 1; kr = rr; kc = c; pinKey(KeyEvent.KEYCODE_DPAD_CENTER); return } }
+            return
+        }
+        if (tab == 1) { val gx = x / 0.617f - 60f; val gy = y / 0.617f - 380f; val c = (gx / (TW + GAP)).toInt(); val rw = (gy / (TH + 30f)).toInt(); val i = rw * 8 + c
+            if (gx >= 0f && gy >= 0f && c in 0..7 && gx - c * (TW + GAP) <= TW && gy - rw * (TH + 30f) <= TH && i in 0 until n) { sel = i; row = 2; invalidate(); onLaunch(GAMES[i]) }
+            return }
+        if (tab == 0 && y in 440f..520f) {
+            if (x in 78f..343f) { row = 1; col = 0; invalidate(); onLaunch(GAMES[sel]); return }
+            if (x in 365f..640f) { row = 1; col = 1; overlay = true; invalidate(); return } }
+        if (y in 722f..722f + TH) { val gx = x - 30f + (if (tab == 0) scroll else 0f); val i = (gx / (TW + GAP)).toInt(); val list = if (tab == 2) ADULT else GAMES
+            if (gx >= 0f && i in list.indices && gx - i * (TW + GAP) <= TW) { if (tab == 2) asel = i else sel = i; row = 2; invalidate(); onLaunch(list[i]) } }
+    }
+
     fun key(code: Int): Boolean {
         if (tab == 2 && !open) return pinKey(code)
         val before = tab * 1000 + row * 100 + col * 10 + sel

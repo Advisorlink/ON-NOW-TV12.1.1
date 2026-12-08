@@ -147,6 +147,23 @@ class ShotTest {
         home.lock(); repeat(5) { type("0000") }; type("4321"); org.junit.Assert.assertFalse("five misses pause the keypad", open())
         hub.runCatching { stop() }
     }
+    /** Touchscreen: tabs, the PIN pad, tiles in the row and the grid, and Play Now all answer to a tap. */
+    @Test fun touchHome() {
+        Skin.loader = { p -> File(root, p).takeIf { it.isFile }?.inputStream() }
+        val ctx = object : android.content.ContextWrapper(null) {}; val hub = Hub(0) { null }; val home = Home(ctx, hub); var saved: String? = null; home.loadPin = { saved }; home.savePin = { saved = it }
+        var launched: GameInfo? = null; home.onLaunch = { launched = it }
+        fun open() = home.javaClass.getDeclaredField("open").apply { isAccessible = true }.getBoolean(home)
+        fun digit(c: Char) { val i = if (c == '0') 10 else c - '1'; home.tap(960f + (i % 3 - 1) * 196f, 456f + (i / 3) * 100f + 43f) }
+        home.tap(1070f, 67f); org.junit.Assert.assertFalse(open()); home.tap(200f, 800f); org.junit.Assert.assertNull("locked tiles cannot be tapped", launched)
+        "1470".forEach { digit(it) }; "1470".forEach { digit(it) }; org.junit.Assert.assertEquals(Home.sha("onnow-gn-pin:1470"), saved); org.junit.Assert.assertTrue(open())
+        home.tap(30f + 2 * (Home.TW + Home.GAP) + 50f, 800f); org.junit.Assert.assertEquals("meme", launched?.slug)
+        home.tap(800f, 67f); org.junit.Assert.assertFalse("leaving by touch locks it", open()); home.tap(60f * 0.617f + 20f, 380f * 0.617f + 20f); org.junit.Assert.assertEquals(Home.GAMES[0].slug, launched?.slug)
+        home.tap((60f + 1 * (Home.TW + Home.GAP) + 30f) * 0.617f, (380f + (Home.TH + 30f) + 30f) * 0.617f); org.junit.Assert.assertEquals(Home.GAMES[9].slug, launched?.slug)
+        home.tap(650f, 67f); launched = null; home.tap(200f, 480f); org.junit.Assert.assertNotNull("Play Now", launched)
+        launched = null; home.tap(30f + (Home.TW + Home.GAP) + 40f, 800f); org.junit.Assert.assertEquals(Home.GAMES[1].slug, launched?.slug)
+        launched = null; home.tap(1000f, 300f); org.junit.Assert.assertNull("a tap on empty space does nothing", launched)
+        hub.runCatching { stop() }
+    }
     @Test fun shots() {
         if (System.getProperty("shots").orEmpty().isEmpty()) return
         val ctx = object : android.content.ContextWrapper(null) {}; val four = listOf("Trav", "Ems", "Damien", "Clarissa"); val only = System.getProperty("game").orEmpty()

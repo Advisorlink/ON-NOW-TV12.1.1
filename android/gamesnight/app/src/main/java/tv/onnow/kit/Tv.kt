@@ -265,14 +265,17 @@ abstract class Overlay(ctx: Context, val hub: GameHub, val title: String, val ac
     abstract fun game(cv: Canvas, H: Float, now: Long)
     /** Drawn before the logos. */
     open fun under(cv: Canvas, H: Float) {}
+    /** Where the lobby's three controls were last drawn, for touchscreens. */
+    val botsBox = RectF(); val optBox = RectF(); val playBox = RectF()
     open fun lobby(cv: Canvas, H: Float) {
                 val people = hub.lobby(); val cpu = hub.cpu(); var y = top
+                botsBox.setEmpty(); optBox.setEmpty(); playBox.setEmpty()
                 if (people.isEmpty()) { neon(cv, 40f, y, 440f, y + 96f, 30f, navy, soft, 3f); text(cv, "Waiting for players…", 240f, y + 48f, 28f, soft, Paint.Align.CENTER); y += 110f }
                 people.forEachIndexed { i, q -> plate(cv, i, 40f, y, false, if (q.wins > 0) "★${q.wins}" else "", name = q.name); y += 106f }
                 y += 6f
-                if (hub.maxBots > 0) { neon(cv, 40f, y, 440f, y + 80f, 26f, navy, 0xFFB04DFF.toInt(), 3f); text(cv, "◀   Computer players: $cpu   ▶", 240f, y + 40f, 26f, Color.WHITE, Paint.Align.CENTER, 370f); y += 94f }
-                if (hub.opts.isNotEmpty()) { neon(cv, 40f, y, 440f, y + 80f, 26f, navy, 0xFF3CD26E.toInt(), 3f); text(cv, "▲   ${hub.optName}: ${hub.opts[hub.opt]}   ▼", 240f, y + 40f, 26f, Color.WHITE, Paint.Align.CENTER, 370f); y += 94f }
-                if (people.isNotEmpty() && people.size + cpu >= hub.minPlayers) button(cv, 40f, y, 440f, y + 84f, "▶  Play Now", blue) else { neon(cv, 40f, y, 440f, y + 84f, 42f, navy, soft, 3f); text(cv, "Waiting for more players", 240f, y + 42f, 26f, soft, Paint.Align.CENTER) }
+                if (hub.maxBots > 0) { botsBox.set(40f, y, 440f, y + 80f); neon(cv, 40f, y, 440f, y + 80f, 26f, navy, 0xFFB04DFF.toInt(), 3f); text(cv, "◀   Computer players: $cpu   ▶", 240f, y + 40f, 26f, Color.WHITE, Paint.Align.CENTER, 370f); y += 94f }
+                if (hub.opts.isNotEmpty()) { optBox.set(40f, y, 440f, y + 80f); neon(cv, 40f, y, 440f, y + 80f, 26f, navy, 0xFF3CD26E.toInt(), 3f); text(cv, "▲   ${hub.optName}: ${hub.opts[hub.opt]}   ▼", 240f, y + 40f, 26f, Color.WHITE, Paint.Align.CENTER, 370f); y += 94f }
+                if (people.isNotEmpty() && people.size + cpu >= hub.minPlayers) { playBox.set(40f, y, 440f, y + 84f); button(cv, 40f, y, 440f, y + 84f, "▶  Play Now", blue) } else { neon(cv, 40f, y, 440f, y + 84f, 42f, navy, soft, 3f); text(cv, "Waiting for more players", 240f, y + 42f, 26f, soft, Paint.Align.CENTER) }
                 val hy = if (howY < 0) H + howY else howY; neon(cv, 1460f, hy, 1880f, hy + 150f, 30f, navy, accent)
                 text(cv, "Phones in the room join by themselves", 1670f, hy + 52f, 24f, Color.WHITE, Paint.Align.CENTER, 390f); text(cv, how, 1670f, hy + 100f, 22f, soft, Paint.Align.CENTER, 390f)
     }
@@ -358,13 +361,27 @@ abstract class GameActivity : Activity() {
         hub = h; h.logoFile = java.io.File(cacheDir, "games-night.png")
         val root = FrameLayout(this)
         val g = GLSurfaceView(this).apply { setEGLContextClientVersion(2); setEGLConfigChooser(8, 8, 8, 0, 16, 0); preserveEGLContextOnPause = true; setRenderer(scene(h)) }
-        val d = hud(h); root.addView(g); root.addView(d); setContentView(root); gl = g
+        val d = hud(h); root.addView(g); root.addView(d); setContentView(root); gl = g; over = d
         val fx = Tones(); tones = fx
         h.onChange = { d.postInvalidate() }; h.onSound = { fx.play(it) }
     }
     override fun onResume() { super.onResume(); gl?.onResume() }
     override fun onPause() { gl?.onPause(); super.onPause() }
     override fun onDestroy() { hub?.shutdown(); tones?.release(); super.onDestroy() }
+    private var over: Overlay? = null; private var downX = 0f; private var downY = 0f
+    /** Touchscreens: in the lobby tap Play Now or either side of the two option rows; after a game, tap anywhere to play again. */
+    override fun dispatchTouchEvent(e: android.view.MotionEvent): Boolean {
+        val h = hub ?: return true; val d = over ?: return true
+        if (e.actionMasked == android.view.MotionEvent.ACTION_DOWN) { downX = e.x; downY = e.y }
+        if (e.actionMasked != android.view.MotionEvent.ACTION_UP || kotlin.math.abs(e.x - downX) > d.width / 28f || kotlin.math.abs(e.y - downY) > d.width / 28f) return true
+        val k = d.width / 1920f; val x = e.x / k; val y = e.y / k; val side = if (x < 240f) -1 else 1
+        when { h.phase == 3 -> Thread { h.startGame() }.start()
+            h.phase == 2 -> {}
+            d.playBox.contains(x, y) -> Thread { h.startGame() }.start()
+            d.botsBox.contains(x, y) -> Thread { h.cycleBots(side) }.start()
+            d.optBox.contains(x, y) -> Thread { h.cycleOpt(side) }.start() }
+        return true
+    }
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         val h = hub ?: return super.onKeyDown(keyCode, event)
         when (keyCode) {

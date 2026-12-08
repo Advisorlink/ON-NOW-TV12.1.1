@@ -32,6 +32,9 @@ for slug, folder in GAMES.items():
             if f == "Hud.kt":
                 out, k2 = re.subn(r"\n        cv\.restore\(\)\n(?!.*\n        cv\.restore\(\)\n)", "\n        if (s.phase == 0 && %s) Skin.join(cv, p, H, \"Waiting for players\") else if (s.phase != 0) Skin.rejoin(cv, p)\n        cv.restore()\n" % WAIT[slug], out, flags=re.S); assert k2 == 1, slug
             out = out.replace('"web/index.html"', '"web/index.html"; uri == "/gn.png" -> "web/gn.png"' if 'uri == "/index.html"' in out else '"web/index.html"; "/gn.png" -> "web/gn.png"', 1) if f == "Hub.kt" else out
+            if f == "MainActivity.kt":   # touchscreens: tap = OK, swipe = arrows
+                assert out.count("class MainActivity : Activity() {") == 1, slug
+                out = out.replace("class MainActivity : Activity() {", "class MainActivity : Activity() {\n    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean = tv.onnow.kit.Touch.send(this, ev)", 1)
             dst = os.path.join(OUT, "java", os.path.relpath(d, os.path.join(main, "java"))); os.makedirs(dst, exist_ok=True)
             open(os.path.join(dst, f), "w").write(out)
     page = os.path.join(OUT, "assets", slug, "web/index.html"); html = open(page).read(); assert "</head>" in html and "</body>" in html, slug
