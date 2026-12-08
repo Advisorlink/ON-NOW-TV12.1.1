@@ -507,6 +507,9 @@ class ExoPlayerActivity : ComponentActivity(),
     // kept idle sockets for 5 minutes after exit, so the next movie was
     // refused.  Every exit path now closes the stream immediately.
     private var okClient: okhttp3.OkHttpClient? = null
+    /** True when okClient shares VodWarm's connection pool, which must outlive this screen. */
+    private var okShared = false
+    private var traceId = 0
     private var streamClosed = false
     private var launchingHelperApp = false
     private fun closeStreamNow(reason: String) {
@@ -518,8 +521,8 @@ class ExoPlayerActivity : ComponentActivity(),
         vlcEngine = null
         try { mpvEngine?.release() } catch (_: Exception) {}
         mpvEngine = null
-        try { okClient?.dispatcher?.cancelAll() } catch (_: Exception) {}
-        try { okClient?.connectionPool?.evictAll() } catch (_: Exception) {}
+        try { if (!okShared) okClient?.dispatcher?.cancelAll() } catch (_: Exception) {}
+        try { if (!okShared) okClient?.connectionPool?.evictAll() } catch (_: Exception) {}
     }
     private var midStallJob: Job? = null
     private var stallSnoozeUntil = 0L
@@ -1230,6 +1233,7 @@ class ExoPlayerActivity : ComponentActivity(),
         if (countHop && hops >= 3) return
         next.putExtra(EXTRA_RESTART_HOPS, if (countHop) hops + 1 else 0)
         restarting = true
+        StartTrace.finish("restart → " + next.getStringExtra(EXTRA_FORCE_ENGINE) + ": " + exitReason, traceId)
         finish()
         startActivity(next)
         @Suppress("DEPRECATION") overridePendingTransition(0, 0)
@@ -1284,7 +1288,7 @@ class ExoPlayerActivity : ComponentActivity(),
             .setBufferDurationsMs(
                 50_000,                               // minBufferMs — keep refilling toward this
                 90_000,                               // maxBufferMs — bounded by bufferBytes below
-                2_500,                                // bufferForPlaybackMs
+                if (directVod) 1_000 else 2_500,      // bufferForPlaybackMs — direct VOD starts as soon as a second is in hand
                 5_000,                                // bufferForPlaybackAfterRebufferMs (was 10 s)
             )
             .setTargetBufferBytes(bufferBytes)
@@ -1293,7 +1297,8 @@ class ExoPlayerActivity : ComponentActivity(),
 
         // v2.7.43 — OkHttp datasource (HTTP/2, smart pooling, fewer
         // stalls on flaky Wi-Fi).  Same library Stremio uses.
-        okClient = okhttp3.OkHttpClient.Builder()
+        okShared = directVod
+        okClient = (if (directVod) VodWarm.client.newBuilder() else okhttp3.OkHttpClient.Builder())
             .connectTimeout(20, java.util.concurrent.TimeUnit.SECONDS)
             .readTimeout(25, java.util.concurrent.TimeUnit.SECONDS)
             .writeTimeout(25, java.util.concurrent.TimeUnit.SECONDS)
@@ -1303,9 +1308,7 @@ class ExoPlayerActivity : ComponentActivity(),
             // Healthy pool — 8 concurrent connections / host, idle
             // sockets kept warm for 5 minutes so seeks don't
             // re-handshake.
-            .connectionPool(
-                okhttp3.ConnectionPool(8, 5, java.util.concurrent.TimeUnit.MINUTES)
-            )
+            .apply { if (!directVod) connectionPool(okhttp3.ConnectionPool(8, 5, java.util.concurrent.TimeUnit.MINUTES)) }
             // ON NOW TV Direct: HTTP/1.1 so closing a stream closes its
             // socket — an idle HTTP/2 connection kept the 1-connection
             // line "busy" after the movie ended.
@@ -1315,7 +1318,7 @@ class ExoPlayerActivity : ComponentActivity(),
             .setUserAgent("Vesper-ExoPlayer/2.7.43")
             .setTransferListener(object : androidx.media3.datasource.TransferListener {
                 override fun onTransferInitializing(source: androidx.media3.datasource.DataSource, dataSpec: androidx.media3.datasource.DataSpec, isNetwork: Boolean) = StartTrace.asking()
-                override fun onTransferStart(source: androidx.media3.datasource.DataSource, dataSpec: androidx.media3.datasource.DataSpec, isNetwork: Boolean) = StartTrace.opened(dataSpec.position)
+                override fun onTransferStart(source: androidx.media3.datasource.DataSource, dataSpec: androidx.media3.datasource.DataSpec, isNetwork: Boolean) { StartTrace.opened(dataSpec.position); if (directVod) VodWarm.spare(dataSpec.uri.toString()) }
                 override fun onBytesTransferred(source: androidx.media3.datasource.DataSource, dataSpec: androidx.media3.datasource.DataSpec, isNetwork: Boolean, bytesTransferred: Int) = StartTrace.read(bytesTransferred)
                 override fun onTransferEnd(source: androidx.media3.datasource.DataSource, dataSpec: androidx.media3.datasource.DataSpec, isNetwork: Boolean) {}
             })
@@ -1571,7 +1574,7 @@ class ExoPlayerActivity : ComponentActivity(),
         // a valid timestamp.  The "> 5_000" threshold preserves the
         // existing UX (skip resume for the first 5 s of a stream).
         val startPos = if (startAtMs > 5_000L) startAtMs else 0L
-        StartTrace.begin(engine.token, startPos, streamUrl)
+        traceId = StartTrace.begin(engine.token, startPos, streamUrl); StartTrace.note("hops", intent.getIntExtra(EXTRA_RESTART_HOPS, 0))
         player.addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(state: Int) { StartTrace.mark(if (state == Player.STATE_READY) "ready_ms" else if (state == Player.STATE_BUFFERING) "buffering_ms" else "state$state") }
             override fun onTracksChanged(tracks: androidx.media3.common.Tracks) { StartTrace.mark("tracks_ms") }
@@ -1819,7 +1822,7 @@ class ExoPlayerActivity : ComponentActivity(),
         if (useVlc || useMpv) {
             val subUrl = intent.getStringExtra(VlcPlayerActivity.EXTRA_SUB_URL) ?: ""
             val startPos = if (startAtMs > 5_000L) startAtMs else 0L
-            StartTrace.begin(engine.token, startPos, streamUrl)
+            traceId = StartTrace.begin(engine.token, startPos, streamUrl); StartTrace.note("hops", intent.getIntExtra(EXTRA_RESTART_HOPS, 0))
             composeView.post {
                 if (useVlc) {
                     vlcEngine?.setMedia(streamUrl, startPos, subUrl, live = isLive)
@@ -2455,7 +2458,7 @@ class ExoPlayerActivity : ComponentActivity(),
     override fun onPause()   { super.onPause();   try { pbPause() } catch (_: Exception) {} }
     override fun onResume()  { super.onResume();  hideSystemUi(); try { pbPlay() } catch (_: Exception) {} }
     override fun onDestroy() {
-        StartTrace.finish("closed")
+        StartTrace.finish("closed", traceId)
         midStallJob?.cancel()
         altStreamsRefreshJob?.cancel()
         runCatching { stallHelp.dismiss() }
@@ -2480,7 +2483,7 @@ class ExoPlayerActivity : ComponentActivity(),
         mpvEngine = null
         closeStreamNow("destroy")
         try { if (::player.isInitialized) player.release() } catch (_: Exception) {}
-        try { okClient?.connectionPool?.evictAll() } catch (_: Exception) {}
+        try { if (!okShared) okClient?.connectionPool?.evictAll() } catch (_: Exception) {}
     }
 
     override fun finish() {

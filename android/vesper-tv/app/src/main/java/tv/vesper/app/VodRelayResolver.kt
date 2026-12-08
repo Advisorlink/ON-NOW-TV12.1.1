@@ -21,13 +21,14 @@ class VodRelayResolver(client: OkHttpClient, private val userAgent: String) : Re
     @Volatile private var relay: Uri? = null
     @Volatile private var resolvedAt = 0L
 
-    fun invalidate() { relay = null }
+    fun invalidate() { relay = null; source?.let { VodWarm.forget(it.toString()) } }
 
     override fun resolveDataSpec(dataSpec: DataSpec): DataSpec {
         val uri = dataSpec.uri
         if (uri.scheme?.startsWith("http") != true) return dataSpec
         val cached = relay
         if (cached != null && source == uri && System.currentTimeMillis() - resolvedAt < TTL_MS) return dataSpec.withUri(cached)
+        VodWarm.relayFor(uri.toString())?.let { warm -> val to = Uri.parse(warm); source = uri; relay = to; resolvedAt = System.currentTimeMillis(); return dataSpec.withUri(to) }
         val target = runCatching {
             probe.newCall(
                 Request.Builder().url(uri.toString()).header("User-Agent", userAgent).header("Range", "bytes=0-0").build(),

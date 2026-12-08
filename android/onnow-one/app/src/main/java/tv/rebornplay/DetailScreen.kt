@@ -40,7 +40,8 @@ import tv.vesper.app.WebAppInterface
 import tv.vesper.app.YouTubeTrailerExtractor
 
 fun launchPlayer(activity: Activity, meta: Item, title: String, url: String, cwId: String, startAtMs: Long = 0L) {
-    TrailerPlayer.halt(); HomePip.close()
+    tv.vesper.app.VodWarm.warm(url)
+    TrailerPlayer.halt(); HomePip.close(); EpisodeQueue.current = cwId
     PlayerLogo.load(activity, meta)
     ContinueWatching.record(activity, cwId, meta, title.substringAfter(" · ", "").ifBlank { meta.runtime ?: "" }, url)
     val one = JSONArray().put(JSONObject().put("url", url).put("label", "Reborn").put("addonSource", "Reborn").put("quality", "").put("pmCached", true).put("isEnglish", true).put("size", "")).toString()
@@ -53,9 +54,23 @@ object EpisodeQueue {
     @Volatile private var show: Item? = null
     @Volatile private var list: List<Episode> = emptyList()
     @Volatile var host: java.lang.ref.WeakReference<Activity>? = null
-    fun set(meta: Item, episodes: List<Episode>) { show = meta; list = episodes.sortedWith(compareBy({ if (it.season == 0) Int.MAX_VALUE else it.season }, { it.episode })) }
+    fun set(meta: Item, episodes: List<Episode>) { show = meta; list = episodes.sortedWith(compareBy({ if (it.season == 0) Int.MAX_VALUE else it.season }, { it.episode })); version++ }
     fun clear() { show = null; list = emptyList() }
     private fun label(e: Episode) = "S${e.season} E${e.episode} · ${e.title}"
+    /** The episode on screen now. */
+    var current by androidx.compose.runtime.mutableStateOf("")
+    /** Goes up each time the episode list changes (it can arrive after the player has opened). */
+    var version by androidx.compose.runtime.mutableStateOf(0)
+    /** The playable episodes of the season being watched, for the strip under the player controls. */
+    fun season(): List<Episode> { val l = list; val s = l.firstOrNull { it.id == current }?.season ?: return emptyList(); return l.filter { it.season == s && it.url != null } }
+    fun art(e: Episode): String = e.thumb ?: show?.background ?: show?.poster.orEmpty()
+    /** Leave the episode on screen and start [e], from where it was left if it was part-watched. */
+    fun play(player: Activity?, e: Episode) {
+        val m = show ?: return; val a = host?.get() ?: return; val url = e.url ?: return
+        val at = if (ContinueWatching.fraction(a, e.id) < 0.95f) ContinueWatching.position(a, e.id) else 0L
+        player?.finish()
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ launchPlayer(a, m, "${m.name} · ${label(e)}", url, e.id, at) }, 350)
+    }
     fun install(app: android.content.Context) {
         tv.vesper.app.PlayerNextUp.after = after@{ cwId ->
             val m = show ?: return@after null; val l = list
@@ -69,7 +84,7 @@ object EpisodeQueue {
             android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ launchPlayer(a, m, n.title, n.url, n.cwId) }, 350)
             true
         }
-        tv.vesper.app.PlayerNextUp.onSwitched = { n -> show?.let { m -> ContinueWatching.record(app, n.cwId, m, n.label, n.url) } }
+        tv.vesper.app.PlayerNextUp.onSwitched = { n -> current = n.cwId; show?.let { m -> ContinueWatching.record(app, n.cwId, m, n.label, n.url) } }
     }
 }
 

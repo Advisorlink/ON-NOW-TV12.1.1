@@ -39,6 +39,12 @@ import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import tv.vesper.app.DockState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
 
 /** Reborn Play's own control bar for movies and shows: one glass panel with the title logo, synopsis, scrubber and controls. */
 private val Gold = Blue            // accent: the app's blue
@@ -86,15 +92,19 @@ object PlayerLook { const val style = 2 }
 
 private val Face = Color(0x66060B14)                       // dark see-through button face
 private val Edge = Color.White.copy(alpha = 0.38f)
-/** Glass button: frosted face, light catching the top, bright rim. Highlight = blue outline. */
-private fun Modifier.btn(on: Boolean, u: Float) = clip(CircleShape)
-    .background(Color(0x59060B14))
-    .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.30f), Color.White.copy(alpha = 0.10f), Color.White.copy(alpha = 0.03f))))
-    .drawBehind {
-        drawOval(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.34f), Color.Transparent), startY = size.height * 0.04f, endY = size.height * 0.5f), topLeft = Offset(size.width * 0.07f, size.height * 0.04f), size = androidx.compose.ui.geometry.Size(size.width * 0.86f, size.height * 0.46f))
-        drawRect(Brush.verticalGradient(0.7f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.22f)))
-    }
-    .then(if (on) Modifier.border((4f * u).dp, Blue, CircleShape) else Modifier.border((2f * u).dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.75f), Color.White.copy(alpha = 0.18f))), CircleShape))
+private val Navy = Color(0xC70A1630)
+private val Glow = Color(0xFF2E9BFF)
+/** A soft blue halo behind a round or pill control. */
+private fun Modifier.halo(strength: Float) = drawBehind {
+    if (strength <= 0f) return@drawBehind
+    val r = size.maxDimension * 0.78f
+    scale(1f, (size.minDimension / size.maxDimension).coerceAtLeast(0.55f)) { drawCircle(Brush.radialGradient(0.45f to Glow.copy(alpha = 0.55f * strength), 1f to Color.Transparent, center = center, radius = r), r) }
+}
+/** Dark glass button with a fine light rim. Highlight = glowing blue rim. */
+private fun Modifier.btn(on: Boolean, u: Float) = halo(if (on) 1f else 0f).clip(CircleShape)
+    .background(Navy)
+    .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.13f), Color.White.copy(alpha = 0.02f))))
+    .then(if (on) Modifier.border((3.5f * u).dp, Brush.verticalGradient(listOf(Color(0xFF9BE0FF), Glow)), CircleShape) else Modifier.border((1.6f * u).dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0.16f))), CircleShape))
 
 @Composable
 fun RebornPlayerDock(st: DockState) {
@@ -126,7 +136,7 @@ fun RebornPlayerDock(st: DockState) {
             val top = size.height - screenH; val r = size.width * 0.42f
             for (c in listOf(Offset(0f, top), Offset(size.width, top), Offset(0f, size.height), Offset(size.width, size.height)))
                 drawCircle(Brush.radialGradient(0f to Color.Black.copy(alpha = 0.78f), 0.6f to Color.Black.copy(alpha = 0.28f), 1f to Color.Transparent, center = c, radius = r), r, c)
-        }.padding(top = d(110f), bottom = d(26f))) {
+        }.padding(top = d(110f))) {
 
             // ── title logo · synopsis · year / runtime / quality
             Row(Modifier.padding(start = d(47f)), verticalAlignment = Alignment.Bottom) {
@@ -180,10 +190,10 @@ fun RebornPlayerDock(st: DockState) {
                 }, contentAlignment = Alignment.CenterStart) {
                     val frac = if (st.durationMs <= 0L) 0f else (shown.toFloat() / dur).coerceIn(0f, 1f)   // length not known yet (still loading): empty, not full
                     val thumb = d(if (barOn) 30f else 24f)
-                    Box(Modifier.fillMaxWidth().height(d(8f)).clip(CircleShape).background(Color.White.copy(alpha = 0.34f))) {
-                        Box(Modifier.fillMaxHeight().fillMaxWidth(frac).background(if (barOn) Blue else Color.White))
+                    Box(Modifier.fillMaxWidth().height(d(8f)).clip(CircleShape).background(Color.White.copy(alpha = 0.26f))) {
+                        Box(Modifier.fillMaxHeight().fillMaxWidth(frac).background(Brush.horizontalGradient(listOf(Glow, Color(0xFF6FD6FF)))))
                     }
-                    Box(Modifier.offset(x = ((maxWidth - thumb) * frac)).size(thumb).clip(CircleShape).background(Color.White).then(if (barOn) Modifier.border(d(3f), Blue, CircleShape) else Modifier))
+                    Box(Modifier.offset(x = ((maxWidth - thumb) * frac)).size(thumb).halo(if (barOn) 1.4f else 0.8f).clip(CircleShape).background(Color.White).then(if (barOn) Modifier.border(d(3f), Glow, CircleShape) else Modifier))
                 }
                 Text("-" + clock(st.durationMs - shown), color = Color.White, fontFamily = Geist, fontWeight = FontWeight.SemiBold, fontSize = f(21f), maxLines = 1,
                     textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.widthIn(min = d(104f)))
@@ -191,15 +201,15 @@ fun RebornPlayerDock(st: DockState) {
 
             // ── controls
             Row(Modifier.fillMaxWidth().padding(start = d(50f), end = d(50f), top = d(16f)).height(d(104f)), verticalAlignment = Alignment.CenterVertically) {
-                Round(Icons.Filled.Replay, "10m", u) { st.onSeekBy(-600_000L) }
+                Round(Icons.Filled.Replay, "10s", u) { st.onSeekBy(-10_000L) }
                 Spacer(Modifier.width(d(12f)))
                 var playOn by remember { mutableStateOf(false) }
-                Box(Modifier.size(d(104f)).then(if (playOn) Modifier.border(d(3f), Blue, CircleShape) else Modifier).padding(d(6f)).clip(CircleShape).background(Brush.verticalGradient(listOf(Color.White, Color(0xFFCFE0F2))))
+                Box(Modifier.size(d(104f)).halo(if (playOn) 1.5f else 0.75f).clip(CircleShape).background(Color(0xE6071022)).border(d(if (playOn) 6f else 4f), Brush.verticalGradient(listOf(Color(0xFF8FDBFF), Glow)), CircleShape)
                     .focusRequester(playFocus).onFocusChanged { playOn = it.isFocused }.focusable().onOk(st.onPlayPause), contentAlignment = Alignment.Center) {
-                    Icon(if (st.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (st.isPlaying) "Pause" else "Play", tint = Ink, modifier = Modifier.size(d(48f)))
+                    Icon(if (st.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (st.isPlaying) "Pause" else "Play", tint = Color.White, modifier = Modifier.size(d(52f)))
                 }
                 Spacer(Modifier.width(d(12f)))
-                Round(Icons.Filled.Refresh, "10m", u) { st.onSeekBy(600_000L) }
+                Round(Icons.Filled.Refresh, "10s", u) { st.onSeekBy(10_000L) }
                 Spacer(Modifier.width(d(12f)))
                 Volume(ctx, u, st.onActivity)
                 Spacer(Modifier.weight(1f))
@@ -217,6 +227,7 @@ fun RebornPlayerDock(st: DockState) {
                 Spacer(Modifier.width(d(12f)))
                 Round(Icons.Filled.Fullscreen, null, u, st.onAspect)
             }
+            EpisodeStrip(u, st.onActivity)
         }
     }
 }
@@ -280,9 +291,56 @@ private fun Volume(ctx: Context, u0: Float, onActivity: () -> Unit) {
             val frac = level.toFloat() / max
             val thumb = (30 * u).dp
             Box(Modifier.fillMaxWidth().height((12 * u).dp).clip(CircleShape).background(Color.White.copy(alpha = 0.34f))) {
-                Box(Modifier.fillMaxHeight().fillMaxWidth(frac).background(Color.White))
+                Box(Modifier.fillMaxHeight().fillMaxWidth(frac).background(Brush.horizontalGradient(listOf(Glow, Color(0xFF6FD6FF)))))
             }
-            Box(Modifier.offset(x = (maxWidth - thumb) * frac).size(thumb).clip(CircleShape).background(Blue).then(if (adjust) Modifier.border((3 * u).dp, Color.White, CircleShape) else Modifier))
+            Box(Modifier.offset(x = (maxWidth - thumb) * frac).size(thumb).clip(CircleShape).background(Color.White).then(if (adjust) Modifier.border((3 * u).dp, Glow, CircleShape) else Modifier))
+        }
+    }
+}
+
+/** The glowing arc under the controls and, below it, this season's episodes. They peek over the bottom edge; Down brings them up. */
+@Composable
+private fun EpisodeStrip(u: Float, onActivity: () -> Unit) {
+    val ctx = LocalContext.current
+    fun d(px: Float): Dp = (px * u).dp
+    val cur = EpisodeQueue.current
+    val eps = remember(cur, EpisodeQueue.version) { EpisodeQueue.season() }
+    var focused by remember { mutableStateOf(-1) }
+    val open = focused >= 0
+    // the arc: a wide shallow curve that fades out at both ends, with a chevron pointing at what is below
+    Box(Modifier.fillMaxWidth().height(d(if (eps.isEmpty()) 30f else 78f)).drawBehind {
+        if (eps.isEmpty()) return@drawBehind
+        val w = size.width; val top = size.height * 0.30f
+        fun arc(stroke: Float, alpha: Float) = drawArc(Brush.horizontalGradient(0f to Color.Transparent, 0.22f to Glow.copy(alpha = alpha), 0.5f to Color(0xFFBFE9FF).copy(alpha = alpha), 0.78f to Glow.copy(alpha = alpha), 1f to Color.Transparent),
+            startAngle = 180f, sweepAngle = 180f, useCenter = false, topLeft = Offset(-w * 0.06f, top), size = Size(w * 1.12f, size.height * 1.5f), style = Stroke(stroke))
+        arc(14f * u * density, 0.10f); arc(7f * u * density, 0.22f); arc(2.4f * u * density, 0.95f)
+    }, contentAlignment = Alignment.BottomCenter) {
+        if (eps.isNotEmpty()) Icon(if (open) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, null, tint = Color.White, modifier = Modifier.size(d(46f)))
+    }
+    if (eps.isEmpty()) return
+    val h by animateDpAsState(d(if (open) 250f else 92f), label = "episodes")
+    val state = rememberLazyListState((eps.indexOfFirst { it.id == cur }).coerceAtLeast(0))
+    val player = remember(ctx) { var c: Context? = ctx; while (c is android.content.ContextWrapper && c !is android.app.Activity) c = c.baseContext; c as? android.app.Activity }
+    LazyRow(Modifier.fillMaxWidth().height(h), state = state, contentPadding = PaddingValues(horizontal = d(50f)), horizontalArrangement = Arrangement.spacedBy(d(20f)), verticalAlignment = Alignment.Top) {
+        itemsIndexed(eps, key = { _, e -> e.id }) { i, e ->
+            val on = focused == i; val now = e.id == cur
+            val frac = remember(e.id, cur) { ContinueWatching.fraction(ctx, e.id) }
+            val shape = RoundedCornerShape(d(18f))
+            Column(Modifier.width(d(340f)).padding(top = d(8f))) {
+                Box(Modifier.fillMaxWidth().height(d(190f)).halo(if (on) 0.9f else 0f).clip(shape).background(Color(0xFF0A1630))
+                    .border(d(if (on) 4f else 1.5f), if (on) Glow else Color.White.copy(alpha = 0.22f), shape)
+                    .onFocusChanged { if (it.isFocused) { focused = i; onActivity() } else if (focused == i) focused = -1 }.focusable()
+                    .onOk { if (now) onActivity() else EpisodeQueue.play(player, e) }) {
+                    AsyncImage(EpisodeQueue.art(e), e.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.85f))))
+                    val tag = when { now -> "WATCHING" to Glow; frac >= 0.95f -> "WATCHED" to Color(0xFF22C55E); frac > 0.02f -> "CONTINUE" to Color(0xFFFFB74A); else -> null }
+                    if (tag != null) Text(tag.first, color = if (now) Color.White else Ink, fontFamily = Geist, fontWeight = FontWeight.Bold, fontSize = (15 * u).sp, letterSpacing = (1 * u).sp,
+                        modifier = Modifier.align(Alignment.TopEnd).padding(d(10f)).clip(RoundedCornerShape(d(8f))).background(tag.second).padding(horizontal = d(10f), vertical = d(4f)))
+                    Text("E${e.episode}", color = Color.White, fontFamily = Geist, fontWeight = FontWeight.Black, fontSize = (26 * u).sp, modifier = Modifier.align(Alignment.BottomStart).padding(start = d(14f), bottom = d(12f)))
+                    if (frac > 0.02f && frac < 0.95f) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(d(6f)).background(Color.White.copy(alpha = 0.25f))) { Box(Modifier.fillMaxHeight().fillMaxWidth(frac).background(Glow)) }
+                }
+                Text(e.title.ifBlank { "Episode ${e.episode}" }, color = if (on) Color.White else Color(0xFFD5DBE6), fontFamily = Geist, fontWeight = FontWeight.SemiBold, fontSize = (20 * u).sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = d(10f), start = d(4f)))
+            }
         }
     }
 }
