@@ -16,6 +16,8 @@ object StartTrace {
         return ++id
     }
     /** First time each named moment is reached, in ms since the start. */
+    /** A press of Play/Pause: which engine, and whether it was playing at the time. */
+    fun press(engine: String, wasPlaying: Boolean) { post?.invoke(mapOf("kind" to "play_pause", "engine" to engine, "was_playing" to wasPlaying)) }
     @Synchronized fun mark(name: String) { if (!done && !f.containsKey(name)) f[name] = ms() }
     @Synchronized fun note(name: String, value: Any) { if (!done) f[name] = value }
     @Synchronized fun asking() { if (!done) asked = ms() }

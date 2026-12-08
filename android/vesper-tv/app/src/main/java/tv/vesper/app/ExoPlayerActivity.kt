@@ -1755,11 +1755,13 @@ class ExoPlayerActivity : ComponentActivity(),
                     partyDrawerOpen = partyDrawerOpenFlow.asStateFlow(),
                     partyRole       = partyRole,
                     onPlayPause = {
-                        if (pbIsPlaying()) pbPause() else pbPlay()
+                        val was = pbIsPlaying()
+                        if (was) pbPause() else pbPlay()
+                        StartTrace.press(engine.token, was)
                         // VLC/MPV have no onIsPlayingChanged equivalent
                         // for the pause() call itself — sync the flow
                         // here so the icon glyph flips immediately.
-                        if (useVlc || useMpv) isPlayingFlow.value = pbIsPlaying()
+                        if (useVlc || useMpv) isPlayingFlow.value = !was   // their pause is not instant: show what was asked for
                     },
                     onSeekBy = { deltaMs ->
                         pbSeekTo(pbPositionMs() + deltaMs)

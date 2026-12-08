@@ -29,9 +29,9 @@ object VodWarm {
     fun relayFor(source: String): String? = relays[source]?.takeIf { System.currentTimeMillis() - it.at < TTL_MS }?.relay
     fun forget(source: String) { relays.remove(source) }
 
-    /** Ask the provider where the file really lives. */
+    /** Ask the provider where the file really lives. No Range header: for episodes the provider bakes the asked range into the link it returns. */
     fun resolve(source: String): String? = runCatching {
-        probe.newCall(Request.Builder().url(source).header("User-Agent", UA).header("Range", "bytes=0-0").build()).execute().use { r ->
+        probe.newCall(Request.Builder().url(source).header("User-Agent", UA).build()).execute().use { r ->
             val to = if (r.code in 301..308) r.header("Location") else null
             if (to.isNullOrBlank()) null else java.net.URI(source).resolve(to).toString().also { relays[source] = Hit(it, System.currentTimeMillis()) }
         }

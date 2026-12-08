@@ -1969,3 +1969,11 @@ Recording: https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/
 - StartTrace fixed: per-screen id, an unfinished report is sent as "replaced", restartSelf sends "restart → <engine>: <reason>" with the Exo error name, hops recorded.
 - Player dock (PlayerDock.kt): dark glass buttons with blue glow, ring play button, blue scrubber, skips are now 10 s (were 10 min), glowing arc + chevron, `EpisodeStrip` (this season's episodes peeking at the bottom; Down opens; WATCHING / WATCHED / CONTINUE tags + progress; OK plays via EpisodeQueue.play). Compiles; NOT seen on a TV, no render test exists.
 - Still TESTLOGIN=1.
+
+## 8 Dec 2026 (late) - Reborn Play 3.9.107 (146): ROOT CAUSE of episodes falling back to LibVLC
+- Box reports (3.9.106): ExoPlayer failed within ~1.5 s with ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED after reading 0.0 MB, restarted as MPV, then LibVLC (which played in 4-5 s).
+- Reproduced from the pod: for /series/ links the provider bakes the Range of the look-up request into the relay link it returns. VodRelayResolver (and my VodWarm.resolve) looked the link up with `Range: bytes=0-0`, so ExoPlayer's first request (no Range header at position 0) got ONE byte -> "unsupported container". /movie/ links are not affected. Look-up without a Range header returns a link that serves the whole file and still honours explicit ranges; 0-0 warm pings on it do not poison it (probe7).
+- Fix: both look-ups now send no Range header. Not yet confirmed on the box.
+- Player dock: description falls back to the show's own (EpisodeQueue.about()) when the player was opened without one; highlighting an episode in the strip shows "S E · title" + that episode's overview in its place.
+- Pause "not working": cause unknown (reported while the box was on the LibVLC fallback). Icon now flips to the requested state for VLC/MPV; each Play/Pause press posts reborn_diag kind=play_pause (engine, was_playing).
+- Still TESTLOGIN=1.

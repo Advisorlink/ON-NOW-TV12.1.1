@@ -31,7 +31,7 @@ class VodRelayResolver(client: OkHttpClient, private val userAgent: String) : Re
         VodWarm.relayFor(uri.toString())?.let { warm -> val to = Uri.parse(warm); source = uri; relay = to; resolvedAt = System.currentTimeMillis(); return dataSpec.withUri(to) }
         val target = runCatching {
             probe.newCall(
-                Request.Builder().url(uri.toString()).header("User-Agent", userAgent).header("Range", "bytes=0-0").build(),
+                Request.Builder().url(uri.toString()).header("User-Agent", userAgent).build(),   // no Range: a 0-0 look-up made episode links serve one byte only
             ).execute().use { r -> if (r.code in 301..308) r.header("Location") else null }
         }.onFailure { Log.w(TAG, "relay resolve failed: ${it.message}") }.getOrNull()
         if (target.isNullOrBlank()) return dataSpec

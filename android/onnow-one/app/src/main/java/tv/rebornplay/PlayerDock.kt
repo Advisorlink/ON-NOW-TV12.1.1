@@ -124,6 +124,8 @@ fun RebornPlayerDock(st: DockState) {
 
         // scrub: Left / Right move a marker, the jump happens once you pause on it
         var pending by remember { mutableStateOf<Long?>(null) }
+        // the episode highlighted in the strip below: its own description takes the place of the show's
+        var peek by remember { mutableStateOf<Episode?>(null) }
         LaunchedEffect(pending) { val t = pending ?: return@LaunchedEffect; delay(260); st.onSeekTo(t); pending = null }
 
         Column(Modifier.fillMaxWidth().drawBehind {
@@ -153,8 +155,10 @@ fun RebornPlayerDock(st: DockState) {
                     if (logo.isNotBlank()) AsyncImage(logo, st.info.title, Modifier.fillMaxSize(), contentScale = ContentScale.Fit, alignment = Alignment.BottomStart)
                     else Text(st.info.title.uppercase(), color = Color.White, fontFamily = Geist, fontWeight = FontWeight.Black, fontSize = f(64f), lineHeight = f(70f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                if (st.info.synopsis.isNotBlank()) Text(st.info.synopsis, color = Color.White, fontFamily = Geist, fontWeight = FontWeight.Medium, fontSize = f(22f), lineHeight = f(32f), maxLines = 3, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = d(20f)).width(d(720f)))
+                val about = peek?.let { it.overview?.takeIf { o -> o.isNotBlank() } ?: "No description for this episode." } ?: st.info.synopsis.ifBlank { EpisodeQueue.version.let { EpisodeQueue.about() } }
+                peek?.let { Text("S${it.season} E${it.episode}  ·  ${it.title}", color = Blue, fontFamily = Geist, fontWeight = FontWeight.Bold, fontSize = f(22f), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = d(16f)).width(d(720f))) }
+                if (about.isNotBlank()) Text(about, color = Color.White, fontFamily = Geist, fontWeight = FontWeight.Medium, fontSize = f(22f), lineHeight = f(32f), maxLines = 3, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = d(if (peek != null) 6f else 20f)).width(d(720f)))
                 Row(Modifier.padding(top = d(14f)), verticalAlignment = Alignment.CenterVertically) {
                     val meta = listOfNotNull(st.info.year.takeIf { it.isNotBlank() }, st.info.runtime.takeIf { it.isNotBlank() }?.let { "Runtime $it" }).joinToString("  ·  ")
                     if (meta.isNotBlank()) { Text(meta, color = Color(0xFFE8EBF0), fontFamily = Geist, fontWeight = FontWeight.Medium, fontSize = f(20f), maxLines = 1); Spacer(Modifier.width(d(12f))) }
@@ -227,7 +231,7 @@ fun RebornPlayerDock(st: DockState) {
                 Spacer(Modifier.width(d(12f)))
                 Round(Icons.Filled.Fullscreen, null, u, st.onAspect)
             }
-            EpisodeStrip(u, st.onActivity)
+            EpisodeStrip(u, st.onActivity) { peek = it }
         }
     }
 }
@@ -300,7 +304,7 @@ private fun Volume(ctx: Context, u0: Float, onActivity: () -> Unit) {
 
 /** The glowing arc under the controls and, below it, this season's episodes. They peek over the bottom edge; Down brings them up. */
 @Composable
-private fun EpisodeStrip(u: Float, onActivity: () -> Unit) {
+private fun EpisodeStrip(u: Float, onActivity: () -> Unit, onPeek: (Episode?) -> Unit) {
     val ctx = LocalContext.current
     fun d(px: Float): Dp = (px * u).dp
     val cur = EpisodeQueue.current
@@ -329,7 +333,7 @@ private fun EpisodeStrip(u: Float, onActivity: () -> Unit) {
             Column(Modifier.width(d(340f)).padding(top = d(8f))) {
                 Box(Modifier.fillMaxWidth().height(d(190f)).halo(if (on) 0.9f else 0f).clip(shape).background(Color(0xFF0A1630))
                     .border(d(if (on) 4f else 1.5f), if (on) Glow else Color.White.copy(alpha = 0.22f), shape)
-                    .onFocusChanged { if (it.isFocused) { focused = i; onActivity() } else if (focused == i) focused = -1 }.focusable()
+                    .onFocusChanged { if (it.isFocused) { focused = i; onPeek(e); onActivity() } else if (focused == i) { focused = -1; onPeek(null) } }.focusable()
                     .onOk { if (now) onActivity() else EpisodeQueue.play(player, e) }) {
                     AsyncImage(EpisodeQueue.art(e), e.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.85f))))
