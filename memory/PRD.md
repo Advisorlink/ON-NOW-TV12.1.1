@@ -2005,3 +2005,8 @@ Recording: https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/
 - Kept from 3.0.0: original-only matching, editor playlists (decade/genre pages have chips to switch playlist).
 - Differences still open vs old app: no sign-in screen (old app had ON NOW TV username/password gate), no profile/settings/theme toggle, no Australia-radio page, phone-as-mic, karaoke challenges. Old full-screen player was not captured in a screenshot, rebuilt from its CSS.
 - Still never run on a device; playback still unproven (see 3.0.0 note). Stale mock page tunes-design.html deleted.
+
+## 9 Dec 2026 - Tunes 3.0.2 (302): TV layout on boxes that look like tablets
+- User video: their box showed the PHONE layout (bottom tab bar, no hero cover, poor remote movement). Cause: box reports touchscreen, no leanback, >160dpi, so isTvDevice() said "phone".
+- Fix: isTvDevice also treats no-accelerometer or no-battery devices as TV (real metrics like Reborn), plus a safety net: first D-pad press in landscape switches to TV layout and remembers it (prefs "tv").
+- Good news from the video: artwork, charts, artists, eras, moods all load on the real box. Playback still not confirmed by user. Not re-tested on device.

@@ -85,8 +85,19 @@ val TABS = listOf(
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val tv = isTvDevice(this)
+        tv = isTvDevice(this) || getSharedPreferences("tunes", MODE_PRIVATE).getBoolean("tv", false)
         setContent { TvCanvas(tv) { App() } }
+    }
+
+    private var tv by mutableStateOf(false)
+
+    /** Safety net: the first press of a remote's arrow keys switches a box that was mistaken for a tablet to the TV layout, for good. */
+    override fun dispatchKeyEvent(e: KeyEvent): Boolean {
+        if (!tv && e.keyCode in KeyEvent.KEYCODE_DPAD_UP..KeyEvent.KEYCODE_DPAD_CENTER && resources.configuration.screenWidthDp > resources.configuration.screenHeightDp) {
+            tv = true; getSharedPreferences("tunes", MODE_PRIVATE).edit().putBoolean("tv", true).apply()
+            return true
+        }
+        return super.dispatchKeyEvent(e)
     }
 
     override fun onKeyDown(code: Int, e: KeyEvent?): Boolean {

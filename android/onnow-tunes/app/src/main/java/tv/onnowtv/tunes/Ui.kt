@@ -95,9 +95,15 @@ val LocalTv = staticCompositionLocalOf { false }
 fun isTvDevice(ctx: Context): Boolean {
     val pm = ctx.packageManager
     val ui = (ctx.resources.configuration.uiMode and Configuration.UI_MODE_TYPE_MASK) == Configuration.UI_MODE_TYPE_TELEVISION
-    val dm = ctx.resources.displayMetrics
+    val dm = android.util.DisplayMetrics()
+    @Suppress("DEPRECATION") (ctx.getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager).defaultDisplay.getRealMetrics(dm)
     val box = dm.densityDpi <= 160 && maxOf(dm.widthPixels, dm.heightPixels) >= 1280
-    return ui || pm.hasSystemFeature("android.software.leanback") || pm.hasSystemFeature("amazon.hardware.fire_tv") || !pm.hasSystemFeature("android.hardware.touchscreen") || box
+    // Cheap boxes often claim a touchscreen and no TV features, but they have no motion sensor and no battery; every phone and tablet has both.
+    val sm = ctx.getSystemService(Context.SENSOR_SERVICE) as? android.hardware.SensorManager
+    val noSensor = sm?.getDefaultSensor(android.hardware.Sensor.TYPE_ACCELEROMETER) == null
+    val noBattery = runCatching { ctx.registerReceiver(null, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED))?.getBooleanExtra(android.os.BatteryManager.EXTRA_PRESENT, true) == false }.getOrDefault(false)
+    return ui || pm.hasSystemFeature("android.software.leanback") || pm.hasSystemFeature("android.software.leanback_only") || pm.hasSystemFeature("amazon.hardware.fire_tv") ||
+        pm.hasSystemFeature("android.hardware.type.television") || !pm.hasSystemFeature("android.hardware.touchscreen") || box || noSensor || noBattery
 }
 
 /** TV boxes report all sorts of densities; draw every TV on the same 1280-wide canvas so the layout is identical everywhere. */
