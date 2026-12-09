@@ -32,6 +32,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -85,7 +86,8 @@ val TABS = listOf(
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        tv = isTvDevice(this) || getSharedPreferences("tunes", MODE_PRIVATE).getBoolean("tv", false)
+        // Anything that is not a phone gets the TV layout: boxes that pose as tablets, projectors, and real tablets (it works by touch too).
+        tv = isTvDevice(this) || resources.configuration.smallestScreenWidthDp >= 520 || getSharedPreferences("tunes", MODE_PRIVATE).getBoolean("tv", false)
         setContent { TvCanvas(tv) { App() } }
     }
 
@@ -93,7 +95,7 @@ class MainActivity : ComponentActivity() {
 
     /** Safety net: the first press of a remote's arrow keys switches a box that was mistaken for a tablet to the TV layout, for good. */
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {
-        if (!tv && e.keyCode in KeyEvent.KEYCODE_DPAD_UP..KeyEvent.KEYCODE_DPAD_CENTER && resources.configuration.screenWidthDp > resources.configuration.screenHeightDp) {
+        if (!tv && e.keyCode in KeyEvent.KEYCODE_DPAD_UP..KeyEvent.KEYCODE_DPAD_CENTER) {
             tv = true; getSharedPreferences("tunes", MODE_PRIVATE).edit().putBoolean("tv", true).apply()
             return true
         }
@@ -182,8 +184,11 @@ private fun Rail() {
                 }
             }
         }
+        Spacer(Modifier.weight(1f))
+        Mono("v" + BuildConfig.VERSION_NAME, 8.sp, Txt3, Modifier.testTag("app-version"), spacing = 0.5.sp, caps = false)
     }
 }
+
 
 @Composable
 private fun BottomBar() {

@@ -112,7 +112,7 @@ fun isTvDevice(ctx: Context): Boolean {
 fun TvCanvas(tv: Boolean, content: @Composable () -> Unit) {
     val cfg = LocalConfiguration.current
     val real = LocalDensity.current
-    if (!tv) { CompositionLocalProvider(LocalTv provides false) { content() }; return }
+    if (!tv || cfg.screenWidthDp <= cfg.screenHeightDp) { CompositionLocalProvider(LocalTv provides false) { content() }; return }
     val d = cfg.screenWidthDp * real.density / 1280f
     val canvas = remember(cfg, d) { Configuration(cfg).apply { screenWidthDp = 1280; screenHeightDp = Math.round(cfg.screenHeightDp * real.density / d); densityDpi = Math.round(d * 160f); fontScale = 1f } }
     CompositionLocalProvider(LocalDensity provides Density(d, 1f), LocalConfiguration provides canvas, LocalTv provides true, LocalBringIntoViewSpec provides TvBring) { content() }

@@ -2010,3 +2010,7 @@ Recording: https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/
 - User video: their box showed the PHONE layout (bottom tab bar, no hero cover, poor remote movement). Cause: box reports touchscreen, no leanback, >160dpi, so isTvDevice() said "phone".
 - Fix: isTvDevice also treats no-accelerometer or no-battery devices as TV (real metrics like Reborn), plus a safety net: first D-pad press in landscape switches to TV layout and remembers it (prefs "tv").
 - Good news from the video: artwork, charts, artists, eras, moods all load on the real box. Playback still not confirmed by user. Not re-tested on device.
+
+## 9 Dec 2026 - Tunes 3.0.3 (303)
+- User: 3.0.2 still showed the bottom menu on the box. Cause not established (3.0.2 heuristics + d-pad fallback should both have caught it; possibly old build still installed).
+- Now: TV layout for everything except phones (smallestScreenWidthDp >= 520 in landscape), d-pad fallback no longer needs landscape check, version number shown at the bottom of the side menu ("v3.0.3") so the installed build can be confirmed. Not tested on device.
