@@ -10,6 +10,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -67,29 +68,63 @@ fun MiniPlayer() {
     val t = Playback.current ?: return
     val tv = LocalTv.current
     val pos = rememberPos()
-    val frac = if (pos.dur > 0) pos.ms.toFloat() / pos.dur else 0f
-    val body: @Composable (Modifier) -> Unit = { m ->
-        Column(m.background(if (tv) Color(0xFF0E1118) else Color(0xFF1B2130))) {
-            Box(Modifier.fillMaxWidth().height(2.dp).background(Hair)) { Box(Modifier.fillMaxWidth(frac.coerceIn(0f, 1f)).fillMaxHeight().background(Brand)) }
-            Row(Modifier.fillMaxWidth().padding(horizontal = if (tv) 30.dp else 8.dp, vertical = if (tv) 8.dp else 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Press({ Nav.nowOpen = true }, Modifier.weight(1f), "mini-player-open", shape = RoundedCornerShape(10.dp), lift = 1.01f) { f ->
-                    Row(Modifier.fillMaxWidth().background(if (f) Color.White.copy(alpha = 0.08f) else Color.Transparent).padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Cover(t.cover, Modifier.size(if (tv) 48.dp else 44.dp), RoundedCornerShape(8.dp), 140)
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            T(t.title, 14.sp, FontWeight.Bold, modifier = Modifier.testTag("mini-player-title"))
-                            T(if (Playback.buffering) "Loading…" else sub(t), 12.sp, FontWeight.Medium, if (t.kind == "radio" && !Playback.buffering) Coral else Txt2)
+    val frac = if (pos.dur > 0) (pos.ms.toFloat() / pos.dur).coerceIn(0f, 1f) else 0f
+    val live = t.kind == "radio"
+    if (tv) {
+        // The classic bar: song on the left, transport and scrub in the middle, full-screen on the right.
+        Box(Modifier.fillMaxWidth().height(86.dp).background(Color(0xFF05060B)).testTag("tunes-mini-player")) {
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.07f)))
+            Row(Modifier.align(Alignment.CenterStart).padding(start = 22.dp).width(330.dp), verticalAlignment = Alignment.CenterVertically) {
+                Press({ Nav.nowOpen = true }, Modifier.weight(1f, fill = false), "tunes-mini-now-btn", shape = RoundedCornerShape(12.dp), lift = 1.02f) { f ->
+                    Row(Modifier.background(if (f) Color.White.copy(alpha = 0.08f) else Color.Transparent).padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Cover(t.cover, Modifier.size(56.dp), RoundedCornerShape(10.dp), 160)
+                        Spacer(Modifier.width(14.dp))
+                        Column(Modifier.widthIn(max = 200.dp)) {
+                            T(t.title, 13.5.sp, FontWeight.Bold, modifier = Modifier.testTag("mini-player-title"))
+                            T(if (Playback.buffering) "Loading…" else sub(t), 11.5.sp, FontWeight.Medium, Txt2, Modifier.padding(top = 2.dp))
                         }
-                        if (tv) { T(if (t.kind == "radio") "" else mmss(pos.ms / 1000) + " / " + mmss(pos.dur / 1000), 12.sp, FontWeight.Medium, Txt3); Spacer(Modifier.width(14.dp)) }
                     }
                 }
-                if (tv) IconBtn(Lucide.SkipBack, "mini-player-prev-button", 42.dp) { Playback.prev() }
-                IconBtn(if (Playback.playing) Lucide.Pause else Lucide.Play, "mini-player-play-button", 44.dp, filled = true) { Playback.toggle() }
-                IconBtn(Lucide.SkipForward, "mini-player-next-button", 42.dp) { Playback.next() }
+                if (t.kind == "song") IconBtn(Lucide.Heart, "tunes-mini-like", 38.dp, if (Store.liked(t)) Brand else Txt2) { Store.toggleLike(t) }
             }
+            Column(Modifier.align(Alignment.Center).width(370.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    IconBtn(Lucide.Shuffle, "tunes-mini-shuffle", 36.dp, if (Playback.shuffle) Brand else Txt2) { Playback.toggleShuffle() }
+                    IconBtn(Lucide.SkipBack, "tunes-mini-prev", 38.dp) { Playback.prev() }
+                    Box(contentAlignment = Alignment.Center) {
+                        IconBtn(if (Playback.playing) Lucide.Pause else Lucide.Play, "tunes-mini-toggle", 48.dp, filled = true) { Playback.toggle() }
+                        if (Playback.buffering) Spinner(size = 58.dp)
+                    }
+                    IconBtn(Lucide.SkipForward, "tunes-mini-next", 38.dp) { Playback.next() }
+                    IconBtn(if (Playback.repeat == 2) Lucide.Repeat1 else Lucide.Repeat, "tunes-mini-repeat", 36.dp, if (Playback.repeat > 0) Brand else Txt2) { Playback.cycleRepeat() }
+                }
+                Row(Modifier.padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Mono(if (live) "LIVE" else mmss(pos.ms / 1000), 9.5.sp, if (live) Brand else Txt3, spacing = 0.5.sp)
+                    Box(Modifier.padding(horizontal = 14.dp).weight(1f).height(3.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.12f))) { Box(Modifier.fillMaxWidth(if (live) 1f else frac).fillMaxHeight().clip(CircleShape).background(Brand)) }
+                    Mono(if (live) "" else mmss(pos.dur / 1000), 9.5.sp, Txt3, spacing = 0.5.sp)
+                }
+            }
+            Box(Modifier.align(Alignment.CenterEnd).padding(end = 24.dp)) { IconBtn(Lucide.Maximize2, "tunes-mini-expand", 40.dp) { Nav.nowOpen = true } }
         }
+        return
     }
-    if (tv) body(Modifier.fillMaxWidth()) else body(Modifier.padding(horizontal = 8.dp, vertical = 6.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)))
+    Column(Modifier.padding(horizontal = 8.dp, vertical = 6.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFF2A0945)).testTag("tunes-mini-player")) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Press({ Nav.nowOpen = true }, Modifier.weight(1f), "tunes-mini-now-btn", shape = RoundedCornerShape(10.dp), lift = 1f, ring = false) { _ ->
+                Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Cover(t.cover, Modifier.size(44.dp), RoundedCornerShape(8.dp), 140)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        T(t.title, 14.sp, FontWeight.Bold, modifier = Modifier.testTag("mini-player-title"))
+                        T(if (Playback.buffering) "Loading…" else sub(t), 12.sp, FontWeight.Medium, Txt2)
+                    }
+                }
+            }
+            IconBtn(if (Playback.playing) Lucide.Pause else Lucide.Play, "tunes-mini-toggle", 42.dp, filled = true) { Playback.toggle() }
+            IconBtn(Lucide.SkipForward, "tunes-mini-next", 42.dp) { Playback.next() }
+        }
+        Box(Modifier.fillMaxWidth().height(2.dp).background(Hair)) { Box(Modifier.fillMaxWidth(frac).fillMaxHeight().background(Brand)) }
+    }
 }
 
 /** Scrub bar. Remote: left / right jump 10 seconds. Touch: tap or drag. */
@@ -115,11 +150,11 @@ fun Scrubber(pos: Pos, live: Boolean, modifier: Modifier = Modifier) {
                 if (!live && pos.dur > 0) detectHorizontalDragGestures(onDragStart = { o -> drag = (o.x / w).coerceIn(0f, 1f) }, onDragEnd = { Playback.player.seekTo((drag * pos.dur).toLong()); drag = -1f }, onDragCancel = { drag = -1f }) { c, _ -> drag = (c.position.x / w).coerceIn(0f, 1f) }
             }, contentAlignment = Alignment.CenterStart) {
             Box(Modifier.fillMaxWidth().height(thick.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.18f)))
-            Box(Modifier.fillMaxWidth(frac).height(thick.dp).clip(CircleShape).background(if (live) Coral else if (focused) Brand else Color.White))
+            Box(Modifier.fillMaxWidth(frac).height(thick.dp).clip(CircleShape).background(if (focused || live) Brand else Color.White))
             if (!live) Box(Modifier.fillMaxWidth(frac).wrapContentWidth(Alignment.End).offset(x = 6.dp).size(if (focused || drag >= 0) 16.dp else 10.dp).clip(CircleShape).background(if (focused) Brand else Color.White))
         }
         Row(Modifier.fillMaxWidth()) {
-            T(if (live) "LIVE" else mmss(((if (drag >= 0) drag * pos.dur else pos.ms.toFloat()) / 1000).toLong()), 12.sp, FontWeight.SemiBold, if (live) Coral else Txt2, Modifier.weight(1f))
+            T(if (live) "LIVE" else mmss(((if (drag >= 0) drag * pos.dur else pos.ms.toFloat()) / 1000).toLong()), 12.sp, FontWeight.SemiBold, if (live) Brand else Txt2, Modifier.weight(1f))
             if (!live) T(mmss(pos.dur / 1000), 12.sp, FontWeight.SemiBold, Txt2)
         }
     }
@@ -199,7 +234,7 @@ fun NowPlaying() {
     val wide = tv || LocalConfiguration.current.screenWidthDp > LocalConfiguration.current.screenHeightDp
     val pos = rememberPos()
     val song = t.kind == "song"
-    var pane by remember { mutableStateOf(if (wide && song) "lyrics" else "art") }
+    var pane by remember { mutableStateOf(if (wide) "queue" else "art") }
     LaunchedEffect(t.kind) { if (!song && pane == "lyrics") pane = "art" }
     val fr = remember { FocusRequester() }
     LaunchedEffect(Unit) { delay(200); runCatching { fr.requestFocus() } }
@@ -230,7 +265,7 @@ fun NowPlaying() {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (!wide) TabChip("Cover", Lucide.Disc3, pane == "art", "player-tab-art") { pane = "art" }
                 if (song) TabChip("Lyrics", Lucide.Quote, pane == "lyrics", "player-tab-lyrics") { pane = "lyrics" }
-                TabChip("Up next", Lucide.ListMusic, pane == "queue", "player-tab-queue") { pane = "queue" }
+                TabChip(if (wide) "Queue" else "Up next", Lucide.ListMusic, pane == "queue", "player-tab-queue") { pane = "queue" }
                 if (song) TabChip("Sing it", Lucide.MicVocal, false, "player-sing-button") { Nav.nowOpen = false; Playback.play(listOf(t.copy(kind = "karaoke"))); Nav.stageOpen = true }
             }
         }
@@ -243,17 +278,38 @@ fun NowPlaying() {
             }
         }
 
-        if (wide) Row(Modifier.fillMaxSize().padding(horizontal = if (tv) 64.dp else 28.dp, vertical = if (tv) 44.dp else 18.dp)) {
-            Column(Modifier.weight(0.46f).fillMaxHeight()) {
-                art(Modifier.weight(1f).fillMaxWidth())
-                Spacer(Modifier.height(20.dp))
-                info(Modifier.fillMaxWidth())
+        if (wide) Box(Modifier.fillMaxSize()) {
+            // Classic layout: artwork | big title | up-next panel, with the scrub bar and transport docked along the bottom.
+            Row(Modifier.fillMaxSize().padding(start = 58.dp, end = 58.dp, top = if (tv) 64.dp else 48.dp, bottom = if (tv) 170.dp else 150.dp), verticalAlignment = Alignment.CenterVertically) {
+                art(Modifier.weight(1f).fillMaxHeight())
+                Spacer(Modifier.width(36.dp))
+                Column(Modifier.weight(1.2f)) {
+                    AnimatedContent(t.id, transitionSpec = { fadeIn(tween(350)) togetherWith fadeOut(tween(200)) }, label = "meta") { _ ->
+                        Column {
+                            T(t.title, if (t.title.length > 22) 38.sp else 52.sp, FontWeight.ExtraBold, modifier = Modifier.testTag("player-title"), lines = 3, spacing = (-2).sp)
+                            T(sub(t), 19.sp, FontWeight.Medium, Brand, Modifier.padding(top = 12.dp).testTag("player-artist"))
+                            if (t.album.isNotEmpty()) T(t.album, 13.sp, FontWeight.Normal, Txt2, Modifier.padding(top = 8.dp))
+                        }
+                    }
+                    Spacer(Modifier.height(20.dp))
+                    chips()
+                }
+                Spacer(Modifier.width(36.dp))
+                Column(Modifier.width(310.dp).fillMaxHeight().clip(RoundedCornerShape(18.dp)).background(Color.White.copy(alpha = 0.05f)).border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(18.dp)).padding(horizontal = 16.dp, vertical = 16.dp)) {
+                    Mono(if (pane == "queue" || !song) "Up next" else "Lyrics", 9.5.sp, Brand, spacing = 3.sp)
+                    if (pane == "queue" || !song) QueuePane(Modifier.weight(1f).fillMaxWidth()) else LyricsPane(t, pos, Modifier.weight(1f).fillMaxWidth())
+                }
             }
-            Spacer(Modifier.width(if (tv) 56.dp else 28.dp))
-            Column(Modifier.weight(0.54f).fillMaxHeight()) {
-                Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.weight(1f)) { chips() }; IconBtn(Lucide.ChevronDown, "player-close-button", 44.dp) { Nav.nowOpen = false } }
-                Spacer(Modifier.height(10.dp))
-                if (pane == "queue" || !song) QueuePane(Modifier.weight(1f).fillMaxWidth()) else LyricsPane(t, pos, Modifier.weight(1f).fillMaxWidth(), big = tv)
+            Row(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(horizontal = 30.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconBtn(Lucide.ChevronDown, "player-close-button", 42.dp) { Nav.nowOpen = false }
+                Spacer(Modifier.weight(1f))
+                if (song) IconBtn(Lucide.Heart, "player-like-button", 42.dp, if (Store.liked(t)) Brand else Txt2) { Store.toggleLike(t) }
+                IconBtn(Lucide.Ellipsis, "player-more-button", 42.dp, Txt2) { Nav.menuFor = t }
+            }
+            Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 58.dp).padding(bottom = if (tv) 26.dp else 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Scrubber(pos, t.kind == "radio", Modifier.fillMaxWidth())
+                Spacer(Modifier.height(4.dp))
+                Transport(false, fr)
             }
         } else Column(Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -281,7 +337,7 @@ fun TrackMenu(t: Track) {
     val fr = remember { FocusRequester() }
     LaunchedEffect(picking) { delay(80); runCatching { fr.requestFocus() } }
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.62f)).clickable(MutableInteractionSource(), null) { Nav.menuFor = null }.testTag("track-menu"), contentAlignment = if (tv) Alignment.Center else Alignment.BottomCenter) {
-        Column(Modifier.then(if (tv) Modifier.width(420.dp) else Modifier.fillMaxWidth()).clip(if (tv) RoundedCornerShape(22.dp) else RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)).background(Color(0xFF171C27)).clickable(MutableInteractionSource(), null) {}.padding(14.dp)) {
+        Column(Modifier.then(if (tv) Modifier.width(420.dp) else Modifier.fillMaxWidth()).clip(if (tv) RoundedCornerShape(22.dp) else RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)).background(Color(0xFF1D0638)).clickable(MutableInteractionSource(), null) {}.padding(14.dp)) {
             Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Cover(t.cover, Modifier.size(52.dp), RoundedCornerShape(8.dp), 140); Spacer(Modifier.width(12.dp))
                 Column { T(t.title, 15.5.sp, FontWeight.Bold); T(t.artist, 13.sp, FontWeight.Medium, Txt2) }

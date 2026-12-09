@@ -1998,3 +1998,10 @@ Recording: https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/
 - Design preview is an HTML mock at frontend/public/tunes-design.html (?v=home|player|phone), not a capture of the app.
 - Not carried over yet: phone-as-microphone, karaoke challenges/points, accounts/sync of likes, old app's saved likes.
 **Reborn Play 3.9.110 (149)**: Buffering ring now also on the Reborn guide preview window (LiveTvScreen.kt PreviewBuffering); ring redesigned (OrbitalLoaderView.labelled: soft glow, hairline ring, comet arc, spaced caption, fade-in). Not seen on a TV. Still TESTLOGIN=1.
+
+## 9 Dec 2026 - ON NOW Tunes 3.0.1 (301): restyled to the OLD Tunes look
+- User rejected the 3.0.0 green "Spotify-like" design outright: "needs to look exactly how it used to, but run like Reborn". Do NOT invent a new look for Tunes again.
+- Reference = old web Tunes (frontend/src/pages/music, tunes.css; preview /music, login testuser). Copied: bg #0a0118, pink #ff2d7f, Geist + Geist Mono, slim icon-only rail, hero carousel (pink giant title, mono kicker, white Play pill, More Info, Add to Library, bordered cover right, dots), shelves with mono pink eyebrow (Trending Now, Top Charts, Top Artists, New Releases, Charts & Eras photo tiles with flags, Moods, Browse Genres photo grid), overlay cover cards, split chart page (cover + CHART + uppercase title + pink count + Play All/Shuffle left, hairline track list right), bottom mini-player bar (centre transport + scrub), 3-column full player with bottom dock, big page titles with mono subtitle, purple search field with pink border, radio cards with name underneath.
+- Kept from 3.0.0: original-only matching, editor playlists (decade/genre pages have chips to switch playlist).
+- Differences still open vs old app: no sign-in screen (old app had ON NOW TV username/password gate), no profile/settings/theme toggle, no Australia-radio page, phone-as-mic, karaoke challenges. Old full-screen player was not captured in a screenshot, rebuilt from its CSS.
+- Still never run on a device; playback still unproven (see 3.0.0 note). Stale mock page tunes-design.html deleted.

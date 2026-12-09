@@ -40,11 +40,9 @@ import kotlinx.coroutines.delay
 
 sealed class Route(val key: String) {
     class Tab(val id: String) : Route("tab:$id")
-    class MixR(val mix: Mix, val karaoke: Boolean = false) : Route("mix:${mix.id}:$karaoke")
+    class MixR(val mixes: List<Mix>, val kicker: String = "Playlist", val karaoke: Boolean = false, val title: String = "") : Route("mix:${mixes.first().id}:${mixes.size}:$karaoke")
     class AlbumR(val id: String) : Route("album:$id")
     class ArtistR(val id: String) : Route("artist:$id")
-    class DecadeR(val id: String) : Route("decade:$id")
-    class GenreR(val id: String) : Route("genre:$id")
     object Liked : Route("liked")
     object Recents : Route("recents")
     class UserListR(val id: String) : Route("ulist:$id")
@@ -80,8 +78,8 @@ object Nav {
 
 class NavItem(val id: String, val label: String, val icon: ImageVector)
 val TABS = listOf(
-    NavItem("home", "Home", Lucide.House), NavItem("search", "Search", Lucide.Search), NavItem("library", "Library", Lucide.Library),
-    NavItem("radio", "Radio", Lucide.Radio), NavItem("podcasts", "Podcasts", Lucide.Podcast), NavItem("karaoke", "Karaoke", Lucide.MicVocal),
+    NavItem("home", "Home", Lucide.House), NavItem("search", "Search", Lucide.Search),
+    NavItem("radio", "Radio", Lucide.Radio), NavItem("podcasts", "Podcasts", Lucide.Compass), NavItem("karaoke", "Karaoke", Lucide.Mic), NavItem("library", "Library", Lucide.Library),
 )
 
 class MainActivity : ComponentActivity() {
@@ -112,12 +110,9 @@ fun App() {
     LaunchedEffect(Playback.playing, Nav.nowOpen, Nav.stageOpen) { act?.keepOn(Playback.playing && (Nav.nowOpen || Nav.stageOpen)) }
 
     Box(Modifier.fillMaxSize().background(Bg).then(if (tv) Modifier else Modifier.systemBarsPadding())) {
-        if (tv) Row(Modifier.fillMaxSize()) {
-            Rail()
-            Column(Modifier.weight(1f).fillMaxHeight()) {
-                Box(Modifier.weight(1f)) { Screens() }
-                AnimatedVisibility(Playback.current != null && !Nav.nowOpen, enter = slideInVertically { it }, exit = slideOutVertically { it }) { MiniPlayer() }
-            }
+        if (tv) Column(Modifier.fillMaxSize()) {
+            Row(Modifier.weight(1f)) { Rail(); Box(Modifier.weight(1f).fillMaxHeight()) { Screens() } }
+            AnimatedVisibility(Playback.current != null && !Nav.nowOpen, enter = slideInVertically { it }, exit = slideOutVertically { it }) { MiniPlayer() }
         } else Column(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f)) {
                 Screens()
@@ -147,11 +142,9 @@ private fun Screens() {
                     "search" -> SearchScreen(); "library" -> LibraryScreen(); "radio" -> RadioScreen()
                     "podcasts" -> PodcastsScreen(); "karaoke" -> KaraokeScreen(); else -> HomeScreen()
                 }
-                is Route.MixR -> MixScreen(r.mix, r.karaoke)
+                is Route.MixR -> MixScreen(r.mixes, r.kicker, r.title, r.karaoke)
                 is Route.AlbumR -> AlbumScreen(r.id)
                 is Route.ArtistR -> ArtistScreen(r.id)
-                is Route.DecadeR -> Catalogue.decades.first { it.id == r.id }.let { GroupScreen(it.label, it.tag, it.a, it.b, it.mixes) }
-                is Route.GenreR -> Catalogue.genres.first { it.id == r.id }.let { GroupScreen(it.label, "Genre", it.a, it.b, it.mixes) }
                 Route.Liked -> ListScreen("Liked Songs", "${Store.likes.size} songs", "", Store.likes, "Songs you like will show up here. Hold OK or tap the dots on any song.")
                 Route.Recents -> ListScreen("Recently played", "", "", Store.recents, "Nothing played yet.")
                 is Route.UserListR -> Store.lists.firstOrNull { it.id == r.id }?.let { ListScreen(it.name, "${it.tracks.size} songs", "", it.tracks, "This playlist is empty. Add songs from the menu on any song.") }
@@ -164,21 +157,17 @@ private fun Screens() {
 
 @Composable
 private fun Rail() {
-    Column(Modifier.width(196.dp).fillMaxHeight().background(Color(0xFF07090C)).padding(horizontal = 14.dp, vertical = 26.dp).focusGroup()) {
-        Row(Modifier.padding(start = 10.dp, bottom = 26.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(30.dp).clip(RoundedCornerShape(9.dp)).background(Brush.linearGradient(listOf(Brand, Color(0xFF12B8A6)))), contentAlignment = Alignment.Center) { Icon(Lucide.AudioLines, null, Modifier.size(17.dp), tint = Bg) }
-            Spacer(Modifier.width(10.dp))
-            T("Tunes", 20.sp, FontWeight.ExtraBold, spacing = (-0.5).sp)
-        }
+    Column(Modifier.width(62.dp).fillMaxHeight().background(Color(0xFF07010F)).padding(vertical = 22.dp).focusGroup(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Icon(Lucide.Music2, null, Modifier.size(26.dp), tint = Brand)
+        Spacer(Modifier.height(30.dp))
         TABS.forEach { item ->
             val on = Nav.tab == item.id
-            Press({ Nav.tab(item.id) }, Modifier.fillMaxWidth().padding(vertical = 3.dp), "nav-${item.id}", shape = RoundedCornerShape(12.dp), lift = 1.03f, ring = false) { f ->
-                Row(Modifier.fillMaxWidth().height(46.dp).background(if (f) Color.White.copy(alpha = 0.14f) else if (on) Color.White.copy(alpha = 0.06f) else Color.Transparent).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.width(3.dp).height(18.dp).clip(CircleShape).background(if (on) Brand else Color.Transparent))
-                    Spacer(Modifier.width(10.dp))
-                    Icon(item.icon, null, Modifier.size(19.dp), tint = if (on) Brand else if (f) Txt else Txt2)
-                    Spacer(Modifier.width(13.dp))
-                    T(item.label, 14.5.sp, if (on || f) FontWeight.Bold else FontWeight.Medium, if (on || f) Txt else Txt2)
+            Press({ Nav.tab(item.id) }, Modifier.padding(vertical = 3.dp), "tunes-nav-${item.id}", shape = RoundedCornerShape(12.dp), lift = 1.12f, ring = false) { f ->
+                Row(Modifier.width(62.dp).height(40.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.padding(start = 9.dp).width(3.dp).height(24.dp).clip(CircleShape).background(if (on) Brand else Color.Transparent))
+                    Box(Modifier.padding(start = 5.dp).size(38.dp).clip(RoundedCornerShape(11.dp)).background(if (f) Brand.copy(alpha = 0.22f) else Color.Transparent), contentAlignment = Alignment.Center) {
+                        Icon(item.icon, null, Modifier.size(19.dp), tint = if (on || f) Brand else Color.White.copy(alpha = 0.78f))
+                    }
                 }
             }
         }
@@ -187,10 +176,10 @@ private fun Rail() {
 
 @Composable
 private fun BottomBar() {
-    Row(Modifier.fillMaxWidth().background(Color(0xFF07090C)).navigationBarsPadding().padding(top = 6.dp, bottom = 6.dp)) {
+    Row(Modifier.fillMaxWidth().background(Color(0xFF07010F)).navigationBarsPadding().padding(top = 6.dp, bottom = 6.dp)) {
         TABS.forEach { item ->
             val on = Nav.tab == item.id
-            Press({ Nav.tab(item.id) }, Modifier.weight(1f), "nav-${item.id}", shape = RoundedCornerShape(12.dp), lift = 1f, ring = false) { _ ->
+            Press({ Nav.tab(item.id) }, Modifier.weight(1f), "tunes-nav-${item.id}", shape = RoundedCornerShape(12.dp), lift = 1f, ring = false) { _ ->
                 Column(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(item.icon, null, Modifier.size(22.dp), tint = if (on) Brand else Txt2)
                     Spacer(Modifier.height(4.dp))
@@ -206,7 +195,7 @@ private fun BoxScope.Toast() {
     val msg = Playback.message
     LaunchedEffect(msg) { if (msg != null) { delay(3500); if (Playback.message == msg) Playback.message = null } }
     AnimatedVisibility(msg != null, Modifier.align(Alignment.BottomCenter).padding(bottom = 110.dp), enter = fadeIn() + slideInVertically { it / 2 }, exit = fadeOut()) {
-        Box(Modifier.clip(CircleShape).background(Color(0xFF262C3A)).padding(horizontal = 20.dp, vertical = 11.dp)) { T(msg ?: "", 13.5.sp, FontWeight.SemiBold, modifier = Modifier.widthIn(max = 520.dp), lines = 2) }
+        Box(Modifier.clip(CircleShape).background(Color(0xFF401A6A)).padding(horizontal = 20.dp, vertical = 11.dp)) { T(msg ?: "", 13.5.sp, FontWeight.SemiBold, modifier = Modifier.widthIn(max = 520.dp), lines = 2) }
     }
 }
 

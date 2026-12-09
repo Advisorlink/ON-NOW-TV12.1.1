@@ -43,7 +43,7 @@ private fun Chips(items: List<Pair<String, String>>, sel: String, tagPrefix: Str
         itemsIndexed(items) { _, (id, label) ->
             val on = id == sel
             Press({ onPick(id) }, tag = "$tagPrefix-$id", shape = CircleShape, lift = 1.05f) { f ->
-                Box(Modifier.height(38.dp).background(if (on) Brand else if (f) Color.White.copy(alpha = 0.18f) else Color.White.copy(alpha = 0.08f)).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) { T(label, 13.sp, FontWeight.Bold, if (on) Bg else Txt) }
+                Box(Modifier.height(38.dp).background(if (on) Brand else if (f) Color.White.copy(alpha = 0.18f) else Color.White.copy(alpha = 0.08f)).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) { T(label, 13.sp, FontWeight.Bold) }
             }
         }
     }
@@ -58,18 +58,18 @@ fun RadioScreen() {
     LaunchedEffect(q) { if (q.trim().length < 2) shown = "" else { delay(500); shown = q.trim() } }
     val l = rememberLoad(sel, shown) { if (shown.isNotEmpty()) Radio.search(shown) else if (sel.length == 2 && sel == sel.uppercase()) Radio.country(sel) else Radio.tag(sel) }
     val fr = rememberEntryFocus()
-    val w = if (tv) 150.dp else ((LocalConfiguration.current.screenWidthDp - 12) / 3).dp.coerceAtMost(170.dp)
+    val w = if (tv) 190.dp else ((LocalConfiguration.current.screenWidthDp - 12) / 3).dp.coerceAtMost(170.dp)
     LazyVerticalGrid(GridCells.Adaptive(w), Modifier.fillMaxSize().testTag("radio-screen"), contentPadding = PaddingValues(bottom = bottomGap)) {
-        item(span = { GridItemSpan(maxLineSpan) }) { PageTitle("Radio", "Live stations from Australia and around the world") }
-        item(span = { GridItemSpan(maxLineSpan) }) { Field(q, { q = it }, "Find a station", "radio-search-input", Modifier.padding(horizontal = pad, vertical = 12.dp).fillMaxWidth(if (tv) 0.5f else 1f), fr) }
+        item(span = { GridItemSpan(maxLineSpan) }) { PageTitle("Live Radio", "Stations from Australia and around the world. Pick any to start streaming.") }
+        item(span = { GridItemSpan(maxLineSpan) }) { Field(q, { q = it }, "Find a station", "radio-search-input", Modifier.padding(horizontal = pad, vertical = 12.dp).fillMaxWidth(), fr) }
         if (shown.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { Chips(listOf("AU" to "Australia", "NZ" to "New Zealand", "GB" to "UK", "US" to "USA") + Catalogue.radioTags, sel, "radio-chip") { sel = it } }
         val v = l.value
         if (v == null) item(span = { GridItemSpan(maxLineSpan) }) { Loaded(l) {} }
         else if (v.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { T("No stations found", 14.sp, FontWeight.Medium, Txt3, Modifier.padding(pad)) }
         else items(v.size) { i ->
             val s = v[i]
-            Box(Modifier.padding(start = if (tv) 44.dp else 12.dp, top = 10.dp, bottom = 12.dp)) {
-                CoverCard(s.title, s.artist, s.cover, "station-$i", width = w - (if (tv) 26.dp else 12.dp), playing = Playback.current?.id == s.id, onLong = { Nav.menuFor = s }) { Playback.play(v, i) }
+            Box(Modifier.padding(start = if (tv) 51.dp else 12.dp, top = 10.dp, bottom = 12.dp)) {
+                CoverCard(s.title, s.artist, s.cover, "station-$i", width = w - (if (tv) 40.dp else 12.dp), playing = Playback.current?.id == s.id, below = true, onLong = { Nav.menuFor = s }) { Playback.play(v, i) }
             }
         }
     }
@@ -85,15 +85,15 @@ fun PodcastsScreen() {
     LaunchedEffect(q) { if (q.trim().length < 2) shown = "" else { delay(500); shown = q.trim() } }
     val l = rememberLoad(shown) { if (shown.isNotEmpty()) Podcasts.search(shown) else Podcasts.top() }
     val fr = rememberEntryFocus()
-    val w = if (tv) 150.dp else ((LocalConfiguration.current.screenWidthDp - 12) / 2).dp.coerceAtMost(190.dp)
+    val w = if (tv) 190.dp else ((LocalConfiguration.current.screenWidthDp - 12) / 2).dp.coerceAtMost(190.dp)
     LazyVerticalGrid(GridCells.Adaptive(w), Modifier.fillMaxSize().testTag("podcasts-screen"), contentPadding = PaddingValues(bottom = bottomGap)) {
         item(span = { GridItemSpan(maxLineSpan) }) { PageTitle("Podcasts", if (shown.isEmpty()) "Most popular in Australia right now" else "Results for \"$shown\"") }
-        item(span = { GridItemSpan(maxLineSpan) }) { Field(q, { q = it }, "Find a podcast", "podcast-search-input", Modifier.padding(horizontal = pad, vertical = 12.dp).fillMaxWidth(if (tv) 0.5f else 1f), fr) }
+        item(span = { GridItemSpan(maxLineSpan) }) { Field(q, { q = it }, "Find a podcast", "podcast-search-input", Modifier.padding(horizontal = pad, vertical = 12.dp).fillMaxWidth(), fr) }
         val v = l.value
         if (v == null) item(span = { GridItemSpan(maxLineSpan) }) { Loaded(l) {} }
         else items(v.size) { i ->
             val p = v[i]
-            Box(Modifier.padding(start = if (tv) 44.dp else 12.dp, top = 10.dp, bottom = 12.dp)) { CoverCard(p.title, p.author, p.cover, "podcast-$i", width = w - (if (tv) 26.dp else 12.dp)) { Nav.go(Route.PodcastR(p)) } }
+            Box(Modifier.padding(start = if (tv) 51.dp else 12.dp, top = 10.dp, bottom = 12.dp)) { CoverCard(p.title, p.author, p.cover, "podcast-$i", width = w - (if (tv) 40.dp else 12.dp), below = true) { Nav.go(Route.PodcastR(p)) } }
         }
     }
 }
@@ -105,7 +105,7 @@ fun PodcastScreen(p: Podcast) {
     val fr = rememberEntryFocus(l.value != null)
     LazyColumn(Modifier.fillMaxSize().testTag("podcast-screen"), contentPadding = PaddingValues(bottom = bottomGap)) {
         item {
-            Row(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xFF2A1B3A).copy(alpha = 0.6f), Bg))).padding(start = pad, end = pad, top = if (tv) 40.dp else 24.dp, bottom = 18.dp), verticalAlignment = Alignment.Bottom) {
+            Row(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xFF401A6A).copy(alpha = 0.6f), Bg))).padding(start = pad, end = pad, top = if (tv) 40.dp else 24.dp, bottom = 18.dp), verticalAlignment = Alignment.Bottom) {
                 Cover(p.cover, Modifier.size(if (tv) 190.dp else 124.dp), RoundedCornerShape(16.dp), 500)
                 Spacer(Modifier.width(if (tv) 28.dp else 16.dp))
                 Column {
@@ -124,7 +124,7 @@ fun PodcastScreen(p: Podcast) {
             val now = Playback.current?.id == e.id
             Press({ Playback.play(v, i) }, Modifier.fillMaxWidth().padding(horizontal = pad - 8.dp), "episode-row-$i", shape = RoundedCornerShape(10.dp), lift = 1.015f) { f ->
                 Row(Modifier.fillMaxWidth().background(if (f) Color.White.copy(alpha = 0.09f) else Color.Transparent).padding(horizontal = 8.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(38.dp).clip(CircleShape).background(if (now) Brand else Color.White.copy(alpha = 0.1f)), contentAlignment = Alignment.Center) { if (now) EqBars(Playback.playing, color = Bg) else Icon(Lucide.Play, null, Modifier.size(15.dp), tint = Txt) }
+                    Box(Modifier.size(38.dp).clip(CircleShape).background(if (now) Brand else Color.White.copy(alpha = 0.1f)), contentAlignment = Alignment.Center) { if (now) EqBars(Playback.playing, color = Color.White) else Icon(Lucide.Play, null, Modifier.size(15.dp), tint = Txt) }
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
                         T(e.title, 14.5.sp, FontWeight.SemiBold, if (now) Brand else Txt, lines = 2)
@@ -148,7 +148,7 @@ fun KaraokeScreen() {
     val fr = rememberEntryFocus()
     LazyColumn(Modifier.fillMaxSize().testTag("karaoke-screen"), contentPadding = PaddingValues(bottom = bottomGap)) {
         item {
-            Box(Modifier.padding(horizontal = pad).padding(top = if (tv) 34.dp else 20.dp).fillMaxWidth().height(if (tv) 200.dp else 186.dp).clip(RoundedCornerShape(22.dp)).background(Brush.linearGradient(listOf(Color(0xFFFF385C), Color(0xFF7C3AED), Color(0xFF1D4ED8))))) {
+            Box(Modifier.padding(horizontal = pad).padding(top = if (tv) 34.dp else 20.dp).fillMaxWidth().height(if (tv) 200.dp else 186.dp).clip(RoundedCornerShape(22.dp)).background(Brush.linearGradient(listOf(Color(0xFFFF2D7F), Color(0xFF7C2D92), Color(0xFF2A0945))))) {
                 Icon(Lucide.MicVocal, null, Modifier.align(Alignment.CenterEnd).padding(end = 30.dp).size(if (tv) 130.dp else 96.dp), tint = Color.White.copy(alpha = 0.18f))
                 Column(Modifier.align(Alignment.CenterStart).padding(horizontal = if (tv) 34.dp else 20.dp)) {
                     T("KARAOKE", 11.sp, FontWeight.Bold, Color.White.copy(alpha = 0.85f), spacing = 2.4.sp)
@@ -156,17 +156,17 @@ fun KaraokeScreen() {
                     T("Words on screen, music without the lead vocal.", 13.5.sp, FontWeight.Medium, Color.White.copy(alpha = 0.9f), Modifier.padding(top = 4.dp), lines = 2)
                     Spacer(Modifier.height(14.dp))
                     Press({ Nav.go(Route.Party) }, tag = "karaoke-party-button", shape = CircleShape, lift = 1.05f, requester = fr) { f ->
-                        Row(Modifier.height(44.dp).background(if (f) Brand else Color.White).padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Lucide.PartyPopper, null, Modifier.size(17.dp), tint = Bg); Spacer(Modifier.width(8.dp)); T("Start a party", 14.sp, FontWeight.Bold, Bg) }
+                        Row(Modifier.height(44.dp).background(Color.White).padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Lucide.PartyPopper, null, Modifier.size(17.dp), tint = Bg); Spacer(Modifier.width(8.dp)); T("Start a party", 14.sp, FontWeight.Bold, Bg) }
                     }
                 }
             }
         }
-        item { Field(q, { q = it }, "Find a song to sing", "karaoke-search-input", Modifier.padding(horizontal = pad, vertical = 16.dp).fillMaxWidth(if (tv) 0.6f else 1f), icon = Lucide.MicVocal) }
+        item { Field(q, { q = it }, "Find a song to sing", "karaoke-search-input", Modifier.padding(horizontal = pad, vertical = 16.dp).fillMaxWidth(), icon = Lucide.MicVocal) }
         if (shown.isNotEmpty()) {
             val v = res.value
             if (v == null) item { Loaded(res) {} }
             else itemsIndexed(v, key = { i, t -> "$i${t.id}" }) { i, t -> TrackRow(t, i + 1, "karaoke-result-$i", onMore = { Nav.menuFor = t }) { Playback.play(listOf(t.copy(kind = "karaoke"))); Nav.stageOpen = true } }
-        } else item { Shelf("Crowd favourites", "Pick a list, then pick your song") { itemsIndexed(Catalogue.karaokePicks) { i, m -> MixCard(m, "karaoke-pick-$i", karaoke = true) } } }
+        } else item { Shelf("Crowd Favourites", "Sing along") { itemsIndexed(Catalogue.karaokePicks) { i, m -> MixCard(m, "karaoke-pick-$i", karaoke = true) } } }
     }
 }
 

@@ -27,6 +27,8 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.border
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -41,95 +43,106 @@ import com.composables.icons.lucide.*
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
-import java.util.Calendar
 
 /** Room under every scrolling page so the last row clears the mini player. */
 val bottomGap: Dp @Composable get() = if (LocalTv.current) 40.dp else if (Playback.current != null) 96.dp else 28.dp
 
 @Composable
 fun PageTitle(title: String, sub: String = "") {
-    Column(Modifier.padding(start = pad, end = pad, top = if (LocalTv.current) 34.dp else 20.dp, bottom = 4.dp)) {
-        T(title, if (LocalTv.current) 34.sp else 28.sp, FontWeight.ExtraBold, spacing = (-0.8).sp)
-        if (sub.isNotEmpty()) T(sub, 13.5.sp, FontWeight.Medium, Txt2, Modifier.padding(top = 4.dp), lines = 2)
+    Column(Modifier.padding(start = pad, end = pad, top = if (LocalTv.current) 26.dp else 20.dp, bottom = 6.dp)) {
+        T(title, if (LocalTv.current) 44.sp else 30.sp, FontWeight.ExtraBold, spacing = (-1.6).sp)
+        if (sub.isNotEmpty()) Mono(sub, if (LocalTv.current) 10.5.sp else 9.sp, Txt2, Modifier.padding(top = 10.dp), spacing = 2.6.sp)
     }
 }
 
 /** A playlist card that fetches its own cover the first time it is shown. */
 @Composable
-fun MixCard(mix: Mix, tag: String, karaoke: Boolean = false, width: Dp = if (LocalTv.current) 150.dp else 136.dp) {
+fun MixCard(mix: Mix, tag: String, karaoke: Boolean = false, width: Dp = if (LocalTv.current) 162.dp else 140.dp) {
     val l = rememberLoad(mix.id) { if (mix.cover.isNotEmpty()) mix.cover else Deezer.playlist(mix.id.removePrefix("pl:")).first.cover }
-    CoverCard(mix.title, mix.subtitle.ifEmpty { if (karaoke) "Sing along" else "Playlist" }, l.value ?: "", tag, width = width) { Nav.go(Route.MixR(mix.copy(cover = l.value ?: ""), karaoke)) }
+    CoverCard(mix.title, mix.subtitle.ifEmpty { if (karaoke) "Sing along" else "Playlist" }, l.value ?: "", tag, width = width) { Nav.go(Route.MixR(listOf(mix.copy(cover = l.value ?: "")), if (karaoke) "Karaoke" else "Playlist", karaoke)) }
 }
+
+private fun moodIcon(n: String) = when (n) { "moon" -> Lucide.Moon; "flame" -> Lucide.Flame; "heart" -> Lucide.Heart; "headphones" -> Lucide.Headphones; "zap" -> Lucide.Zap; else -> Lucide.Sun }
 
 @Composable
 fun HomeScreen() {
     val tv = LocalTv.current
-    val hero = rememberLoad("hero") { Deezer.playlist("1313616925") }
+    val chart = rememberLoad("hero") { Deezer.playlist(Catalogue.heroMix.id.removePrefix("pl:")).second }
     val releases = rememberLoad("releases") { Deezer.newReleases() }
     val artists = rememberLoad("artists") { Deezer.topArtists() }
-    val fr = rememberEntryFocus(hero.value != null)
-    val hour = remember { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) }
+    val fr = rememberEntryFocus(chart.value != null)
+    val gap = if (tv) 16.dp else 12.dp
     LazyColumn(Modifier.fillMaxSize().testTag("home-screen"), contentPadding = PaddingValues(bottom = bottomGap)) {
-        item { PageTitle(if (hour < 12) "Good morning" else if (hour < 18) "Good afternoon" else "Good evening", "Original recordings only. No covers, no sound-alikes.") }
-        item { Loaded(hero) { (mix, tracks) -> Hero(mix, tracks, fr) } }
-        if (Store.recents.isNotEmpty()) item {
-            Shelf("Jump back in") { itemsIndexed(Store.recents.take(14), key = { _, t -> t.id }) { i, t -> CoverCard(t.title, t.artist, t.cover, "recent-$i", playing = Playback.current?.id == t.id, onLong = { Nav.menuFor = t }) { if (t.kind == "song") Playback.play(Store.recents.filter { it.kind == "song" }.toList(), Store.recents.filter { it.kind == "song" }.indexOfFirst { it.id == t.id }.coerceAtLeast(0)) else Playback.play(listOf(t)) } } }
+        item { Loaded(chart) { tracks -> Hero(tracks.take(4), tracks, fr) } }
+        chart.value?.let { tracks ->
+            val albums = tracks.filter { it.albumId.isNotEmpty() }.distinctBy { it.albumId }.take(16)
+            item { Shelf("Trending Now", "Trending") { itemsIndexed(albums, key = { _, t -> t.albumId }) { i, t -> CoverCard(t.album, t.artist, t.cover, "trending-$i") { Nav.go(Route.AlbumR(t.albumId)) } } } }
+            item { Shelf("Top Charts", "Hot 100") { itemsIndexed(tracks.take(24), key = { i, t -> "$i${t.id}" }) { i, t -> CoverCard(t.title, t.artist, t.cover, "chart-$i", playing = Playback.current?.id == t.id, onLong = { Nav.menuFor = t }) { Playback.play(tracks, i) } } } }
+        }
+        item { ShelfTitle("Top Artists", "Artists"); Loaded(artists) { list -> LazyRow(contentPadding = PaddingValues(horizontal = pad, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(gap)) { itemsIndexed(list, key = { _, a -> a.id }) { i, a -> CoverCard(a.name, "", a.picture, "artist-$i", round = true, width = if (tv) 160.dp else 124.dp) { Nav.go(Route.ArtistR(a.id)) } } } } }
+        item { ShelfTitle("New Releases", "Fresh"); Loaded(releases) { list -> LazyRow(contentPadding = PaddingValues(horizontal = pad, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(gap)) { itemsIndexed(list, key = { _, a -> a.id }) { i, a -> CoverCard(a.title, a.artist, a.cover, "release-$i") { Nav.go(Route.AlbumR(a.id)) } } } } }
+        item {
+            Shelf("Charts & Eras", "Top 100 & decades") { items(Catalogue.eras, key = { it.id }) { e -> PhotoTile(e.title, e.subtitle, e.image, "tunes-chart-${e.id}", Modifier.width(if (tv) 290.dp else 230.dp).height(if (tv) 150.dp else 124.dp), e.flag) { Nav.go(Route.MixR(e.mixes, "Chart", title = e.title)) } } }
         }
         item {
-            Shelf("Pick a decade", "Every era, the real records") { items(Catalogue.decades, key = { it.id }) { d -> Tile(d.label, d.tag, d.a, d.b, "decade-${d.id}", if (tv) 176.dp else 148.dp, if (tv) 116.dp else 100.dp, big = true) { Nav.go(Route.DecadeR(d.id)) } } }
+            Shelf("Moods", "How do you feel") { items(Catalogue.moods, key = { it.id }) { m ->
+                val shape = RoundedCornerShape(12.dp)
+                Press({ Nav.go(Route.MixR(listOf(m.mix), "Mood", title = m.title)) }, Modifier.size(if (tv) 150.dp else 128.dp), "tunes-mood-${m.id}", shape = shape, lift = 1.05f) { _ ->
+                    Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(m.a), Color(m.b)))))
+                    Box(Modifier.align(Alignment.BottomEnd).offset(x = 8.dp, y = 10.dp).size(96.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) { Icon(moodIcon(m.icon), null, Modifier.size(34.dp), tint = Color.White.copy(alpha = 0.6f)) }
+                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to Color(0xB3060112))))
+                    Column(Modifier.align(Alignment.BottomStart).padding(13.dp)) { T(m.title, 13.sp, FontWeight.Bold); Mono(m.subtitle, 8.sp, Txt2, Modifier.padding(top = 5.dp), spacing = 1.6.sp) }
+                }
+            } }
         }
-        item { Shelf("Charts", "Updated daily") { itemsIndexed(Catalogue.charts) { i, m -> MixCard(m, "chart-$i") } } }
-        item {
-            Shelf("Genres") { items(Catalogue.genres, key = { it.id }) { g -> Tile(g.label, "", g.a, g.b, "genre-${g.id}", if (tv) 168.dp else 140.dp, if (tv) 88.dp else 78.dp) { Nav.go(Route.GenreR(g.id)) } } }
+        item { ShelfTitle("Browse Genres") }
+        val per = if (tv) 5 else 2
+        items(Catalogue.genres.chunked(per)) { row ->
+            Row(Modifier.padding(horizontal = pad, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                row.forEach { g -> PhotoTile(g.label, "", g.image, "tunes-genre-${g.id}", Modifier.weight(1f).height(if (tv) 146.dp else 96.dp)) { Nav.go(Route.MixR(g.mixes, "Genre", title = g.label)) } }
+                repeat(per - row.size) { Spacer(Modifier.weight(1f)) }
+            }
         }
-        item { ShelfTitle("New releases"); Loaded(releases) { list -> LazyRow(contentPadding = PaddingValues(horizontal = pad, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(if (tv) 18.dp else 12.dp)) { itemsIndexed(list, key = { _, a -> a.id }) { i, a -> CoverCard(a.title, a.artist, a.cover, "release-$i") { Nav.go(Route.AlbumR(a.id)) } } } } }
-        item { Shelf("Moods") { itemsIndexed(Catalogue.moods) { i, m -> MixCard(m, "mood-$i") } } }
-        item { ShelfTitle("Popular artists"); Loaded(artists) { list -> LazyRow(contentPadding = PaddingValues(horizontal = pad, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(if (tv) 18.dp else 12.dp)) { itemsIndexed(list, key = { _, a -> a.id }) { i, a -> CoverCard(a.name, "", a.picture, "artist-$i", round = true, width = if (tv) 132.dp else 112.dp) { Nav.go(Route.ArtistR(a.id)) } } } } }
     }
 }
 
 @Composable
-private fun Hero(mix: Mix, tracks: List<Track>, fr: FocusRequester) {
+private fun Hero(slides: List<Track>, all: List<Track>, fr: FocusRequester) {
     val tv = LocalTv.current
-    val h = if (tv) 236.dp else 190.dp
-    Box(Modifier.padding(horizontal = pad, vertical = 14.dp).fillMaxWidth().height(h).clip(RoundedCornerShape(22.dp)).background(Surface)) {
-        Cover(tracks.firstOrNull()?.cover ?: mix.cover, Modifier.fillMaxSize(), RoundedCornerShape(0.dp), 900)
-        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Bg.copy(alpha = 0.97f), Bg.copy(alpha = 0.78f), Color.Transparent))))
-        Column(Modifier.align(Alignment.CenterStart).padding(start = if (tv) 34.dp else 20.dp, end = 20.dp).fillMaxWidth(if (tv) 0.6f else 0.9f)) {
-            T("NUMBER ONE RIGHT NOW", 10.5.sp, FontWeight.Bold, Brand, spacing = 2.sp)
-            Spacer(Modifier.height(8.dp))
-            T(tracks.firstOrNull()?.title ?: mix.title, if (tv) 38.sp else 26.sp, FontWeight.ExtraBold, lines = 2, spacing = (-1).sp)
-            T((tracks.firstOrNull()?.artist ?: "") + "  ·  " + mix.title, 14.sp, FontWeight.Medium, Txt2, Modifier.padding(top = 6.dp))
-            Spacer(Modifier.height(18.dp))
+    var i by remember { mutableIntStateOf(0) }
+    var focused by remember { mutableStateOf(false) }
+    LaunchedEffect(focused, slides.size) { while (!focused && slides.size > 1) { delay(8000); i = (i + 1) % slides.size } }
+    val t = slides.getOrNull(i) ?: return
+    Box(Modifier.fillMaxWidth().height(if (tv) 400.dp else 330.dp).onFocusChanged { focused = it.hasFocus }) {
+        androidx.compose.animation.Crossfade(t.cover, animationSpec = androidx.compose.animation.core.tween(700), label = "hero") { c -> Cover(c, Modifier.fillMaxSize(), RoundedCornerShape(0.dp), 32) }
+        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Bg.copy(alpha = 0.96f), Bg.copy(alpha = 0.55f), Bg.copy(alpha = 0.35f)))))
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Bg.copy(alpha = 0.5f), 0.55f to Color.Transparent, 1f to Bg)))
+        Column(Modifier.align(Alignment.BottomStart).padding(start = pad, end = pad, bottom = if (tv) 40.dp else 22.dp).fillMaxWidth(if (tv) 0.62f else 1f)) {
+            Mono("Trending  ·  Now playing", 9.5.sp, Brand, spacing = 3.sp)
+            T(t.title, if (tv) 58.sp else 34.sp, FontWeight.ExtraBold, Brand, Modifier.padding(top = 10.dp), lines = 2, spacing = (-2).sp)
+            Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                T(t.artist, 13.sp, FontWeight.SemiBold, Brand); T("   ·   ", 13.sp, FontWeight.Medium, Txt3)
+                T(t.album, 13.sp, FontWeight.Medium, Txt2, Modifier.weight(1f, fill = false)); T("   ·   ", 13.sp, FontWeight.Medium, Txt3)
+                T("${(t.duration + 30) / 60} min", 13.sp, FontWeight.Medium, Txt2)
+            }
+            T("From the album \"${t.album}\". Streaming now on ON NOW TV Tunes.", 13.sp, FontWeight.Normal, Txt2, Modifier.padding(top = 14.dp), lines = 2)
+            Spacer(Modifier.height(20.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                PillButton("Play", Lucide.Play, primary = true, tag = "hero-play-button", requester = fr) { Playback.play(tracks) }
-                PillButton("See the chart", Lucide.ListOrdered, tag = "hero-open-button") { Nav.go(Route.MixR(mix)) }
+                PillButton("Play", Lucide.Play, primary = true, tag = "hero-play-button", requester = fr) { Playback.play(all, all.indexOfFirst { it.id == t.id }.coerceAtLeast(0)) }
+                if (t.albumId.isNotEmpty()) PillButton("More Info", Lucide.Info, tag = "hero-info-button") { Nav.go(Route.AlbumR(t.albumId)) }
+                if (tv) PillButton(if (Store.liked(t)) "In Library" else "Add to Library", if (Store.liked(t)) Lucide.Check else Lucide.Plus, tag = "hero-like-button") { Store.toggleLike(t) }
+            }
+        }
+        if (tv) {
+            Cover(t.cover, Modifier.align(Alignment.CenterEnd).padding(end = 78.dp, top = 20.dp).size(238.dp).border(3.dp, Color.White, RoundedCornerShape(10.dp)), RoundedCornerShape(10.dp), 600)
+            Row(Modifier.align(Alignment.BottomEnd).padding(end = 58.dp, bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                slides.indices.forEach { n -> Box(Modifier.width(if (n == i) 24.dp else 6.dp).height(3.dp).clip(CircleShape).background(if (n == i) Brand else Color.White.copy(alpha = 0.3f))) }
             }
         }
     }
 }
 
 // ───────────────────────── Lists of songs ─────────────────────────
-
-@Composable
-private fun ListHeader(title: String, sub: String, cover: String, kicker: String, round: Boolean = false, a: Long = 0, b: Long = 0, buttons: @Composable RowScope.() -> Unit) {
-    val tv = LocalTv.current
-    val art = if (tv) 190.dp else 132.dp
-    Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(if (a != 0L) a else 0xFF1B2A3A).copy(alpha = 0.55f), Bg)))) {
-        Row(Modifier.padding(start = pad, end = pad, top = if (tv) 40.dp else 24.dp, bottom = 18.dp), verticalAlignment = Alignment.Bottom) {
-            if (a != 0L && cover.isEmpty()) Box(Modifier.size(art).clip(RoundedCornerShape(16.dp)).background(Brush.linearGradient(listOf(Color(a), Color(b)))), contentAlignment = Alignment.Center) { Icon(if (kicker == "Liked") Lucide.Heart else Lucide.Music2, null, Modifier.size(art * 0.36f), tint = Color.White) }
-            else Cover(cover, Modifier.size(art), if (round) CircleShape else RoundedCornerShape(16.dp), 500)
-            Spacer(Modifier.width(if (tv) 28.dp else 16.dp))
-            Column(Modifier.weight(1f)) {
-                T(kicker.uppercase(), 10.5.sp, FontWeight.Bold, Txt2, spacing = 2.sp)
-                T(title, if (tv) 40.sp else 24.sp, FontWeight.ExtraBold, modifier = Modifier.padding(top = 4.dp), lines = 2, spacing = (-1).sp)
-                if (sub.isNotEmpty()) T(sub, 13.sp, FontWeight.Medium, Txt2, Modifier.padding(top = 6.dp), lines = 2)
-                Spacer(Modifier.height(16.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically, content = buttons)
-            }
-        }
-    }
-}
 
 @Composable
 private fun EmptyNote(text: String) = T(text, 14.sp, FontWeight.Medium, Txt3, Modifier.padding(horizontal = pad, vertical = 26.dp), lines = 3)
@@ -142,60 +155,89 @@ private fun LazyListScope.trackRows(tracks: List<Track>, showCover: Boolean = tr
     itemsIndexed(tracks.take(limit), key = { i, t -> "$i-${t.id}" }) { i, t -> TrackRow(t, i + 1, "track-row-$i", showCover, onMore = { Nav.menuFor = t }) { startAt(tracks, i, karaoke) } }
 }
 
-private fun total(tracks: List<Track>): String { val s = tracks.sumOf { it.duration }; return "${tracks.size} songs" + if (s > 0) " · " + (if (s >= 3600) "${s / 3600} hr ${s % 3600 / 60} min" else "${s / 60} min") else "" }
+private fun total(tracks: List<Track>): String = "${tracks.size} songs"
 
+/**
+ * The classic Tunes song page. TV: artwork, big title and Play All on the left, the song list on the right.
+ * Phone: the same blocks stacked.
+ */
 @Composable
-fun MixScreen(mix: Mix, karaoke: Boolean) {
-    val l = rememberLoad(mix.id) { Deezer.playlist(mix.id.removePrefix("pl:")) }
-    val fr = rememberEntryFocus(l.value != null)
-    LazyColumn(Modifier.fillMaxSize().testTag("mix-screen"), contentPadding = PaddingValues(bottom = bottomGap)) {
-        val v = l.value
-        item {
-            ListHeader(mix.title, if (v != null) (if (karaoke) "Pick a song to sing · " else "") + total(v.second) else "", v?.first?.cover ?: mix.cover, if (karaoke) "Karaoke" else "Playlist") {
-                if (v != null && !karaoke) {
-                    PillButton("Play", Lucide.Play, true, "play-all-button", requester = fr) { Playback.play(v.second) }
-                    PillButton("Shuffle", Lucide.Shuffle, tag = "shuffle-all-button") { Playback.shuffled(v.second) }
+fun SongPage(tag: String, kicker: String, title: String, line: String, desc: String, cover: String, tracks: List<Track>?, load: Load<*>?, empty: String = "",
+             karaoke: Boolean = false, round: Boolean = false, showCover: Boolean = true, chips: (@Composable () -> Unit)? = null,
+             extra: (@Composable RowScope.() -> Unit)? = null, footer: (LazyListScope.() -> Unit)? = null) {
+    val tv = LocalTv.current
+    val fr = rememberEntryFocus(!tracks.isNullOrEmpty())
+    val info: @Composable (Modifier) -> Unit = { m ->
+        Column(m) {
+            Cover(cover, Modifier.size(if (tv) 280.dp else 170.dp), if (round) CircleShape else RoundedCornerShape(14.dp), 600)
+            Mono(kicker, 9.sp, Brand, Modifier.padding(top = 18.dp), spacing = 3.sp)
+            T(title.uppercase(), if (tv) (if (title.length > 16) 30.sp else 40.sp) else 26.sp, FontWeight.ExtraBold, modifier = Modifier.padding(top = 6.dp), lines = 2, spacing = (-1.2).sp)
+            if (line.isNotEmpty()) T(line.uppercase(), 13.5.sp, FontWeight.SemiBold, Brand, Modifier.padding(top = 8.dp))
+            if (desc.isNotEmpty()) T(desc, 12.sp, FontWeight.Normal, Txt2, Modifier.padding(top = 10.dp), lines = 2)
+            Spacer(Modifier.height(18.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (!tracks.isNullOrEmpty() && !karaoke) {
+                    PillButton("Play All", Lucide.Play, true, "play-all-button", requester = fr) { Playback.play(tracks.toList()) }
+                    PillButton("Shuffle", Lucide.Shuffle, tag = "shuffle-all-button") { Playback.shuffled(tracks.toList()) }
                 }
+                extra?.invoke(this)
             }
         }
-        if (v == null) item { Loaded(l) {} } else trackRows(v.second, karaoke = karaoke)
     }
+    val rows: LazyListScope.() -> Unit = {
+        if (chips != null) item { chips() }
+        if (tracks == null) { if (load != null) item { Loaded(load) {} } }
+        else if (tracks.isEmpty()) item { EmptyNote(empty) }
+        else trackRows(tracks.toList(), showCover, karaoke)
+        footer?.invoke(this)
+    }
+    Box(Modifier.fillMaxSize().testTag(tag)) {
+        Cover(cover, Modifier.fillMaxWidth().height(if (tv) 520.dp else 380.dp).graphicsLayer { alpha = 0.5f }, RoundedCornerShape(0.dp), 24)
+        Box(Modifier.fillMaxWidth().height(if (tv) 521.dp else 381.dp).background(Brush.verticalGradient(0f to Bg.copy(alpha = 0.35f), 1f to Bg)))
+        if (tv) Row(Modifier.fillMaxSize().padding(start = pad, end = 26.dp)) {
+            info(Modifier.width(330.dp).padding(top = 22.dp))
+            Spacer(Modifier.width(26.dp))
+            LazyColumn(Modifier.weight(1f).fillMaxHeight(), contentPadding = PaddingValues(top = 20.dp, bottom = bottomGap), content = rows)
+        } else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomGap)) {
+            item { info(Modifier.padding(start = pad, end = pad, top = 22.dp, bottom = 14.dp)) }
+            rows()
+        }
+    }
+}
+
+@Composable
+private fun MixChips(mixes: List<Mix>, sel: Int, onPick: (Int) -> Unit) {
+    LazyRow(contentPadding = PaddingValues(start = if (LocalTv.current) 4.dp else pad, end = 12.dp, top = 6.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        itemsIndexed(mixes) { i, m ->
+            Press({ onPick(i) }, tag = "mix-chip-$i", shape = CircleShape, lift = 1.05f) { f ->
+                Box(Modifier.height(34.dp).background(if (i == sel) Brand else Color.White.copy(alpha = if (f) 0.18f else 0.08f)).padding(horizontal = 15.dp), contentAlignment = Alignment.Center) { T(m.title, 12.5.sp, FontWeight.Bold) }
+            }
+        }
+    }
+}
+
+@Composable
+fun MixScreen(mixes: List<Mix>, kicker: String, title: String, karaoke: Boolean) {
+    var sel by remember { mutableIntStateOf(0) }
+    val mix = mixes[sel]
+    val l = rememberLoad(mix.id) { Deezer.playlist(mix.id.removePrefix("pl:")) }
+    val v = l.value
+    SongPage("mix-screen", kicker, title.ifEmpty { mix.title }, if (v != null) "${v.second.size} songs · updated daily" else "", if (karaoke) "Pick a song to sing." else "Original recordings only · ${mix.title}",
+        v?.first?.cover ?: mix.cover, v?.second, l, karaoke = karaoke, chips = if (mixes.size > 1) ({ MixChips(mixes, sel) { sel = it } }) else null)
 }
 
 @Composable
 fun AlbumScreen(id: String) {
     val l = rememberLoad("album$id") { Deezer.album(id) }
-    val fr = rememberEntryFocus(l.value != null)
-    LazyColumn(Modifier.fillMaxSize().testTag("album-screen"), contentPadding = PaddingValues(bottom = bottomGap)) {
-        val v = l.value
-        if (v == null) item { Loaded(l) {} } else {
-            item {
-                ListHeader(v.first.title, v.first.artist + (if (v.first.year.isNotEmpty()) " · ${v.first.year}" else "") + " · " + total(v.second), v.first.cover, "Album") {
-                    PillButton("Play", Lucide.Play, true, "play-all-button", requester = fr) { Playback.play(v.second) }
-                    PillButton("Shuffle", Lucide.Shuffle, tag = "shuffle-all-button") { Playback.shuffled(v.second) }
-                    v.second.firstOrNull()?.artistId?.takeIf { it.isNotEmpty() }?.let { aid -> PillButton("Artist", Lucide.User, tag = "album-artist-button") { Nav.go(Route.ArtistR(aid)) } }
-                }
-            }
-            trackRows(v.second, showCover = false)
-        }
-    }
+    val v = l.value
+    SongPage("album-screen", "Album", v?.first?.title ?: "", v?.let { total(it.second) + (if (it.first.year.isNotEmpty()) " · ${it.first.year}" else "") } ?: "", v?.first?.artist ?: "", v?.first?.cover ?: "", v?.second, l, showCover = false,
+        extra = { v?.second?.firstOrNull()?.artistId?.takeIf { it.isNotEmpty() }?.let { aid -> PillButton("Artist", Lucide.User, tag = "album-artist-button") { Nav.go(Route.ArtistR(aid)) } } })
 }
 
 /** Liked songs, recently played and the listener's own playlists. */
 @Composable
 fun ListScreen(title: String, sub: String, cover: String, tracks: List<Track>, empty: String) {
-    val fr = rememberEntryFocus(tracks.isNotEmpty())
-    LazyColumn(Modifier.fillMaxSize().testTag("list-screen"), contentPadding = PaddingValues(bottom = bottomGap)) {
-        item {
-            ListHeader(title, sub, cover.ifEmpty { if (title == "Liked Songs") "" else tracks.firstOrNull()?.cover ?: "" }, if (title == "Liked Songs") "Liked" else "Playlist", a = if (title == "Liked Songs") 0xFF1ED760 else 0, b = 0xFF0E7490) {
-                if (tracks.isNotEmpty()) {
-                    PillButton("Play", Lucide.Play, true, "play-all-button", requester = fr) { Playback.play(tracks.toList()) }
-                    PillButton("Shuffle", Lucide.Shuffle, tag = "shuffle-all-button") { Playback.shuffled(tracks.toList()) }
-                }
-            }
-        }
-        if (tracks.isEmpty()) item { EmptyNote(empty) } else trackRows(tracks.toList())
-    }
+    SongPage("list-screen", if (title == "Liked Songs") "Library" else "Playlist", title, total(tracks), "Saved on this device", cover.ifEmpty { tracks.firstOrNull()?.cover ?: "" }, tracks, null, empty)
 }
 
 @Composable
@@ -206,54 +248,15 @@ fun ArtistScreen(id: String) {
         val al = async { runCatching { Deezer.artistAlbums(id) }.getOrDefault(emptyList()) }; val r = async { runCatching { Deezer.related(id) }.getOrDefault(emptyList()) }
         listOf(a.await(), t.await(), al.await(), r.await())
     } }
-    val fr = rememberEntryFocus(l.value != null)
-    var all by remember { mutableStateOf(false) }
-    LazyColumn(Modifier.fillMaxSize().testTag("artist-screen"), contentPadding = PaddingValues(bottom = bottomGap)) {
-        val v = l.value
-        if (v == null) item { Loaded(l) {} } else {
-            val artist = v[0] as Artist
-            @Suppress("UNCHECKED_CAST") val top = v[1] as List<Track>
-            @Suppress("UNCHECKED_CAST") val albums = v[2] as List<Album>
-            @Suppress("UNCHECKED_CAST") val related = v[3] as List<Artist>
-            item {
-                ListHeader(artist.name, "${top.size} top songs · ${albums.size} releases", artist.picture, "Artist", round = true) {
-                    PillButton("Play", Lucide.Play, true, "play-all-button", requester = fr) { Playback.play(top) }
-                    PillButton("Shuffle", Lucide.Shuffle, tag = "shuffle-all-button") { Playback.shuffled(top) }
-                }
-            }
-            item { ShelfTitle("Popular") }
-            trackRows(top, limit = if (all) 40 else 6)
-            if (top.size > 6) item { Box(Modifier.padding(horizontal = pad, vertical = 8.dp)) { PillButton(if (all) "Show less" else "Show more", tag = "artist-more-button") { all = !all } } }
-            if (albums.isNotEmpty()) item { Shelf("Albums & singles") { itemsIndexed(albums, key = { _, a -> a.id }) { i, a -> CoverCard(a.title, listOf(a.year, a.artist).filter { it.isNotEmpty() }.joinToString(" · "), a.cover, "artist-album-$i") { Nav.go(Route.AlbumR(a.id)) } } } }
-            if (related.isNotEmpty()) item { Shelf("Fans also like") { itemsIndexed(related, key = { _, a -> a.id }) { i, a -> CoverCard(a.name, "", a.picture, "related-$i", round = true, width = if (tv) 132.dp else 112.dp) { Nav.go(Route.ArtistR(a.id)) } } } }
-        }
-    }
-}
-
-/** A decade or a genre: big coloured banner and its playlists. */
-@Composable
-fun GroupScreen(label: String, kicker: String, a: Long, b: Long, mixes: List<Mix>) {
-    val tv = LocalTv.current
-    val first = rememberLoad("group$label") { Deezer.playlist(mixes.first().id.removePrefix("pl:")).second }
-    val fr = rememberEntryFocus()
-    val w = if (tv) 150.dp else ((LocalConfiguration.current.screenWidthDp - 44) / 2).dp.coerceAtMost(190.dp)
-    LazyVerticalGrid(GridCells.Adaptive(w), Modifier.fillMaxSize().testTag("group-screen"), contentPadding = PaddingValues(bottom = bottomGap), horizontalArrangement = Arrangement.spacedBy(0.dp)) {
-        item(span = { GridItemSpan(maxLineSpan) }) {
-            Box(Modifier.fillMaxWidth().height(if (tv) 230.dp else 190.dp).background(Brush.linearGradient(listOf(Color(a), Color(b))))) {
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Bg))))
-                Column(Modifier.align(Alignment.BottomStart).padding(horizontal = pad, vertical = 20.dp)) {
-                    T(kicker.uppercase(), 11.sp, FontWeight.Bold, Color.White.copy(alpha = 0.85f), spacing = 2.4.sp)
-                    T(label, if (tv) 76.sp else 54.sp, FontWeight.ExtraBold, spacing = (-3).sp)
-                    Spacer(Modifier.height(10.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        PillButton("Shuffle the $label", Lucide.Shuffle, true, "group-shuffle-button", requester = fr) { first.value?.let { Playback.shuffled(it) } ?: run { Playback.message = "Still loading — try again in a moment" } }
-                    }
-                }
-            }
-        }
-        item(span = { GridItemSpan(maxLineSpan) }) { ShelfTitle("Playlists", "Hand-picked. Original artists only.") }
-        items(mixes.size) { i -> Box(Modifier.padding(start = if (tv) 44.dp else 16.dp, bottom = 20.dp, top = 4.dp)) { MixCard(mixes[i], "group-mix-$i", width = w - (if (tv) 26.dp else 16.dp)) } }
-    }
+    val v = l.value
+    val artist = v?.get(0) as? Artist
+    @Suppress("UNCHECKED_CAST") val top = v?.get(1) as? List<Track>
+    @Suppress("UNCHECKED_CAST") val albums = (v?.get(2) as? List<Album>).orEmpty()
+    @Suppress("UNCHECKED_CAST") val related = (v?.get(3) as? List<Artist>).orEmpty()
+    SongPage("artist-screen", "Artist", artist?.name ?: "", top?.let { "${it.size} top songs" } ?: "", if (albums.isNotEmpty()) "${albums.size} albums & singles" else "", artist?.picture ?: "", top, l, round = true, footer = {
+        if (albums.isNotEmpty()) item { ShelfTitle("Albums & Singles", "Discography"); LazyRow(contentPadding = PaddingValues(start = if (tv) 4.dp else pad, end = 16.dp, top = 6.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) { itemsIndexed(albums, key = { _, a -> a.id }) { i, a -> CoverCard(a.title, listOf(a.year, a.artist).filter { it.isNotEmpty() }.joinToString(" · "), a.cover, "artist-album-$i", width = 150.dp) { Nav.go(Route.AlbumR(a.id)) } } } }
+        if (related.isNotEmpty()) item { ShelfTitle("Fans Also Like", "Related"); LazyRow(contentPadding = PaddingValues(start = if (tv) 4.dp else pad, end = 16.dp, top = 6.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) { itemsIndexed(related, key = { _, a -> a.id }) { i, a -> CoverCard(a.name, "", a.picture, "related-$i", round = true, width = 130.dp) { Nav.go(Route.ArtistR(a.id)) } } } }
+    })
 }
 
 // ───────────────────────── Search ─────────────────────────
@@ -262,16 +265,17 @@ fun GroupScreen(label: String, kicker: String, a: Long, b: Long, mixes: List<Mix
 fun Field(value: String, onChange: (String) -> Unit, hint: String, tag: String, modifier: Modifier = Modifier, requester: FocusRequester? = null, icon: ImageVector = Lucide.Search, onDone: () -> Unit = {}) {
     var focused by remember { mutableStateOf(false) }
     val kb = LocalSoftwareKeyboardController.current
-    Row(modifier.height(50.dp).clip(CircleShape).background(if (focused) Color.White else Color.White.copy(alpha = 0.10f)).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, null, Modifier.size(19.dp), tint = if (focused) Bg else Txt2)
-        Spacer(Modifier.width(12.dp))
+    val shape = RoundedCornerShape(14.dp)
+    Row(modifier.height(if (LocalTv.current) 56.dp else 52.dp).clip(shape).background(Color(0xFF2B0A4A)).border(if (focused) 2.dp else 1.dp, Brand.copy(alpha = if (focused) 1f else 0.55f), shape).padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, null, Modifier.size(18.dp), tint = if (focused) Brand else Txt3)
+        Spacer(Modifier.width(14.dp))
         Box(Modifier.weight(1f)) {
-            if (value.isEmpty()) T(hint, 15.sp, FontWeight.Medium, if (focused) Color(0xFF6B7280) else Txt3)
+            if (value.isEmpty()) T(hint, 15.sp, FontWeight.Medium, Color.White.copy(alpha = 0.42f))
             BasicTextField(value, onChange, (if (requester != null) Modifier.focusRequester(requester) else Modifier).fillMaxWidth().testTag(tag).onFocusChanged { focused = it.isFocused },
-                singleLine = true, textStyle = TextStyle(color = if (focused) Bg else Txt, fontFamily = Pjs, fontWeight = FontWeight.SemiBold, fontSize = 15.sp), cursorBrush = SolidColor(Brand),
+                singleLine = true, textStyle = TextStyle(color = Txt, fontFamily = Pjs, fontWeight = FontWeight.SemiBold, fontSize = 15.sp), cursorBrush = SolidColor(Brand),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { kb?.hide(); onDone() }))
         }
-        if (value.isNotEmpty() && !LocalTv.current) IconBtn(Lucide.X, "$tag-clear", 34.dp, if (focused) Bg else Txt2) { onChange("") }
+        if (value.isNotEmpty() && !LocalTv.current) IconBtn(Lucide.X, "$tag-clear", 34.dp, Txt2) { onChange("") }
     }
 }
 
@@ -287,28 +291,28 @@ fun SearchScreen() {
     } }
     val fr = rememberEntryFocus()
     LazyColumn(Modifier.fillMaxSize().testTag("search-screen"), contentPadding = PaddingValues(bottom = bottomGap)) {
-        item { PageTitle("Search") }
-        item { Field(q, { q = it }, "Songs, artists or albums", "search-input", Modifier.padding(horizontal = pad, vertical = 14.dp).fillMaxWidth(if (tv) 0.6f else 1f), fr) }
+        item { PageTitle("Search", "Tracks, albums and artists — all at once.") }
+        item { Field(q, { q = it }, "What do you want to listen to?", "search-input", Modifier.padding(horizontal = pad, vertical = 14.dp).fillMaxWidth(), fr) }
         val v = res.value
         if (shown.isEmpty()) {
             if (Store.searches.isNotEmpty()) item {
-                ShelfTitle("Recent searches")
+                ShelfTitle("Recent Searches", "History")
                 LazyRow(contentPadding = PaddingValues(horizontal = pad), horizontalArrangement = Arrangement.spacedBy(8.dp)) { itemsIndexed(Store.searches.toList()) { i, s -> PillButton(s, Lucide.Clock, tag = "recent-search-$i") { q = s } } }
             }
-            item { ShelfTitle("Browse everything") }
+            item { ShelfTitle("Browse Genres") }
             val per = if (tv) 5 else 2
-            items((Catalogue.decades.map { Triple(it.label, Route.DecadeR(it.id) as Route, it.a to it.b) } + Catalogue.genres.map { Triple(it.label, Route.GenreR(it.id) as Route, it.a to it.b) }).chunked(per)) { row ->
-                Row(Modifier.padding(horizontal = pad, vertical = 7.dp), horizontalArrangement = Arrangement.spacedBy(if (tv) 16.dp else 12.dp)) {
-                    row.forEach { (label, route, c) -> Box(Modifier.weight(1f)) { Tile(label, "", c.first, c.second, "browse-$label", 400.dp, if (tv) 84.dp else 76.dp) { Nav.go(route) } } }
+            items(Catalogue.genres.chunked(per)) { row ->
+                Row(Modifier.padding(horizontal = pad, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    row.forEach { g -> PhotoTile(g.label, "", g.image, "browse-${g.id}", Modifier.weight(1f).height(if (tv) 120.dp else 90.dp)) { Nav.go(Route.MixR(g.mixes, "Genre", title = g.label)) } }
                     repeat(per - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         } else if (v == null) item { Loaded(res) {} } else {
             val (tracks, artists, albums) = v
             if (tracks.isEmpty() && artists.isEmpty() && albums.isEmpty()) item { EmptyNote("Nothing found for \"$shown\". Check the spelling or try the artist's name.") }
-            if (artists.isNotEmpty()) item { Shelf("Artists") { itemsIndexed(artists, key = { _, a -> a.id }) { i, a -> CoverCard(a.name, "", a.picture, "result-artist-$i", round = true, width = if (tv) 124.dp else 104.dp) { Nav.go(Route.ArtistR(a.id)) } } } }
-            if (tracks.isNotEmpty()) { item { ShelfTitle("Songs") }; trackRows(tracks, limit = 12) }
-            if (albums.isNotEmpty()) item { Shelf("Albums") { itemsIndexed(albums, key = { _, a -> a.id }) { i, a -> CoverCard(a.title, a.artist, a.cover, "result-album-$i") { Nav.go(Route.AlbumR(a.id)) } } } }
+            if (artists.isNotEmpty()) item { Shelf("Artists", "Results") { itemsIndexed(artists, key = { _, a -> a.id }) { i, a -> CoverCard(a.name, "", a.picture, "result-artist-$i", round = true, width = if (tv) 124.dp else 104.dp) { Nav.go(Route.ArtistR(a.id)) } } } }
+            if (tracks.isNotEmpty()) { item { ShelfTitle("Songs", "Results") }; trackRows(tracks, limit = 12) }
+            if (albums.isNotEmpty()) item { Shelf("Albums", "Results") { itemsIndexed(albums, key = { _, a -> a.id }) { i, a -> CoverCard(a.title, a.artist, a.cover, "result-album-$i") { Nav.go(Route.AlbumR(a.id)) } } } }
         }
     }
 }
@@ -325,8 +329,8 @@ fun LibraryScreen() {
         item { PageTitle("Your Library", "Saved on this device") }
         item {
             Row(Modifier.padding(horizontal = pad, vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                BigTile("Liked Songs", "${Store.likes.size} songs", Lucide.Heart, 0xFF1ED760, 0xFF0E7490, "library-liked", Modifier.weight(1f), fr) { Nav.go(Route.Liked) }
-                BigTile("Recently played", "${Store.recents.size} items", Lucide.Clock, 0xFF7C3AED, 0xFFDB2777, "library-recents", Modifier.weight(1f)) { Nav.go(Route.Recents) }
+                BigTile("Liked Songs", "${Store.likes.size} songs", Lucide.Heart, 0xFFFF2D7F, 0xFF7C2D92, "library-liked", Modifier.weight(1f), fr) { Nav.go(Route.Liked) }
+                BigTile("Recently played", "${Store.recents.size} items", Lucide.Clock, 0xFF401A6A, 0xFF160329, "library-recents", Modifier.weight(1f)) { Nav.go(Route.Recents) }
                 if (tv) Spacer(Modifier.weight(1f))
             }
         }
