@@ -378,6 +378,7 @@ class EpgActivity : AppCompatActivity() {
 
         previewPlayerView  = findViewById(R.id.preview_player_view)
         previewBufferLoader = findViewById(R.id.preview_buffer_loader)
+        previewBufferLoader.labelled("Buffering", 104)
         previewThumbnail   = findViewById(R.id.preview_thumbnail)
         previewIdleHint    = findViewById(R.id.preview_idle_hint)
         previewThumbFade   = findViewById(R.id.preview_thumb_fade)

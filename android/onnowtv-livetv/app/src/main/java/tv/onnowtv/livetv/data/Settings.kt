@@ -126,9 +126,11 @@ object Settings {
     }
 
     fun bufferMs(ctx: Context): IntArray = when (prefs(ctx).getString("buffer", "normal")) {
-        "small" -> intArrayOf(10_000, 30_000, 1_000, 2_500)
+        // 3rd number = how much video must be in hand before a channel starts moving. The service sends the first
+        // seconds in one burst, so a low start threshold only removes the still picture at tune-in.
+        "small" -> intArrayOf(10_000, 30_000, 500, 2_500)
         "large" -> intArrayOf(60_000, 120_000, 4_000, 8_000)
-        else -> intArrayOf(30_000, 60_000, 2_000, 5_000)
+        else -> intArrayOf(30_000, 60_000, 700, 5_000)
     }
 
     val audioLanguages = listOf("eng" to "English", "spa" to "Spanish", "fra" to "French", "deu" to "German",

@@ -13,7 +13,7 @@ object Crash {
     fun install(app: Application) {
         if (installed) return; installed = true
         // How long each movie or episode took to start, so slow starts can be traced. No addresses or login details.
-        tv.vesper.app.StartTrace.post = { m -> Thread {
+        val send: (Map<String, Any>) -> Unit = { m -> Thread {
             val body = JSONObject(m).put("version", BuildConfig.VERSION_NAME + "-" + BuildConfig.VERSION_CODE).put("device", android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL + " / Android " + android.os.Build.VERSION.RELEASE).toString().toByteArray()
             for (host in listOf(BuildConfig.DL_BASE, "https://rebrand-app-5.emergent.host").filter { it.isNotBlank() }) {
                 val ok = runCatching {
@@ -23,6 +23,8 @@ object Crash {
                 if (ok) break
             }
         }.start() }
+        tv.vesper.app.StartTrace.post = send
+        tv.onnowtv.livetv.LivePreviewSession.report = send   // live channels: time to first picture and to moving picture, and any stall over a second
         val file = File(app.filesDir, "last_crash.txt")
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { t, e ->

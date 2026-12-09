@@ -41,9 +41,21 @@ class OrbitalLoaderView @JvmOverloads constructor(
     private val arcRect = RectF()
 
     private var rotation = 0f
+    private var label = ""
+    private val backPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#B3060C1C") }
+    private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textAlign = Paint.Align.CENTER; typeface = android.graphics.Typeface.create(android.graphics.Typeface.SANS_SERIF, android.graphics.Typeface.BOLD) }
+    private val backRect = RectF()
+
+    /** Turns the bare ring into a spinner on a dark pad with a word under it, [widthDp] wide, so it reads on any picture. */
+    fun labelled(text: String, widthDp: Int) {
+        label = text
+        val d = resources.displayMetrics.density
+        layoutParams = layoutParams?.also { it.width = (widthDp * d).toInt(); it.height = (widthDp * 0.78f * d).toInt() }
+        invalidate()
+    }
 
     private val animator: ValueAnimator = ValueAnimator.ofFloat(0f, 360f).apply {
-        duration = 2400L                         // slow + calm
+        duration = 1100L
         repeatCount = ValueAnimator.INFINITE
         interpolator = LinearInterpolator()
         addUpdateListener {
@@ -65,6 +77,14 @@ class OrbitalLoaderView @JvmOverloads constructor(
     override fun onDraw(canvas: Canvas) {
         val w = width.toFloat()
         val h = height.toFloat()
+        if (label.isNotEmpty()) {
+            backRect.set(0f, 0f, w, h); canvas.drawRoundRect(backRect, h * 0.18f, h * 0.18f, backPaint)
+            val ring = h * 0.46f; val st = max(3f, ring * 0.11f); ringPaint.strokeWidth = st
+            arcRect.set((w - ring) / 2f, h * 0.13f, (w + ring) / 2f, h * 0.13f + ring)
+            canvas.drawArc(arcRect, rotation, 270f, false, ringPaint)
+            textPaint.textSize = h * 0.17f; canvas.drawText(label, w / 2f, h * 0.86f, textPaint)
+            return
+        }
         val size = min(w, h)
         val stroke = max(2f, size * 0.07f)
         ringPaint.strokeWidth = stroke

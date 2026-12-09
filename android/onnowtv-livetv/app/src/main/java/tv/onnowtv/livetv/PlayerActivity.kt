@@ -270,6 +270,7 @@ open class PlayerActivity : AppCompatActivity() {
         infoUpNext    = findViewById(R.id.info_up_next)
         tunePill      = findViewById(R.id.tune_pill)
         bufferLoader  = findViewById(R.id.buffer_loader)
+        bufferLoader.labelled("Buffering", 170)
         vlcVideoLayout = findViewById(R.id.vlc_video_layout)
         settingsCog   = findViewById(R.id.player_settings_cog)
         backend       = PlayerPrefs.getBackend(this)
@@ -413,6 +414,10 @@ open class PlayerActivity : AppCompatActivity() {
      * adopts the live surface.  See [LivePreviewSession] for the
      * lifecycle contract.
      */
+    private var sharedBufferOwner: Player? = null
+    private val sharedBufferListener = object : Player.Listener {
+        override fun onPlaybackStateChanged(state: Int) { bufferLoader.visibility = if (state == Player.STATE_BUFFERING) View.VISIBLE else View.GONE }
+    }
     private fun attachSharedPlayer(channel: Channel) {
         val p = LivePreviewSession.getOrCreate(this)
         player = p
@@ -427,6 +432,9 @@ open class PlayerActivity : AppCompatActivity() {
         // colour — no controller overlay, no dimming.
         playerView.useController = false
         playerView.setShowBuffering(PlayerView.SHOW_BUFFERING_NEVER)
+        // This path had no buffering sign at all: a stalled channel just sat on a still or black picture.
+        sharedBufferOwner?.removeListener(sharedBufferListener); p.addListener(sharedBufferListener); sharedBufferOwner = p
+        bufferLoader.visibility = if (p.playbackState == Player.STATE_BUFFERING) View.VISIBLE else View.GONE
 
         // If the shared player happens to be on a different channel
         // (e.g. the rail fullscreen button was pressed while the
@@ -2181,6 +2189,7 @@ open class PlayerActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        sharedBufferOwner?.removeListener(sharedBufferListener); sharedBufferOwner = null
         sleepHandler.removeCallbacksAndMessages(null)
         stopSportsPlayback()
         // v2.18.0 — Clear the phone Companion now-playing card.

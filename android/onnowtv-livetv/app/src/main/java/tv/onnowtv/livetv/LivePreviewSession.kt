@@ -59,6 +59,26 @@ object LivePreviewSession {
      *  context so the player out-lives any single activity. */
     fun player(): ExoPlayer? = player
 
+    /** Where tune-in timings go, so a slow or frozen start seen on a TV can be explained. No addresses or login details. */
+    @Volatile var report: ((Map<String, Any>) -> Unit)? = null
+    private var tuneAt = 0L; private var tune: LinkedHashMap<String, Any>? = null; private var stallAt = 0L; private var everPlayed = false
+    private fun since() = android.os.SystemClock.elapsedRealtime() - tuneAt
+    private val traceListener = object : Player.Listener {
+        override fun onRenderedFirstFrame() { tune?.let { if (!it.containsKey("frame_ms")) { it["frame_ms"] = since(); player?.let { p -> it["buffered_at_frame_ms"] = p.totalBufferedDuration; it["state_at_frame"] = p.playbackState } } } }
+        override fun onPlaybackStateChanged(state: Int) {
+            tune?.let { if (state == Player.STATE_READY && !it.containsKey("ready_ms")) it["ready_ms"] = since() }
+            if (state == Player.STATE_BUFFERING && everPlayed && stallAt == 0L) stallAt = android.os.SystemClock.elapsedRealtime()
+        }
+        override fun onPlayerError(error: androidx.media3.common.PlaybackException) { tune?.let { it["error"] = error.errorCodeName } }
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            if (!isPlaying) return
+            tune?.let { t -> t["playing_ms"] = since(); t["forced_rebinds"] = forcedRebinds; player?.videoFormat?.let { f -> t["video"] = "${f.sampleMimeType} ${f.width}x${f.height}" }; report?.invoke(t); tune = null }
+            if (stallAt != 0L) { val ms = android.os.SystemClock.elapsedRealtime() - stallAt; stallAt = 0L
+                if (ms >= 1000) report?.invoke(mapOf("kind" to "live_rebuffer", "stall_ms" to ms, "channel" to (currentChannel?.name ?: ""))) }
+            everPlayed = true
+        }
+    }
+
     fun getOrCreate(ctx: Context): ExoPlayer {
         player?.let { return it }
         synchronized(this) {
@@ -101,6 +121,7 @@ object LivePreviewSession {
                         .build()
                     TiviMateProfile.apply(this)
                     playWhenReady = true
+                    addListener(traceListener)
                 }
             player = p
             return p
@@ -135,6 +156,8 @@ object LivePreviewSession {
         // never play with the backend's env account.
         val playUrl = tv.onnowtv.livetv.data.AuthStore
             .rewriteStreamUrl(ctx, channel.streamUrl)
+        tuneAt = android.os.SystemClock.elapsedRealtime(); everPlayed = false; stallAt = 0L
+        tune = linkedMapOf("kind" to "live_tune", "channel" to channel.name, "start_buffer_ms" to tv.onnowtv.livetv.data.Settings.bufferMs(ctx)[2])
         p.setMediaItem(MediaItem.fromUri(playUrl))
         p.prepare()
         p.playWhenReady = true
@@ -184,6 +207,8 @@ object LivePreviewSession {
      *  `setVideoTextureView(tv)` directly here forces ExoPlayer to
      *  re-read the current SurfaceTexture. */
     fun attachTo(view: PlayerView) {
+        // moved to another screen (guide preview → full screen) before the channel had started moving
+        tune?.let { if (watched?.get() != null && watched?.get() !== view && !it.containsKey("moved_ms")) it["moved_ms"] = since() }
         rebind(view, force = false)
         watchFrames(view)
     }
