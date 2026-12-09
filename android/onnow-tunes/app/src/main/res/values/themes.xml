@@ -1,0 +1,10 @@
+<resources>
+    <style name="Theme.Tunes" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/bg</item>
+        <item name="android:statusBarColor">@color/bg</item>
+        <item name="android:navigationBarColor">@color/bg</item>
+        <item name="android:windowFullscreen">false</item>
+    </style>
+    <color name="bg">#0A0C10</color>
+    <color name="brand">#1ED760</color>
+</resources>

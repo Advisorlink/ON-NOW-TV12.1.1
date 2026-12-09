@@ -277,6 +277,7 @@ private fun LiveHero(ch: Channel?, previewCh: Channel?, favs: Set<String>, fmt: 
                     if (art != null) AsyncImage(art, now?.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                     else { Box(Modifier.fillMaxSize().background(LvCard)); if (ch?.logoUrl != null) AsyncImage(ch.logoUrl, null, Modifier.align(Alignment.Center).fillMaxSize(0.45f), contentScale = ContentScale.Fit, alpha = 0.6f) }
                 }
+                if (previewing) PreviewBuffering(previewCh?.id, Modifier.align(Alignment.Center))
                 Box(Modifier.align(Alignment.TopStart).padding(8.dp)) { LiveBadge(true, big = true) }
                 PreviewBar(if (previewing) playingNow else now, previewing, Modifier.align(Alignment.BottomCenter))
             }
@@ -302,6 +303,23 @@ private fun LiveHero(ch: Channel?, previewCh: Channel?, favs: Set<String>, fmt: 
         }
         }
     }
+}
+
+/** The same spinning "Buffering" ring as full screen, shown on the preview window whenever the channel is loading or stalls. */
+@Composable
+private fun PreviewBuffering(channelId: Any?, modifier: Modifier) {
+    val ctx = LocalContext.current
+    var buffering by remember { mutableStateOf(true) }
+    DisposableEffect(channelId) {
+        val p = LivePreviewSession.getOrCreate(ctx)
+        val l = object : androidx.media3.common.Player.Listener {
+            override fun onPlaybackStateChanged(state: Int) { buffering = state == androidx.media3.common.Player.STATE_BUFFERING }
+        }
+        buffering = p.playbackState == androidx.media3.common.Player.STATE_BUFFERING
+        p.addListener(l)
+        onDispose { p.removeListener(l) }
+    }
+    if (buffering) AndroidView(factory = { c -> tv.onnowtv.livetv.ui.OrbitalLoaderView(c).apply { layoutParams = android.view.ViewGroup.LayoutParams(1, 1); labelled("Buffering", 128) } }, modifier = modifier.size(128.dp))
 }
 
 /** Player strip on the preview window: play/pause, elapsed / total of what's on, progress, full-screen hint. */

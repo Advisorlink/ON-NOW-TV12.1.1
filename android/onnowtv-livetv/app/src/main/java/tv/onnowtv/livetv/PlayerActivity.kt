@@ -270,7 +270,7 @@ open class PlayerActivity : AppCompatActivity() {
         infoUpNext    = findViewById(R.id.info_up_next)
         tunePill      = findViewById(R.id.tune_pill)
         bufferLoader  = findViewById(R.id.buffer_loader)
-        bufferLoader.labelled("Buffering", 170)
+        bufferLoader.labelled("Buffering", 230)
         vlcVideoLayout = findViewById(R.id.vlc_video_layout)
         settingsCog   = findViewById(R.id.player_settings_cog)
         backend       = PlayerPrefs.getBackend(this)
