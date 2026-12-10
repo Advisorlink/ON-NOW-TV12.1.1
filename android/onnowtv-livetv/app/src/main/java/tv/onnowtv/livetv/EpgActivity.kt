@@ -2573,7 +2573,9 @@ class EpgActivity : AppCompatActivity() {
             repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
                 while (true) {
                     runCatching { keepGuideFresh() }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
-                    kotlinx.coroutines.delay(30 * 60 * 1000L)
+                    // A background download may still be running: look again in a minute until the guide is fresh.
+                    val stale = tv.onnowtv.livetv.data.GuideKeeper.needsRefresh(applicationContext)
+                    kotlinx.coroutines.delay(if (stale) 60 * 1000L else 30 * 60 * 1000L)
                 }
             }
         }

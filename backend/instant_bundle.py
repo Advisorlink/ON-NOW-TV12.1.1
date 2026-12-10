@@ -30,6 +30,7 @@ import asyncio
 import base64
 import gzip
 import hashlib
+import re
 import io
 import json
 import logging
@@ -1276,7 +1277,7 @@ async def instant_bundle_meta() -> Dict[str, Any]:
         "generated_at":         _state["generated_at"],
         "channels_fetched_at":  _state["channels_fetched_at"],
         "epg_fetched_at":       _state["epg_fetched_at"],
-        "last_error":           _state["last_error"],
+        "last_error":           re.sub(r"\?\S*", "", _state["last_error"]) if _state["last_error"] else None,
         # Live progress for the boot loader.
         "epg_phase":            _state.get("epg_phase", "boot"),
         "epg_priority_ready":   bool(_state.get("epg_priority_ready", False)),
