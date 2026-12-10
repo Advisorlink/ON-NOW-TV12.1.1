@@ -61,8 +61,8 @@ private val card = RoundedCornerShape(18.dp)
 private val gap = 18.dp
 
 @Composable
-fun BackChip(label: String) {
-    Press({ Nav.back() }, tag = "back-button", shape = CircleShape, lift = 1.05f) { f ->
+fun BackChip(label: String, requester: FocusRequester? = null) {
+    Press({ Nav.back() }, tag = "back-button", shape = CircleShape, lift = 1.05f, requester = requester) { f ->
         Row(Modifier.height(32.dp).background(Color.White.copy(alpha = if (f) 0.18f else 0.07f)).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Lucide.ArrowLeft, null, Modifier.size(12.dp), tint = Txt); Spacer(Modifier.width(8.dp)); T(label, 11.5.sp, FontWeight.SemiBold)
         }
@@ -281,9 +281,9 @@ fun MixScreen(mixes: List<Mix>, kicker: String, title: String) {
 /** Album, artist, playlist or podcast: big picture on the left, title, buttons and the list on the right. */
 @Composable
 fun CoverPage(tag: String, kicker: String, title: String, sub: String, cover: String, tracks: List<Track>?, load: Load<*>?, empty: String = "", playLabel: String = "Play All", footer: (LazyListScope.() -> Unit)? = null) {
-    val fr = rememberEntryFocus(!tracks.isNullOrEmpty())
+    val fr = rememberEntryFocus(tracks != null)
     Row(Modifier.fillMaxSize().padding(horizontal = pad).padding(top = 8.dp).testTag(tag)) {
-        Column(Modifier.width(330.dp)) { BackChip("Back"); Spacer(Modifier.height(12.dp)); Cover(cover, Modifier.size(330.dp), RoundedCornerShape(12.dp), 700) }
+        Column(Modifier.width(330.dp)) { BackChip("Back", if (tracks.isNullOrEmpty()) fr else null); Spacer(Modifier.height(12.dp)); Cover(cover, Modifier.size(330.dp), RoundedCornerShape(12.dp), 700) }
         Spacer(Modifier.width(36.dp))
         Column(Modifier.weight(1f).padding(top = 14.dp)) {
             Kicker(kicker)
@@ -493,7 +493,7 @@ fun PlaylistsScreen() {
     val fr = rememberEntryFocus()
     HeroPage("playlists-screen", R.drawable.tunes_playlists, "Your collection", "Playlists", "Your Playlists", {
         T("Pick up a mix or start a new one.", 15.sp, FontWeight.Normal, Txt2, Modifier.padding(top = 10.dp))
-        Row(Modifier.padding(top = 16.dp)) { PillButton("New Playlist", Lucide.Plus, true, "new-playlist-button", requester = fr) { Nav.go(Route.UserListR(Store.newList("My Playlist ${Store.lists.size + 1}").id)) } }
+        Row(Modifier.padding(top = 16.dp)) { PillButton("New Playlist", Lucide.Plus, true, "new-playlist-button", requester = fr) { Nav.newList = true } }
     }) {
         item { CoverCard("Liked Songs", "${Store.likes.size} songs", Store.likes.firstOrNull()?.cover ?: "", "playlist-liked") { Nav.go(Route.Liked) } }
         item { CoverCard("Recently Played", "${Store.recents.size} songs", Store.recents.firstOrNull()?.cover ?: "", "playlist-recents") { Nav.go(Route.Recents) } }

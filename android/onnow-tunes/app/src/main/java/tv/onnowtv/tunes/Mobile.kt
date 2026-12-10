@@ -73,6 +73,7 @@ fun MobileApp() {
         }
         AnimatedVisibility(Nav.nowOpen, enter = fadeIn(tween(200)) + slideInVertically(tween(280)) { it / 6 }, exit = fadeOut(tween(160)) + slideOutVertically(tween(220)) { it / 6 }) { MPlayer() }
         Nav.pickFor?.let { PlaylistPicker(it) { Nav.pickFor = null } }
+        if (Nav.newList) PlaylistPicker(null) { Nav.newList = false }
         MToast()
     }
 }
@@ -354,7 +355,7 @@ private fun MLibrary() {
         item {
             Row(Modifier.fillMaxWidth().padding(start = mp, end = mp, top = 20.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 T("Your Playlists", 20.sp, FontWeight.Bold, modifier = Modifier.weight(1f), spacing = (-0.4).sp)
-                PillButton("New", Lucide.Plus, true, "new-playlist-button") { Nav.go(Route.UserListR(Store.newList("My Playlist ${Store.lists.size + 1}").id)) }
+                PillButton("New", Lucide.Plus, true, "new-playlist-button") { Nav.newList = true }
             }
         }
         if (Store.lists.isEmpty()) item { T("No playlists yet. Tap New, or use Playlist in the player while a song is on.", 13.5.sp, FontWeight.Normal, Txt3, Modifier.padding(horizontal = mp, vertical = 10.dp), lines = 3) }

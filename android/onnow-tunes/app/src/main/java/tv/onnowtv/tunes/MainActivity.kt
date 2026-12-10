@@ -60,6 +60,8 @@ object Nav {
     var forward by mutableStateOf(true)
     /** The song waiting to be put into a playlist (hold OK, or press and hold, on any song). */
     var pickFor by mutableStateOf<Track?>(null)
+    /** True while the "name a new playlist" box is open on its own. */
+    var newList by mutableStateOf(false)
     val top: Route get() = stack.last()
     val tab: String get() = (stack.first() as Route.Tab).id
 
@@ -136,7 +138,7 @@ fun App() {
     val act = androidx.compose.ui.platform.LocalContext.current as? MainActivity
     BackHandler(enabled = Nav.stack.size > 1 || Nav.tab != "home" || Nav.nowOpen) { Nav.back() }
     LaunchedEffect(Playback.playing, Nav.nowOpen) { act?.keepOn(Playback.playing && Nav.nowOpen) }
-    LaunchedEffect(Nav.nowOpen, Nav.pickFor) { if (Nav.pickFor == null) { delay(140); runCatching { (if (Nav.nowOpen) Focus.play else LastFocus.fr)?.requestFocus() } } }
+    LaunchedEffect(Nav.nowOpen, Nav.pickFor, Nav.newList) { if (Nav.pickFor == null && !Nav.newList) { delay(140); runCatching { (if (Nav.nowOpen) Focus.play else LastFocus.fr)?.requestFocus() } } }
     val (chip, line) = hints()
     Box(Modifier.fillMaxSize().background(Bg).background(Brush.verticalGradient(0f to Color(0xFF1A1440), 0.45f to Color.Transparent))) {
         Box(Modifier.fillMaxSize().padding(top = 96.dp, bottom = 30.dp)) {
@@ -153,6 +155,7 @@ fun App() {
             }
         }
         Nav.pickFor?.let { PlaylistPicker(it) { Nav.pickFor = null } }
+        if (Nav.newList) PlaylistPicker(null) { Nav.newList = false }
         Toast()
     }
 }

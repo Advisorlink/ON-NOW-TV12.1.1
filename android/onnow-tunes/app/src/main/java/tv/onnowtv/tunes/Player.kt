@@ -17,6 +17,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -260,23 +268,72 @@ private fun PickRow(title: String, sub: String, icon: ImageVector, tag: String, 
     }
 }
 
-/** Choose which playlist the playing song goes into, or start a new one. */
+/** Asks what to call a new playlist. TV: on-screen keys. Phone: the phone's own keyboard. */
+@Composable
+private fun NameEntry(onSave: (String) -> Unit, onCancel: () -> Unit) {
+    val tv = LocalTv.current
+    var name by remember { mutableStateOf("") }
+    val fr = remember { FocusRequester() }
+    LaunchedEffect(Unit) { delay(120); runCatching { fr.requestFocus() } }
+    val save = { onSave(name.trim().ifEmpty { "My Playlist ${Store.lists.size + 1}" }) }
+    Kicker("New playlist")
+    T("What do you want to call it?", 21.sp, FontWeight.Bold, modifier = Modifier.padding(top = 6.dp, bottom = 12.dp), spacing = (-0.4).sp)
+    Row(Modifier.fillMaxWidth().height(46.dp).background(Color(0xFF0A0E1C), RoundedCornerShape(12.dp)).border(1.5.dp, Brand.copy(alpha = 0.7f), RoundedCornerShape(12.dp)).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) {
+            if (tv) T(if (name.isEmpty()) "Type a name" else "$name|", 16.sp, FontWeight.Bold, if (name.isEmpty()) Txt3 else Txt, Modifier.testTag("playlist-name-input"))
+            else {
+                if (name.isEmpty()) T("Type a name", 16.sp, FontWeight.Medium, Txt3)
+                BasicTextField(name, { name = it.take(40) }, Modifier.fillMaxWidth().focusRequester(fr).testTag("playlist-name-input"), singleLine = true,
+                    textStyle = TextStyle(color = Txt, fontFamily = Pjs, fontWeight = FontWeight.Bold, fontSize = 16.sp), cursorBrush = SolidColor(Brand),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { save() }))
+            }
+        }
+    }
+    if (tv) {
+        val key: @Composable (String, Modifier, FocusRequester?, () -> Unit) -> Unit = { label, m, r, act ->
+            Press(act, m.height(36.dp), "name-key-$label", shape = RoundedCornerShape(8.dp), lift = 1.08f, requester = r) { f ->
+                Box(Modifier.fillMaxSize().background(if (f) BrandHi else Color.White.copy(alpha = 0.06f)), contentAlignment = Alignment.Center) { T(label, 13.sp, FontWeight.Bold, if (f) Ink else Txt) }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789".chunked(9).forEachIndexed { ri, row ->
+            Row(Modifier.padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                row.forEachIndexed { ci, c -> key(c.toString(), Modifier.width(38.dp), if (ri == 0 && ci == 0) fr else null) { if (name.length < 40) name += if (name.isEmpty() || name.endsWith(" ")) c.toString() else c.lowercase() } }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            key("Space", Modifier.width(126.dp), null) { if (name.isNotEmpty() && !name.endsWith(" ")) name += " " }
+            key("Delete", Modifier.width(126.dp), null) { name = name.dropLast(1) }
+            key("Clear", Modifier.width(126.dp), null) { name = "" }
+        }
+    }
+    Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        PillButton("Save", Lucide.Check, true, "playlist-name-save") { save() }
+        PillButton("Cancel", Lucide.X, tag = "playlist-name-cancel") { onCancel() }
+    }
+}
+
+/** Choose which playlist a song goes into, or name a new one. With no song it only names a new playlist and opens it. */
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
-fun PlaylistPicker(t: Track, close: () -> Unit) {
+fun PlaylistPicker(t: Track?, close: () -> Unit) {
+    var naming by remember { mutableStateOf(t == null) }
     val fr = remember { FocusRequester() }
-    LaunchedEffect(Unit) { delay(80); runCatching { fr.requestFocus() } }
-    BackHandler { close() }
-    val add: (UserList) -> Unit = { pl -> val had = pl.tracks.any { it.id == t.id }; Store.addTo(pl, t); Playback.message = if (had) "Already in ${pl.name}" else "Added to ${pl.name}"; close() }
+    LaunchedEffect(naming) { if (!naming) { delay(80); runCatching { fr.requestFocus() } } }
+    BackHandler { if (naming && t != null) naming = false else close() }
+    val add: (UserList) -> Unit = { pl -> if (t != null) { val had = pl.tracks.any { it.id == t.id }; Store.addTo(pl, t); Playback.message = if (had) "Already in ${pl.name}" else "Added to ${pl.name}" }; close() }
     val shape = RoundedCornerShape(18.dp)
-    Box(Modifier.fillMaxSize().background(Color(0xCC000000)).pointerInput(Unit) { detectTapGestures { close() } }, contentAlignment = Alignment.Center) {
-        Column(Modifier.padding(horizontal = 20.dp).widthIn(max = 440.dp).fillMaxWidth().heightIn(max = 460.dp).clip(shape).background(Color(0xFF10162C)).border(1.5.dp, Brand.copy(alpha = 0.55f), shape).padding(20.dp)
-            .focusProperties { exit = { FocusRequester.Cancel } }.focusGroup().testTag("playlist-picker")) {
-            Kicker("Add to playlist")
-            T(t.title, 22.sp, FontWeight.Bold, modifier = Modifier.padding(top = 6.dp, bottom = 12.dp), spacing = (-0.4).sp)
-            LazyColumn {
-                item { PickRow("New playlist", "Starts My Playlist ${Store.lists.size + 1} with this song", Lucide.Plus, "picker-new", fr) { add(Store.newList("My Playlist ${Store.lists.size + 1}")) } }
-                itemsIndexed(Store.lists.toList(), key = { _, x -> x.id }) { i, pl -> PickRow(pl.name, "${pl.tracks.size} songs" + (if (pl.tracks.any { it.id == t.id }) "  ·  already in here" else ""), Lucide.ListMusic, "picker-list-$i", null) { add(pl) } }
+    Box(Modifier.fillMaxSize().background(Color(0xCC000000)).pointerInput(Unit) { detectTapGestures { close() } }.imePadding(), contentAlignment = Alignment.Center) {
+        Column(Modifier.padding(horizontal = 20.dp).widthIn(max = 440.dp).fillMaxWidth().heightIn(max = 470.dp).clip(shape).background(Color(0xFF10162C)).border(1.5.dp, Brand.copy(alpha = 0.55f), shape)
+            .pointerInput(Unit) { detectTapGestures { } }.padding(20.dp).focusProperties { exit = { FocusRequester.Cancel } }.focusGroup().testTag("playlist-picker")) {
+            if (naming) NameEntry({ name -> val pl = Store.newList(name); if (t != null) add(pl) else { LastFocus.fr = null; close(); Nav.go(Route.UserListR(pl.id)) } }, { if (t != null) naming = false else close() })
+            else {
+                Kicker("Add to playlist")
+                T(t?.title ?: "", 22.sp, FontWeight.Bold, modifier = Modifier.padding(top = 6.dp, bottom = 12.dp), spacing = (-0.4).sp)
+                LazyColumn {
+                    item { PickRow("New playlist", "Give it a name and add this song", Lucide.Plus, "picker-new", fr) { naming = true } }
+                    itemsIndexed(Store.lists.toList(), key = { _, x -> x.id }) { i, pl -> PickRow(pl.name, "${pl.tracks.size} songs" + (if (t != null && pl.tracks.any { it.id == t.id }) "  ·  already in here" else ""), Lucide.ListMusic, "picker-list-$i", null) { add(pl) } }
+                }
             }
         }
     }
