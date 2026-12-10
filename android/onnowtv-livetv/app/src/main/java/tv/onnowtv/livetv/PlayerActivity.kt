@@ -360,11 +360,6 @@ open class PlayerActivity : AppCompatActivity() {
                 epgChannelId = channelId,
             )
 
-        // Full screen gets its own fresh player (like LibVLC): handing the guide's player over went black after ~1 s.
-        if (usingSharedPlayer && !overlayMode) {
-            LivePreviewSession.release()
-            usingSharedPlayer = false
-        }
         if (!usingSharedPlayer || backend == PlayerPrefs.Backend.VLC) showLoadingOverlay(title)
 
         if (backend == PlayerPrefs.Backend.VLC) {
@@ -854,7 +849,6 @@ open class PlayerActivity : AppCompatActivity() {
             retryHandler.removeCallbacksAndMessages(null)
         }
         currentChannel = channel
-        if (!usingSharedPlayer && !catchUp) LivePreviewSession.rememberChannel(channel)
         // v2.16.29 — Bump the launcher-admin Live tab so it shows
         // the new channel name the moment the user zaps.
         tv.onnowtv.livetv.data.PresenceReporter.start(this, channel)
@@ -2093,12 +2087,7 @@ open class PlayerActivity : AppCompatActivity() {
         tv.onnowtv.livetv.data.PresenceReporter.stop()
     }
 
-    override fun finish() {
-        stopSportsPlayback()
-        // Free the single stream slot before the guide restarts its preview.
-        if (!usingSharedPlayer) { try { player?.playWhenReady = false } catch (_: Throwable) {}; releaseUpstream() }
-        super.finish()
-    }
+    override fun finish() { stopSportsPlayback(); super.finish() }
 
     override fun onStop() {
         if (catchUp && shift != null) { val pos = recordingPosition().first; if (shiftPending < 0 && pos > shiftBaseMs) shiftLastPos = pos; tv.onnowtv.livetv.data.ReplayResume.save(this, intent, shiftLastPos); seekHandler.removeCallbacks(shiftSave) }

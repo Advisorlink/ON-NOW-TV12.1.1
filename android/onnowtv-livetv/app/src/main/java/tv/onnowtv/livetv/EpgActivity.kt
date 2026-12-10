@@ -2078,7 +2078,7 @@ class EpgActivity : AppCompatActivity() {
 
         // The translucent grow-to-fullscreen overlay goes black on Fire TV / Shield (the EPG surface is torn down
         // under the overlay) — only the HK1 keeps it; every other box opens the opaque player directly.
-        val grow = false
+        val grow = tv.onnowtv.livetv.data.PlayerPrefs.getBackend(this) == tv.onnowtv.livetv.data.PlayerPrefs.Backend.EXO
         if (grow) {
             // TiviMate-style: the preview window itself grows to full screen — same picture
             // surface, nothing re-buffers. The controls open as a see-through layer on top.
@@ -2632,7 +2632,7 @@ class EpgActivity : AppCompatActivity() {
         }
         // Back from a catch-up (which freed the line): bring the live preview back.
         if (!LivePreviewSession.isAlive() && previewPlayerView.visibility == View.VISIBLE) {
-            (LivePreviewSession.currentChannel ?: lastPreviewChannel ?: focusedChannel)?.let { startPreview(it) }
+            (lastPreviewChannel ?: focusedChannel)?.let { startPreview(it) }
             return
         }
         // Returning from full-screen / Library / background — re-bind
