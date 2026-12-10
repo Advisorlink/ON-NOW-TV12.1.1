@@ -208,14 +208,14 @@ private fun PickRow(title: String, sub: String, icon: ImageVector, tag: String, 
 /** Choose which playlist the playing song goes into, or start a new one. */
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
-private fun PlaylistPicker(t: Track, close: () -> Unit) {
+fun PlaylistPicker(t: Track, close: () -> Unit) {
     val fr = remember { FocusRequester() }
     LaunchedEffect(Unit) { delay(80); runCatching { fr.requestFocus() } }
     BackHandler { close() }
     val add: (UserList) -> Unit = { pl -> val had = pl.tracks.any { it.id == t.id }; Store.addTo(pl, t); Playback.message = if (had) "Already in ${pl.name}" else "Added to ${pl.name}"; close() }
     val shape = RoundedCornerShape(18.dp)
     Box(Modifier.fillMaxSize().background(Color(0xCC000000)).pointerInput(Unit) { detectTapGestures { close() } }, contentAlignment = Alignment.Center) {
-        Column(Modifier.width(440.dp).heightIn(max = 460.dp).clip(shape).background(Color(0xFF10162C)).border(1.5.dp, Brand.copy(alpha = 0.55f), shape).padding(20.dp)
+        Column(Modifier.padding(horizontal = 20.dp).widthIn(max = 440.dp).fillMaxWidth().heightIn(max = 460.dp).clip(shape).background(Color(0xFF10162C)).border(1.5.dp, Brand.copy(alpha = 0.55f), shape).padding(20.dp)
             .focusProperties { exit = { FocusRequester.Cancel } }.focusGroup().testTag("playlist-picker")) {
             Kicker("Add to playlist")
             T(t.title, 22.sp, FontWeight.Bold, modifier = Modifier.padding(top = 6.dp, bottom = 12.dp), spacing = (-0.4).sp)

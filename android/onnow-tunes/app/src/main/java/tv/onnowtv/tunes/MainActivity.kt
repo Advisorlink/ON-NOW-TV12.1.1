@@ -83,10 +83,24 @@ val TABS = listOf(
 )
 
 class MainActivity : ComponentActivity() {
+    private var phone by mutableStateOf(false)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        Phone.start(this)
-        setContent { TvCanvas(true) { App() } }
+        phone = isPhone(this)
+        requestedOrientation = if (phone) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        if (phone) androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false) else Phone.start(this)
+        if (phone && android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1)
+        setContent { if (phone) PhoneCanvas { MobileApp() } else TvCanvas(true) { App() } }
+    }
+
+    /** Safety net: a remote's arrow keys on something mistaken for a phone switch it to the TV layout for good. */
+    override fun dispatchKeyEvent(e: KeyEvent): Boolean {
+        if (phone && e.keyCode in KeyEvent.KEYCODE_DPAD_UP..KeyEvent.KEYCODE_DPAD_CENTER && e.device?.let { it.sources and android.view.InputDevice.SOURCE_DPAD == android.view.InputDevice.SOURCE_DPAD && !it.isVirtual } == true) {
+            getSharedPreferences("tunes", MODE_PRIVATE).edit().putBoolean("tv", true).apply()
+            recreate(); return true
+        }
+        return super.dispatchKeyEvent(e)
     }
 
     override fun onKeyDown(code: Int, e: KeyEvent?): Boolean {

@@ -114,6 +114,27 @@ fun isTvDevice(ctx: Context): Boolean {
         pm.hasSystemFeature("android.hardware.type.television") || !pm.hasSystemFeature("android.hardware.touchscreen") || box || noSensor || noBattery
 }
 
+/** A real handset: touch, battery, motion sensor, small screen and a display that is naturally upright. Everything else gets the TV layout. */
+fun isPhone(ctx: Context): Boolean {
+    if (isTvDevice(ctx) || ctx.getSharedPreferences("tunes", Context.MODE_PRIVATE).getBoolean("tv", false)) return false
+    if (ctx.resources.configuration.smallestScreenWidthDp >= 600) return false
+    val dm = android.util.DisplayMetrics()
+    @Suppress("DEPRECATION") val disp = (ctx.getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager).defaultDisplay
+    @Suppress("DEPRECATION") disp.getRealMetrics(dm)
+    val turned = disp.rotation == android.view.Surface.ROTATION_90 || disp.rotation == android.view.Surface.ROTATION_270
+    return if (turned) dm.widthPixels > dm.heightPixels else dm.heightPixels > dm.widthPixels
+}
+
+/** Phones draw on a 390-wide canvas so every handset gets the same proportions, whatever its size or font setting. */
+@Composable
+fun PhoneCanvas(content: @Composable () -> Unit) {
+    val cfg = LocalConfiguration.current
+    val real = LocalDensity.current
+    val d = cfg.screenWidthDp * real.density / 390f
+    val canvas = remember(cfg, d) { Configuration(cfg).apply { screenWidthDp = 390; screenHeightDp = Math.round(cfg.screenHeightDp * real.density / d); densityDpi = Math.round(d * 160f); fontScale = 1f } }
+    CompositionLocalProvider(LocalDensity provides Density(d, 1f), LocalConfiguration provides canvas, LocalTv provides false) { content() }
+}
+
 /** TV boxes report all sorts of densities; draw every TV on the same 1280-wide canvas so the layout is identical everywhere. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
