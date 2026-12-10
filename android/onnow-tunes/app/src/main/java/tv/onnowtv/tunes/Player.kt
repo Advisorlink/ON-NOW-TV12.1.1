@@ -3,6 +3,12 @@ package tv.onnowtv.tunes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.Dp
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -60,6 +66,56 @@ fun rememberPos(): Pos {
     var p by remember { mutableStateOf(Pos(0, 0)) }
     LaunchedEffect(Unit) { while (true) { val pl = Playback.player; p = Pos(pl.currentPosition.coerceAtLeast(0), pl.duration.takeIf { it > 0 } ?: 0); delay(250) } }
     return p
+}
+
+@Composable
+private fun rememberSpin(): Float {
+    var a by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(Playback.playing) { if (Playback.playing) { var last = withFrameNanos { it }; while (true) { val n = withFrameNanos { it }; a = (a + (n - last) / 1e9f * 40f) % 360f; last = n } } }
+    return a
+}
+
+@Composable
+private fun Disc(cover: String, d: Dp, angle: Float, vinyl: Boolean, modifier: Modifier = Modifier) {
+    Box(modifier.size(d).graphicsLayer { rotationZ = angle }.clip(CircleShape).background(Color(0xFF0B0B0E)).border(1.dp, Color.White.copy(alpha = 0.22f), CircleShape), contentAlignment = Alignment.Center) {
+        if (vinyl) Cover(cover, Modifier.size(d * 0.40f), CircleShape, 300) else Cover(cover, Modifier.fillMaxSize(), CircleShape, 500)
+        Canvas(Modifier.fillMaxSize()) {
+            val r = size.minDimension / 2
+            if (vinyl) { var k = 0.44f; while (k < 0.98f) { drawCircle(Color.White.copy(alpha = 0.08f), r * k, style = Stroke(1f)); k += 0.03f } }
+            drawArc(Color.White.copy(alpha = if (vinyl) 0.07f else 0.14f), -70f, 36f, true); drawArc(Color.White.copy(alpha = if (vinyl) 0.07f else 0.14f), 110f, 36f, true)
+        }
+        Box(Modifier.size(d * (if (vinyl) 0.045f else 0.15f)).background(if (vinyl) Color(0xFFD8DCE4) else Color(0xFF0B0B0E), CircleShape).border(1.dp, Color.White.copy(alpha = 0.4f), CircleShape))
+    }
+}
+
+/** The artwork in the player, in the chosen style. `s` is the width it may use (the CD style is a little taller than wide). */
+@Composable
+fun Art(t: Track, s: Dp, modifier: Modifier = Modifier) {
+    val skin = Store.skin
+    val angle = if (skin == 2) 0f else rememberSpin()
+    val p = remember(t.id, skin) { Animatable(0f) }
+    LaunchedEffect(t.id, skin) { delay(250); p.animateTo(1f, tween(900, easing = FastOutSlowInEasing)) }
+    val sq = RoundedCornerShape(10.dp)
+    val edge = Modifier.border(1.dp, Color.White.copy(alpha = 0.18f), sq)
+    when (skin) {
+        0 -> Box(modifier.size(s, s * 1.3f).testTag("player-art-cd")) {
+            val d = s * 0.86f
+            Disc(t.cover, d, angle, false, Modifier.align(Alignment.TopCenter).offset(y = s - d + s * 0.3f * p.value))
+            Cover(t.cover, Modifier.size(s).then(edge), sq, 800)
+        }
+        1 -> Box(modifier.size(s).clipToBounds().testTag("player-art-vinyl")) {
+            Box(Modifier.fillMaxSize().background(Color(0xFF12141C), RoundedCornerShape(14.dp)).border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(14.dp)))
+            Disc(t.cover, s * 0.9f, angle, true, Modifier.align(Alignment.Center).offset(x = -s * 1.1f * (1f - p.value)))
+            Cover(t.cover, Modifier.fillMaxSize().graphicsLayer { translationX = -size.width * p.value; alpha = 1f - p.value }, sq, 800)
+            val arm by animateFloatAsState(if (p.value >= 1f && Playback.playing) 24f else -6f, tween(900), label = "arm")
+            Box(Modifier.align(Alignment.TopEnd).padding(top = s * 0.07f, end = s * 0.075f).size(s * 0.03f, s * 0.62f).graphicsLayer { rotationZ = arm; transformOrigin = TransformOrigin(0.5f, 0f); alpha = p.value }) {
+                Box(Modifier.fillMaxSize().background(Color(0xFFCFD3DA), CircleShape))
+                Box(Modifier.align(Alignment.BottomCenter).requiredSize(s * 0.075f, s * 0.11f).background(Color(0xFF8B7BFF), RoundedCornerShape(4.dp)).border(1.dp, Color.White.copy(alpha = 0.5f), RoundedCornerShape(4.dp)))
+            }
+            Box(Modifier.align(Alignment.TopEnd).padding(top = s * 0.035f, end = s * 0.045f).size(s * 0.09f).graphicsLayer { alpha = p.value }.background(Color(0xFF2A2F3F), CircleShape).border(2.dp, Color(0xFFCFD3DA), CircleShape))
+        }
+        else -> Cover(t.cover, modifier.size(s).then(edge).testTag("player-art-cover"), sq, 800)
+    }
 }
 
 /** Scrub bar. Remote: left / right jump 10 seconds. Touch: tap or drag. */
@@ -133,19 +189,18 @@ fun NowPlaying() {
     val song = t.kind == "song"
     val live = t.kind == "radio"
     var lyrics by remember { mutableStateOf(false) }
-    var picking by remember { mutableStateOf(false) }
-    LaunchedEffect(picking) { if (!picking) { delay(180); runCatching { Focus.play.requestFocus() } } }
+    LaunchedEffect(Unit) { delay(180); runCatching { Focus.play.requestFocus() } }
     val panel = RoundedCornerShape(18.dp)
     Box(Modifier.fillMaxSize().clipToBounds().background(Bg).pointerInput(Unit) { detectTapGestures { } }.testTag("now-playing-screen")
         // Up leaves the player for the top menu; every other edge stops here so focus can't fall onto the page underneath.
-        .focusProperties { exit = { d -> if (!Nav.nowOpen) FocusRequester.Default else if (d == FocusDirection.Up && !picking) Focus.navNow else FocusRequester.Cancel } }.focusGroup()) {
+        .focusProperties { exit = { d -> if (!Nav.nowOpen) FocusRequester.Default else if (d == FocusDirection.Up && Nav.pickFor == null) Focus.navNow else FocusRequester.Cancel } }.focusGroup()) {
         Crossfade(t.cover, Modifier.fillMaxSize(), animationSpec = tween(600), label = "bg") { c -> Cover(c, Modifier.fillMaxSize().graphicsLayer { alpha = 0.6f; scaleX = 1.5f; scaleY = 1.5f }, RoundedCornerShape(0.dp), 20) }
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Bg.copy(alpha = 0.72f), Bg.copy(alpha = 0.5f), Bg.copy(alpha = 0.9f)))))
         Column(Modifier.fillMaxSize().padding(start = pad, end = pad, top = 96.dp, bottom = 30.dp)) {
             BackChip("Back to browsing")
             Row(Modifier.weight(1f).padding(top = 14.dp)) {
                 Column(Modifier.width(372.dp)) {
-                    AnimatedContent(t.cover, transitionSpec = { fadeIn(tween(350)) togetherWith fadeOut(tween(200)) }, label = "cover") { c -> Cover(c, Modifier.size(372.dp).border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(10.dp)), RoundedCornerShape(10.dp), 800) }
+                    Art(t, if (Store.skin == 0) 340.dp else 372.dp)
                     Mono("${t.artist}  /  ${t.title}", 9.sp, Color(0xFFF5B27A), Modifier.padding(top = 18.dp), spacing = 1.8.sp)
                 }
                 Spacer(Modifier.width(30.dp))
@@ -169,7 +224,8 @@ fun NowPlaying() {
                     Row(Modifier.padding(top = 22.dp, bottom = 40.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Chip(if (Store.liked(t)) "Favourited" else "Favourite", Lucide.Heart, Store.liked(t), "player-like-button") { Store.toggleLike(t) }
                         if (song) Chip("Lyrics", Lucide.Info, lyrics, "player-lyrics-button") { lyrics = !lyrics }
-                        if (song) Chip("Playlist", Lucide.Plus, false, "player-add-button") { picking = true }
+                        if (song) Chip("Playlist", Lucide.Plus, false, "player-add-button") { Nav.pickFor = t }
+                        Chip(listOf("CD", "Vinyl", "Cover")[Store.skin], Lucide.Disc3, false, "player-skin-button") { Store.cycleSkin() }
                     }
                 }
                 Spacer(Modifier.width(30.dp))
@@ -180,7 +236,7 @@ fun NowPlaying() {
                     else LazyColumn(Modifier.fillMaxSize().testTag("queue-list")) {
                         val from = Playback.index + 1
                         itemsIndexed(Playback.queue.drop(from), key = { i, x -> "$i${x.id}" }) { i, x ->
-                            Press({ Playback.jump(from + i) }, Modifier.fillMaxWidth().padding(vertical = 4.dp), "queue-row-$i", shape = RoundedCornerShape(9.dp), lift = 1.01f) { f ->
+                            Press({ Playback.jump(from + i) }, Modifier.fillMaxWidth().padding(vertical = 4.dp), "queue-row-$i", onLong = { Nav.pickFor = x }, shape = RoundedCornerShape(9.dp), lift = 1.01f) { f ->
                                 Row(Modifier.fillMaxWidth().height(50.dp).background(Color.White.copy(alpha = if (f) 0.16f else 0.05f)).then(if (f) Modifier else Modifier.border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(9.dp))).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Mono("%02d".format(from + i + 1), 10.sp, Brand, Modifier.width(30.dp), spacing = 0.5.sp)
                                     Column { T(x.title, 14.5.sp, FontWeight.Bold); T(x.artist, 10.5.sp, FontWeight.Normal, Txt2, Modifier.padding(top = 2.dp)) }
@@ -191,7 +247,6 @@ fun NowPlaying() {
                 }
             }
         }
-        if (picking) PlaylistPicker(t) { picking = false }
     }
 }
 

@@ -72,6 +72,7 @@ fun MobileApp() {
             MBottomBar()
         }
         AnimatedVisibility(Nav.nowOpen, enter = fadeIn(tween(200)) + slideInVertically(tween(280)) { it / 6 }, exit = fadeOut(tween(160)) + slideOutVertically(tween(220)) { it / 6 }) { MPlayer() }
+        Nav.pickFor?.let { PlaylistPicker(it) { Nav.pickFor = null } }
         MToast()
     }
 }
@@ -162,8 +163,8 @@ private fun MShelf(title: String, kicker: String, content: LazyListScope.() -> U
 }
 
 @Composable
-private fun MRow(title: String, sub: String, cover: String, tag: String, round: Boolean = false, playing: Boolean = false, trailing: String = "", number: Int = 0, onClick: () -> Unit) {
-    Press(onClick, Modifier.fillMaxWidth(), tag, shape = RoundedCornerShape(10.dp), lift = 1f, ring = false) { _ ->
+private fun MRow(title: String, sub: String, cover: String, tag: String, round: Boolean = false, playing: Boolean = false, trailing: String = "", number: Int = 0, onLong: (() -> Unit)? = null, onClick: () -> Unit) {
+    Press(onClick, Modifier.fillMaxWidth(), tag, onLong = onLong, shape = RoundedCornerShape(10.dp), lift = 1f, ring = false) { _ ->
         Row(Modifier.fillMaxWidth().height(62.dp).padding(horizontal = mp), verticalAlignment = Alignment.CenterVertically) {
             if (number > 0) Mono("%02d".format(number), 11.sp, if (playing) Brand else Txt3, Modifier.width(30.dp), spacing = 0.5.sp)
             Cover(cover, Modifier.size(46.dp), if (round) CircleShape else RoundedCornerShape(7.dp), 140)
@@ -175,7 +176,7 @@ private fun MRow(title: String, sub: String, cover: String, tag: String, round: 
 }
 
 private fun LazyListScope.mSongs(tracks: List<Track>) {
-    itemsIndexed(tracks, key = { i, t -> "$i-${t.id}" }) { i, t -> MRow(t.title, t.artist, t.cover, "track-row-$i", playing = Playback.current?.id == t.id, trailing = if (t.duration > 0) mmss(t.duration.toLong()) else "", number = i + 1) { playNow(tracks, i) } }
+    itemsIndexed(tracks, key = { i, t -> "$i-${t.id}" }) { i, t -> MRow(t.title, t.artist, t.cover, "track-row-$i", playing = Playback.current?.id == t.id, trailing = if (t.duration > 0) mmss(t.duration.toLong()) else "", number = i + 1, onLong = { Nav.pickFor = t }) { playNow(tracks, i) } }
 }
 
 // ───────────────────────── Home ─────────────────────────
@@ -206,7 +207,7 @@ private fun MHome() {
         }
         val tracks = chart.value.orEmpty()
         item { MShelf("Trending Now", "Albums") { itemsIndexed(tracks.filter { it.albumId.isNotEmpty() }.distinctBy { it.albumId }.take(18), key = { _, t -> t.albumId }) { n, t -> CoverCard(t.album, t.artist, t.cover, "trending-$n", 136.dp) { Nav.go(Route.AlbumR(t.albumId)) } } } }
-        item { MShelf("Top Charts", "Songs right now") { itemsIndexed(tracks.take(30), key = { n, t -> "$n${t.id}" }) { n, t -> CoverCard(t.title, t.artist, t.cover, "chart-$n", 136.dp, playing = Playback.current?.id == t.id, badge = "#${n + 1}") { playNow(tracks, n) } } } }
+        item { MShelf("Top Charts", "Songs right now") { itemsIndexed(tracks.take(30), key = { n, t -> "$n${t.id}" }) { n, t -> CoverCard(t.title, t.artist, t.cover, "chart-$n", 136.dp, playing = Playback.current?.id == t.id, badge = "#${n + 1}", onLong = { Nav.pickFor = t }) { playNow(tracks, n) } } } }
         item { MShelf("Top Artists", "Artist picks") { itemsIndexed(artists.value.orEmpty(), key = { _, a -> a.id }) { n, a -> CoverCard(a.name, "Artist", a.picture, "artist-$n", 112.dp, round = true) { Nav.go(Route.ArtistR(a.id)) } } } }
         item { MShelf("New Releases", "Fresh this week") { itemsIndexed(releases.value.orEmpty(), key = { _, a -> a.id }) { n, a -> CoverCard(a.title, a.artist, a.cover, "release-$n", 136.dp) { Nav.go(Route.AlbumR(a.id)) } } } }
         item { MShelf("Top 100", "Countries & decades") { itemsIndexed(Catalogue.eras, key = { _, e -> e.id }) { _, e -> EraTile(e, "tunes-chart-${e.id}", 200.dp) } } }
@@ -367,7 +368,7 @@ private fun MLibrary() {
 
 // ───────────────────────── Search ─────────────────────────
 
-private class MHit(val title: String, val sub: String, val cover: String, val round: Boolean = false, val go: () -> Unit)
+private class MHit(val title: String, val sub: String, val cover: String, val round: Boolean = false, val track: Track? = null, val go: () -> Unit)
 
 @Composable
 private fun MSearch() {
@@ -380,7 +381,7 @@ private fun MSearch() {
         val po = async { runCatching { Podcasts.search(shown) }.getOrDefault(emptyList()) }; val ra = async { runCatching { Radio.search(shown) }.getOrDefault(emptyList()) }
         val tracks = t.await(); val stations = ra.await()
         listOf(
-            "Songs" to tracks.take(8).mapIndexed { i, x -> MHit(x.title, "Song · ${x.artist}", x.cover) { playNow(tracks, i) } },
+            "Songs" to tracks.take(8).mapIndexed { i, x -> MHit(x.title, "Song · ${x.artist}", x.cover, track = x) { playNow(tracks, i) } },
             "Artists" to ar.await().take(4).map { MHit(it.name, "Artist", it.picture, true) { Nav.go(Route.ArtistR(it.id)) } },
             "Albums" to al.await().take(5).map { MHit(it.title, "Album · ${it.artist}", it.cover) { Nav.go(Route.AlbumR(it.id)) } },
             "Podcasts" to po.await().take(4).map { MHit(it.title, "Podcast · ${it.author}", it.cover) { Nav.go(Route.PodcastR(it)) } },
@@ -405,7 +406,7 @@ private fun MSearch() {
         else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp)) {
             v.forEach { (name, hits) ->
                 item(key = "h$name") { Kicker(name, Modifier.padding(start = mp, top = 16.dp, bottom = 6.dp)) }
-                itemsIndexed(hits, key = { i, _ -> "$name$i" }) { i, h -> MRow(h.title, h.sub, h.cover, "result-${name.lowercase()}-$i", h.round) { kb?.hide(); h.go() } }
+                itemsIndexed(hits, key = { i, _ -> "$name$i" }) { i, h -> MRow(h.title, h.sub, h.cover, "result-${name.lowercase()}-$i", h.round, onLong = h.track?.let { tr -> { Nav.pickFor = tr } }) { kb?.hide(); h.go() } }
             }
         }
     }
@@ -420,7 +421,6 @@ private fun MPlayer() {
     val song = t.kind == "song"
     val live = t.kind == "radio"
     var pane by remember { mutableStateOf("art") }
-    var picking by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxSize().clipToBounds().background(Bg).pointerInput(Unit) { detectTapGestures { } }.testTag("now-playing-screen")) {
         Cover(t.cover, Modifier.fillMaxSize().graphicsLayer { alpha = 0.55f; scaleX = 1.6f; scaleY = 1.6f }, RoundedCornerShape(0.dp), 20)
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Bg.copy(alpha = 0.6f), Bg.copy(alpha = 0.55f), Bg.copy(alpha = 0.94f)))))
@@ -428,6 +428,8 @@ private fun MPlayer() {
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconBtn(Lucide.ChevronDown, "player-close-button", 42.dp) { Nav.nowOpen = false }
                 Mono(if (live) "Live radio" else "Now playing", 10.sp, Brand, Modifier.weight(1f).wrapContentWidth(Alignment.CenterHorizontally), spacing = 2.6.sp)
+                IconBtn(Lucide.Disc3, "player-skin-button", 42.dp) { Store.cycleSkin() }
+                Spacer(Modifier.width(8.dp))
                 IconBtn(Lucide.Heart, "player-like-button", 42.dp, if (Store.liked(t)) Brand else Txt) { Store.toggleLike(t) }
             }
             Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
@@ -436,10 +438,10 @@ private fun MPlayer() {
                     "queue" -> LazyColumn(Modifier.fillMaxSize().testTag("queue-list")) {
                         val from = Playback.index + 1
                         item { T("Up Next", 22.sp, FontWeight.Bold, modifier = Modifier.padding(bottom = 8.dp)) }
-                        itemsIndexed(Playback.queue.drop(from), key = { i, x -> "$i${x.id}" }) { i, x -> Box(Modifier.offset(x = -mp)) { MRow(x.title, x.artist, x.cover, "queue-row-$i", number = from + i + 1) { Playback.jump(from + i) } } }
+                        itemsIndexed(Playback.queue.drop(from), key = { i, x -> "$i${x.id}" }) { i, x -> Box(Modifier.offset(x = -mp)) { MRow(x.title, x.artist, x.cover, "queue-row-$i", number = from + i + 1, onLong = { Nav.pickFor = x }) { Playback.jump(from + i) } } }
                     }
                     else -> BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Cover(t.cover, Modifier.size(minOf(maxWidth, maxHeight)).border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(16.dp)), RoundedCornerShape(16.dp), 800)
+                        Art(t, if (Store.skin == 0) minOf(maxWidth, maxHeight / 1.3f) else minOf(maxWidth, maxHeight))
                     }
                 }
             }
@@ -459,9 +461,8 @@ private fun MPlayer() {
             Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
                 if (song) MChip("Lyrics", pane == "lyrics", "player-lyrics-button", Lucide.Info) { pane = if (pane == "lyrics") "art" else "lyrics" }
                 MChip("Up Next", pane == "queue", "player-queue-button", Lucide.ListMusic) { pane = if (pane == "queue") "art" else "queue" }
-                if (song) MChip("Playlist", false, "player-add-button", Lucide.Plus) { picking = true }
+                if (song) MChip("Playlist", false, "player-add-button", Lucide.Plus) { Nav.pickFor = t }
             }
         }
-        if (picking) PlaylistPicker(t) { picking = false }
     }
 }

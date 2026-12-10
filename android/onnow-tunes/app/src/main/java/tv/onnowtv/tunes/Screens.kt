@@ -184,7 +184,7 @@ fun HomeScreen() {
                                 val tracks = chart.value.orEmpty()
                                 when (i) {
                                     0 -> itemsIndexed(tracks.filter { it.albumId.isNotEmpty() }.distinctBy { it.albumId }.take(18), key = { _, t -> t.albumId }) { n, t -> CoverCard(t.album, t.artist, t.cover, "trending-$n", 170.dp, onFocus = pick(HeroInfo("Trending now  /  Album", t.album, t.artist, t.cover))) { Nav.go(Route.AlbumR(t.albumId)) } }
-                                    1 -> itemsIndexed(tracks.take(30), key = { n, t -> "$n${t.id}" }) { n, t -> CoverCard(t.title, t.artist, t.cover, "chart-$n", 170.dp, playing = Playback.current?.id == t.id, badge = "#${n + 1}", onFocus = pick(HeroInfo("Top charts  /  #${n + 1}", t.title, t.artist, t.cover))) { playNow(tracks, n) } }
+                                    1 -> itemsIndexed(tracks.take(30), key = { n, t -> "$n${t.id}" }) { n, t -> CoverCard(t.title, t.artist, t.cover, "chart-$n", 170.dp, playing = Playback.current?.id == t.id, badge = "#${n + 1}", onFocus = pick(HeroInfo("Top charts  /  #${n + 1}", t.title, t.artist, t.cover)), onLong = { Nav.pickFor = t }) { playNow(tracks, n) } }
                                     2 -> itemsIndexed(artists.value.orEmpty(), key = { _, a -> a.id }) { n, a -> CoverCard(a.name, "Artist", a.picture, "artist-$n", 170.dp, round = true, onFocus = pick(HeroInfo("Top artists", a.name, "Artist", a.picture))) { Nav.go(Route.ArtistR(a.id)) } }
                                     3 -> itemsIndexed(releases.value.orEmpty(), key = { _, a -> a.id }) { n, a -> CoverCard(a.title, a.artist, a.cover, "release-$n", 170.dp, onFocus = pick(HeroInfo("New release  /  Album", a.title, a.artist, a.cover))) { Nav.go(Route.AlbumR(a.id)) } }
                                     4 -> itemsIndexed(Catalogue.eras, key = { _, e -> e.id }) { _, e -> EraTile(e, "tunes-chart-${e.id}", onFocus = pick(HeroInfo("Top 100", e.title, e.subtitle, e.image))) }
@@ -221,8 +221,8 @@ fun ConnectScreen() {
 
 // ───────────────────────── Song pages ─────────────────────────
 
-private fun LazyListScope.songRows(tracks: List<Track>) {
-    itemsIndexed(tracks, key = { i, t -> "$i-${t.id}" }) { i, t -> TrackRow(t, i + 1, "track-row-$i") { playNow(tracks, i) } }
+private fun LazyListScope.songRows(tracks: List<Track>, onFocus: ((Track) -> Unit)? = null) {
+    itemsIndexed(tracks, key = { i, t -> "$i-${t.id}" }) { i, t -> TrackRow(t, i + 1, "track-row-$i", onFocus = onFocus?.let { f -> { on: Boolean -> if (on) f(t) } }) { playNow(tracks, i) } }
 }
 
 @Composable
@@ -242,31 +242,37 @@ fun MixScreen(mixes: List<Mix>, kicker: String, title: String) {
     val l = rememberLoad(mix.id) { Deezer.playlists(mix.id.removePrefix("pl:")) }
     val tracks = l.value
     val fr = rememberEntryFocus(tracks != null)
+    var look by remember(mix.id) { mutableStateOf<Track?>(null) }
     Column(Modifier.fillMaxSize().padding(horizontal = pad).testTag("mix-screen")) {
         BackChip("Back")
         Row(Modifier.weight(1f).padding(top = 10.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-            Column(Modifier.width(312.dp).fillMaxHeight().clip(card).background(Brush.verticalGradient(listOf(Color(0xFF1A1748), Color(0xFF0D1026)))).border(1.dp, Color(0xFF8B7BFF).copy(alpha = 0.35f), card).padding(20.dp)) {
-                Kicker(kicker)
-                T(title.ifEmpty { mix.title }, if (title.length > 20) 34.sp else 44.sp, FontWeight.ExtraBold, modifier = Modifier.padding(top = 14.dp), lines = 3, spacing = (-1.6).sp)
-                T(if (tracks != null) "${tracks.size} songs, ranked" else "Loading…", 15.sp, FontWeight.Medium, Txt2, Modifier.padding(top = 12.dp))
-                Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PillButton("Play Chart", Lucide.Play, true, "play-all-button", requester = fr) { tracks?.let { playNow(it) } }
-                    PillButton("Save", Lucide.Plus, tag = "save-chart-button") { tracks?.let { ts -> val pl = Store.newList(title.replace("\n", " ").ifEmpty { mix.title }); ts.forEach { Store.addTo(pl, it) }; Playback.message = "Saved to Playlists" } }
+            val shown = look ?: tracks?.firstOrNull()
+            Box(Modifier.width(312.dp).fillMaxHeight().clip(card).background(Surface).border(1.dp, Color(0xFF8B7BFF).copy(alpha = 0.35f), card).testTag("mix-art-panel")) {
+                // The panel wears the artwork of whichever song is highlighted.
+                androidx.compose.animation.Crossfade(shown?.cover ?: "", animationSpec = androidx.compose.animation.core.tween(350), label = "panel") { c -> Cover(c, Modifier.fillMaxSize().graphicsLayer { alpha = 0.55f; scaleX = 1.9f; scaleY = 1.9f }, RoundedCornerShape(0.dp), 24) }
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0xD90D1026), 0.45f to Color(0x800D1026), 1f to Color(0xE60D1026))))
+                Column(Modifier.fillMaxSize().padding(20.dp)) {
+                    Kicker(kicker)
+                    T(title.ifEmpty { mix.title }, if (title.length > 20) 28.sp else 36.sp, FontWeight.ExtraBold, modifier = Modifier.padding(top = 10.dp), lines = 2, spacing = (-1.2).sp)
+                    T(if (tracks != null) "${tracks.size} songs, ranked" else "Loading…", 14.sp, FontWeight.Medium, Txt2, Modifier.padding(top = 8.dp))
+                    Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PillButton("Play Chart", Lucide.Play, true, "play-all-button", requester = fr) { tracks?.let { playNow(it) } }
+                        PillButton("Save", Lucide.Plus, tag = "save-chart-button") { tracks?.let { ts -> val pl = Store.newList(title.replace("\n", " ").ifEmpty { mix.title }); ts.forEach { Store.addTo(pl, it) }; Playback.message = "Saved to Playlists" } }
+                    }
+                    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
+                        androidx.compose.animation.Crossfade(shown?.cover ?: "", animationSpec = androidx.compose.animation.core.tween(250), label = "art") { c -> Cover(c, Modifier.size(minOf(maxWidth, maxHeight)).border(1.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(10.dp)), RoundedCornerShape(10.dp), 600) }
+                    }
+                    T(shown?.title ?: "", 15.sp, FontWeight.Bold)
+                    T(shown?.artist ?: "", 12.sp, FontWeight.Normal, Txt2, Modifier.padding(top = 3.dp))
+                    Mono("${mix.title}  ·  original recordings", 7.5.sp, Txt3, Modifier.padding(top = 8.dp), spacing = 1.4.sp)
                 }
-                Spacer(Modifier.weight(1f))
-                Row(Modifier.fillMaxWidth().height(86.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                    listOf(.2f, .45f, .3f, .7f, .5f, .9f, .4f, .65f, .35f, .8f, .55f, 1f, .6f, .3f, .75f, .45f, .25f, .5f, .2f).forEach { h -> Box(Modifier.width(3.dp).fillMaxHeight(h).clip(CircleShape).background(Color(0xFF8B7BFF).copy(alpha = 0.3f))) }
-                }
-                Kicker("Chart source", Modifier.padding(top = 14.dp))
-                T("Deezer editors · ${mix.title}", 13.sp, FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
-                T("Original recordings only · updated daily", 10.5.sp, FontWeight.Normal, Txt3, Modifier.padding(top = 3.dp))
             }
             Column(Modifier.weight(1f).fillMaxHeight().clip(card).background(Color(0xCC0A0E1C)).border(1.dp, Color.White.copy(alpha = 0.10f), card).padding(horizontal = 16.dp, vertical = 16.dp)) {
-                TableHead(if (tracks != null) "${tracks.size} songs" else "")
                 if (mixes.size > 1) LazyRow(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     itemsIndexed(mixes) { i, m -> Press({ sel = i }, tag = "mix-chip-$i", shape = CircleShape, lift = 1.05f) { f -> Box(Modifier.height(30.dp).background(if (i == sel) BrandHi else Color.White.copy(alpha = if (f) 0.18f else 0.07f)).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) { T(m.title, 11.5.sp, FontWeight.Bold, if (i == sel) Ink else Txt) } } }
                 }
-                if (tracks == null) Loaded(l) {} else LazyColumn(Modifier.fillMaxSize()) { songRows(tracks) }
+                TableHead(if (tracks != null) "${tracks.size} songs" else "")
+                if (tracks == null) Loaded(l) {} else LazyColumn(Modifier.fillMaxSize()) { songRows(tracks) { look = it } }
             }
         }
     }
@@ -364,7 +370,7 @@ fun ArtistsScreen() {
 
 // ───────────────────────── Search ─────────────────────────
 
-private class Hit(val title: String, val sub: String, val cover: String, val round: Boolean = false, val go: () -> Unit)
+private class Hit(val title: String, val sub: String, val cover: String, val round: Boolean = false, val track: Track? = null, val go: () -> Unit)
 
 @Composable
 fun SearchScreen() {
@@ -375,7 +381,7 @@ fun SearchScreen() {
         val t = async { runCatching { Deezer.searchTracks(shown, 12) }.getOrDefault(emptyList()) }; val al = async { runCatching { Deezer.searchAlbums(shown) }.getOrDefault(emptyList()) }; val ar = async { runCatching { Deezer.searchArtists(shown) }.getOrDefault(emptyList()) }
         val po = async { runCatching { Podcasts.search(shown) }.getOrDefault(emptyList()) }; val ra = async { runCatching { Radio.search(shown) }.getOrDefault(emptyList()) }
         val tracks = t.await(); val stations = ra.await()
-        val songs = tracks.take(8).mapIndexed { i, x -> Hit(x.title, "Song · ${x.artist}", x.cover) { playNow(tracks, i) } }
+        val songs = tracks.take(8).mapIndexed { i, x -> Hit(x.title, "Song · ${x.artist}", x.cover, track = x) { playNow(tracks, i) } }
         // One line of each kind first, so songs, albums, artists and podcasts are all on screen without scrolling far.
         songs.take(4) + al.await().take(4).map { Hit(it.title, "Album · ${it.artist}", it.cover) { Nav.go(Route.AlbumR(it.id)) } } +
             ar.await().take(4).map { Hit(it.name, "Artist", it.picture, true) { Nav.go(Route.ArtistR(it.id)) } } +
@@ -414,7 +420,7 @@ fun SearchScreen() {
                 else if (v == null) Loaded(res) {}
                 else if (v.isEmpty()) T("Nothing found for \"$shown\".", 14.sp, FontWeight.Normal, Txt3)
                 else LazyVerticalGrid(GridCells.Fixed(4), Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 6.dp, start = 6.dp, end = 6.dp, bottom = 60.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    gridItemsIndexed(v) { i, h -> CoverCard(h.title, h.sub, h.cover, "result-$i", width = 166.dp, round = h.round, onClick = h.go) }
+                    gridItemsIndexed(v) { i, h -> CoverCard(h.title, h.sub, h.cover, "result-$i", width = 166.dp, round = h.round, onLong = h.track?.let { tr -> { Nav.pickFor = tr } }, onClick = h.go) }
                 }
             }
         }

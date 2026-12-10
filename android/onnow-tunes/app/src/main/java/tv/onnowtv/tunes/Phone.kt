@@ -24,6 +24,9 @@ object Phone {
     private var port = 0
     @Volatile private var lastSeen = 0L
     private val lists = ConcurrentHashMap<String, List<Track>>()
+    @Volatile private var pods: List<Podcast> = emptyList()
+    private fun folder(title: String, sub: String, cover: String, open: String) = JSONObject().put("title", title).put("artist", sub).put("cover", cover).put("open", open)
+    private fun tracks(l: List<Track>): NanoHTTPD.Response { lists["cur"] = l; return json(brief(l)) }
 
     private fun ip(): String? = runCatching {
         NetworkInterface.getNetworkInterfaces().toList().filter { it.isUp && !it.isLoopback }.flatMap { it.inetAddresses.toList() }.firstOrNull { it is Inet4Address && it.isSiteLocalAddress }?.hostAddress
@@ -70,9 +73,21 @@ object Phone {
                         }
                         json(state())
                     }
-                    "/top" -> { val l = runBlocking { Deezer.playlist(Catalogue.heroMix.id.removePrefix("pl:")).second }; lists["top"] = l; json(brief(l)) }
-                    "/search" -> { val l = runBlocking { Deezer.searchTracks(q["q"].orEmpty(), 30) }; lists["s"] = l; json(brief(l)) }
-                    "/play" -> { val l = lists[q["l"]].orEmpty(); val i = q["i"]?.toIntOrNull() ?: 0; if (i in l.indices) runBlocking(Dispatchers.Main) { playNow(l, i) }; json(JSONObject().put("ok", i in l.indices)) }
+                    "/top" -> tracks(runBlocking { Deezer.playlist(Catalogue.heroMix.id.removePrefix("pl:")).second })
+                    "/search" -> tracks(runBlocking { Deezer.searchTracks(q["q"].orEmpty(), 30) })
+                    "/mix" -> tracks(runBlocking { Deezer.playlists(q["id"].orEmpty().replace('_', '+')) })
+                    "/radio" -> tracks(runBlocking { Radio.country("AU") })
+                    "/lists" -> json(runBlocking(Dispatchers.Main) { JSONArray().apply {
+                        put(folder("Christmas Favourites", "All the favourites", "", "/mix?id=" + Catalogue.christmas[0].id.removePrefix("pl:").replace('+', '_')))
+                        put(folder("Liked Songs", "${Store.likes.size} songs", Store.likes.firstOrNull()?.cover ?: "", "/list?id=liked"))
+                        put(folder("Recently Played", "${Store.recents.size} songs", Store.recents.firstOrNull()?.cover ?: "", "/list?id=recents"))
+                        Store.lists.forEach { put(folder(it.name, "${it.tracks.size} songs", it.tracks.firstOrNull()?.cover ?: "", "/list?id=" + it.id)) }
+                        Catalogue.eras.forEach { put(folder(it.title, "Top 100", it.image, "/mix?id=" + it.mixes[0].id.removePrefix("pl:"))) }
+                    } })
+                    "/list" -> tracks(runBlocking(Dispatchers.Main) { when (val id = q["id"]) { "liked" -> Store.likes.toList(); "recents" -> Store.recents.toList(); else -> Store.lists.firstOrNull { it.id == id }?.tracks?.toList().orEmpty() } })
+                    "/pods" -> { pods = runBlocking { Podcasts.top() }; json(JSONArray().apply { pods.forEachIndexed { i, p -> put(folder(p.title, p.author, p.cover, "/pod?i=$i")) } }) }
+                    "/pod" -> tracks(pods.getOrNull(q["i"]?.toIntOrNull() ?: -1)?.let { runBlocking { Podcasts.episodes(it) } }.orEmpty())
+                    "/play" -> { val l = lists["cur"].orEmpty(); val i = q["i"]?.toIntOrNull() ?: 0; if (i in l.indices) runBlocking(Dispatchers.Main) { playNow(l, i) }; json(JSONObject().put("ok", i in l.indices)) }
                     "/lyrics" -> { val t = runBlocking(Dispatchers.Main) { Playback.current }; val l = if (t == null || t.kind != "song") emptyList() else runBlocking { Lyrics.get(t) }; json(JSONArray().apply { l.forEach { put(JSONObject().put("ms", it.ms).put("text", it.text)) } }) }
                     else -> newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain", "Not found")
                 }
@@ -104,9 +119,10 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;heigh
 .sb input{flex:1;background:none;border:0;outline:none;color:#fff;font-size:16px;font-weight:600}
 .hd{padding:6px 18px 8px;font-size:11px;letter-spacing:2.4px;color:#9FE3FA;font-weight:700;text-transform:uppercase}
 #list{flex:1;overflow-y:auto;padding:0 10px 90px}.row{display:flex;align-items:center;gap:12px;padding:8px;border-radius:12px}.row:active{background:rgba(255,255,255,.1)}
-.row img{width:50px;height:50px;border-radius:8px;background:#151B33;object-fit:cover}.row b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.row span{font-size:12.5px;color:rgba(255,255,255,.6)}.row div{flex:1;min-width:0}
+.row img:not([src]){opacity:0}.row img{width:50px;height:50px;border-radius:8px;background:#151B33;object-fit:cover}.row b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.row span{font-size:12.5px;color:rgba(255,255,255,.6)}.row div{flex:1;min-width:0}
 #mini{position:fixed;left:10px;right:10px;bottom:12px;display:none;align-items:center;gap:12px;padding:8px 12px;border-radius:14px;background:#151B33;border:1px solid rgba(159,227,250,.5)}
 #mini img{width:42px;height:42px;border-radius:8px;object-fit:cover}#mini div{flex:1;min-width:0}#mini b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#mini span{font-size:11px;color:#9FE3FA;letter-spacing:1.5px}
+.tabs{display:flex;gap:8px;padding:2px 16px 10px;overflow-x:auto}.tabs .chip{white-space:nowrap;padding:8px 14px}
 .empty{padding:40px 24px;text-align:center;color:rgba(255,255,255,.55);font-size:15px;line-height:1.5}
 </style></head><body>
 <div id="bg"></div>
@@ -127,17 +143,19 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;heigh
 <div class="v" id="br">
  <div class="top"><div class="brand" style="text-align:left">ON NOW TUNES</div></div>
  <div class="sb"><input id="q" placeholder="Search songs or artists" autocomplete="off" enterkeyhint="search"></div>
+ <div class="tabs"><button class="chip on" data-u="/top">Top songs</button><button class="chip" data-u="/lists">Playlists</button><button class="chip" data-u="/pods">Podcasts</button><button class="chip" data-u="/radio">Radio</button></div>
  <div class="hd" id="hd">Top songs right now</div><div id="list"></div>
  <div id="mini"><img id="mi"><div><b id="mt"></b><span>NOW PLAYING · TAP TO OPEN</span></div></div>
 </div>
 <script>
-var E=function(i){return document.getElementById(i)},st={},lk='top',lyrics=[],lyOn=false,lyId='',dragging=false,timer=null;
+var E=function(i){return document.getElementById(i)},st={},view='player',lyrics=[],lyOn=false,lyId='',dragging=false,timer=null;
 function get(u,f){fetch(u).then(function(r){return r.json()}).then(f).catch(function(){})}
 function mm(ms){var s=Math.floor(ms/1000);return Math.floor(s/60)+':'+('0'+s%60).slice(-2)}
-function show(v){E('pl').className='v'+(v=='player'?' on':'');E('br').className='v'+(v=='browse'?' on':'');E('bg').style.display=v=='player'?'block':'none'}
-function toPlayer(){history.pushState({v:'player'},'');show('player')}
-function rows(l){var h='';for(var i=0;i<l.length;i++)h+='<div class="row" data-i="'+i+'"><img src="'+l[i].cover+'"><div><b></b><span></span></div></div>';var el=E('list');el.innerHTML=h||'<div class="empty">Nothing found. Try the artist name.</div>';var r=el.querySelectorAll('.row');for(var j=0;j<r.length;j++){r[j].querySelector('b').textContent=l[j].title;r[j].querySelector('span').textContent=l[j].artist;r[j].onclick=function(){get('/play?l='+lk+'&i='+this.getAttribute('data-i'),function(){toPlayer();poll()})}}}
-function loadTop(){lk='top';E('hd').textContent='Top songs right now';get('/top',rows)}
+function fs(){var d=document.documentElement;if(!document.fullscreenElement&&d.requestFullscreen){var p=d.requestFullscreen();if(p&&p.catch)p.catch(function(){})}}
+function show(v){view=v;E('pl').className='v'+(v=='player'?' on':'');E('br').className='v'+(v=='browse'?' on':'');E('bg').style.display=v=='player'?'block':'none';if(v=='browse'&&document.fullscreenElement&&document.exitFullscreen)document.exitFullscreen()}
+function toPlayer(){fs();history.pushState({v:'player'},'');show('player')}
+function rows(l){var el=E('list');if(!l||!l.length){el.innerHTML='<div class="empty">Nothing here yet.</div>';return}var h='';for(var i=0;i<l.length;i++)h+='<div class="row" data-i="'+i+'"><img><div><b></b><span></span></div></div>';el.innerHTML=h;el.scrollTop=0;var r=el.querySelectorAll('.row');for(var j=0;j<r.length;j++){(function(it,n,i){if(it.cover)n.querySelector('img').src=it.cover;n.querySelector('b').textContent=it.title;n.querySelector('span').textContent=it.artist;n.onclick=function(){if(it.open)load(it.open,it.title);else get('/play?i='+i,function(){toPlayer();poll()})}})(l[j],r[j],j)}}
+function load(u,title){E('hd').textContent=title;E('list').innerHTML='<div class="empty">Loading…</div>';get(u,rows)}
 function draw(s){st=s;
  E('ti').textContent=s.on?s.title:'Nothing playing';E('ar').textContent=s.on?s.artist:'Pick a song to start';
  if(s.on){E('art').style.backgroundImage='url('+s.cover+')';E('bg').style.backgroundImage='url('+s.cover+')';E('mi').src=s.cover;E('mt').textContent=s.title}
@@ -154,8 +172,11 @@ E('play').onclick=function(){cmd('toggle')};E('next').onclick=function(){cmd('ne
 E('seek').oninput=function(){dragging=true;E('t0').textContent=mm(this.value/1000*(st.dur||0))};E('seek').onchange=function(){dragging=false;cmd('seek',Math.round(this.value/1000*(st.dur||0)))};
 E('lyb').onclick=function(){lyOn=!lyOn;lyId='';this.className='chip'+(lyOn?' on':'');E('lyr').style.display=lyOn?'block':'none';E('art').style.display=lyOn?'none':'block';poll()};
 E('toBr').onclick=E('brb').onclick=function(){history.back()};E('mini').onclick=toPlayer;
-E('q').oninput=function(){var v=this.value.trim();clearTimeout(timer);if(v.length<2){loadTop();return}timer=setTimeout(function(){lk='s';E('hd').textContent='Results';get('/search?q='+encodeURIComponent(v),rows)},400)};
+var tabs=document.querySelectorAll('.tabs .chip');for(var ti=0;ti<tabs.length;ti++)tabs[ti].onclick=function(){for(var x=0;x<tabs.length;x++)tabs[x].className='chip';this.className='chip on';E('q').value='';load(this.getAttribute('data-u'),this.textContent)};
+E('q').oninput=function(){var v=this.value.trim();clearTimeout(timer);if(v.length<2)return;timer=setTimeout(function(){load('/search?q='+encodeURIComponent(v),'Results')},400)};
+E('pl').addEventListener('click',function(e){if(!e.target.closest('#toBr,#brb'))fs()},true);
+document.addEventListener('fullscreenchange',function(){if(!document.fullscreenElement&&view=='player')history.back()});
 window.onpopstate=function(e){show(e.state&&e.state.v=='player'?'player':'browse')};
-history.replaceState({v:'browse'},'');history.pushState({v:'player'},'');show('player');loadTop();poll();setInterval(poll,1000);
+history.replaceState({v:'browse'},'');history.pushState({v:'player'},'');show('player');load('/top','Top songs right now');poll();setInterval(poll,1000);
 </script></body></html>"""
 }

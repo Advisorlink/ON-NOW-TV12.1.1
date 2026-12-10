@@ -54,6 +54,7 @@ object Store {
 
     fun init(c: Context) {
         ctx = c.applicationContext
+        skin = prefs.getInt("skin", 0)
         runCatching {
             likes.addAll(Track.list(JSONArray(prefs.getString("likes", "[]"))))
             recents.addAll(Track.list(JSONArray(prefs.getString("recents", "[]"))))
@@ -67,6 +68,9 @@ object Store {
             .putString("lists", JSONArray().apply { lists.forEach { put(JSONObject().put("id", it.id).put("name", it.name).put("tracks", arr(it.tracks))) } }.toString())
             .putString("searches", JSONArray(searches.toList()).toString()).apply()
     }
+    /** Player look: 0 = CD under the cover, 1 = record player, 2 = cover only. */
+    var skin by mutableIntStateOf(0)
+    fun cycleSkin() { skin = (skin + 1) % 3; prefs.edit().putInt("skin", skin).apply(); Playback.message = "Player style: " + listOf("Spinning CD", "Record player", "Cover only")[skin] }
     fun liked(t: Track) = likes.any { it.id == t.id }
     fun toggleLike(t: Track) { if (!likes.removeAll { it.id == t.id }) likes.add(0, t); save() }
     fun played(t: Track) { recents.removeAll { it.id == t.id }; recents.add(0, t); while (recents.size > 40) recents.removeAt(recents.size - 1); save() }

@@ -40,6 +40,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -187,6 +189,7 @@ fun Press(
     var held by remember { mutableStateOf(false) }
     val own = requester ?: remember { FocusRequester() }
     val click = { if (!Nav.nowOpen) LastFocus.fr = own; onClick() }
+    val long: (() -> Unit)? = onLong?.let { f -> { if (!Nav.nowOpen) LastFocus.fr = own; f() } }
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) 0.96f else if (focused) lift else 1f, spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow), label = "lift")
@@ -197,18 +200,21 @@ fun Press(
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .drawBehind {
                 if (glow > 0f && ring) {
-                    val r = 14.dp.toPx()
-                    for (i in 1..4) drawRoundRect(Brand.copy(alpha = 0.07f * glow), Offset(-i * 3f, -i * 3f + 4f), Size(size.width + i * 6f, size.height + i * 6f), CornerRadius(r + i * 3f))
+                    // The glow takes the control's own outline, so circles glow round.
+                    for (i in 1..4) {
+                        val o = shape.createOutline(Size(size.width + i * 6f, size.height + i * 6f), layoutDirection, this)
+                        translate(-i * 3f, -i * 3f + 3f) { drawOutline(o, Brand.copy(alpha = 0.07f * glow)) }
+                    }
                 }
             }
             .onFocusChanged { focused = it.isFocused; onFocus?.invoke(it.isFocused) }
             .onPreviewKeyEvent { e ->
                 if (onLong == null || (e.key != Key.DirectionCenter && e.key != Key.Enter && e.key != Key.NumPadEnter)) return@onPreviewKeyEvent false
-                if (e.type == KeyEventType.KeyDown) { if (e.nativeKeyEvent.repeatCount >= 2 && !held) { held = true; onLong() }; true }
+                if (e.type == KeyEventType.KeyDown) { if (e.nativeKeyEvent.repeatCount >= 2 && !held) { held = true; long?.invoke() }; true }
                 else { val was = held; held = false; if (!was) click(); true }
             }
             .clip(shape)
-            .combinedClickable(interactionSource = src, indication = null, onClick = click, onLongClick = onLong)
+            .combinedClickable(interactionSource = src, indication = null, onClick = click, onLongClick = long)
             .then(if (ring && focused) Modifier.border(2.dp, Brand, shape) else Modifier),
     ) { content(focused) }
 }
@@ -313,9 +319,9 @@ fun mmss(sec: Long): String { val s = sec.coerceAtLeast(0); return if (s >= 3600
 
 /** One line of the song table: number, title, artist, time. */
 @Composable
-fun TrackRow(t: Track, number: Int, tag: String, requester: FocusRequester? = null, onLong: (() -> Unit)? = null, onClick: () -> Unit) {
+fun TrackRow(t: Track, number: Int, tag: String, requester: FocusRequester? = null, onFocus: ((Boolean) -> Unit)? = null, onLong: (() -> Unit)? = { Nav.pickFor = t }, onClick: () -> Unit) {
     val now = Playback.current?.id == t.id
-    Press(onClick, Modifier.fillMaxWidth().padding(vertical = 2.dp), tag, onLong = onLong, shape = RoundedCornerShape(8.dp), lift = 1.006f, requester = requester) { f ->
+    Press(onClick, Modifier.fillMaxWidth().padding(vertical = 2.dp), tag, onLong = onLong, shape = RoundedCornerShape(8.dp), lift = 1.006f, requester = requester, onFocus = onFocus) { f ->
         Row(Modifier.fillMaxWidth().height(40.dp).background(if (f) Color(0xFF123847) else Color.White.copy(alpha = 0.03f)).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.width(18.dp)) { if (f || now) Icon(Lucide.Play, null, Modifier.size(10.dp), tint = Brand) }
             Mono("%02d".format(number), 12.sp, if (f || now) Brand else Txt2, Modifier.width(52.dp), spacing = 0.5.sp)
