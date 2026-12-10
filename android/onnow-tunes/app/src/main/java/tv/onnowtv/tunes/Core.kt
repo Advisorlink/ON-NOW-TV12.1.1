@@ -34,6 +34,7 @@ class TunesApp : Application() {
         super.onCreate()
         Net.dir = cacheDir
         Store.init(this)
+        Account.init(this)
         Playback.init(this)
     }
 }

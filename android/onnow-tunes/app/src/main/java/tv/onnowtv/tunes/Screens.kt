@@ -496,6 +496,7 @@ fun PlaylistsScreen() {
         Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             PillButton("New Playlist", Lucide.Plus, true, "new-playlist-button", requester = fr) { Nav.newList = true }
             PillButton("Import from Spotify", Lucide.Download, tag = "import-spotify-button") { Nav.importLink = "" }
+            PillButton("Sign Out", Lucide.LogOut, tag = "sign-out-button") { Account.signOut() }
         }
     }) {
         item { CoverCard("Liked Songs", "${Store.likes.size} songs", Store.likes.firstOrNull()?.cover ?: "", "playlist-liked") { Nav.go(Route.Liked) } }

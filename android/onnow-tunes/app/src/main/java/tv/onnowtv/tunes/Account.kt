@@ -1,0 +1,179 @@
+package tv.onnowtv.tunes
+
+import android.content.Context
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.composables.icons.lucide.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONObject
+
+/** The listener's ON NOW account: the same username and password as the other ON NOW apps. Only the sign-in pass is kept, never the password. */
+object Account {
+    private lateinit var ctx: Context
+    var user by mutableStateOf("")
+    var signedIn by mutableStateOf(false)
+    var notice by mutableStateOf("")
+    private val prefs get() = ctx.getSharedPreferences("tunes_account", Context.MODE_PRIVATE)
+    private val HOSTS = listOf(BuildConfig.API_BASE, "https://onnowhub.com")
+
+    fun init(c: Context) { ctx = c.applicationContext; user = prefs.getString("user", "").orEmpty(); signedIn = !prefs.getString("token", null).isNullOrEmpty() }
+
+    /** Status code and body from the account service; the second address is only tried when the first can't be reached. */
+    private fun call(path: String, token: String?, body: JSONObject?): Pair<Int, String> {
+        var last: Exception? = null
+        for (h in HOSTS) try {
+            val b = Request.Builder().url(h + path).header("User-Agent", Net.UA)
+            if (token != null) b.header("Authorization", "Bearer $token")
+            if (body != null) b.post(body.toString().toRequestBody("application/json".toMediaType()))
+            return Net.http.newCall(b.build()).execute().use { it.code to it.body?.string().orEmpty() }
+        } catch (e: java.io.IOException) { last = e }
+        throw last ?: java.io.IOException("No connection")
+    }
+
+    suspend fun login(username: String, password: String) {
+        val (code, body) = try { withContext(Dispatchers.IO) { call("/api/auth/login", null, JSONObject().put("username", username).put("password", password).put("client_id", BuildConfig.APPLICATION_ID)) } }
+            catch (e: java.io.IOException) { throw java.io.IOException("Can't reach the sign-in service. Check the internet connection and try again.") }
+        val o = runCatching { JSONObject(body) }.getOrDefault(JSONObject())
+        val token = o.optString("access_token")
+        if (code !in 200..299 || token.isEmpty()) throw java.io.IOException((o.opt("detail") as? String)?.takeIf { it.isNotBlank() } ?: "Sign-in failed ($code). Try again.")
+        prefs.edit().putString("token", token).putString("user", username).apply()
+        user = username; notice = ""; signedIn = true
+    }
+
+    /** On start: an account that has been switched off or has run out goes back to sign-in. No internet leaves things as they are. */
+    suspend fun check() {
+        val token = prefs.getString("token", null)?.takeIf { it.isNotEmpty() } ?: return
+        val code = runCatching { withContext(Dispatchers.IO) { call("/api/auth/me", token, null).first } }.getOrNull() ?: return
+        if (code == 401 || code == 403) signOut("Please sign in again to keep listening.")
+    }
+
+    fun signOut(why: String = "") {
+        prefs.edit().remove("token").apply()
+        Playback.stop(); Nav.pickFor = null; Nav.newList = false; Nav.importLink = null; Nav.exitAsk = false; Nav.tab("home")
+        notice = why; signedIn = false
+    }
+}
+
+@Composable
+private fun LoginField(value: String, onChange: (String) -> Unit, hint: String, icon: ImageVector, tag: String, password: Boolean = false, requester: FocusRequester? = null, onDone: (() -> Unit)? = null) {
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(12.dp)
+    Row(Modifier.fillMaxWidth().height(50.dp).clip(shape).background(Color(0xFF0A0E1C)).border(if (focused) 2.dp else 1.dp, if (focused) Brand else Color.White.copy(alpha = 0.14f), shape).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, null, Modifier.size(17.dp), tint = if (focused) Brand else Txt3); Spacer(Modifier.width(12.dp))
+        Box(Modifier.weight(1f)) {
+            if (value.isEmpty()) T(hint, 15.sp, FontWeight.Medium, Txt3)
+            BasicTextField(value, onChange, Modifier.fillMaxWidth().then(if (requester != null) Modifier.focusRequester(requester) else Modifier).onFocusChanged { focused = it.isFocused }.testTag(tag), singleLine = true,
+                textStyle = TextStyle(color = Txt, fontFamily = Pjs, fontWeight = FontWeight.SemiBold, fontSize = 15.sp), cursorBrush = SolidColor(Brand),
+                visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
+                keyboardOptions = KeyboardOptions(keyboardType = if (password) KeyboardType.Password else KeyboardType.Text, imeAction = if (onDone != null) ImeAction.Done else ImeAction.Next),
+                keyboardActions = KeyboardActions(onDone = { onDone?.invoke() }))
+        }
+    }
+}
+
+@Composable
+fun LoginScreen() {
+    val tv = LocalTv.current
+    val scope = rememberCoroutineScope()
+    var user by remember { mutableStateOf(Account.user) }
+    var pass by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf(Account.notice) }
+    val fr = remember { FocusRequester() }
+    LaunchedEffect(Unit) { if (tv) { delay(200); runCatching { fr.requestFocus() } } }
+    val submit = {
+        if (user.isBlank() || pass.isEmpty()) error = "Enter your username and password to continue."
+        else if (!busy) { busy = true; error = ""; scope.launch { runCatching { Account.login(user.trim(), pass) }.onFailure { error = it.message ?: "Sign-in failed. Try again." }; busy = false } }
+    }
+    val form: @Composable () -> Unit = {
+        val shape = RoundedCornerShape(18.dp)
+        Column(Modifier.fillMaxWidth().clip(shape).background(Color(0xE610162C)).border(1.5.dp, Brand.copy(alpha = 0.45f), shape).padding(24.dp).testTag("login-form")) {
+            Kicker("Sign in")
+            T("Sign in to your account", 23.sp, FontWeight.Bold, modifier = Modifier.padding(top = 6.dp), spacing = (-0.5).sp)
+            T("Use the username and password you were given by ON NOW TV.", 12.5.sp, FontWeight.Normal, Txt2, Modifier.padding(top = 5.dp, bottom = 18.dp), lines = 2)
+            Mono("Username", 9.sp, Txt2, Modifier.padding(bottom = 6.dp))
+            LoginField(user, { user = it; error = "" }, "Enter your username", Lucide.User, "login-username-input", requester = fr)
+            Mono("Password", 9.sp, Txt2, Modifier.padding(top = 14.dp, bottom = 6.dp))
+            LoginField(pass, { pass = it; error = "" }, "Enter your password", Lucide.Lock, "login-password-input", password = true, onDone = { submit() })
+            if (error.isNotEmpty()) T(error, 12.5.sp, FontWeight.SemiBold, Color(0xFFFF9B9B), Modifier.padding(top = 12.dp).testTag("login-error"), lines = 3)
+            Row(Modifier.padding(top = 18.dp)) { PillButton(if (busy) "Signing in…" else "Sign In", Lucide.LogIn, true, "login-submit-button") { submit() } }
+            T("Need an account? Contact ON NOW TV support.", 11.sp, FontWeight.Normal, Txt3, Modifier.padding(top = 16.dp))
+        }
+    }
+    val pitch: @Composable () -> Unit = {
+        Logo(tv)
+        T("All your music,\nin one place.", if (tv) 44.sp else 30.sp, FontWeight.ExtraBold, modifier = Modifier.padding(top = if (tv) 26.dp else 18.dp), lines = 2, spacing = (-1.4).sp)
+        T("Original recordings, charts, radio, podcasts and your own playlists.", if (tv) 15.sp else 13.5.sp, FontWeight.Normal, Txt2, Modifier.padding(top = 12.dp), lines = 3)
+    }
+    Box(Modifier.fillMaxSize().background(Bg).background(Brush.verticalGradient(0f to Color(0xFF1A1440), 0.6f to Color.Transparent)).testTag("login-screen")) {
+        if (tv) Row(Modifier.fillMaxSize().padding(horizontal = 80.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) { pitch() }
+            Spacer(Modifier.width(60.dp))
+            Box(Modifier.width(390.dp)) { form() }
+        } else Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 28.dp)) {
+            pitch(); Spacer(Modifier.height(26.dp)); form()
+        }
+    }
+}
+
+/** "Are you sure?" before leaving the app from the home screen. */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+@Composable
+fun ExitAsk() {
+    val act = androidx.compose.ui.platform.LocalContext.current as? android.app.Activity
+    val fr = remember { FocusRequester() }
+    LaunchedEffect(Unit) { delay(100); runCatching { fr.requestFocus() } }
+    BackHandler { Nav.exitAsk = false }
+    val shape = RoundedCornerShape(18.dp)
+    Box(Modifier.fillMaxSize().background(Color(0xCC000000)).pointerInput(Unit) { detectTapGestures { Nav.exitAsk = false } }, contentAlignment = Alignment.Center) {
+        Column(Modifier.padding(horizontal = 20.dp).widthIn(max = 420.dp).fillMaxWidth().clip(shape).background(Color(0xFF10162C)).border(1.5.dp, Brand.copy(alpha = 0.55f), shape)
+            .pointerInput(Unit) { detectTapGestures { } }.padding(22.dp).focusProperties { exit = { FocusRequester.Cancel } }.focusGroup().testTag("exit-dialog")) {
+            Kicker("Leaving so soon?")
+            T("Are you sure you want to exit ON NOW Tunes?", 21.sp, FontWeight.Bold, modifier = Modifier.padding(top = 6.dp), lines = 2, spacing = (-0.4).sp)
+            T(if (Playback.current != null) "The music will stop." else "You can come back any time.", 13.5.sp, FontWeight.Normal, Txt2, Modifier.padding(top = 8.dp))
+            Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                PillButton("Stay", Lucide.Music, true, "exit-stay-button", requester = fr) { Nav.exitAsk = false }
+                PillButton("Exit", Lucide.LogOut, tag = "exit-confirm-button") { Nav.exitAsk = false; Playback.stop(); act?.finish() }
+            }
+        }
+    }
+}

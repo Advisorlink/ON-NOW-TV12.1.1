@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.composables.icons.lucide.*
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 sealed class Route(val key: String) {
     class Tab(val id: String) : Route("tab:$id")
@@ -64,6 +65,8 @@ object Nav {
     var newList by mutableStateOf(false)
     /** Not null while the "import from Spotify" box is open; holds a link that was shared to the app, if any. */
     var importLink by mutableStateOf<String?>(null)
+    /** True while "Are you sure you want to exit?" is showing. */
+    var exitAsk by mutableStateOf(false)
     val top: Route get() = stack.last()
     val tab: String get() = (stack.first() as Route.Tab).id
 
@@ -98,7 +101,8 @@ class MainActivity : ComponentActivity() {
         if (phone) androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false) else Phone.start(this)
         if (phone && android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1)
         shared(intent)
-        setContent { if (phone) PhoneCanvas { MobileApp() } else TvCanvas(true) { App() } }
+        kotlinx.coroutines.MainScope().launch { Account.check() }
+        setContent { if (phone) PhoneCanvas { if (Account.signedIn) MobileApp() else LoginScreen() } else TvCanvas(true) { if (Account.signedIn) App() else LoginScreen() } }
     }
 
     private fun shared(i: android.content.Intent?) { if (phone && i?.action == android.content.Intent.ACTION_SEND) i.getStringExtra(android.content.Intent.EXTRA_TEXT)?.takeIf { "spotify" in it }?.let { Nav.importLink = it } }
@@ -142,9 +146,9 @@ private fun hints(): Pair<String, String> = when {
 @Composable
 fun App() {
     val act = androidx.compose.ui.platform.LocalContext.current as? MainActivity
-    BackHandler(enabled = Nav.stack.size > 1 || Nav.tab != "home" || Nav.nowOpen) { Nav.back() }
+    BackHandler { if (!Nav.back()) Nav.exitAsk = true }
     LaunchedEffect(Playback.playing, Nav.nowOpen) { act?.keepOn(Playback.playing && Nav.nowOpen) }
-    LaunchedEffect(Nav.nowOpen, Nav.pickFor, Nav.newList, Nav.importLink) { if (Nav.pickFor == null && !Nav.newList && Nav.importLink == null) { delay(140); runCatching { (if (Nav.nowOpen) Focus.play else LastFocus.fr)?.requestFocus() } } }
+    LaunchedEffect(Nav.nowOpen, Nav.pickFor, Nav.newList, Nav.importLink, Nav.exitAsk) { if (Nav.pickFor == null && !Nav.newList && Nav.importLink == null && !Nav.exitAsk) { delay(140); runCatching { (if (Nav.nowOpen) Focus.play else LastFocus.fr)?.requestFocus() } } }
     val (chip, line) = hints()
     Box(Modifier.fillMaxSize().background(Bg).background(Brush.verticalGradient(0f to Color(0xFF1A1440), 0.45f to Color.Transparent))) {
         Box(Modifier.fillMaxSize().padding(top = 96.dp, bottom = 30.dp)) {
@@ -163,6 +167,7 @@ fun App() {
         Nav.pickFor?.let { PlaylistPicker(it) { Nav.pickFor = null } }
         if (Nav.newList) PlaylistPicker(null) { Nav.newList = false }
         Nav.importLink?.let { SpotifyImport(it) { Nav.importLink = null } }
+        if (Nav.exitAsk) ExitAsk()
         Toast()
     }
 }

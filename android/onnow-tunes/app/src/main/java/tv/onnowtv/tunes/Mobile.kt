@@ -64,7 +64,7 @@ private val M_TABS = listOf(
 
 @Composable
 fun MobileApp() {
-    BackHandler(enabled = Nav.stack.size > 1 || Nav.tab != "home" || Nav.nowOpen) { Nav.back() }
+    BackHandler { if (!Nav.back()) Nav.exitAsk = true }
     Box(Modifier.fillMaxSize().background(Bg).background(Brush.verticalGradient(0f to Color(0xFF1A1440), 0.35f to Color.Transparent))) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             Box(Modifier.weight(1f)) { MScreens() }
@@ -75,6 +75,7 @@ fun MobileApp() {
         Nav.pickFor?.let { PlaylistPicker(it) { Nav.pickFor = null } }
         if (Nav.newList) PlaylistPicker(null) { Nav.newList = false }
         Nav.importLink?.let { SpotifyImport(it) { Nav.importLink = null } }
+        if (Nav.exitAsk) ExitAsk()
         MToast()
     }
 }
@@ -362,6 +363,7 @@ private fun MLibrary() {
         item { MLink("Import from Spotify", "Paste a playlist's Share link", Lucide.Download, "import-spotify-button") { Nav.importLink = "" } }
         if (Store.lists.isEmpty()) item { T("No playlists yet. Tap New, or use Playlist in the player while a song is on.", 13.5.sp, FontWeight.Normal, Txt3, Modifier.padding(horizontal = mp, vertical = 10.dp), lines = 3) }
         itemsIndexed(Store.lists.toList(), key = { _, x -> x.id }) { i, x -> MRow(x.name, "${x.tracks.size} songs", x.tracks.firstOrNull()?.cover ?: "", "user-playlist-$i") { Nav.go(Route.UserListR(x.id)) } }
+        item { MLink("Sign Out", if (Account.user.isNotEmpty()) "Signed in as ${Account.user}" else "Switch account", Lucide.LogOut, "sign-out-button") { Account.signOut() } }
         item { MShelf("Editor mixes", "Moods") { itemsIndexed(Catalogue.moods, key = { _, m -> m.id }) { i, m ->
             val c = rememberLoad(m.mix.id) { Deezer.playlist(m.mix.id.removePrefix("pl:")).first.cover }
             CoverCard(m.mix.title, m.title, c.value ?: "", "mix-$i", 136.dp) { Nav.go(Route.MixR(listOf(m.mix), "Mix  /  ${m.title}", m.mix.title)) }

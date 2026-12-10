@@ -2055,3 +2055,9 @@ Recording: https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/
 - TV player: QR code in the top of the Up Next panel.
 - Verified: 8 unit tests pass; live JVM run imported "All Out 2000s" 100 songs, 99 matched; controller page flow in browser against a mock. Not verified: anything on a real box/phone.
 - Backlog: rename/delete playlists, playlists longer than 100 songs, add-to-playlist from phone controller.
+
+## 2026-12-10 — ON NOW Tunes 4.5.0-406 (compiled, NOT device-tested)
+- Login gate restored using the existing Vesper account service (`POST /api/auth/login` username/password/client_id, `GET /api/auth/me` on start; 401/403 => back to sign-in). Token only in prefs `tunes_account`; password never stored. Code: `Account.kt` (Account, LoginScreen, ExitAsk). Hosts: BuildConfig.API_BASE then onnowhub.com.
+- Sign Out: TV Playlists page, phone Library.
+- Back on home now shows "Are you sure you want to exit?" (Stay/Exit; Exit stops music) on TV and phone.
+- Verified: build + 8 unit tests; login contract by curl on preview backend. Not verified on a device.
