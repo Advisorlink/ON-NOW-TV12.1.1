@@ -2081,3 +2081,10 @@ Recording: https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/
 - Launcher admin `index.html`: Games Night filter button, labels, per-filter counts — LOCAL ONLY until launcher is redeployed (GitHub deploy-launcher workflow).
 - Tunes 4.6.2: hold OK / press-and-hold on any album, artist, playlist, genre/decade tile, podcast, station or song opens playlist picker (`Pick` in Models.kt, `Store.addAll`); `Updater.kt` (ported from Games Night) checks launcher config on app open, downloads newer `tv.onnow.tunes`, shows "Update Available" Update Now/Later. 10 unit tests pass. Not device-tested.
 - Build env note: /tmp and /android-sdk get wiped between sessions; build scripts re-run `/app/scripts/setup-vesper-build-env.sh`. Use `/root/both_build.sh`, logs to /root.
+
+## 2026-12-10 Live TV V2 2.12.3 (193) — ExoPlayer full screen black after ~1 s
+- Symptom (user): full screen in ExoPlayer plays ~1 s then black; LibVLC fine.
+- Cause (code reading, not seen on a box): full screen adopted the guide's shared ExoPlayer and swapped its picture surface (guide SurfaceView -> player SurfaceView, plus LivePreviewSession picture-guard forced rebinds at 0.9 s). LibVLC path instead releases the shared session and opens its own stream.
+- Fix: PlayerActivity.onCreate now releases LivePreviewSession and builds its own ExoPlayer for full screen (same as LibVLC path). EpgActivity grow-in-place (HK1 LiveOverlayActivity) disabled (`grow = false`). tuneTo remembers the last channel in LivePreviewSession; finish() frees the stream before the guide restarts its preview; EpgActivity.onResume restarts preview on LivePreviewSession.currentChannel.
+- Trade-off: ~1-2 s tune-in when going full screen (loading screen shows).
+- APK: android/onnowtv-livetv/test-artifacts/onnowtv-livetv-2.12.3-193-exo-fix.apk (served by /api/dl/live/<code>). Build script /root/lt_build193.sh. NOT yet on launcher tile/App Store; NOT verified on hardware.
