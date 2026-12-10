@@ -1303,6 +1303,11 @@ open class PlayerActivity : AppCompatActivity() {
                     seekRelative(if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT) -step else step)
                     return true
                 }
+                // Left on the bare picture: straight to the categories list (Right still brings up the controls).
+                if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT && playerOverlay.visibility != View.VISIBLE && PlaybackQueue.channels.isNotEmpty()) {
+                    channelStrip.show(PlaybackQueue.channels, currentChannel?.id, categories = true)
+                    return true
+                }
                 // Open controls on L/R from the bare player surface
                 // so it's discoverable.  Once visible the standard
                 // focus-search d-pad logic takes over.

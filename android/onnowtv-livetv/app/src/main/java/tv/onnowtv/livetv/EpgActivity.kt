@@ -262,6 +262,7 @@ class EpgActivity : AppCompatActivity() {
         wireViews()
         installRebornTopNav()
         buildCategories()
+        installStripGroups()
         setupAdapters()
         setupWhatsOnHub()
         applyCategory()
@@ -2382,6 +2383,21 @@ class EpgActivity : AppCompatActivity() {
                 toast("Parental PIN saved")
                 onSet()
             }
+        }
+    }
+
+    /** Standalone: the categories offered by Left in the full-screen player (PIN-locked ones left out). */
+    private fun installStripGroups() {
+        if (LiveTvRuntime.embedded) return
+        val b = bundle
+        val appCtx = applicationContext
+        tv.onnowtv.livetv.ui.StripGroups.provider = {
+            val locked = tv.onnowtv.livetv.data.ParentalLock.lockedIds(appCtx)
+            val favs = FavouritesStore.load(appCtx)
+            val favGroup = if (favs.isEmpty()) null else tv.onnowtv.livetv.ui.StripGroup("__favourites__", "Favourites", b.channels.count { it.id in favs }) { b.channels.filter { it.id in favs } }
+            listOfNotNull(favGroup) + allCategoriesWithCounts
+                .filter { !it.id.startsWith("__") && it.id !in locked }
+                .map { c -> tv.onnowtv.livetv.ui.StripGroup(c.id, c.name, c.channelCount) { b.channels.filter { it.categoryId == c.id } } }
         }
     }
 

@@ -168,7 +168,7 @@ class ChannelStrip(
         return r
     }
 
-    fun show(all: List<Channel>, currentId: String?) {
+    fun show(all: List<Channel>, currentId: String?, categories: Boolean = false) {
         if (all.isEmpty()) return
         val r = root ?: build().also { root = it }
         channels = all
@@ -178,7 +178,7 @@ class ChannelStrip(
         // which category is this list? the one whose channels it matches, else the playing channel's own
         groupSel = groups.indexOfFirst { it.count == all.size && it.id == (playing?.categoryId ?: "") }.takeIf { it >= 0 } ?: groups.indexOfFirst { it.id == (playing?.categoryId ?: "") }.coerceAtLeast(0)
         groupName = groups.getOrNull(groupSel)?.takeIf { it.count == all.size }?.name ?: "Live TV"
-        mode(false)
+        mode(categories && groups.size > 1)
         list.adapter?.notifyDataSetChanged()
         place(); paintInfo()
         r.visibility = View.VISIBLE; r.alpha = 0f; r.animate().alpha(1f).setDuration(200).start()
