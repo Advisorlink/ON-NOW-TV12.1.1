@@ -85,7 +85,7 @@ private fun rememberSpin(): Float {
 }
 
 @Composable
-private fun Disc(cover: String, d: Dp, angle: Float, vinyl: Boolean, modifier: Modifier = Modifier) {
+fun Disc(cover: String, d: Dp, angle: Float, vinyl: Boolean, modifier: Modifier = Modifier) {
     Box(modifier.size(d).graphicsLayer { rotationZ = angle }.clip(CircleShape).background(Color(0xFF0B0B0E)).border(1.dp, Color.White.copy(alpha = 0.22f), CircleShape), contentAlignment = Alignment.Center) {
         if (vinyl) Cover(cover, Modifier.size(d * 0.40f), CircleShape, 300) else Cover(cover, Modifier.fillMaxSize(), CircleShape, 500)
         Canvas(Modifier.fillMaxSize()) {
@@ -214,7 +214,7 @@ fun NowPlaying() {
                 }
                 Spacer(Modifier.width(30.dp))
                 Column(Modifier.weight(1f).padding(top = 10.dp)) {
-                    Kicker(if (live) "Live radio" else "Now playing")
+                    Kicker(if (live) "Live radio" else if (Dj.active) "My DJ  /  ${Dj.from}" else "Now playing", color = if (Dj.active && !live) DjBlue else Brand)
                     T(t.title, if (t.title.length > 20) 34.sp else 50.sp, FontWeight.ExtraBold, modifier = Modifier.padding(top = 10.dp).testTag("player-title"), lines = 2, spacing = (-1.8).sp)
                     T(t.artist, 24.sp, FontWeight.SemiBold, Color(0xFFF3E9DC), Modifier.padding(top = 10.dp).testTag("player-artist"))
                     T(if (Playback.buffering) "Loading…" else t.album, 14.sp, FontWeight.Normal, Txt2, Modifier.padding(top = 8.dp))
@@ -264,11 +264,12 @@ fun NowPlaying() {
                 }
             }
         }
+        DjNextCard(pos, 96.dp)
     }
 }
 
 @Composable
-private fun PickRow(title: String, sub: String, icon: ImageVector, tag: String, requester: FocusRequester?, onClick: () -> Unit) {
+fun PickRow(title: String, sub: String, icon: ImageVector, tag: String, requester: FocusRequester?, onClick: () -> Unit) {
     Press(onClick, Modifier.fillMaxWidth().padding(vertical = 4.dp), tag, shape = RoundedCornerShape(10.dp), lift = 1.01f, requester = requester) { f ->
         Row(Modifier.fillMaxWidth().height(52.dp).background(if (f) Color(0xFF123847) else Color.White.copy(alpha = 0.05f)).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, null, Modifier.size(16.dp), tint = Brand); Spacer(Modifier.width(14.dp))

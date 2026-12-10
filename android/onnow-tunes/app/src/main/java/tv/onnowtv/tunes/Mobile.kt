@@ -76,6 +76,8 @@ fun MobileApp() {
         Nav.pickFor?.let { PlaylistPicker(it) { Nav.pickFor = null } }
         if (Nav.newList) PlaylistPicker(null) { Nav.newList = false }
         Nav.importLink?.let { SpotifyImport(it) { Nav.importLink = null } }
+        AnimatedVisibility(Nav.dj, enter = fadeIn(tween(250)), exit = fadeOut(tween(200))) { DjScreen() }
+        if (Nav.account) AccountPanel()
         if (Nav.exitAsk) ExitAsk()
         MToast()
     }
@@ -193,7 +195,11 @@ private fun MHome() {
     val xmas = rememberLoad("xmas") { Deezer.playlists(Catalogue.christmas[0].id.removePrefix("pl:")) }
     val hero = RoundedCornerShape(18.dp)
     LazyColumn(Modifier.fillMaxSize().testTag("home-screen"), contentPadding = PaddingValues(bottom = 24.dp)) {
-        item { Logo(false, Modifier.padding(start = mp, top = 14.dp, bottom = 12.dp)) }
+        item {
+            Row(Modifier.fillMaxWidth().padding(start = mp, end = mp, top = 14.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Logo(false, Modifier.weight(1f)); DjButton(38.dp); Spacer(Modifier.width(10.dp)); AvatarButton(38.dp)
+            }
+        }
         item {
             Box(Modifier.padding(horizontal = mp).fillMaxWidth().height(214.dp).clip(hero).background(Surface).border(1.5.dp, Brush.linearGradient(listOf(Color(0xFF8B7BFF), Brand.copy(alpha = 0.5f))), hero).testTag("home-hero")) {
                 Image(painterResource(R.drawable.tunes_christmas), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = Alignment.CenterEnd)
@@ -435,7 +441,7 @@ private fun MPlayer() {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 22.dp)) {
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconBtn(Lucide.ChevronDown, "player-close-button", 42.dp) { Nav.nowOpen = false }
-                Mono(if (live) "Live radio" else "Now playing", 10.sp, Brand, Modifier.weight(1f).wrapContentWidth(Alignment.CenterHorizontally), spacing = 2.6.sp)
+                Mono(if (live) "Live radio" else if (Dj.active) "My DJ" else "Now playing", 10.sp, if (Dj.active && !live) DjBlue else Brand, Modifier.weight(1f).wrapContentWidth(Alignment.CenterHorizontally), spacing = 2.6.sp)
                 IconBtn(Lucide.Disc3, "player-skin-button", 42.dp) { Store.cycleSkin() }
                 Spacer(Modifier.width(8.dp))
                 IconBtn(Lucide.Heart, "player-like-button", 42.dp, if (Store.liked(t)) Brand else Txt) { Store.toggleLike(t) }
@@ -475,5 +481,6 @@ private fun MPlayer() {
                 if (song) MChip("Playlist", false, "player-add-button", Lucide.Plus) { Nav.pickFor = t }
             }
         }
+        Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) { DjNextCard(pos, 58.dp) }
     }
 }

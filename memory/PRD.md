@@ -2064,3 +2064,8 @@ Recording: https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/
 
 ## 2026-12-10 — Tunes 4.5.1-407 (compiled, NOT device-tested)
 - Phone player: swipe cover left = next, right = previous (`Playback.back`), in MPlayer (Mobile.kt) and on the scanned controller page (#art touch).
+
+## 2026-12-10 — Tunes 4.6.0-408 (compiled, NOT device-tested)
+- My DJ (`Dj.kt`): top-menu + phone-home button -> full-screen picker (Liked, All playlists, each playlist, Recents, Top Hits) -> ~5s animated "ON NOW DJ is learning your tracks" (decks, bars, lights) -> plays own songs alternated with Deezer artist-radio songs; auto tops up when <6 left (`Dj.advanced`, `Playback.add`); "coming up next" card in last 12s (`DjNextCard`). User chose: mix with similar songs, no voice.
+- Top menu restyled (glass bar, glow, gradient sliding bead); hint chip top-right replaced by account avatar -> `AccountPanel` (speed test via Cloudflare download, player style, sign out).
+- Verified: build, 9 unit tests, live JVM DJ set (20 own + 40 new, no repeats). Visuals/focus not seen on any device.

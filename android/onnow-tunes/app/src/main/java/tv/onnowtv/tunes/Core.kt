@@ -157,6 +157,7 @@ object Playback {
                 hasVideo = false
                 videoOnlyFor(current)
                 current?.let { if (it.kind != "karaoke") Store.played(it) }
+                Dj.advanced()
             }
             override fun onVideoSizeChanged(v: VideoSize) { hasVideo = v.width > 0 }
             override fun onPlayerError(e: PlaybackException) {
@@ -188,8 +189,9 @@ object Playback {
         player.seekTo(i, 0); player.prepare(); player.play()
     }
 
-    fun play(list: List<Track>, start: Int = 0) {
+    fun play(list: List<Track>, start: Int = 0, dj: Boolean = false) {
         if (list.isEmpty()) return
+        Dj.active = dj
         fails = 0; alt.clear()
         queue.clear(); queue.addAll(list)
         index = start.coerceIn(0, list.size - 1)
@@ -213,7 +215,8 @@ object Playback {
     }
     fun toggleShuffle() { shuffle = !shuffle; player.shuffleModeEnabled = shuffle }
     fun cycleRepeat() { repeat = (repeat + 1) % 3; player.repeatMode = when (repeat) { 1 -> Player.REPEAT_MODE_ALL; 2 -> Player.REPEAT_MODE_ONE; else -> Player.REPEAT_MODE_OFF } }
-    fun stop() { player.stop(); player.clearMediaItems(); queue.clear(); index = -1 }
+    fun add(list: List<Track>) { queue.addAll(list); player.addMediaSources(list.map { source(it) }) }
+    fun stop() { Dj.active = false; player.stop(); player.clearMediaItems(); queue.clear(); index = -1 }
 }
 
 class PlaybackService : MediaSessionService() {

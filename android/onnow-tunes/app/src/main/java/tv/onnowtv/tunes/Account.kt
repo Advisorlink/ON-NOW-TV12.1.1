@@ -88,7 +88,7 @@ object Account {
 
     fun signOut(why: String = "") {
         prefs.edit().remove("token").apply()
-        Playback.stop(); Nav.pickFor = null; Nav.newList = false; Nav.importLink = null; Nav.exitAsk = false; Nav.tab("home")
+        Playback.stop(); Nav.dj = false; Nav.account = false; Nav.pickFor = null; Nav.newList = false; Nav.importLink = null; Nav.exitAsk = false; Nav.tab("home")
         notice = why; signedIn = false
     }
 }
@@ -174,6 +174,56 @@ fun ExitAsk() {
                 PillButton("Stay", Lucide.Music, true, "exit-stay-button", requester = fr) { Nav.exitAsk = false }
                 PillButton("Exit", Lucide.LogOut, tag = "exit-confirm-button") { Nav.exitAsk = false; Playback.stop(); act?.finish() }
             }
+        }
+    }
+}
+
+/** Megabits per second, measured by downloading for a few seconds. */
+suspend fun speedTest(): Double = withContext(Dispatchers.IO) {
+    Net.http.newCall(Request.Builder().url("https://speed.cloudflare.com/__down?bytes=60000000").header("User-Agent", Net.UA).build()).execute().use { r ->
+        if (!r.isSuccessful) throw java.io.IOException("HTTP ${r.code}")
+        val src = r.body!!.byteStream(); val buf = ByteArray(64 * 1024); var total = 0L; val t0 = System.nanoTime()
+        while (System.nanoTime() - t0 < 6_000_000_000L) { val n = src.read(buf); if (n < 0) break; total += n }
+        total * 8 / 1e6 / ((System.nanoTime() - t0) / 1e9)
+    }
+}
+
+/** The round account button: the first letter of the username. */
+@Composable
+fun AvatarButton(size: androidx.compose.ui.unit.Dp = 46.dp) {
+    Press({ Nav.account = true }, tag = "account-button", shape = androidx.compose.foundation.shape.CircleShape, lift = 1.08f) { f ->
+        Box(Modifier.size(size).background(Brush.linearGradient(listOf(Color(0xFF2A3260), Color(0xFF14123A)))).then(if (f) Modifier else Modifier.border(1.5.dp, Brush.linearGradient(listOf(Color(0xFF8B7BFF), Brand)), androidx.compose.foundation.shape.CircleShape)), contentAlignment = Alignment.Center) {
+            T(Account.user.take(1).uppercase().ifEmpty { "?" }, (size.value * 0.4f).sp, FontWeight.ExtraBold, BrandHi)
+        }
+    }
+}
+
+/** Opens from the account button: who is signed in, speed test, player style and sign out. */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+@Composable
+fun AccountPanel() {
+    val scope = rememberCoroutineScope()
+    var speed by remember { mutableStateOf("Check the internet speed on this device") }
+    var testing by remember { mutableStateOf(false) }
+    val fr = remember { FocusRequester() }
+    LaunchedEffect(Unit) { delay(100); runCatching { fr.requestFocus() } }
+    BackHandler { Nav.account = false }
+    val shape = RoundedCornerShape(18.dp)
+    Box(Modifier.fillMaxSize().background(Color(0xCC000000)).pointerInput(Unit) { detectTapGestures { Nav.account = false } }, contentAlignment = Alignment.Center) {
+        Column(Modifier.padding(horizontal = 20.dp).widthIn(max = 440.dp).fillMaxWidth().clip(shape).background(Color(0xFF10162C)).border(1.5.dp, Brand.copy(alpha = 0.55f), shape)
+            .pointerInput(Unit) { detectTapGestures { } }.padding(20.dp).focusProperties { exit = { FocusRequester.Cancel } }.focusGroup().testTag("account-panel")) {
+            Row(Modifier.padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(52.dp).background(Brush.linearGradient(listOf(Color(0xFF8B7BFF), Brand)), androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) { T(Account.user.take(1).uppercase().ifEmpty { "?" }, 22.sp, FontWeight.ExtraBold, Ink) }
+                Spacer(Modifier.width(14.dp))
+                Column { Kicker("Signed in as"); T(Account.user.ifEmpty { "Your account" }, 22.sp, FontWeight.Bold, modifier = Modifier.padding(top = 4.dp).testTag("account-username"), spacing = (-0.4).sp) }
+            }
+            PickRow("Speed Test", speed, Lucide.Gauge, "account-speed-test", fr) {
+                if (!testing) { testing = true; speed = "Testing… about six seconds"
+                    scope.launch { speed = runCatching { speedTest() }.fold({ "%.0f Mbps  ·  %s".format(it, if (it >= 5) "plenty for music" else if (it >= 1.5) "fine for music" else "slow, songs may pause") }, { "Couldn't test. Check the internet connection." }); testing = false } }
+            }
+            PickRow("Player Style", listOf("Spinning CD", "Record player", "Cover only")[Store.skin] + "  ·  press to change", Lucide.Disc3, "account-player-style", null) { Store.cycleSkin() }
+            PickRow("Sign Out", "Go back to the sign-in screen", Lucide.LogOut, "account-sign-out", null) { Account.signOut() }
+            PickRow("Close", "Back to the music", Lucide.X, "account-close", null) { Nav.account = false }
         }
     }
 }

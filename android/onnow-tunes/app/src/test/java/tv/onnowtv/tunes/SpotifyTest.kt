@@ -30,3 +30,16 @@ class SpotifyTest {
         assertTrue(tracks.size >= 20)
     }
 }
+
+class DjTest {
+    /** Only runs when asked for (TUNES_LIVE=1): builds a real DJ set from 20 chart songs. */
+    @Test fun liveSet() {
+        if (System.getenv("TUNES_LIVE") == null) return
+        val seed = runBlocking { Deezer.playlist(Catalogue.heroMix.id.removePrefix("pl:")).second }.take(20)
+        val set = runBlocking { Dj.build(seed) }
+        val ids = seed.map { it.id }.toSet()
+        println("LIVE DJ seed=${seed.size} set=${set.size} own=${set.count { it.id in ids }} new=${set.count { it.id !in ids }} | " + set.take(8).joinToString { (if (it.id in ids) "" else "+") + it.artist + " - " + it.title })
+        assertTrue(set.count { it.id in ids } == 20 && set.count { it.id !in ids } >= 10)
+        assertEquals(set.size, set.distinctBy { it.id }.size)
+    }
+}
