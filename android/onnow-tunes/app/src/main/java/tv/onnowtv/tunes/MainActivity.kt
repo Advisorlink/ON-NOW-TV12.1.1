@@ -18,6 +18,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -34,6 +35,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.composables.icons.lucide.*
@@ -41,33 +43,29 @@ import kotlinx.coroutines.delay
 
 sealed class Route(val key: String) {
     class Tab(val id: String) : Route("tab:$id")
-    class MixR(val mixes: List<Mix>, val kicker: String = "Playlist", val karaoke: Boolean = false, val title: String = "") : Route("mix:${mixes.first().id}:${mixes.size}:$karaoke")
+    class MixR(val mixes: List<Mix>, val kicker: String, val title: String) : Route("mix:${mixes.first().id}:${mixes.size}")
     class AlbumR(val id: String) : Route("album:$id")
     class ArtistR(val id: String) : Route("artist:$id")
     object Liked : Route("liked")
     object Recents : Route("recents")
     class UserListR(val id: String) : Route("ulist:$id")
     class PodcastR(val pod: Podcast) : Route("pod:${pod.id}")
-    object Party : Route("party")
+    object Connect : Route("connect")
 }
 
 object Nav {
     val stack = mutableStateListOf<Route>(Route.Tab("home"))
     var nowOpen by mutableStateOf(false)
-    var stageOpen by mutableStateOf(false)
-    var menuFor by mutableStateOf<Track?>(null)
     var forward by mutableStateOf(true)
     val top: Route get() = stack.last()
     val tab: String get() = (stack.first() as Route.Tab).id
 
-    fun go(r: Route) { forward = true; nowOpen = false; menuFor = null; if (top.key != r.key) stack.add(r) }
+    fun go(r: Route) { forward = true; nowOpen = false; if (top.key != r.key) stack.add(r) }
     fun tab(id: String) { forward = true; nowOpen = false; stack.clear(); stack.add(Route.Tab(id)) }
-    /** False when there is nothing left to close (the activity should then leave the app). */
+    /** False when there is nothing left to close (the activity then leaves the app). */
     fun back(): Boolean {
         forward = false
         when {
-            menuFor != null -> menuFor = null
-            stageOpen -> { stageOpen = false; if (Playback.current?.kind == "karaoke") Playback.stop() }
             nowOpen -> nowOpen = false
             stack.size > 1 -> stack.removeAt(stack.size - 1)
             tab != "home" -> tab("home")
@@ -79,27 +77,15 @@ object Nav {
 
 class NavItem(val id: String, val label: String, val icon: ImageVector)
 val TABS = listOf(
-    NavItem("home", "Home", Lucide.House), NavItem("search", "Search", Lucide.Search),
-    NavItem("radio", "Radio", Lucide.Radio), NavItem("podcasts", "Podcasts", Lucide.Compass), NavItem("karaoke", "Karaoke", Lucide.Mic), NavItem("library", "Library", Lucide.Library),
+    NavItem("home", "Home", Lucide.House), NavItem("search", "Search", Lucide.Search), NavItem("charts", "Charts", Lucide.ListOrdered), NavItem("artists", "Artists", Lucide.User),
+    NavItem("podcasts", "Podcasts", Lucide.Mic), NavItem("radio", "Radio", Lucide.Radio), NavItem("playlists", "Playlists", Lucide.ListMusic), NavItem("now", "Now Playing", Lucide.Disc3),
 )
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Anything that is not a phone gets the TV layout: boxes that pose as tablets, projectors, and real tablets (it works by touch too).
-        tv = isTvDevice(this) || resources.configuration.smallestScreenWidthDp >= 520 || getSharedPreferences("tunes", MODE_PRIVATE).getBoolean("tv", false)
-        setContent { TvCanvas(tv) { App() } }
-    }
-
-    private var tv by mutableStateOf(false)
-
-    /** Safety net: the first press of a remote's arrow keys switches a box that was mistaken for a tablet to the TV layout, for good. */
-    override fun dispatchKeyEvent(e: KeyEvent): Boolean {
-        if (!tv && e.keyCode in KeyEvent.KEYCODE_DPAD_UP..KeyEvent.KEYCODE_DPAD_CENTER) {
-            tv = true; getSharedPreferences("tunes", MODE_PRIVATE).edit().putBoolean("tv", true).apply()
-            return true
-        }
-        return super.dispatchKeyEvent(e)
+        Phone.start(this)
+        setContent { TvCanvas(true) { App() } }
     }
 
     override fun onKeyDown(code: Int, e: KeyEvent?): Boolean {
@@ -115,28 +101,40 @@ class MainActivity : ComponentActivity() {
     fun keepOn(on: Boolean) { if (on) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
 }
 
+/** The chip top-right and the hint line along the bottom, for whatever is on screen. */
+private fun hints(): Pair<String, String> = when {
+    Nav.nowOpen -> "NOW PLAYING" to "BACK  CHOOSE ANOTHER SONG     OK  PLAY / PAUSE     ←  →  SEEK"
+    else -> when (val r = Nav.top) {
+        is Route.Tab -> when (r.id) {
+            "home" -> "OK  SELECT" to "↑  ↓  CHANGE ROW     ←  →  BROWSE     OK  SELECT"
+            "search" -> "TYPE TO SEARCH" to "←  →  ↑  ↓  MOVE     OK  TYPE OR PLAY     BACK  RETURN"
+            else -> "MENU  ${r.id.uppercase()}" to "←  →  BROWSE     OK  SELECT     BACK  HOME"
+        }
+        else -> "↓  SCROLL SONGS" to "↑  ↓  SCROLL     OK  PLAY SONG     BACK  RETURN"
+    }
+}
+
 @Composable
 fun App() {
-    val tv = LocalTv.current
     val act = androidx.compose.ui.platform.LocalContext.current as? MainActivity
-    BackHandler(enabled = Nav.stack.size > 1 || Nav.tab != "home" || Nav.nowOpen || Nav.stageOpen || Nav.menuFor != null) { Nav.back() }
-    LaunchedEffect(Playback.playing, Nav.nowOpen, Nav.stageOpen) { act?.keepOn(Playback.playing && (Nav.nowOpen || Nav.stageOpen)) }
-
-    Box(Modifier.fillMaxSize().background(Bg).then(if (tv) Modifier else Modifier.systemBarsPadding())) {
-        if (tv) Column(Modifier.fillMaxSize()) {
-            Row(Modifier.weight(1f)) { Rail(); Box(Modifier.weight(1f).fillMaxHeight()) { Screens() } }
-            AnimatedVisibility(Playback.current != null && !Nav.nowOpen, enter = slideInVertically { it }, exit = slideOutVertically { it }) { MiniPlayer() }
-        } else Column(Modifier.fillMaxSize()) {
-            Box(Modifier.weight(1f)) {
-                Screens()
-                androidx.compose.animation.AnimatedVisibility(Playback.current != null, Modifier.align(Alignment.BottomCenter), enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) { MiniPlayer() }
-            }
-            BottomBar()
+    BackHandler(enabled = Nav.stack.size > 1 || Nav.tab != "home" || Nav.nowOpen) { Nav.back() }
+    LaunchedEffect(Playback.playing, Nav.nowOpen) { act?.keepOn(Playback.playing && Nav.nowOpen) }
+    LaunchedEffect(Nav.nowOpen) { if (!Nav.nowOpen) { delay(140); runCatching { LastFocus.fr?.requestFocus() } } }
+    val (chip, line) = hints()
+    Box(Modifier.fillMaxSize().background(Bg).background(Brush.verticalGradient(0f to Color(0xFF1A1440), 0.45f to Color.Transparent))) {
+        Box(Modifier.fillMaxSize().padding(top = 96.dp, bottom = 30.dp)) {
+            Screens()
+            androidx.compose.animation.AnimatedVisibility(Nav.nowOpen, enter = fadeIn(tween(220)) + slideInVertically(tween(280, easing = FastOutSlowInEasing)) { it / 10 }, exit = fadeOut(tween(180))) { NowPlaying() }
+            androidx.compose.animation.AnimatedVisibility(Playback.current != null && !Nav.nowOpen, Modifier.align(Alignment.BottomEnd).padding(end = pad, bottom = 12.dp), enter = fadeIn() + slideInVertically { it }, exit = fadeOut()) { MiniChip() }
         }
-
-        AnimatedVisibility(Nav.nowOpen, enter = slideInVertically(tween(380, easing = FastOutSlowInEasing)) { it } + fadeIn(tween(200)), exit = slideOutVertically(tween(300)) { it } + fadeOut(tween(250))) { NowPlaying() }
-        AnimatedVisibility(Nav.stageOpen, enter = fadeIn(tween(300)), exit = fadeOut(tween(250))) { KaraokeStage() }
-        Nav.menuFor?.let { TrackMenu(it) }
+        TopBar(big = Nav.top.key == "tab:home" && !Nav.nowOpen, chip = chip)
+        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = pad).height(30.dp)) {
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Hair))
+            Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                Mono(line, 8.sp, Txt2, Modifier.weight(1f), spacing = 1.6.sp, caps = false)
+                Mono("ON NOW TUNES  v" + BuildConfig.VERSION_NAME, 8.sp, Brand, spacing = 1.6.sp, caps = false)
+            }
+        }
         Toast()
     }
 }
@@ -147,61 +145,84 @@ private fun Screens() {
     val dir = if (Nav.forward) 1 else -1
     AnimatedContent(
         Nav.top, label = "screens", contentKey = { it.key },
-        transitionSpec = { (fadeIn(tween(260)) + slideInHorizontally(tween(320, easing = FastOutSlowInEasing)) { dir * it / 12 }) togetherWith (fadeOut(tween(160)) + slideOutHorizontally(tween(220)) { -dir * it / 16 }) },
+        transitionSpec = { (fadeIn(tween(200)) + slideInHorizontally(tween(240, easing = FastOutSlowInEasing)) { dir * it / 14 }) togetherWith (fadeOut(tween(120)) + slideOutHorizontally(tween(160)) { -dir * it / 18 }) using androidx.compose.animation.SizeTransform(clip = false) },
     ) { r ->
         holder.SaveableStateProvider(r.key) {
             when (r) {
                 is Route.Tab -> when (r.id) {
-                    "search" -> SearchScreen(); "library" -> LibraryScreen(); "radio" -> RadioScreen()
-                    "podcasts" -> PodcastsScreen(); "karaoke" -> KaraokeScreen(); else -> HomeScreen()
+                    "search" -> SearchScreen(); "charts" -> ChartsScreen(); "artists" -> ArtistsScreen(); "radio" -> RadioScreen()
+                    "podcasts" -> PodcastsScreen(); "playlists" -> PlaylistsScreen(); else -> HomeScreen()
                 }
-                is Route.MixR -> MixScreen(r.mixes, r.kicker, r.title, r.karaoke)
+                is Route.MixR -> MixScreen(r.mixes, r.kicker, r.title)
                 is Route.AlbumR -> AlbumScreen(r.id)
                 is Route.ArtistR -> ArtistScreen(r.id)
-                Route.Liked -> ListScreen("Liked Songs", "${Store.likes.size} songs", "", Store.likes, "Songs you like will show up here. Hold OK or tap the dots on any song.")
-                Route.Recents -> ListScreen("Recently played", "", "", Store.recents, "Nothing played yet.")
-                is Route.UserListR -> Store.lists.firstOrNull { it.id == r.id }?.let { ListScreen(it.name, "${it.tracks.size} songs", "", it.tracks, "This playlist is empty. Add songs from the menu on any song.") }
+                Route.Liked -> ListScreen("Liked Songs", Store.likes, "Songs you favourite in the player show up here.")
+                Route.Recents -> ListScreen("Recently Played", Store.recents, "Nothing played yet.")
+                is Route.UserListR -> Store.lists.firstOrNull { it.id == r.id }?.let { ListScreen(it.name, it.tracks, "This playlist is empty. Use + Playlist in the player to add the song that is playing.") }
                 is Route.PodcastR -> PodcastScreen(r.pod)
-                Route.Party -> PartyScreen()
+                Route.Connect -> ConnectScreen()
             }
         }
     }
 }
 
+/** The ON NOW TUNES mark: sound bars, plus the framed badge on Home. */
 @Composable
-private fun Rail() {
-    Column(Modifier.width(62.dp).fillMaxHeight().background(Color(0xFF07010F)).padding(vertical = 22.dp).focusGroup(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Icon(Lucide.Music2, null, Modifier.size(26.dp), tint = Brand)
-        Spacer(Modifier.height(30.dp))
-        TABS.forEach { item ->
-            val on = Nav.tab == item.id
-            Press({ Nav.tab(item.id) }, Modifier.padding(vertical = 3.dp), "tunes-nav-${item.id}", shape = RoundedCornerShape(12.dp), lift = 1.12f, ring = false) { f ->
-                Row(Modifier.width(62.dp).height(40.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.padding(start = 9.dp).width(3.dp).height(24.dp).clip(CircleShape).background(if (on) Brand else Color.Transparent))
-                    Box(Modifier.padding(start = 5.dp).size(38.dp).clip(RoundedCornerShape(11.dp)).background(if (f) Brand.copy(alpha = 0.22f) else Color.Transparent), contentAlignment = Alignment.Center) {
-                        Icon(item.icon, null, Modifier.size(19.dp), tint = if (on || f) Brand else Color.White.copy(alpha = 0.78f))
+fun Logo(big: Boolean, modifier: Modifier = Modifier) {
+    val bars: @Composable (Dp) -> Unit = { h ->
+        Row(horizontalArrangement = Arrangement.spacedBy(h * 0.09f), verticalAlignment = Alignment.CenterVertically) {
+            listOf(0.42f, 0.78f, 1f, 0.66f, 0.36f).forEach { f -> Box(Modifier.width(h * 0.085f).height(h * f).clip(CircleShape).background(Brush.verticalGradient(listOf(Brand, Color(0xFF8B7BFF))))) }
+        }
+    }
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        if (big) Box(Modifier.size(78.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xFF14123A)).border(2.dp, Brush.linearGradient(listOf(Color(0xFF8B7BFF), Brand)), RoundedCornerShape(20.dp)), contentAlignment = Alignment.Center) { bars(44.dp) }
+        else bars(22.dp)
+        Spacer(Modifier.width(if (big) 14.dp else 9.dp))
+        Column {
+            Mono("ON NOW", if (big) 15.sp else 8.5.sp, Txt, spacing = if (big) 3.sp else 2.sp)
+            androidx.compose.material3.Text("TUNES", fontFamily = Pjs, fontWeight = FontWeight.ExtraBold, fontSize = if (big) 50.sp else 23.sp, letterSpacing = (-1).sp, lineHeight = if (big) 50.sp else 24.sp,
+                style = androidx.compose.ui.text.TextStyle(brush = Brush.verticalGradient(listOf(Color.White, Color(0xFFB9B4FF)))))
+        }
+    }
+}
+
+@Composable
+private fun TopBar(big: Boolean, chip: String) {
+    Box(Modifier.fillMaxWidth().height(150.dp)) {
+        Logo(big, Modifier.align(Alignment.TopStart).padding(start = if (big) 64.dp else pad, top = if (big) 56.dp else 28.dp))
+        Row(Modifier.align(Alignment.TopCenter).padding(top = 28.dp).height(42.dp).background(Color(0xE60B0F20), CircleShape).border(1.dp, Color.White.copy(alpha = 0.10f), CircleShape).padding(horizontal = 12.dp).focusGroup(),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(22.dp)) {
+            TABS.forEach { item ->
+                val on = if (item.id == "now") Nav.nowOpen else !Nav.nowOpen && Nav.tab == item.id
+                var focused by remember { mutableStateOf(false) }
+                Box(contentAlignment = Alignment.Center) {
+                    Press({ if (item.id == "now") { if (Playback.current != null) Nav.nowOpen = true else Playback.message = "Nothing is playing yet — pick a song" } else Nav.tab(item.id) }, tag = "tunes-nav-${item.id}", shape = CircleShape, lift = 1.12f, ring = false, onFocus = { focused = it }) { f ->
+                        Box(Modifier.size(36.dp).background(if (f) Brand.copy(alpha = 0.40f) else if (on) Brand.copy(alpha = 0.20f) else Color.Transparent).then(if (on || f) Modifier.border(1.5.dp, Brand, CircleShape) else Modifier), contentAlignment = Alignment.Center) {
+                            Icon(item.icon, null, Modifier.size(16.dp), tint = if (on || f) BrandHi else Txt2)
+                        }
                     }
+                    if (focused || on) Box(Modifier.wrapContentSize(unbounded = true).offset(y = 36.dp).background(Color(0xF20B0F20), RoundedCornerShape(7.dp)).padding(horizontal = 9.dp, vertical = 4.dp)) { T(item.label, 10.5.sp, FontWeight.SemiBold) }
                 }
             }
         }
-        Spacer(Modifier.weight(1f))
-        Mono("v" + BuildConfig.VERSION_NAME, 8.sp, Txt3, Modifier.testTag("app-version"), spacing = 0.5.sp, caps = false)
+        Box(Modifier.align(Alignment.TopEnd).padding(end = pad, top = 31.dp).clip(CircleShape).background(Color(0xE60B0F20)).border(1.dp, Color.White.copy(alpha = 0.14f), CircleShape).padding(horizontal = 14.dp, vertical = 9.dp)) { Mono(chip, 9.sp, BrandHi, spacing = 1.6.sp, caps = false) }
     }
 }
 
-
+/** Small "still playing" pill shown bottom-right whenever the full-screen player is closed. OK opens the player again. */
 @Composable
-private fun BottomBar() {
-    Row(Modifier.fillMaxWidth().background(Color(0xFF07010F)).navigationBarsPadding().padding(top = 6.dp, bottom = 6.dp)) {
-        TABS.forEach { item ->
-            val on = Nav.tab == item.id
-            Press({ Nav.tab(item.id) }, Modifier.weight(1f), "tunes-nav-${item.id}", shape = RoundedCornerShape(12.dp), lift = 1f, ring = false) { _ ->
-                Column(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(item.icon, null, Modifier.size(22.dp), tint = if (on) Brand else Txt2)
-                    Spacer(Modifier.height(4.dp))
-                    T(item.label, 10.5.sp, if (on) FontWeight.Bold else FontWeight.Medium, if (on) Txt else Txt3)
-                }
+private fun MiniChip() {
+    val t = Playback.current ?: return
+    Press({ Nav.nowOpen = true }, tag = "tunes-mini-player", shape = RoundedCornerShape(12.dp), lift = 1.04f) { f ->
+        Row(Modifier.height(46.dp).widthIn(max = 380.dp).background(if (f) Color(0xFF123847) else Color(0xF2121830)).then(if (f) Modifier else Modifier.border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(12.dp))).padding(start = 8.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Cover(t.cover, Modifier.size(32.dp), RoundedCornerShape(6.dp), 100)
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f, fill = false)) {
+                T(t.title, 12.5.sp, FontWeight.Bold, modifier = Modifier.testTag("mini-player-title"))
+                Mono(if (Playback.buffering) "Loading" else if (t.kind == "radio") "Live radio · now playing" else if (Playback.playing) "Still playing" else "Paused", 7.5.sp, Brand, Modifier.padding(top = 3.dp), spacing = 1.4.sp)
             }
+            Spacer(Modifier.width(14.dp))
+            EqBars(Playback.playing, Modifier.size(14.dp))
         }
     }
 }
@@ -210,16 +231,15 @@ private fun BottomBar() {
 private fun BoxScope.Toast() {
     val msg = Playback.message
     LaunchedEffect(msg) { if (msg != null) { delay(3500); if (Playback.message == msg) Playback.message = null } }
-    AnimatedVisibility(msg != null, Modifier.align(Alignment.BottomCenter).padding(bottom = 110.dp), enter = fadeIn() + slideInVertically { it / 2 }, exit = fadeOut()) {
-        Box(Modifier.clip(CircleShape).background(Color(0xFF401A6A)).padding(horizontal = 20.dp, vertical = 11.dp)) { T(msg ?: "", 13.5.sp, FontWeight.SemiBold, modifier = Modifier.widthIn(max = 520.dp), lines = 2) }
+    AnimatedVisibility(msg != null, Modifier.align(Alignment.BottomCenter).padding(bottom = 46.dp), enter = fadeIn() + slideInVertically { it / 2 }, exit = fadeOut()) {
+        Box(Modifier.clip(CircleShape).background(Color(0xFF232A52)).padding(horizontal = 20.dp, vertical = 11.dp)) { T(msg ?: "", 13.5.sp, FontWeight.SemiBold, modifier = Modifier.widthIn(max = 620.dp), lines = 2) }
     }
 }
 
-/** Puts remote focus on a screen's main control when the screen opens (TV only). */
+/** Puts remote focus on a screen's main control when the screen opens. */
 @Composable
 fun rememberEntryFocus(ready: Boolean = true): FocusRequester {
     val fr = remember { FocusRequester() }
-    val tv = LocalTv.current
-    LaunchedEffect(ready) { if (tv && ready) { delay(120); runCatching { fr.requestFocus() } } }
+    LaunchedEffect(ready) { if (ready) { delay(120); runCatching { fr.requestFocus() } } }
     return fr
 }

@@ -2014,3 +2014,14 @@ Recording: https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/
 ## 9 Dec 2026 - Tunes 3.0.3 (303)
 - User: 3.0.2 still showed the bottom menu on the box. Cause not established (3.0.2 heuristics + d-pad fallback should both have caught it; possibly old build still installed).
 - Now: TV layout for everything except phones (smallestScreenWidthDp >= 520 in landscape), d-pad fallback no longer needs landscape check, version number shown at the bottom of the side menu ("v3.0.3") so the installed build can be confirmed. Not tested on device.
+
+## 10 Dec 2026 - ON NOW Tunes 4.0.0 (400): rebuilt to the user's walkthrough video design
+- User supplied a design walkthrough video (artifact f1bd4149-...): navy/indigo look, top-centre icon pill nav (Home, Search, Charts, Artists, Podcasts, Radio, Playlists, Now Playing) with label under the active icon, ON NOW TUNES logo (framed sound-bars badge on Home), top-right hint chip, bottom hint line. THIS is the reference from now on (replaces the old pink web look and the 3.0.x builds).
+- Home: hero card "Top Trending" (Play Mix / Connect Phone) + Phone Controller QR card; one row visible at a time (Trending Now, Top Charts, Top Artists, New Releases, Top 100), up/down changes row ("ROW n/5").
+- Chart page: title panel left + "Songs" table right. Album/artist/playlist/podcast: big cover left, title + Play All/Shuffle + rows. Search: on-screen keyboard left, results right. Podcasts/Radio/Playlists: big photo header + one row of cards.
+- Rule: picking any song/station/episode plays it AND opens the full-screen player (playNow). Back closes it to a small "Still playing" chip bottom-right and returns focus to what was pressed.
+- Phone controller (Phone.kt): NanoHTTPD on port 8765+ on the home wi-fi; QR opens a web player (cover, seek, prev/play/next, shuffle, repeat, favourite, synced lyrics); phone Back shows search + top songs to pick what plays on the TV. Page tested in a browser with fake data only (found+fixed a JS name clash); the real TV<->phone link is untested.
+- App is landscape-only on every device with the fixed 1280 TV canvas (no separate phone layout any more).
+- Dropped from the menu to match the design: Karaoke / Karaoke party (Extra.kt deleted), genres/moods pages, long-press song menu. "Games Night engine": only its phone-link approach (NanoHTTPD) was reused; UI is still Compose, not the Games Night View/OpenGL kit.
+- Artwork: 4 generated header images in res/drawable-nodpi (tunes_hero/podcasts/radio/playlists).
+- NOT VERIFIED: never run on a device (pod is aarch64, no emulator, Robolectric native graphics unavailable) so layout, remote focus and playback are all unseen. User has still not said whether any song has ever played.
