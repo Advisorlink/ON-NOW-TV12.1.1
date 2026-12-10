@@ -2087,3 +2087,9 @@ Recording: https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/
 - Cause: 2.12.2 (commit 6a061b42) limited grow-in-place (LiveOverlayActivity) to `DeviceProfile.isHk1`; other boxes got the shared-player hand-over to PlayerActivity, which goes black.
 - Fix: EpgActivity.openFullscreen `grow` = ExoPlayer backend on every box (restored pre-2.12.2 behaviour). A first attempt (separate full-screen player) was rejected by user and reverted.
 - APK: android/onnowtv-livetv/test-artifacts/onnowtv-livetv-2.12.3-193-expand.apk (/api/dl/live/<code>). Build: /root/lt_build193.sh. NOT on launcher tile/App Store yet; NOT verified on hardware.
+
+## 2026-12-10 Live TV 2.12.4 (194) — REAL cause of full-screen black (from user video)
+- User video (2.12.3): preview grows, plays ~1 s, goes black the moment the full-screen controls layer appears.
+- Root cause: ScreenFit.apply (added 2026-11-02, v2.12.1) paints android.R.id.content + its parent BLACK on every activity, incl. the translucent LiveOverlayActivity -> opaque black layer over the guide's grown video. (The 2.12.2 HK1-only restriction was a misdiagnosis of this.)
+- Fix: ScreenFit skips the black background for LiveOverlayActivity (scale still applied). Grow-in-place on every box (ExoPlayer).
+- APK onnowtv-livetv-2.12.4-194-expand-fix.apk via /api/dl/live/<code>. Not on launcher tile/App Store yet. Not hardware-verified.

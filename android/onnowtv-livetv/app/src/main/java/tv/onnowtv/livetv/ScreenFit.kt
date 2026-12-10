@@ -23,8 +23,11 @@ object ScreenFit {
         val content = activity.findViewById<View>(android.R.id.content) ?: return
         val pct = get(activity)
         val s = pct / 100f
-        content.setBackgroundColor(Color.BLACK)
-        (content.parent as? View)?.setBackgroundColor(Color.BLACK)
+        // The see-through full screen sits over the guide's grown video — painting it black hid the picture.
+        if (activity !is LiveOverlayActivity) {
+            content.setBackgroundColor(Color.BLACK)
+            (content.parent as? View)?.setBackgroundColor(Color.BLACK)
+        }
         val run = Runnable {
             content.pivotX = content.width / 2f; content.pivotY = content.height / 2f
             content.scaleX = s; content.scaleY = s
