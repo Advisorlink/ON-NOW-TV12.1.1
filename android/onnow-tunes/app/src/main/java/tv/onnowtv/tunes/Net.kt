@@ -74,6 +74,8 @@ object Deezer {
         val o = Net.json("$B/playlist/$id", 360)
         return Mix("pl:$id", o.optString("title"), o.optString("description"), cover(o)) to tracks(o.optJSONObject("tracks")?.optJSONArray("data"))
     }
+    /** One or more playlists ("id+id") merged into a single list without repeats. */
+    suspend fun playlists(ids: String): List<Track> = ids.split("+").flatMap { playlist(it).second }.distinctBy { Match.core(it.title) + "|" + Match.norm(it.artist) }
     suspend fun newReleases(): List<Album> = Net.json("$B/editorial/0/releases?limit=30", 360).optJSONArray("data").objs().map { album(it) }
     suspend fun topArtists(): List<Artist> = Net.json("$B/chart/0/artists?limit=30", 360).optJSONArray("data").objs().map { artist(it) }
     suspend fun album(id: String): Pair<Album, List<Track>> { val o = Net.json("$B/album/$id", 720); return album(o) to tracks(o.optJSONObject("tracks")?.optJSONArray("data"), o) }

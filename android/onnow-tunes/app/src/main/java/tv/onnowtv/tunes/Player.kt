@@ -27,6 +27,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.focus.FocusDirection
+import androidx.activity.compose.BackHandler
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
@@ -130,13 +133,15 @@ fun NowPlaying() {
     val song = t.kind == "song"
     val live = t.kind == "radio"
     var lyrics by remember { mutableStateOf(false) }
-    val fr = remember { FocusRequester() }
-    LaunchedEffect(Unit) { delay(180); runCatching { fr.requestFocus() } }
+    var picking by remember { mutableStateOf(false) }
+    LaunchedEffect(picking) { if (!picking) { delay(180); runCatching { Focus.play.requestFocus() } } }
     val panel = RoundedCornerShape(18.dp)
-    Box(Modifier.fillMaxSize().background(Bg).pointerInput(Unit) { detectTapGestures { } }.testTag("now-playing-screen").focusProperties { exit = { FocusRequester.Cancel } }.focusGroup()) {
-        Crossfade(t.cover, Modifier.fillMaxWidth().height(760.dp).offset(y = (-96).dp), animationSpec = tween(600), label = "bg") { c -> Cover(c, Modifier.fillMaxSize().graphicsLayer { alpha = 0.6f; scaleX = 1.5f; scaleY = 1.5f }, RoundedCornerShape(0.dp), 20) }
-        Box(Modifier.fillMaxWidth().height(760.dp).offset(y = (-96).dp).background(Brush.verticalGradient(listOf(Bg.copy(alpha = 0.72f), Bg.copy(alpha = 0.5f), Bg.copy(alpha = 0.88f)))))
-        Column(Modifier.fillMaxSize().padding(horizontal = pad)) {
+    Box(Modifier.fillMaxSize().clipToBounds().background(Bg).pointerInput(Unit) { detectTapGestures { } }.testTag("now-playing-screen")
+        // Up leaves the player for the top menu; every other edge stops here so focus can't fall onto the page underneath.
+        .focusProperties { exit = { d -> if (!Nav.nowOpen) FocusRequester.Default else if (d == FocusDirection.Up && !picking) Focus.navNow else FocusRequester.Cancel } }.focusGroup()) {
+        Crossfade(t.cover, Modifier.fillMaxSize(), animationSpec = tween(600), label = "bg") { c -> Cover(c, Modifier.fillMaxSize().graphicsLayer { alpha = 0.6f; scaleX = 1.5f; scaleY = 1.5f }, RoundedCornerShape(0.dp), 20) }
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Bg.copy(alpha = 0.72f), Bg.copy(alpha = 0.5f), Bg.copy(alpha = 0.9f)))))
+        Column(Modifier.fillMaxSize().padding(start = pad, end = pad, top = 96.dp, bottom = 30.dp)) {
             BackChip("Back to browsing")
             Row(Modifier.weight(1f).padding(top = 14.dp)) {
                 Column(Modifier.width(372.dp)) {
@@ -155,7 +160,7 @@ fun NowPlaying() {
                         IconBtn(Lucide.Shuffle, "player-shuffle-button", 40.dp, if (Playback.shuffle) Brand else Txt) { Playback.toggleShuffle() }
                         IconBtn(Lucide.SkipBack, "player-prev-button", 40.dp) { Playback.prev() }
                         Box(contentAlignment = Alignment.Center) {
-                            IconBtn(if (Playback.playing) Lucide.Pause else Lucide.Play, "player-play-button", 56.dp, filled = true, requester = fr) { Playback.toggle() }
+                            IconBtn(if (Playback.playing) Lucide.Pause else Lucide.Play, "player-play-button", 56.dp, filled = true, requester = Focus.play) { Playback.toggle() }
                             if (Playback.buffering) Spinner(size = 68.dp)
                         }
                         IconBtn(Lucide.SkipForward, "player-next-button", 40.dp) { Playback.next() }
@@ -164,7 +169,7 @@ fun NowPlaying() {
                     Row(Modifier.padding(top = 22.dp, bottom = 40.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Chip(if (Store.liked(t)) "Favourited" else "Favourite", Lucide.Heart, Store.liked(t), "player-like-button") { Store.toggleLike(t) }
                         if (song) Chip("Lyrics", Lucide.Info, lyrics, "player-lyrics-button") { lyrics = !lyrics }
-                        if (song) Chip("Playlist", Lucide.Plus, false, "player-add-button") { val pl = Store.lists.firstOrNull() ?: Store.newList("My Playlist 1"); Store.addTo(pl, t); Playback.message = "Added to ${pl.name}" }
+                        if (song) Chip("Playlist", Lucide.Plus, false, "player-add-button") { picking = true }
                     }
                 }
                 Spacer(Modifier.width(30.dp))
@@ -184,6 +189,39 @@ fun NowPlaying() {
                         }
                     }
                 }
+            }
+        }
+        if (picking) PlaylistPicker(t) { picking = false }
+    }
+}
+
+@Composable
+private fun PickRow(title: String, sub: String, icon: ImageVector, tag: String, requester: FocusRequester?, onClick: () -> Unit) {
+    Press(onClick, Modifier.fillMaxWidth().padding(vertical = 4.dp), tag, shape = RoundedCornerShape(10.dp), lift = 1.01f, requester = requester) { f ->
+        Row(Modifier.fillMaxWidth().height(52.dp).background(if (f) Color(0xFF123847) else Color.White.copy(alpha = 0.05f)).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, Modifier.size(16.dp), tint = Brand); Spacer(Modifier.width(14.dp))
+            Column { T(title, 15.sp, FontWeight.Bold); T(sub, 11.sp, FontWeight.Normal, Txt2, Modifier.padding(top = 2.dp)) }
+        }
+    }
+}
+
+/** Choose which playlist the playing song goes into, or start a new one. */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+@Composable
+private fun PlaylistPicker(t: Track, close: () -> Unit) {
+    val fr = remember { FocusRequester() }
+    LaunchedEffect(Unit) { delay(80); runCatching { fr.requestFocus() } }
+    BackHandler { close() }
+    val add: (UserList) -> Unit = { pl -> val had = pl.tracks.any { it.id == t.id }; Store.addTo(pl, t); Playback.message = if (had) "Already in ${pl.name}" else "Added to ${pl.name}"; close() }
+    val shape = RoundedCornerShape(18.dp)
+    Box(Modifier.fillMaxSize().background(Color(0xCC000000)).pointerInput(Unit) { detectTapGestures { close() } }, contentAlignment = Alignment.Center) {
+        Column(Modifier.width(440.dp).heightIn(max = 460.dp).clip(shape).background(Color(0xFF10162C)).border(1.5.dp, Brand.copy(alpha = 0.55f), shape).padding(20.dp)
+            .focusProperties { exit = { FocusRequester.Cancel } }.focusGroup().testTag("playlist-picker")) {
+            Kicker("Add to playlist")
+            T(t.title, 22.sp, FontWeight.Bold, modifier = Modifier.padding(top = 6.dp, bottom = 12.dp), spacing = (-0.4).sp)
+            LazyColumn {
+                item { PickRow("New playlist", "Starts My Playlist ${Store.lists.size + 1} with this song", Lucide.Plus, "picker-new", fr) { add(Store.newList("My Playlist ${Store.lists.size + 1}")) } }
+                itemsIndexed(Store.lists.toList(), key = { _, x -> x.id }) { i, pl -> PickRow(pl.name, "${pl.tracks.size} songs" + (if (pl.tracks.any { it.id == t.id }) "  ·  already in here" else ""), Lucide.ListMusic, "picker-list-$i", null) { add(pl) } }
             }
         }
     }

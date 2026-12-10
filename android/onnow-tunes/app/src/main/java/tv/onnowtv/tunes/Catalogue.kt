@@ -52,6 +52,8 @@ object Catalogue {
         Mood("sunshine", "Sunshine", "Feel-good vibes", 0xFFFF9A44, 0xFFFC6076, "sun", m(1479458365, "Happy Hits")),
     )
 
+    val christmas = listOf(Mix("pl:8454338222+3773404202", "All Christmas"), m(8454338222, "Christmas Hits"), m(3773404202, "Classics"), m(3833591862, "Christmas Pop"), m(3776416642, "Cozy Christmas"), m(3850597162, "Jazzy Christmas"))
+
     val karaokePicks = listOf(m(878989033, "90s sing-alongs"), m(867825522, "80s belters"), m(1030833471, "Power ballads"), m(2097558104, "Party starters"), m(1962379246, "Disney favourites"), m(1130102843, "Country crowd-pleasers"))
 
     val radioTags = listOf("pop" to "Pop", "rock" to "Rock", "classic hits" to "Classic Hits", "80s" to "80s", "90s" to "90s", "dance" to "Dance", "country" to "Country", "jazz" to "Jazz", "news" to "News", "talk" to "Talk", "sport" to "Sport", "chillout" to "Chill")

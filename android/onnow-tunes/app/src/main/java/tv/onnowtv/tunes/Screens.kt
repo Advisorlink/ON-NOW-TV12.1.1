@@ -31,6 +31,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -78,25 +79,40 @@ fun QrCode(text: String, modifier: Modifier = Modifier) {
     }
 }
 
-/** A Top 100 tile: photo, "TOP 100" badge and the name on it, a small line underneath. */
+/** Photo tile with a small badge and the name on it, and a line underneath. `image` is a web address or a bundled picture. */
 @Composable
-fun EraTile(e: Catalogue.Era, tag: String, width: Dp = 236.dp, requester: FocusRequester? = null) {
+fun PhotoTile(title: String, badge: String, sub: String, image: Any, tag: String, width: Dp = 236.dp, requester: FocusRequester? = null, onFocus: ((Boolean) -> Unit)? = null, onClick: () -> Unit) {
     val shape = RoundedCornerShape(10.dp)
     Column(Modifier.width(width)) {
-        Press({ Nav.go(Route.MixR(e.mixes, if (e.flag.isNotEmpty()) e.title.removePrefix("Top 100 ") + "  /  Charts" else "Decades  /  Charts", if (e.flag.isNotEmpty()) e.title.removePrefix("Top 100 ") + "\nTop 100" else e.title)) }, tag = tag, shape = shape, lift = 1.04f, requester = requester) { f ->
+        Press(onClick, tag = tag, shape = shape, lift = 1.04f, requester = requester, onFocus = onFocus) { f ->
             Box(Modifier.size(width, 132.dp).background(Elev)) {
-                AsyncImage(ImageRequest.Builder(LocalContext.current).data(e.image).size(640).crossfade(200).build(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                AsyncImage(ImageRequest.Builder(LocalContext.current).data(image).size(640).crossfade(200).build(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.3f to Color.Transparent, 1f to Color(0xE6060914))))
                 if (!f) Box(Modifier.fillMaxSize().border(1.dp, Color.White.copy(alpha = 0.10f), shape))
-                Box(Modifier.padding(10.dp).clip(RoundedCornerShape(5.dp)).background(Color(0xB3060914)).padding(horizontal = 7.dp, vertical = 4.dp)) { Mono("Top 100", 8.sp, Txt, spacing = 1.4.sp) }
-                T(e.title.removePrefix("Top 100 ").removePrefix("The "), 20.sp, FontWeight.Bold, modifier = Modifier.align(Alignment.BottomStart).padding(14.dp), spacing = (-0.4).sp)
+                Box(Modifier.padding(10.dp).clip(RoundedCornerShape(5.dp)).background(Color(0xB3060914)).padding(horizontal = 7.dp, vertical = 4.dp)) { Mono(badge, 8.sp, Txt, spacing = 1.4.sp) }
+                T(title, 20.sp, FontWeight.Bold, modifier = Modifier.align(Alignment.BottomStart).padding(14.dp), spacing = (-0.4).sp)
             }
         }
-        T(if (e.flag.isNotEmpty()) "Country chart" else "Decade chart", 11.sp, FontWeight.Normal, Txt3, Modifier.padding(top = 9.dp, start = 12.dp))
+        T(sub, 11.sp, FontWeight.Normal, Txt3, Modifier.padding(top = 9.dp, start = 12.dp))
     }
 }
 
+@Composable
+fun EraTile(e: Catalogue.Era, tag: String, width: Dp = 236.dp, requester: FocusRequester? = null, onFocus: ((Boolean) -> Unit)? = null) =
+    PhotoTile(e.title.removePrefix("Top 100 ").removePrefix("The "), "Top 100", if (e.flag.isNotEmpty()) "Country chart" else "Decade chart", e.image, tag, width, requester, onFocus) {
+        Nav.go(Route.MixR(e.mixes, if (e.flag.isNotEmpty()) e.title.removePrefix("Top 100 ") + "  /  Charts" else "Decades  /  Charts", if (e.flag.isNotEmpty()) e.title.removePrefix("Top 100 ") + "\nTop 100" else e.title))
+    }
+
+fun openChristmas() = Nav.go(Route.MixR(Catalogue.christmas, "Seasonal  /  Christmas", "Christmas\nFavourites"))
+
+@Composable
+fun ChristmasTile(tag: String, width: Dp = 236.dp, requester: FocusRequester? = null, onFocus: ((Boolean) -> Unit)? = null) =
+    PhotoTile("Christmas", "Seasonal", "All the favourites", R.drawable.tunes_christmas, tag, width, requester, onFocus) { openChristmas() }
+
 // ───────────────────────── Home ─────────────────────────
+
+/** What the big banner shows while a tile is highlighted. Null = the Christmas banner. */
+class HeroInfo(val kicker: String, val title: String, val sub: String, val cover: String)
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -104,8 +120,11 @@ fun HomeScreen() {
     val chart = rememberLoad("hero") { Deezer.playlist(Catalogue.heroMix.id.removePrefix("pl:")).second }
     val releases = rememberLoad("releases") { Deezer.newReleases() }
     val artists = rememberLoad("artists") { Deezer.topArtists() }
+    val xmas = rememberLoad("xmas") { Deezer.playlists(Catalogue.christmas[0].id.removePrefix("pl:")) }
     val fr = rememberEntryFocus()
-    val rows = listOf("Trending Now" to "Albums in rotation", "Top Charts" to "Songs right now", "Top Artists" to "Artist picks", "New Releases" to "Fresh this week", "Top 100" to "Countries & decades")
+    var hero by remember { mutableStateOf<HeroInfo?>(null) }
+    fun pick(h: HeroInfo?): (Boolean) -> Unit = { on -> if (on) hero = h }
+    val rows = listOf("Trending Now" to "Albums in rotation", "Top Charts" to "Songs right now", "Top Artists" to "Artist picks", "New Releases" to "Fresh this week", "Top 100" to "Countries & decades", "Genres" to "Christmas & more")
     val rowH = 286.dp
     val rowPx = with(LocalDensity.current) { rowH.toPx() }
     val scroll = rememberScrollState()
@@ -114,15 +133,23 @@ fun HomeScreen() {
     fun show(i: Int) { row = i; scope.launch { scroll.animateScrollTo((i * rowPx).toInt(), androidx.compose.animation.core.tween(220)) } }
     Column(Modifier.fillMaxSize().testTag("home-screen")) {
         Row(Modifier.padding(horizontal = pad).padding(top = 8.dp).height(300.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Box(Modifier.weight(1f).fillMaxHeight().clip(card).border(1.5.dp, Brush.linearGradient(listOf(Color(0xFF8B7BFF), Brand.copy(alpha = 0.5f))), card)) {
-                Image(painterResource(R.drawable.tunes_hero), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color(0xF20B0A2A), 0.5f to Color(0x660B0A2A), 1f to Color.Transparent)))
-                Column(Modifier.align(Alignment.CenterStart).padding(start = 28.dp, top = 46.dp)) {
-                    Kicker("Music  /  Discover")
-                    T("Top Trending", 54.sp, FontWeight.ExtraBold, modifier = Modifier.padding(top = 10.dp), spacing = (-2).sp)
-                    T("Discover the albums making noise.", 16.sp, FontWeight.Normal, Txt2, Modifier.padding(top = 8.dp))
-                    Row(Modifier.padding(top = 24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        PillButton("Play Mix", Lucide.Play, tag = "hero-play-button", requester = fr, violet = true) { chart.value?.let { playNow(it.shuffled()) } ?: run { Playback.message = "Still loading — try again in a moment" } }
+            Box(Modifier.weight(1f).fillMaxHeight().clip(card).background(Surface).border(1.5.dp, Brush.linearGradient(listOf(Color(0xFF8B7BFF), Brand.copy(alpha = 0.5f))), card).testTag("home-hero")) {
+                androidx.compose.animation.Crossfade(hero?.cover, animationSpec = androidx.compose.animation.core.tween(320), label = "hero") { c ->
+                    if (c == null) Image(painterResource(R.drawable.tunes_christmas), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                    else Box(Modifier.fillMaxSize()) {
+                        Cover(c, Modifier.fillMaxSize().graphicsLayer { alpha = 0.45f }, RoundedCornerShape(0.dp), 700)
+                        Cover(c, Modifier.align(Alignment.CenterEnd).padding(end = 30.dp).size(232.dp).border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(10.dp)), RoundedCornerShape(10.dp), 700)
+                    }
+                }
+                Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color(0xF20B0A2A), 0.5f to Color(0x800B0A2A), 1f to Color.Transparent)))
+                Column(Modifier.align(Alignment.CenterStart).padding(start = 28.dp, top = 46.dp).fillMaxWidth(0.62f)) {
+                    val title = hero?.title ?: "Christmas Favourites"
+                    Kicker(hero?.kicker ?: "Seasonal  /  Christmas")
+                    T(title, if (title.length > 22) 34.sp else 48.sp, FontWeight.ExtraBold, modifier = Modifier.padding(top = 10.dp).testTag("home-hero-title"), lines = 2, spacing = (-1.6).sp)
+                    T(hero?.sub ?: "Play all your favourite Christmas songs here.", 16.sp, FontWeight.Normal, Txt2, Modifier.padding(top = 8.dp))
+                    Row(Modifier.padding(top = 20.dp).onFocusChanged { if (it.hasFocus) hero = null }, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        PillButton("Play Christmas", Lucide.Play, tag = "hero-play-button", requester = fr, violet = true) { xmas.value?.takeIf { it.isNotEmpty() }?.let { playNow(it) } ?: run { Playback.message = "Still loading — try again in a moment" } }
+                        PillButton("See Songs", Lucide.ListMusic, tag = "hero-songs-button") { openChristmas() }
                         PillButton("Connect Phone", Lucide.QrCode, tag = "hero-connect-button") { Nav.go(Route.Connect) }
                     }
                 }
@@ -156,11 +183,15 @@ fun HomeScreen() {
                             LazyRow(contentPadding = PaddingValues(horizontal = pad, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(gap)) {
                                 val tracks = chart.value.orEmpty()
                                 when (i) {
-                                    0 -> itemsIndexed(tracks.filter { it.albumId.isNotEmpty() }.distinctBy { it.albumId }.take(18), key = { _, t -> t.albumId }) { n, t -> CoverCard(t.album, t.artist, t.cover, "trending-$n", 170.dp) { Nav.go(Route.AlbumR(t.albumId)) } }
-                                    1 -> itemsIndexed(tracks.take(30), key = { n, t -> "$n${t.id}" }) { n, t -> CoverCard(t.title, t.artist, t.cover, "chart-$n", 170.dp, playing = Playback.current?.id == t.id, badge = "#${n + 1}") { playNow(tracks, n) } }
-                                    2 -> itemsIndexed(artists.value.orEmpty(), key = { _, a -> a.id }) { n, a -> CoverCard(a.name, "Artist", a.picture, "artist-$n", 170.dp) { Nav.go(Route.ArtistR(a.id)) } }
-                                    3 -> itemsIndexed(releases.value.orEmpty(), key = { _, a -> a.id }) { n, a -> CoverCard(a.title, a.artist, a.cover, "release-$n", 170.dp) { Nav.go(Route.AlbumR(a.id)) } }
-                                    else -> itemsIndexed(Catalogue.eras, key = { _, e -> e.id }) { _, e -> EraTile(e, "tunes-chart-${e.id}") }
+                                    0 -> itemsIndexed(tracks.filter { it.albumId.isNotEmpty() }.distinctBy { it.albumId }.take(18), key = { _, t -> t.albumId }) { n, t -> CoverCard(t.album, t.artist, t.cover, "trending-$n", 170.dp, onFocus = pick(HeroInfo("Trending now  /  Album", t.album, t.artist, t.cover))) { Nav.go(Route.AlbumR(t.albumId)) } }
+                                    1 -> itemsIndexed(tracks.take(30), key = { n, t -> "$n${t.id}" }) { n, t -> CoverCard(t.title, t.artist, t.cover, "chart-$n", 170.dp, playing = Playback.current?.id == t.id, badge = "#${n + 1}", onFocus = pick(HeroInfo("Top charts  /  #${n + 1}", t.title, t.artist, t.cover))) { playNow(tracks, n) } }
+                                    2 -> itemsIndexed(artists.value.orEmpty(), key = { _, a -> a.id }) { n, a -> CoverCard(a.name, "Artist", a.picture, "artist-$n", 170.dp, round = true, onFocus = pick(HeroInfo("Top artists", a.name, "Artist", a.picture))) { Nav.go(Route.ArtistR(a.id)) } }
+                                    3 -> itemsIndexed(releases.value.orEmpty(), key = { _, a -> a.id }) { n, a -> CoverCard(a.title, a.artist, a.cover, "release-$n", 170.dp, onFocus = pick(HeroInfo("New release  /  Album", a.title, a.artist, a.cover))) { Nav.go(Route.AlbumR(a.id)) } }
+                                    4 -> itemsIndexed(Catalogue.eras, key = { _, e -> e.id }) { _, e -> EraTile(e, "tunes-chart-${e.id}", onFocus = pick(HeroInfo("Top 100", e.title, e.subtitle, e.image))) }
+                                    else -> {
+                                        item { ChristmasTile("tunes-genre-christmas", onFocus = pick(null)) }
+                                        itemsIndexed(Catalogue.genres, key = { _, g -> g.id }) { _, g -> PhotoTile(g.label, "Genre", "${g.mixes.size} playlists", g.image, "tunes-genre-${g.id}", onFocus = pick(HeroInfo("Genre", g.label, "${g.mixes.size} playlists inside", g.image))) { Nav.go(Route.MixR(g.mixes, "Genre  /  ${g.label}", g.label)) } }
+                                    }
                                 }
                             }
                         }
@@ -208,7 +239,7 @@ private fun TableHead(count: String) {
 fun MixScreen(mixes: List<Mix>, kicker: String, title: String) {
     var sel by remember { mutableIntStateOf(0) }
     val mix = mixes[sel]
-    val l = rememberLoad(mix.id) { Deezer.playlist(mix.id.removePrefix("pl:")).second }
+    val l = rememberLoad(mix.id) { Deezer.playlists(mix.id.removePrefix("pl:")) }
     val tracks = l.value
     val fr = rememberEntryFocus(tracks != null)
     Column(Modifier.fillMaxSize().padding(horizontal = pad).testTag("mix-screen")) {
@@ -310,9 +341,10 @@ private fun PageHead(kicker: String, title: String, sub: String = "") {
 fun ChartsScreen() {
     val fr = rememberEntryFocus()
     Column(Modifier.fillMaxSize().testTag("charts-screen")) {
-        PageHead("Top 100", "Charts", "Countries and decades. Original recordings only.")
+        PageHead("Top 100", "Charts", "Countries, decades and Christmas. Original recordings only.")
         LazyVerticalGrid(GridCells.Fixed(5), Modifier.fillMaxSize(), contentPadding = PaddingValues(start = pad, end = pad, top = 22.dp, bottom = 60.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-            gridItemsIndexed(Catalogue.eras, key = { _, e -> e.id }) { i, e -> EraTile(e, "tunes-chart-${e.id}", 224.dp, if (i == 0) fr else null) }
+            item(key = "christmas") { ChristmasTile("tunes-chart-christmas", 224.dp, fr) }
+            gridItemsIndexed(Catalogue.eras, key = { _, e -> e.id }) { _, e -> EraTile(e, "tunes-chart-${e.id}", 224.dp) }
         }
     }
 }
@@ -325,14 +357,14 @@ fun ArtistsScreen() {
         PageHead("Popular right now", "Artists")
         val v = l.value
         if (v == null) Loaded(l) {} else LazyVerticalGrid(GridCells.Fixed(6), Modifier.fillMaxSize(), contentPadding = PaddingValues(start = pad, end = pad, top = 22.dp, bottom = 60.dp), horizontalArrangement = Arrangement.spacedBy(gap), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-            gridItemsIndexed(v, key = { _, a -> a.id }) { i, a -> CoverCard(a.name, "Artist", a.picture, "artist-$i", requester = if (i == 0) fr else null) { Nav.go(Route.ArtistR(a.id)) } }
+            gridItemsIndexed(v, key = { _, a -> a.id }) { i, a -> CoverCard(a.name, "Artist", a.picture, "artist-$i", requester = if (i == 0) fr else null, round = true) { Nav.go(Route.ArtistR(a.id)) } }
         }
     }
 }
 
 // ───────────────────────── Search ─────────────────────────
 
-private class Hit(val title: String, val sub: String, val cover: String, val go: () -> Unit)
+private class Hit(val title: String, val sub: String, val cover: String, val round: Boolean = false, val go: () -> Unit)
 
 @Composable
 fun SearchScreen() {
@@ -340,10 +372,15 @@ fun SearchScreen() {
     var shown by remember { mutableStateOf("") }
     LaunchedEffect(q) { if (q.trim().length < 2) shown = "" else { delay(350); shown = q.trim() } }
     val res = rememberLoad(shown) { if (shown.isEmpty()) emptyList() else coroutineScope {
-        val t = async { Deezer.searchTracks(shown, 12) }; val al = async { runCatching { Deezer.searchAlbums(shown) }.getOrDefault(emptyList()) }; val ar = async { runCatching { Deezer.searchArtists(shown) }.getOrDefault(emptyList()) }
-        val tracks = t.await()
-        tracks.take(8).mapIndexed { i, x -> Hit(x.title, "Song · ${x.artist}", x.cover) { playNow(tracks, i) } } +
-            al.await().take(4).map { Hit(it.title, "Album · ${it.artist}", it.cover) { Nav.go(Route.AlbumR(it.id)) } } + ar.await().take(4).map { Hit(it.name, "Artist", it.picture) { Nav.go(Route.ArtistR(it.id)) } }
+        val t = async { runCatching { Deezer.searchTracks(shown, 12) }.getOrDefault(emptyList()) }; val al = async { runCatching { Deezer.searchAlbums(shown) }.getOrDefault(emptyList()) }; val ar = async { runCatching { Deezer.searchArtists(shown) }.getOrDefault(emptyList()) }
+        val po = async { runCatching { Podcasts.search(shown) }.getOrDefault(emptyList()) }; val ra = async { runCatching { Radio.search(shown) }.getOrDefault(emptyList()) }
+        val tracks = t.await(); val stations = ra.await()
+        val songs = tracks.take(8).mapIndexed { i, x -> Hit(x.title, "Song · ${x.artist}", x.cover) { playNow(tracks, i) } }
+        // One line of each kind first, so songs, albums, artists and podcasts are all on screen without scrolling far.
+        songs.take(4) + al.await().take(4).map { Hit(it.title, "Album · ${it.artist}", it.cover) { Nav.go(Route.AlbumR(it.id)) } } +
+            ar.await().take(4).map { Hit(it.name, "Artist", it.picture, true) { Nav.go(Route.ArtistR(it.id)) } } +
+            po.await().take(4).map { Hit(it.title, "Podcast · ${it.author}", it.cover) { Nav.go(Route.PodcastR(it)) } } + songs.drop(4) +
+            stations.take(4).mapIndexed { i, x -> Hit(x.title, "Radio · ${x.artist}", x.cover) { playNow(stations, i) } }
     } }
     val fr = rememberEntryFocus()
     val key: @Composable (String, Modifier, FocusRequester?, () -> Unit) -> Unit = { label, m, r, act ->
@@ -356,7 +393,7 @@ fun SearchScreen() {
         T("Search Music", 46.sp, FontWeight.ExtraBold, modifier = Modifier.padding(top = 4.dp), spacing = (-1.8).sp)
         Row(Modifier.padding(top = 12.dp).fillMaxWidth().height(46.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF10162C)).border(1.5.dp, Brand.copy(alpha = 0.7f), RoundedCornerShape(12.dp)).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Lucide.Search, null, Modifier.size(15.dp), tint = Txt2); Spacer(Modifier.width(14.dp))
-            T(if (q.isEmpty()) "Search songs, albums, artists and more" else "$q|", 16.sp, FontWeight.Bold, if (q.isEmpty()) Txt3 else Txt, Modifier.testTag("search-input"))
+            T(if (q.isEmpty()) "Search songs, albums, artists, podcasts and radio" else "$q|", 16.sp, FontWeight.Bold, if (q.isEmpty()) Txt3 else Txt, Modifier.testTag("search-input"))
         }
         Row(Modifier.weight(1f).padding(top = 18.dp)) {
             Column(Modifier.width(398.dp)) {
@@ -377,7 +414,7 @@ fun SearchScreen() {
                 else if (v == null) Loaded(res) {}
                 else if (v.isEmpty()) T("Nothing found for \"$shown\".", 14.sp, FontWeight.Normal, Txt3)
                 else LazyVerticalGrid(GridCells.Fixed(4), Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 6.dp, start = 6.dp, end = 6.dp, bottom = 60.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    gridItemsIndexed(v) { i, h -> CoverCard(h.title, h.sub, h.cover, "result-$i", width = 166.dp, onClick = h.go) }
+                    gridItemsIndexed(v) { i, h -> CoverCard(h.title, h.sub, h.cover, "result-$i", width = 166.dp, round = h.round, onClick = h.go) }
                 }
             }
         }

@@ -94,6 +94,9 @@ fun Mono(text: String, size: TextUnit = 10.sp, color: Color = Txt3, modifier: Mo
 /** The control that was last pressed, so focus can go back to it when the full-screen player closes. */
 object LastFocus { var fr: FocusRequester? = null }
 
+/** Fixed focus targets: the Now Playing icon in the top menu and the play button in the player. */
+object Focus { val navNow = FocusRequester(); val play = FocusRequester() }
+
 /** True on TV boxes / sticks (remote, landscape, fixed canvas). False on phones and tablets (touch). */
 val LocalTv = staticCompositionLocalOf { false }
 
@@ -269,19 +272,19 @@ val pad: Dp get() = 51.dp
 @Composable
 fun Kicker(text: String, modifier: Modifier = Modifier, color: Color = Brand) = Mono(text, 9.5.sp, color, modifier, spacing = 2.4.sp)
 
-/** Square picture with the name and a small line underneath. */
+/** Picture with the name and a small line underneath. `round` = artist. */
 @Composable
-fun CoverCard(title: String, sub: String, cover: String, tag: String, width: Dp = 181.dp, playing: Boolean = false, badge: String = "", requester: FocusRequester? = null, onLong: (() -> Unit)? = null, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(10.dp)
-    Column(Modifier.width(width)) {
-        Press(onClick, tag = tag, onLong = onLong, shape = shape, lift = 1.04f, requester = requester) { f ->
+fun CoverCard(title: String, sub: String, cover: String, tag: String, width: Dp = 181.dp, playing: Boolean = false, badge: String = "", requester: FocusRequester? = null, round: Boolean = false, onFocus: ((Boolean) -> Unit)? = null, onLong: (() -> Unit)? = null, onClick: () -> Unit) {
+    val shape = if (round) CircleShape else RoundedCornerShape(10.dp)
+    Column(Modifier.width(width), horizontalAlignment = if (round) Alignment.CenterHorizontally else Alignment.Start) {
+        Press(onClick, tag = tag, onLong = onLong, shape = shape, lift = 1.04f, requester = requester, onFocus = onFocus) { f ->
             Cover(cover, Modifier.size(width), shape, 420)
             if (!f) Box(Modifier.size(width).border(1.dp, Color.White.copy(alpha = 0.10f), shape))
             if (badge.isNotEmpty()) Box(Modifier.padding(9.dp).clip(RoundedCornerShape(5.dp)).background(Color(0xB3060914)).padding(horizontal = 7.dp, vertical = 4.dp)) { Mono(badge, 8.sp, Txt, spacing = 1.4.sp) }
             if (playing) Box(Modifier.align(Alignment.TopEnd).padding(8.dp).size(26.dp).clip(CircleShape).background(BrandHi), contentAlignment = Alignment.Center) { EqBars(Playback.playing, Modifier.size(11.dp), Ink) }
         }
-        T(title, 13.5.sp, FontWeight.Bold, if (playing) Brand else Txt, Modifier.padding(top = 10.dp))
-        if (sub.isNotEmpty()) T(sub, 11.sp, FontWeight.Normal, Txt3, Modifier.padding(top = 3.dp))
+        T(title, 13.5.sp, FontWeight.Bold, if (playing) Brand else Txt, Modifier.padding(top = 10.dp).fillMaxWidth(), align = if (round) TextAlign.Center else TextAlign.Start)
+        if (sub.isNotEmpty()) T(sub, 11.sp, FontWeight.Normal, Txt3, Modifier.padding(top = 3.dp).fillMaxWidth(), align = if (round) TextAlign.Center else TextAlign.Start)
     }
 }
 

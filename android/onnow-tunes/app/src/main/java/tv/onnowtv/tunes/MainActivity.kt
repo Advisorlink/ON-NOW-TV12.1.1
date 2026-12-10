@@ -30,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -61,7 +62,7 @@ object Nav {
     val tab: String get() = (stack.first() as Route.Tab).id
 
     fun go(r: Route) { forward = true; nowOpen = false; if (top.key != r.key) stack.add(r) }
-    fun tab(id: String) { forward = true; nowOpen = false; stack.clear(); stack.add(Route.Tab(id)) }
+    fun tab(id: String) { forward = true; nowOpen = false; LastFocus.fr = null; stack.clear(); stack.add(Route.Tab(id)) }
     /** False when there is nothing left to close (the activity then leaves the app). */
     fun back(): Boolean {
         forward = false
@@ -103,7 +104,7 @@ class MainActivity : ComponentActivity() {
 
 /** The chip top-right and the hint line along the bottom, for whatever is on screen. */
 private fun hints(): Pair<String, String> = when {
-    Nav.nowOpen -> "NOW PLAYING" to "BACK  CHOOSE ANOTHER SONG     OK  PLAY / PAUSE     ←  →  SEEK"
+    Nav.nowOpen -> "NOW PLAYING" to "BACK  CHOOSE ANOTHER SONG     ↑  MENU     OK  PLAY / PAUSE     ←  →  SEEK"
     else -> when (val r = Nav.top) {
         is Route.Tab -> when (r.id) {
             "home" -> "OK  SELECT" to "↑  ↓  CHANGE ROW     ←  →  BROWSE     OK  SELECT"
@@ -124,9 +125,9 @@ fun App() {
     Box(Modifier.fillMaxSize().background(Bg).background(Brush.verticalGradient(0f to Color(0xFF1A1440), 0.45f to Color.Transparent))) {
         Box(Modifier.fillMaxSize().padding(top = 96.dp, bottom = 30.dp)) {
             Screens()
-            androidx.compose.animation.AnimatedVisibility(Nav.nowOpen, enter = fadeIn(tween(220)) + slideInVertically(tween(280, easing = FastOutSlowInEasing)) { it / 10 }, exit = fadeOut(tween(180))) { NowPlaying() }
             androidx.compose.animation.AnimatedVisibility(Playback.current != null && !Nav.nowOpen, Modifier.align(Alignment.BottomEnd).padding(end = pad, bottom = 12.dp), enter = fadeIn() + slideInVertically { it }, exit = fadeOut()) { MiniChip() }
         }
+        androidx.compose.animation.AnimatedVisibility(Nav.nowOpen, enter = fadeIn(tween(220)) + slideInVertically(tween(280, easing = FastOutSlowInEasing)) { it / 10 }, exit = fadeOut(tween(180))) { NowPlaying() }
         TopBar(big = Nav.top.key == "tab:home" && !Nav.nowOpen, chip = chip)
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = pad).height(30.dp)) {
             Box(Modifier.fillMaxWidth().height(1.dp).background(Hair))
@@ -186,22 +187,29 @@ fun Logo(big: Boolean, modifier: Modifier = Modifier) {
     }
 }
 
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 private fun TopBar(big: Boolean, chip: String) {
+    var foc by remember { mutableIntStateOf(-1) }
+    val sel = if (Nav.nowOpen) TABS.lastIndex else TABS.indexOfFirst { it.id == Nav.tab }
+    val idx = if (foc >= 0) foc else sel
+    val x by androidx.compose.animation.core.animateDpAsState(12.dp + 58.dp * idx.coerceAtLeast(0), androidx.compose.animation.core.spring(dampingRatio = 0.72f, stiffness = 420f), label = "slider")
     Box(Modifier.fillMaxWidth().height(150.dp)) {
         Logo(big, Modifier.align(Alignment.TopStart).padding(start = if (big) 64.dp else pad, top = if (big) 56.dp else 28.dp))
-        Row(Modifier.align(Alignment.TopCenter).padding(top = 28.dp).height(42.dp).background(Color(0xE60B0F20), CircleShape).border(1.dp, Color.White.copy(alpha = 0.10f), CircleShape).padding(horizontal = 12.dp).focusGroup(),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(22.dp)) {
-            TABS.forEach { item ->
-                val on = if (item.id == "now") Nav.nowOpen else !Nav.nowOpen && Nav.tab == item.id
-                var focused by remember { mutableStateOf(false) }
-                Box(contentAlignment = Alignment.Center) {
-                    Press({ if (item.id == "now") { if (Playback.current != null) Nav.nowOpen = true else Playback.message = "Nothing is playing yet — pick a song" } else Nav.tab(item.id) }, tag = "tunes-nav-${item.id}", shape = CircleShape, lift = 1.12f, ring = false, onFocus = { focused = it }) { f ->
-                        Box(Modifier.size(36.dp).background(if (f) Brand.copy(alpha = 0.40f) else if (on) Brand.copy(alpha = 0.20f) else Color.Transparent).then(if (on || f) Modifier.border(1.5.dp, Brand, CircleShape) else Modifier), contentAlignment = Alignment.Center) {
-                            Icon(item.icon, null, Modifier.size(16.dp), tint = if (on || f) BrandHi else Txt2)
+        Box(Modifier.align(Alignment.TopCenter).padding(top = 28.dp).height(42.dp).background(Color(0xE60B0F20), CircleShape).border(1.dp, Color.White.copy(alpha = 0.10f), CircleShape)) {
+            // The highlight slides along the bar to whichever icon is focused (or, with no focus here, the open section).
+            if (idx >= 0) Box(Modifier.align(Alignment.CenterStart).offset(x = x).size(36.dp).background(Brand.copy(alpha = if (foc >= 0) 0.42f else 0.20f), CircleShape).border(1.5.dp, Brand, CircleShape))
+            Row(Modifier.fillMaxHeight().padding(horizontal = 12.dp)
+                .focusProperties { exit = { d -> if (Nav.nowOpen && d == androidx.compose.ui.focus.FocusDirection.Down) Focus.play else FocusRequester.Default } }.focusGroup(),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(22.dp)) {
+                TABS.forEachIndexed { i, item ->
+                    Box(contentAlignment = Alignment.Center) {
+                        Press({ if (item.id == "now") { if (Playback.current != null) Nav.nowOpen = true else Playback.message = "Nothing is playing yet — pick a song" } else Nav.tab(item.id) }, tag = "tunes-nav-${item.id}", shape = CircleShape, lift = 1.12f, ring = false,
+                            requester = if (item.id == "now") Focus.navNow else null, onFocus = { if (it) foc = i else if (foc == i) foc = -1 }) { _ ->
+                            Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) { Icon(item.icon, null, Modifier.size(16.dp), tint = if (i == idx) BrandHi else Txt2) }
                         }
+                        if (i == idx) Box(Modifier.wrapContentSize(unbounded = true).offset(y = 36.dp).background(Color(0xF20B0F20), RoundedCornerShape(7.dp)).padding(horizontal = 9.dp, vertical = 4.dp)) { T(item.label, 10.5.sp, FontWeight.SemiBold) }
                     }
-                    if (focused || on) Box(Modifier.wrapContentSize(unbounded = true).offset(y = 36.dp).background(Color(0xF20B0F20), RoundedCornerShape(7.dp)).padding(horizontal = 9.dp, vertical = 4.dp)) { T(item.label, 10.5.sp, FontWeight.SemiBold) }
                 }
             }
         }
