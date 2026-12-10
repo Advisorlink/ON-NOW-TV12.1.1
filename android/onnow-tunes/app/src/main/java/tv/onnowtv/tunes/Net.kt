@@ -1,6 +1,10 @@
 package tv.onnowtv.tunes
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -155,4 +159,49 @@ object Podcasts {
         }
         return out
     }
+}
+
+/** Copies a public Spotify playlist (or album) across from its Share link. Only the song list is read; the songs play the usual way. */
+object Spotify {
+    class Raw(val title: String, val artist: String, val secs: Int)
+    class Page(val name: String, val cover: String, val songs: List<Raw>)
+    private val REF = Regex("(playlist|album)[/:]([A-Za-z0-9]{16,})")
+
+    fun ref(text: String): Pair<String, String>? = REF.find(text)?.let { it.groupValues[1] to it.groupValues[2] }
+
+    fun parse(html: String): Page {
+        val e = Regex("<script id=\"__NEXT_DATA__\"[^>]*>(.*?)</script>", RegexOption.DOT_MATCHES_ALL).find(html)?.let {
+            JSONObject(it.groupValues[1]).optJSONObject("props")?.optJSONObject("pageProps")?.optJSONObject("state")?.optJSONObject("data")?.optJSONObject("entity")
+        } ?: throw java.io.IOException("Couldn't read that playlist. Check it is set to public in Spotify.")
+        val songs = e.optJSONArray("trackList").objs().mapNotNull { t ->
+            val title = t.optString("title").trim(); val artist = t.optString("subtitle").replace('\u00a0', ' ').split(",").first().trim()
+            if (title.isEmpty() || artist.isEmpty()) null else Raw(title, artist, t.optInt("duration") / 1000)
+        }
+        return Page(e.optString("name").ifEmpty { e.optString("title") }.ifEmpty { "Spotify playlist" }, e.optJSONObject("coverArt")?.optJSONArray("sources").objs().lastOrNull()?.optString("url").orEmpty(), songs)
+    }
+
+    /** Shortened share links (spotify.link) only reveal the playlist after following them. */
+    private suspend fun follow(link: String): Pair<String, String>? = withContext(Dispatchers.IO) {
+        val url = Regex("https?://\\S+").find(link)?.value ?: return@withContext null
+        runCatching { Net.http.newCall(Request.Builder().url(url).header("User-Agent", Net.UA).build()).execute().use { r -> ref(r.request.url.toString()) ?: ref(r.body?.string().orEmpty()) } }.getOrNull()
+    }
+
+    private suspend fun find(r: Raw, cover: String): Track {
+        val t = Match.core(r.title).ifEmpty { Match.norm(r.title) }; val a = Match.norm(r.artist)
+        val hits = runCatching { Deezer.searchTracks("${r.artist} $t", 8) }.getOrDefault(emptyList())
+        return hits.firstOrNull { Match.core(it.title) == t && Match.norm(it.artist) == a } ?: hits.firstOrNull { Match.core(it.title) == t && (a in Match.norm(it.artist) || Match.norm(it.artist) in a) }
+            ?: Track("sp:" + (a + "|" + t).hashCode().toString(16), r.title, r.artist, "", cover, r.secs)
+    }
+
+    /** Playlist id, name and its songs, each matched to the catalogue for artwork where possible. */
+    suspend fun fetch(link: String): Triple<String, String, List<Track>> {
+        val (kind, id) = ref(link) ?: follow(link) ?: throw java.io.IOException("That isn't a Spotify playlist link. In Spotify tap Share, then Copy link.")
+        val page = parse(runCatching { Net.text("https://open.spotify.com/embed/$kind/$id", 0) }.getOrElse { throw java.io.IOException("Couldn't open that playlist. Check it is set to public in Spotify.") })
+        if (page.songs.isEmpty()) throw java.io.IOException("No songs found. Check the playlist is set to public in Spotify.")
+        val chunks = page.songs.chunked(10)
+        val tracks = chunks.flatMapIndexed { i, c -> coroutineScope { c.map { async { find(it, page.cover) } }.awaitAll() }.also { if (i < chunks.size - 1) delay(1100) } }
+        return Triple("sp$id", page.name, tracks.distinctBy { it.id })
+    }
+
+    suspend fun import(link: String): UserList { val (id, name, tracks) = fetch(link); return withContext(Dispatchers.Main) { Store.imported(id, name, tracks) } }
 }

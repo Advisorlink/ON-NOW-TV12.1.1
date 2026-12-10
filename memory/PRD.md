@@ -2047,3 +2047,11 @@ Recording: https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/
 
 ## 10 Dec 2026 - Tunes 4.3.1 (404)
 - "New playlist" now asks for a name (Player.kt NameEntry inside PlaylistPicker): TV = on-screen keys, phone = phone keyboard; blank name falls back to "My Playlist N". Used from the add-to-playlist picker (names it, then adds the song) and from the New Playlist buttons on Playlists (TV) / Library (phone) via Nav.newList (names it, then opens it). Empty playlist page now puts focus on Back. Compiled only, not run on a device.
+
+## 2026-12-10 — ON NOW Tunes 4.4.0-405 (compiled, NOT device-tested)
+- Spotify playlist import (public playlists/albums, max 100 songs seen): reads open.spotify.com/embed page (unofficial), matches each song to Deezer, saves as playlist id `sp<id>` (re-import refreshes). Code: `Spotify` in Net.kt, `Store.imported`, `/import` in Phone.kt, `SpotifyImport` dialog in Player.kt, ACTION_SEND share target in manifest (phone layout only).
+- Entry points: phone controller Playlists tab (paste link), phone APK Library > Import from Spotify (+ Share from Spotify), TV Playlists > Import from Spotify (shows QR + steps).
+- Phone controller opens on browse when nothing is playing, on the full-screen player when a song is playing.
+- TV player: QR code in the top of the Up Next panel.
+- Verified: 8 unit tests pass; live JVM run imported "All Out 2000s" 100 songs, 99 matched; controller page flow in browser against a mock. Not verified: anything on a real box/phone.
+- Backlog: rename/delete playlists, playlists longer than 100 songs, add-to-playlist from phone controller.

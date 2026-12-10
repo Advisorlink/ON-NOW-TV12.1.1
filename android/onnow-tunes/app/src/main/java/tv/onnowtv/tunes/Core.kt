@@ -75,6 +75,11 @@ object Store {
     fun toggleLike(t: Track) { if (!likes.removeAll { it.id == t.id }) likes.add(0, t); save() }
     fun played(t: Track) { recents.removeAll { it.id == t.id }; recents.add(0, t); while (recents.size > 40) recents.removeAt(recents.size - 1); save() }
     fun newList(name: String): UserList = UserList("u" + System.currentTimeMillis(), name.trim().ifEmpty { "My playlist" }, emptyList()).also { lists.add(0, it); save() }
+    /** A playlist copied in from elsewhere. Importing the same one again refreshes it instead of making a second copy. */
+    fun imported(id: String, name: String, tracks: List<Track>): UserList {
+        val l = lists.firstOrNull { it.id == id }?.also { it.tracks.clear(); it.tracks.addAll(tracks) } ?: UserList(id, name, tracks).also { lists.add(0, it) }
+        save(); return l
+    }
     fun addTo(l: UserList, t: Track) { if (l.tracks.none { it.id == t.id }) l.tracks += t; save() }
     fun searched(q: String) { searches.remove(q); searches.add(0, q); while (searches.size > 8) searches.removeAt(searches.size - 1); save() }
 }

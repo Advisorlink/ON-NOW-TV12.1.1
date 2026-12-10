@@ -493,7 +493,10 @@ fun PlaylistsScreen() {
     val fr = rememberEntryFocus()
     HeroPage("playlists-screen", R.drawable.tunes_playlists, "Your collection", "Playlists", "Your Playlists", {
         T("Pick up a mix or start a new one.", 15.sp, FontWeight.Normal, Txt2, Modifier.padding(top = 10.dp))
-        Row(Modifier.padding(top = 16.dp)) { PillButton("New Playlist", Lucide.Plus, true, "new-playlist-button", requester = fr) { Nav.newList = true } }
+        Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            PillButton("New Playlist", Lucide.Plus, true, "new-playlist-button", requester = fr) { Nav.newList = true }
+            PillButton("Import from Spotify", Lucide.Download, tag = "import-spotify-button") { Nav.importLink = "" }
+        }
     }) {
         item { CoverCard("Liked Songs", "${Store.likes.size} songs", Store.likes.firstOrNull()?.cover ?: "", "playlist-liked") { Nav.go(Route.Liked) } }
         item { CoverCard("Recently Played", "${Store.recents.size} songs", Store.recents.firstOrNull()?.cover ?: "", "playlist-recents") { Nav.go(Route.Recents) } }

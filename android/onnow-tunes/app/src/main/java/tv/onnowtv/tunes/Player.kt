@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.composables.icons.lucide.*
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** Every song, station or episode picked anywhere starts playing and opens the full-screen player. */
 fun playNow(list: List<Track>, i: Int = 0) { if (list.isEmpty()) return; Playback.play(list, i); Nav.nowOpen = true }
@@ -238,8 +239,16 @@ fun NowPlaying() {
                 }
                 Spacer(Modifier.width(30.dp))
                 Column(Modifier.width(362.dp).fillMaxHeight().padding(bottom = 40.dp).clip(panel).background(Color(0xB30D1226)).border(1.dp, Color.White.copy(alpha = 0.12f), panel).padding(18.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) { Icon(Lucide.ListMusic, null, Modifier.size(16.dp), tint = Txt); Spacer(Modifier.width(10.dp)); T(if (lyrics && song) "Lyrics" else "Up Next", 24.sp, FontWeight.Bold, spacing = (-0.5).sp) }
-                    Kicker(if (lyrics && song) t.title else "${(Playback.queue.size - Playback.index - 1).coerceAtLeast(0)} songs to go", Modifier.padding(top = 10.dp, bottom = 10.dp))
+                    Row(Modifier.padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) { Icon(Lucide.ListMusic, null, Modifier.size(16.dp), tint = Txt); Spacer(Modifier.width(10.dp)); T(if (lyrics && song) "Lyrics" else "Up Next", 24.sp, FontWeight.Bold, spacing = (-0.5).sp) }
+                            Kicker(if (lyrics && song) t.title else "${(Playback.queue.size - Playback.index - 1).coerceAtLeast(0)} songs to go", Modifier.padding(top = 10.dp))
+                        }
+                        if (Phone.url.isNotEmpty()) Column(Modifier.testTag("player-phone-qr"), horizontalAlignment = Alignment.CenterHorizontally) {
+                            QrCode(Phone.url, Modifier.size(80.dp))
+                            Mono("Scan for phone remote", 6.5.sp, Txt2, Modifier.padding(top = 5.dp), spacing = 1.sp)
+                        }
+                    }
                     if (lyrics && song) LyricsPane(t, pos, Modifier.fillMaxSize())
                     else LazyColumn(Modifier.fillMaxSize().testTag("queue-list")) {
                         val from = Playback.index + 1
@@ -333,6 +342,64 @@ fun PlaylistPicker(t: Track?, close: () -> Unit) {
                 LazyColumn {
                     item { PickRow("New playlist", "Give it a name and add this song", Lucide.Plus, "picker-new", fr) { naming = true } }
                     itemsIndexed(Store.lists.toList(), key = { _, x -> x.id }) { i, pl -> PickRow(pl.name, "${pl.tracks.size} songs" + (if (t != null && pl.tracks.any { it.id == t.id }) "  ·  already in here" else ""), Lucide.ListMusic, "picker-list-$i", null) { add(pl) } }
+                }
+            }
+        }
+    }
+}
+
+/** Copy a Spotify playlist into Playlists. Phone: paste the Share link here. TV: scan the code and paste it on the phone. */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+@Composable
+fun SpotifyImport(initial: String, close: () -> Unit) {
+    val tv = LocalTv.current
+    val scope = rememberCoroutineScope()
+    val clip = androidx.compose.ui.platform.LocalClipboardManager.current
+    var link by remember { mutableStateOf(initial) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf("") }
+    val fr = remember { FocusRequester() }
+    val run = {
+        if (link.isBlank()) error = "Paste the playlist link first." else if (!busy) {
+            busy = true; error = ""
+            scope.launch {
+                runCatching { Spotify.import(link) }
+                    .onSuccess { Playback.message = "Imported ${it.tracks.size} songs into ${it.name}"; LastFocus.fr = null; close(); Nav.go(Route.UserListR(it.id)) }
+                    .onFailure { error = it.message ?: "Import failed. Try again."; busy = false }
+            }
+        }
+    }
+    LaunchedEffect(Unit) { if (initial.isNotBlank()) run() else if (tv) { delay(120); runCatching { fr.requestFocus() } } }
+    BackHandler { close() }
+    val shape = RoundedCornerShape(18.dp)
+    Box(Modifier.fillMaxSize().background(Color(0xCC000000)).pointerInput(Unit) { detectTapGestures { close() } }.imePadding(), contentAlignment = Alignment.Center) {
+        Column(Modifier.padding(horizontal = 20.dp).widthIn(max = if (tv) 620.dp else 440.dp).fillMaxWidth().clip(shape).background(Color(0xFF10162C)).border(1.5.dp, Brand.copy(alpha = 0.55f), shape)
+            .pointerInput(Unit) { detectTapGestures { } }.padding(20.dp).focusProperties { exit = { FocusRequester.Cancel } }.focusGroup().testTag("spotify-import")) {
+            Kicker("Import from Spotify")
+            T("Bring a Spotify playlist across", 21.sp, FontWeight.Bold, modifier = Modifier.padding(top = 6.dp, bottom = 12.dp), spacing = (-0.4).sp)
+            if (tv) Row(verticalAlignment = Alignment.CenterVertically) {
+                QrCode(Phone.url, Modifier.size(170.dp))
+                Spacer(Modifier.width(22.dp))
+                Column {
+                    T("1.  In Spotify, open the playlist, tap Share, then Copy link.\n2.  Scan this code with your phone camera.\n3.  Tap Playlists, paste the link and tap Import.\n\nThe playlist then shows up here under Playlists. It has to be set to public in Spotify.", 14.sp, FontWeight.Normal, Txt2, lines = 9)
+                    Row(Modifier.padding(top = 14.dp)) { PillButton("Close", Lucide.X, true, "spotify-import-close", requester = fr) { close() } }
+                }
+            } else {
+                T("In Spotify, open the playlist, tap Share, then Copy link. It has to be set to public.", 13.sp, FontWeight.Normal, Txt2, Modifier.padding(bottom = 12.dp), lines = 3)
+                Row(Modifier.fillMaxWidth().height(46.dp).background(Color(0xFF0A0E1C), RoundedCornerShape(12.dp)).border(1.5.dp, Brand.copy(alpha = 0.7f), RoundedCornerShape(12.dp)).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) {
+                        if (link.isEmpty()) T("Paste the playlist link", 15.sp, FontWeight.Medium, Txt3)
+                        BasicTextField(link, { link = it.trim(); error = "" }, Modifier.fillMaxWidth().testTag("spotify-link-input"), singleLine = true, enabled = !busy,
+                            textStyle = TextStyle(color = Txt, fontFamily = Pjs, fontWeight = FontWeight.SemiBold, fontSize = 15.sp), cursorBrush = SolidColor(Brand),
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { run() }))
+                    }
+                }
+                if (busy) T("Importing… this can take up to half a minute.", 13.sp, FontWeight.SemiBold, BrandHi, Modifier.padding(top = 10.dp).testTag("spotify-import-status"), lines = 2)
+                if (error.isNotEmpty()) T(error, 13.sp, FontWeight.SemiBold, Color(0xFFFF9B9B), Modifier.padding(top = 10.dp).testTag("spotify-import-error"), lines = 3)
+                Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    PillButton("Import", Lucide.Download, true, "spotify-import-go") { run() }
+                    PillButton("Paste", Lucide.Clipboard, tag = "spotify-import-paste") { if (!busy) clip.getText()?.text?.trim()?.takeIf { it.isNotEmpty() }?.let { link = it; error = "" } ?: run { error = "Nothing copied yet. Copy the link in Spotify first." } }
+                    PillButton("Cancel", Lucide.X, tag = "spotify-import-cancel") { close() }
                 }
             }
         }

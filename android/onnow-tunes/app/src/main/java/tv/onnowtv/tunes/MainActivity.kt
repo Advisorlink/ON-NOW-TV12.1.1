@@ -62,6 +62,8 @@ object Nav {
     var pickFor by mutableStateOf<Track?>(null)
     /** True while the "name a new playlist" box is open on its own. */
     var newList by mutableStateOf(false)
+    /** Not null while the "import from Spotify" box is open; holds a link that was shared to the app, if any. */
+    var importLink by mutableStateOf<String?>(null)
     val top: Route get() = stack.last()
     val tab: String get() = (stack.first() as Route.Tab).id
 
@@ -95,8 +97,12 @@ class MainActivity : ComponentActivity() {
         requestedOrientation = if (phone) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         if (phone) androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false) else Phone.start(this)
         if (phone && android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1)
+        shared(intent)
         setContent { if (phone) PhoneCanvas { MobileApp() } else TvCanvas(true) { App() } }
     }
+
+    private fun shared(i: android.content.Intent?) { if (phone && i?.action == android.content.Intent.ACTION_SEND) i.getStringExtra(android.content.Intent.EXTRA_TEXT)?.takeIf { "spotify" in it }?.let { Nav.importLink = it } }
+    override fun onNewIntent(intent: android.content.Intent) { super.onNewIntent(intent); shared(intent) }
 
     /** Safety net: a remote's arrow keys on something mistaken for a phone switch it to the TV layout for good. */
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {
@@ -138,7 +144,7 @@ fun App() {
     val act = androidx.compose.ui.platform.LocalContext.current as? MainActivity
     BackHandler(enabled = Nav.stack.size > 1 || Nav.tab != "home" || Nav.nowOpen) { Nav.back() }
     LaunchedEffect(Playback.playing, Nav.nowOpen) { act?.keepOn(Playback.playing && Nav.nowOpen) }
-    LaunchedEffect(Nav.nowOpen, Nav.pickFor, Nav.newList) { if (Nav.pickFor == null && !Nav.newList) { delay(140); runCatching { (if (Nav.nowOpen) Focus.play else LastFocus.fr)?.requestFocus() } } }
+    LaunchedEffect(Nav.nowOpen, Nav.pickFor, Nav.newList, Nav.importLink) { if (Nav.pickFor == null && !Nav.newList && Nav.importLink == null) { delay(140); runCatching { (if (Nav.nowOpen) Focus.play else LastFocus.fr)?.requestFocus() } } }
     val (chip, line) = hints()
     Box(Modifier.fillMaxSize().background(Bg).background(Brush.verticalGradient(0f to Color(0xFF1A1440), 0.45f to Color.Transparent))) {
         Box(Modifier.fillMaxSize().padding(top = 96.dp, bottom = 30.dp)) {
@@ -156,6 +162,7 @@ fun App() {
         }
         Nav.pickFor?.let { PlaylistPicker(it) { Nav.pickFor = null } }
         if (Nav.newList) PlaylistPicker(null) { Nav.newList = false }
+        Nav.importLink?.let { SpotifyImport(it) { Nav.importLink = null } }
         Toast()
     }
 }

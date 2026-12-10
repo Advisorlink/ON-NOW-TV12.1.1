@@ -74,6 +74,7 @@ fun MobileApp() {
         AnimatedVisibility(Nav.nowOpen, enter = fadeIn(tween(200)) + slideInVertically(tween(280)) { it / 6 }, exit = fadeOut(tween(160)) + slideOutVertically(tween(220)) { it / 6 }) { MPlayer() }
         Nav.pickFor?.let { PlaylistPicker(it) { Nav.pickFor = null } }
         if (Nav.newList) PlaylistPicker(null) { Nav.newList = false }
+        Nav.importLink?.let { SpotifyImport(it) { Nav.importLink = null } }
         MToast()
     }
 }
@@ -358,6 +359,7 @@ private fun MLibrary() {
                 PillButton("New", Lucide.Plus, true, "new-playlist-button") { Nav.newList = true }
             }
         }
+        item { MLink("Import from Spotify", "Paste a playlist's Share link", Lucide.Download, "import-spotify-button") { Nav.importLink = "" } }
         if (Store.lists.isEmpty()) item { T("No playlists yet. Tap New, or use Playlist in the player while a song is on.", 13.5.sp, FontWeight.Normal, Txt3, Modifier.padding(horizontal = mp, vertical = 10.dp), lines = 3) }
         itemsIndexed(Store.lists.toList(), key = { _, x -> x.id }) { i, x -> MRow(x.name, "${x.tracks.size} songs", x.tracks.firstOrNull()?.cover ?: "", "user-playlist-$i") { Nav.go(Route.UserListR(x.id)) } }
         item { MShelf("Editor mixes", "Moods") { itemsIndexed(Catalogue.moods, key = { _, m -> m.id }) { i, m ->
