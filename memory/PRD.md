@@ -2093,3 +2093,5 @@ Recording: https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/
 - Root cause: ScreenFit.apply (added 2026-11-02, v2.12.1) paints android.R.id.content + its parent BLACK on every activity, incl. the translucent LiveOverlayActivity -> opaque black layer over the guide's grown video. (The 2.12.2 HK1-only restriction was a misdiagnosis of this.)
 - Fix: ScreenFit skips the black background for LiveOverlayActivity (scale still applied). Grow-in-place on every box (ExoPlayer).
 - APK onnowtv-livetv-2.12.4-194-expand-fix.apk via /api/dl/live/<code>. Not on launcher tile/App Store yet. Not hardware-verified.
+- 2026-12-10: Live TV 2.12.4 published on LIVE launcher: tile `live-tv2` (tile-live-tv2-83d7d0ca.apk) + App Store entry `ea3e860c5e9c`; old 2.12.2 entry deleted; both sha-matched local. User confirmed 2.12.4 works on box.
+- GOTCHA: launcher chunk `append` takes the RAW body (application/octet-stream), NOT multipart — multipart produced corrupt APKs (fixed within minutes). Script: /tmp/pub_lt.py.
