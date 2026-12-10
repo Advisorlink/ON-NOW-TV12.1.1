@@ -12,6 +12,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -426,6 +427,8 @@ private fun MPlayer() {
     val song = t.kind == "song"
     val live = t.kind == "radio"
     var pane by remember { mutableStateOf("art") }
+    var swipe by remember { mutableFloatStateOf(0f) }
+    val slide by androidx.compose.animation.core.animateFloatAsState(swipe, if (swipe == 0f) tween(220) else tween(0), label = "swipe")
     Box(Modifier.fillMaxSize().clipToBounds().background(Bg).pointerInput(Unit) { detectTapGestures { } }.testTag("now-playing-screen")) {
         Cover(t.cover, Modifier.fillMaxSize().graphicsLayer { alpha = 0.55f; scaleX = 1.6f; scaleY = 1.6f }, RoundedCornerShape(0.dp), 20)
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Bg.copy(alpha = 0.6f), Bg.copy(alpha = 0.55f), Bg.copy(alpha = 0.94f)))))
@@ -445,8 +448,11 @@ private fun MPlayer() {
                         item { T("Up Next", 22.sp, FontWeight.Bold, modifier = Modifier.padding(bottom = 8.dp)) }
                         itemsIndexed(Playback.queue.drop(from), key = { i, x -> "$i${x.id}" }) { i, x -> Box(Modifier.offset(x = -mp)) { MRow(x.title, x.artist, x.cover, "queue-row-$i", number = from + i + 1, onLong = { Nav.pickFor = x }) { Playback.jump(from + i) } } }
                     }
-                    else -> BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Art(t, if (Store.skin == 0) minOf(maxWidth, maxHeight / 1.3f) else minOf(maxWidth, maxHeight))
+                    else -> BoxWithConstraints(Modifier.fillMaxSize().testTag("player-art-swipe").pointerInput(Unit) {
+                        // Swipe the cover: left = next song, right = the one before.
+                        detectHorizontalDragGestures(onDragEnd = { val d = swipe; swipe = 0f; if (d < -size.width * 0.18f) Playback.next() else if (d > size.width * 0.18f) Playback.back() }, onDragCancel = { swipe = 0f }) { _, dx -> swipe += dx }
+                    }, contentAlignment = Alignment.Center) {
+                        Art(t, if (Store.skin == 0) minOf(maxWidth, maxHeight / 1.3f) else minOf(maxWidth, maxHeight), Modifier.graphicsLayer { translationX = slide; alpha = 1f - (kotlin.math.abs(slide) / size.width).coerceIn(0f, 0.6f) })
                     }
                 }
             }

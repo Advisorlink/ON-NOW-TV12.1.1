@@ -204,6 +204,8 @@ object Playback {
     fun toggle() { if (player.playbackState == Player.STATE_IDLE) player.prepare(); if (player.isPlaying) player.pause() else player.play() }
     fun next() { if (player.hasNextMediaItem()) player.seekToNextMediaItem() }
     fun prev() { if (player.currentPosition > 4000 || !player.hasPreviousMediaItem()) player.seekTo(0) else player.seekToPreviousMediaItem() }
+    /** Straight to the song before this one (a swipe), without first restarting the current song. */
+    fun back() { if (player.hasPreviousMediaItem()) player.seekToPreviousMediaItem() else player.seekTo(0) }
     fun jump(i: Int) { if (i in queue.indices) { player.seekTo(i, 0); player.play() } }
     fun playNext(t: Track) {
         if (queue.isEmpty()) { play(listOf(t)); return }

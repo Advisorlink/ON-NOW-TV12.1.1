@@ -2061,3 +2061,6 @@ Recording: https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/
 - Sign Out: TV Playlists page, phone Library.
 - Back on home now shows "Are you sure you want to exit?" (Stay/Exit; Exit stops music) on TV and phone.
 - Verified: build + 8 unit tests; login contract by curl on preview backend. Not verified on a device.
+
+## 2026-12-10 — Tunes 4.5.1-407 (compiled, NOT device-tested)
+- Phone player: swipe cover left = next, right = previous (`Playback.back`), in MPlayer (Mobile.kt) and on the scanned controller page (#art touch).

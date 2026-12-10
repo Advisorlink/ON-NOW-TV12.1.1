@@ -63,7 +63,7 @@ object Phone {
                     "/cmd" -> {
                         runBlocking(Dispatchers.Main) {
                             when (q["a"]) {
-                                "toggle" -> Playback.toggle(); "next" -> Playback.next(); "prev" -> Playback.prev()
+                                "toggle" -> Playback.toggle(); "next" -> Playback.next(); "prev" -> Playback.prev(); "back" -> Playback.back()
                                 "shuffle" -> Playback.toggleShuffle(); "repeat" -> Playback.cycleRepeat()
                                 "seek" -> Playback.player.seekTo(q["v"]?.toLongOrNull() ?: 0)
                                 "like" -> Playback.current?.let { Store.toggleLike(it) }
@@ -179,6 +179,7 @@ var tabs=document.querySelectorAll('.tabs .chip');for(var ti=0;ti<tabs.length;ti
 E('q').oninput=function(){var v=this.value.trim();clearTimeout(timer);if(v.length<2)return;timer=setTimeout(function(){load('/search?q='+encodeURIComponent(v),'Results')},400)};
 var busy=false;function imp(){var u=E('sl').value.trim(),m=E('sm');if(busy)return;if(!u){m.className='er';m.textContent='Paste the playlist link first.';return}busy=true;m.className='';m.textContent='Importing… this can take up to half a minute.';
  fetch('/import?u='+encodeURIComponent(u)).then(function(r){return r.json()}).then(function(r){busy=false;if(r.ok){E('sl').value='';m.textContent='Imported '+r.count+' songs. It is now in Playlists on the TV too.';load('/list?id='+encodeURIComponent(r.id),r.name)}else{m.className='er';m.textContent=r.error}}).catch(function(){busy=false;m.className='er';m.textContent='Lost the connection to the TV. Try again.'})}
+var sx=null;E('art').addEventListener('touchstart',function(e){sx=e.touches[0].clientX},{passive:true});E('art').addEventListener('touchend',function(e){if(sx==null)return;var d=e.changedTouches[0].clientX-sx;sx=null;if(d<-60)cmd('next');else if(d>60)cmd('back')},{passive:true});
 E('sgo').onclick=imp;E('sl').onkeydown=function(e){if(e.key=='Enter'){this.blur();imp()}};
 E('pl').addEventListener('click',function(e){if(!e.target.closest('#toBr,#brb'))fs()},true);
 document.addEventListener('fullscreenchange',function(){if(!document.fullscreenElement&&view=='player')history.back()});
