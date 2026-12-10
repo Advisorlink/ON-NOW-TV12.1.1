@@ -182,7 +182,7 @@ private fun MRow(title: String, sub: String, cover: String, tag: String, round: 
 }
 
 private fun LazyListScope.mSongs(tracks: List<Track>) {
-    itemsIndexed(tracks, key = { i, t -> "$i-${t.id}" }) { i, t -> MRow(t.title, t.artist, t.cover, "track-row-$i", playing = Playback.current?.id == t.id, trailing = if (t.duration > 0) mmss(t.duration.toLong()) else "", number = i + 1, onLong = { Nav.pickFor = t }) { playNow(tracks, i) } }
+    itemsIndexed(tracks, key = { i, t -> "$i-${t.id}" }) { i, t -> MRow(t.title, t.artist, t.cover, "track-row-$i", playing = Playback.current?.id == t.id, trailing = if (t.duration > 0) mmss(t.duration.toLong()) else "", number = i + 1, onLong = { Nav.pickFor = Pick.song(t) }) { playNow(tracks, i) } }
 }
 
 // ───────────────────────── Home ─────────────────────────
@@ -216,14 +216,14 @@ private fun MHome() {
             }
         }
         val tracks = chart.value.orEmpty()
-        item { MShelf("Trending Now", "Albums") { itemsIndexed(tracks.filter { it.albumId.isNotEmpty() }.distinctBy { it.albumId }.take(18), key = { _, t -> t.albumId }) { n, t -> CoverCard(t.album, t.artist, t.cover, "trending-$n", 136.dp) { Nav.go(Route.AlbumR(t.albumId)) } } } }
-        item { MShelf("Top Charts", "Songs right now") { itemsIndexed(tracks.take(30), key = { n, t -> "$n${t.id}" }) { n, t -> CoverCard(t.title, t.artist, t.cover, "chart-$n", 136.dp, playing = Playback.current?.id == t.id, badge = "#${n + 1}", onLong = { Nav.pickFor = t }) { playNow(tracks, n) } } } }
-        item { MShelf("Top Artists", "Artist picks") { itemsIndexed(artists.value.orEmpty(), key = { _, a -> a.id }) { n, a -> CoverCard(a.name, "Artist", a.picture, "artist-$n", 112.dp, round = true) { Nav.go(Route.ArtistR(a.id)) } } } }
-        item { MShelf("New Releases", "Fresh this week") { itemsIndexed(releases.value.orEmpty(), key = { _, a -> a.id }) { n, a -> CoverCard(a.title, a.artist, a.cover, "release-$n", 136.dp) { Nav.go(Route.AlbumR(a.id)) } } } }
+        item { MShelf("Trending Now", "Albums") { itemsIndexed(tracks.filter { it.albumId.isNotEmpty() }.distinctBy { it.albumId }.take(18), key = { _, t -> t.albumId }) { n, t -> CoverCard(t.album, t.artist, t.cover, "trending-$n", 136.dp, onLong = { Nav.pickFor = Pick.album(t.albumId, t.album) }) { Nav.go(Route.AlbumR(t.albumId)) } } } }
+        item { MShelf("Top Charts", "Songs right now") { itemsIndexed(tracks.take(30), key = { n, t -> "$n${t.id}" }) { n, t -> CoverCard(t.title, t.artist, t.cover, "chart-$n", 136.dp, playing = Playback.current?.id == t.id, badge = "#${n + 1}", onLong = { Nav.pickFor = Pick.song(t) }) { playNow(tracks, n) } } } }
+        item { MShelf("Top Artists", "Artist picks") { itemsIndexed(artists.value.orEmpty(), key = { _, a -> a.id }) { n, a -> CoverCard(a.name, "Artist", a.picture, "artist-$n", 112.dp, round = true, onLong = { Nav.pickFor = Pick.artist(a.id, a.name) }) { Nav.go(Route.ArtistR(a.id)) } } } }
+        item { MShelf("New Releases", "Fresh this week") { itemsIndexed(releases.value.orEmpty(), key = { _, a -> a.id }) { n, a -> CoverCard(a.title, a.artist, a.cover, "release-$n", 136.dp, onLong = { Nav.pickFor = Pick.album(a.id, a.title) }) { Nav.go(Route.AlbumR(a.id)) } } } }
         item { MShelf("Top 100", "Countries & decades") { itemsIndexed(Catalogue.eras, key = { _, e -> e.id }) { _, e -> EraTile(e, "tunes-chart-${e.id}", 200.dp) } } }
         item { MShelf("Genres", "Christmas & more") {
             item { ChristmasTile("tunes-genre-christmas", 200.dp) }
-            itemsIndexed(Catalogue.genres, key = { _, g -> g.id }) { _, g -> PhotoTile(g.label, "Genre", "${g.mixes.size} playlists", g.image, "tunes-genre-${g.id}", 200.dp) { Nav.go(Route.MixR(g.mixes, "Genre  /  ${g.label}", g.label)) } }
+            itemsIndexed(Catalogue.genres, key = { _, g -> g.id }) { _, g -> PhotoTile(g.label, "Genre", "${g.mixes.size} playlists", g.image, "tunes-genre-${g.id}", 200.dp, onLong = { Nav.pickFor = Pick.mixes(g.mixes, g.label) }) { Nav.go(Route.MixR(g.mixes, "Genre  /  ${g.label}", g.label)) } }
         } }
     }
 }
@@ -288,7 +288,7 @@ private fun MArtist(id: String) {
     val v = l.value
     MSongPage("artist-screen", "Artist", v?.first?.name ?: "", v?.let { "${it.second.size} top songs · ${it.third.size} albums" } ?: "", v?.first?.picture ?: "", v?.second, l, round = true, footer = {
         val albums = v?.third.orEmpty()
-        if (albums.isNotEmpty()) item { MShelf("Albums & singles", "Discography") { itemsIndexed(albums, key = { _, a -> a.id }) { i, a -> CoverCard(a.title, listOf(a.year, a.artist).filter { it.isNotEmpty() }.joinToString(" · "), a.cover, "artist-album-$i", 136.dp) { Nav.go(Route.AlbumR(a.id)) } } } }
+        if (albums.isNotEmpty()) item { MShelf("Albums & singles", "Discography") { itemsIndexed(albums, key = { _, a -> a.id }) { i, a -> CoverCard(a.title, listOf(a.year, a.artist).filter { it.isNotEmpty() }.joinToString(" · "), a.cover, "artist-album-$i", 136.dp, onLong = { Nav.pickFor = Pick.album(a.id, a.title) }) { Nav.go(Route.AlbumR(a.id)) } } } }
     })
 }
 
@@ -301,7 +301,7 @@ private fun MCharts() {
         item(key = "christmas") { ChristmasTile("tunes-chart-christmas", 173.dp) }
         gridItemsIndexed(Catalogue.eras, key = { _, e -> e.id }) { _, e -> EraTile(e, "tunes-chart-${e.id}", 173.dp) }
         item(span = { GridItemSpan(2) }) { T("Genres", 20.sp, FontWeight.Bold, modifier = Modifier.padding(top = 10.dp)) }
-        gridItemsIndexed(Catalogue.genres, key = { _, g -> g.id }) { _, g -> PhotoTile(g.label, "Genre", "${g.mixes.size} playlists", g.image, "tunes-genre-${g.id}", 173.dp) { Nav.go(Route.MixR(g.mixes, "Genre  /  ${g.label}", g.label)) } }
+        gridItemsIndexed(Catalogue.genres, key = { _, g -> g.id }) { _, g -> PhotoTile(g.label, "Genre", "${g.mixes.size} playlists", g.image, "tunes-genre-${g.id}", 173.dp, onLong = { Nav.pickFor = Pick.mixes(g.mixes, g.label) }) { Nav.go(Route.MixR(g.mixes, "Genre  /  ${g.label}", g.label)) } }
     }
 }
 
@@ -312,7 +312,7 @@ private fun MArtists() {
         MHead("Artists", "Popular right now", back = true)
         val v = l.value
         if (v == null) Loaded(l) {} else LazyVerticalGrid(GridCells.Fixed(3), Modifier.fillMaxSize(), contentPadding = PaddingValues(start = mp, end = mp, top = 8.dp, bottom = 24.dp), horizontalArrangement = Arrangement.spacedBy(13.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-            gridItemsIndexed(v, key = { _, a -> a.id }) { i, a -> CoverCard(a.name, "", a.picture, "artist-$i", 110.dp, round = true) { Nav.go(Route.ArtistR(a.id)) } }
+            gridItemsIndexed(v, key = { _, a -> a.id }) { i, a -> CoverCard(a.name, "", a.picture, "artist-$i", 110.dp, round = true, onLong = { Nav.pickFor = Pick.artist(a.id, a.name) }) { Nav.go(Route.ArtistR(a.id)) } }
         }
     }
 }
@@ -324,7 +324,7 @@ private fun MPodcasts() {
         MHead("Podcasts", "Popular shows", back = true)
         val v = l.value
         if (v == null) Loaded(l) {} else LazyVerticalGrid(GridCells.Fixed(2), Modifier.fillMaxSize(), contentPadding = PaddingValues(start = mp, end = mp, top = 8.dp, bottom = 24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-            gridItemsIndexed(v, key = { _, p -> p.id }) { i, p -> CoverCard(p.title, p.author, p.cover, "podcast-$i", 173.dp) { Nav.go(Route.PodcastR(p)) } }
+            gridItemsIndexed(v, key = { _, p -> p.id }) { i, p -> CoverCard(p.title, p.author, p.cover, "podcast-$i", 173.dp, onLong = { Nav.pickFor = Pick.podcast(p) }) { Nav.go(Route.PodcastR(p)) } }
         }
     }
 }
@@ -336,7 +336,7 @@ private fun MRadio() {
         MHead("Radio", "Live stations")
         val v = l.value
         if (v == null) Loaded(l) {} else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
-            itemsIndexed(v, key = { _, s -> s.id }) { i, s -> MRow(s.title, s.artist.ifEmpty { "Live radio" }, s.cover, "station-$i", playing = Playback.current?.id == s.id, trailing = "LIVE") { playNow(v, i) } }
+            itemsIndexed(v, key = { _, s -> s.id }) { i, s -> MRow(s.title, s.artist.ifEmpty { "Live radio" }, s.cover, "station-$i", playing = Playback.current?.id == s.id, trailing = "LIVE", onLong = { Nav.pickFor = Pick.song(s) }) { playNow(v, i) } }
         }
     }
 }
@@ -369,18 +369,18 @@ private fun MLibrary() {
         }
         item { MLink("Import from Spotify", "Paste a playlist's Share link", Lucide.Download, "import-spotify-button") { Nav.importLink = "" } }
         if (Store.lists.isEmpty()) item { T("No playlists yet. Tap New, or use Playlist in the player while a song is on.", 13.5.sp, FontWeight.Normal, Txt3, Modifier.padding(horizontal = mp, vertical = 10.dp), lines = 3) }
-        itemsIndexed(Store.lists.toList(), key = { _, x -> x.id }) { i, x -> MRow(x.name, "${x.tracks.size} songs", x.tracks.firstOrNull()?.cover ?: "", "user-playlist-$i") { Nav.go(Route.UserListR(x.id)) } }
+        itemsIndexed(Store.lists.toList(), key = { _, x -> x.id }) { i, x -> MRow(x.name, "${x.tracks.size} songs", x.tracks.firstOrNull()?.cover ?: "", "user-playlist-$i", onLong = { Nav.pickFor = Pick.songs(x.name, x.tracks) }) { Nav.go(Route.UserListR(x.id)) } }
         item { MLink("Sign Out", if (Account.user.isNotEmpty()) "Signed in as ${Account.user}" else "Switch account", Lucide.LogOut, "sign-out-button") { Account.signOut() } }
         item { MShelf("Editor mixes", "Moods") { itemsIndexed(Catalogue.moods, key = { _, m -> m.id }) { i, m ->
             val c = rememberLoad(m.mix.id) { Deezer.playlist(m.mix.id.removePrefix("pl:")).first.cover }
-            CoverCard(m.mix.title, m.title, c.value ?: "", "mix-$i", 136.dp) { Nav.go(Route.MixR(listOf(m.mix), "Mix  /  ${m.title}", m.mix.title)) }
+            CoverCard(m.mix.title, m.title, c.value ?: "", "mix-$i", 136.dp, onLong = { Nav.pickFor = Pick.mixes(listOf(m.mix), m.mix.title) }) { Nav.go(Route.MixR(listOf(m.mix), "Mix  /  ${m.title}", m.mix.title)) }
         } } }
     }
 }
 
 // ───────────────────────── Search ─────────────────────────
 
-private class MHit(val title: String, val sub: String, val cover: String, val round: Boolean = false, val track: Track? = null, val go: () -> Unit)
+private class MHit(val title: String, val sub: String, val cover: String, val round: Boolean = false, val pick: Pick? = null, val go: () -> Unit)
 
 @Composable
 private fun MSearch() {
@@ -393,11 +393,11 @@ private fun MSearch() {
         val po = async { runCatching { Podcasts.search(shown) }.getOrDefault(emptyList()) }; val ra = async { runCatching { Radio.search(shown) }.getOrDefault(emptyList()) }
         val tracks = t.await(); val stations = ra.await()
         listOf(
-            "Songs" to tracks.take(8).mapIndexed { i, x -> MHit(x.title, "Song · ${x.artist}", x.cover, track = x) { playNow(tracks, i) } },
-            "Artists" to ar.await().take(4).map { MHit(it.name, "Artist", it.picture, true) { Nav.go(Route.ArtistR(it.id)) } },
-            "Albums" to al.await().take(5).map { MHit(it.title, "Album · ${it.artist}", it.cover) { Nav.go(Route.AlbumR(it.id)) } },
-            "Podcasts" to po.await().take(4).map { MHit(it.title, "Podcast · ${it.author}", it.cover) { Nav.go(Route.PodcastR(it)) } },
-            "Radio" to stations.take(4).mapIndexed { i, x -> MHit(x.title, "Radio · ${x.artist}", x.cover) { playNow(stations, i) } },
+            "Songs" to tracks.take(8).mapIndexed { i, x -> MHit(x.title, "Song · ${x.artist}", x.cover, pick = Pick.song(x)) { playNow(tracks, i) } },
+            "Artists" to ar.await().take(4).map { MHit(it.name, "Artist", it.picture, true, Pick.artist(it.id, it.name)) { Nav.go(Route.ArtistR(it.id)) } },
+            "Albums" to al.await().take(5).map { MHit(it.title, "Album · ${it.artist}", it.cover, pick = Pick.album(it.id, it.title)) { Nav.go(Route.AlbumR(it.id)) } },
+            "Podcasts" to po.await().take(4).map { MHit(it.title, "Podcast · ${it.author}", it.cover, pick = Pick.podcast(it)) { Nav.go(Route.PodcastR(it)) } },
+            "Radio" to stations.take(4).mapIndexed { i, x -> MHit(x.title, "Radio · ${x.artist}", x.cover, pick = Pick.song(x)) { playNow(stations, i) } },
         ).filter { it.second.isNotEmpty() }
     } }
     Column(Modifier.fillMaxSize().testTag("search-screen")) {
@@ -418,7 +418,7 @@ private fun MSearch() {
         else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp)) {
             v.forEach { (name, hits) ->
                 item(key = "h$name") { Kicker(name, Modifier.padding(start = mp, top = 16.dp, bottom = 6.dp)) }
-                itemsIndexed(hits, key = { i, _ -> "$name$i" }) { i, h -> MRow(h.title, h.sub, h.cover, "result-${name.lowercase()}-$i", h.round, onLong = h.track?.let { tr -> { Nav.pickFor = tr } }) { kb?.hide(); h.go() } }
+                itemsIndexed(hits, key = { i, _ -> "$name$i" }) { i, h -> MRow(h.title, h.sub, h.cover, "result-${name.lowercase()}-$i", h.round, onLong = h.pick?.let { pk -> { Nav.pickFor = pk } }) { kb?.hide(); h.go() } }
             }
         }
     }
@@ -452,7 +452,7 @@ private fun MPlayer() {
                     "queue" -> LazyColumn(Modifier.fillMaxSize().testTag("queue-list")) {
                         val from = Playback.index + 1
                         item { T("Up Next", 22.sp, FontWeight.Bold, modifier = Modifier.padding(bottom = 8.dp)) }
-                        itemsIndexed(Playback.queue.drop(from), key = { i, x -> "$i${x.id}" }) { i, x -> Box(Modifier.offset(x = -mp)) { MRow(x.title, x.artist, x.cover, "queue-row-$i", number = from + i + 1, onLong = { Nav.pickFor = x }) { Playback.jump(from + i) } } }
+                        itemsIndexed(Playback.queue.drop(from), key = { i, x -> "$i${x.id}" }) { i, x -> Box(Modifier.offset(x = -mp)) { MRow(x.title, x.artist, x.cover, "queue-row-$i", number = from + i + 1, onLong = { Nav.pickFor = Pick.song(x) }) { Playback.jump(from + i) } } }
                     }
                     else -> BoxWithConstraints(Modifier.fillMaxSize().testTag("player-art-swipe").pointerInput(Unit) {
                         // Swipe the cover: left = next song, right = the one before.
@@ -478,7 +478,7 @@ private fun MPlayer() {
             Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
                 if (song) MChip("Lyrics", pane == "lyrics", "player-lyrics-button", Lucide.Info) { pane = if (pane == "lyrics") "art" else "lyrics" }
                 MChip("Up Next", pane == "queue", "player-queue-button", Lucide.ListMusic) { pane = if (pane == "queue") "art" else "queue" }
-                if (song) MChip("Playlist", false, "player-add-button", Lucide.Plus) { Nav.pickFor = t }
+                if (song) MChip("Playlist", false, "player-add-button", Lucide.Plus) { Nav.pickFor = Pick.song(t) }
             }
         }
         Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) { DjNextCard(pos, 58.dp) }

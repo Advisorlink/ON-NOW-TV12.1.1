@@ -319,7 +319,7 @@ fun mmss(sec: Long): String { val s = sec.coerceAtLeast(0); return if (s >= 3600
 
 /** One line of the song table: number, title, artist, time. */
 @Composable
-fun TrackRow(t: Track, number: Int, tag: String, requester: FocusRequester? = null, onFocus: ((Boolean) -> Unit)? = null, onLong: (() -> Unit)? = { Nav.pickFor = t }, onClick: () -> Unit) {
+fun TrackRow(t: Track, number: Int, tag: String, requester: FocusRequester? = null, onFocus: ((Boolean) -> Unit)? = null, onLong: (() -> Unit)? = { Nav.pickFor = Pick.song(t) }, onClick: () -> Unit) {
     val now = Playback.current?.id == t.id
     Press(onClick, Modifier.fillMaxWidth().padding(vertical = 2.dp), tag, onLong = onLong, shape = RoundedCornerShape(8.dp), lift = 1.006f, requester = requester, onFocus = onFocus) { f ->
         Row(Modifier.fillMaxWidth().height(40.dp).background(if (f) Color(0xFF123847) else Color.White.copy(alpha = 0.03f)).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {

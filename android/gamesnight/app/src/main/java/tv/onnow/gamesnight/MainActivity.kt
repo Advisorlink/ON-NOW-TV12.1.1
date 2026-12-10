@@ -51,6 +51,7 @@ class MainActivity : Activity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         @Suppress("DEPRECATION")
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+        Usage.init(application)
         tv.onnow.kit.Faces.dir = File(filesDir, "faces")
         var h: Hub? = null
         for (p in intArrayOf(8200, 8201, 8202, 8300, 9200)) {

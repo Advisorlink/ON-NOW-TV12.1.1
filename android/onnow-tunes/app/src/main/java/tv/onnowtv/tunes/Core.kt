@@ -36,6 +36,7 @@ class TunesApp : Application() {
         Store.init(this)
         Account.init(this)
         Playback.init(this)
+        Usage.init(this)
     }
 }
 
@@ -81,6 +82,8 @@ object Store {
         val l = lists.firstOrNull { it.id == id }?.also { it.tracks.clear(); it.tracks.addAll(tracks) } ?: UserList(id, name, tracks).also { lists.add(0, it) }
         save(); return l
     }
+    /** Adds the ones not already in the playlist; returns how many went in. */
+    fun addAll(l: UserList, ts: List<Track>): Int { val have = l.tracks.map { it.id }.toHashSet(); val fresh = ts.filter { have.add(it.id) }; l.tracks.addAll(fresh); save(); return fresh.size }
     fun addTo(l: UserList, t: Track) { if (l.tracks.none { it.id == t.id }) l.tracks += t; save() }
     fun searched(q: String) { searches.remove(q); searches.add(0, q); while (searches.size > 8) searches.removeAt(searches.size - 1); save() }
 }

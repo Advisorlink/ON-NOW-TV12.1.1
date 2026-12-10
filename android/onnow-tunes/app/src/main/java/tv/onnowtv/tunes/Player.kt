@@ -233,7 +233,7 @@ fun NowPlaying() {
                     Row(Modifier.padding(top = 22.dp, bottom = 40.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Chip(if (Store.liked(t)) "Favourited" else "Favourite", Lucide.Heart, Store.liked(t), "player-like-button") { Store.toggleLike(t) }
                         if (song) Chip("Lyrics", Lucide.Info, lyrics, "player-lyrics-button") { lyrics = !lyrics }
-                        if (song) Chip("Playlist", Lucide.Plus, false, "player-add-button") { Nav.pickFor = t }
+                        if (song) Chip("Playlist", Lucide.Plus, false, "player-add-button") { Nav.pickFor = Pick.song(t) }
                         Chip(listOf("CD", "Vinyl", "Cover")[Store.skin], Lucide.Disc3, false, "player-skin-button") { Store.cycleSkin() }
                     }
                 }
@@ -253,7 +253,7 @@ fun NowPlaying() {
                     else LazyColumn(Modifier.fillMaxSize().testTag("queue-list")) {
                         val from = Playback.index + 1
                         itemsIndexed(Playback.queue.drop(from), key = { i, x -> "$i${x.id}" }) { i, x ->
-                            Press({ Playback.jump(from + i) }, Modifier.fillMaxWidth().padding(vertical = 4.dp), "queue-row-$i", onLong = { Nav.pickFor = x }, shape = RoundedCornerShape(9.dp), lift = 1.01f) { f ->
+                            Press({ Playback.jump(from + i) }, Modifier.fillMaxWidth().padding(vertical = 4.dp), "queue-row-$i", onLong = { Nav.pickFor = Pick.song(x) }, shape = RoundedCornerShape(9.dp), lift = 1.01f) { f ->
                                 Row(Modifier.fillMaxWidth().height(50.dp).background(Color.White.copy(alpha = if (f) 0.16f else 0.05f)).then(if (f) Modifier else Modifier.border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(9.dp))).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Mono("%02d".format(from + i + 1), 10.sp, Brand, Modifier.width(30.dp), spacing = 0.5.sp)
                                     Column { T(x.title, 14.5.sp, FontWeight.Bold); T(x.artist, 10.5.sp, FontWeight.Normal, Txt2, Modifier.padding(top = 2.dp)) }
@@ -326,22 +326,30 @@ private fun NameEntry(onSave: (String) -> Unit, onCancel: () -> Unit) {
 /** Choose which playlist a song goes into, or name a new one. With no song it only names a new playlist and opens it. */
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
-fun PlaylistPicker(t: Track?, close: () -> Unit) {
-    var naming by remember { mutableStateOf(t == null) }
+fun PlaylistPicker(p: Pick?, close: () -> Unit) {
+    val t = p?.one
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var naming by remember { mutableStateOf(p == null) }
     val fr = remember { FocusRequester() }
     LaunchedEffect(naming) { if (!naming) { delay(80); runCatching { fr.requestFocus() } } }
-    BackHandler { if (naming && t != null) naming = false else close() }
-    val add: (UserList) -> Unit = { pl -> if (t != null) { val had = pl.tracks.any { it.id == t.id }; Store.addTo(pl, t); Playback.message = if (had) "Already in ${pl.name}" else "Added to ${pl.name}" }; close() }
+    BackHandler { if (naming && p != null) naming = false else close() }
+    val add: (UserList) -> Unit = { pl -> if (p == null) close() else if (!busy) { busy = true; scope.launch {
+        val l = runCatching { p.load() }.getOrDefault(emptyList())
+        val n = Store.addAll(pl, l)
+        Playback.message = when { l.isEmpty() -> "Couldn't load ${p.title}. Try again."; n == 0 -> "Already in ${pl.name}"; l.size == 1 -> "Added to ${pl.name}"; else -> "Added $n to ${pl.name}" }
+        close()
+    } } }
     val shape = RoundedCornerShape(18.dp)
     Box(Modifier.fillMaxSize().background(Color(0xCC000000)).pointerInput(Unit) { detectTapGestures { close() } }.imePadding(), contentAlignment = Alignment.Center) {
         Column(Modifier.padding(horizontal = 20.dp).widthIn(max = 440.dp).fillMaxWidth().heightIn(max = 470.dp).clip(shape).background(Color(0xFF10162C)).border(1.5.dp, Brand.copy(alpha = 0.55f), shape)
             .pointerInput(Unit) { detectTapGestures { } }.padding(20.dp).focusProperties { exit = { FocusRequester.Cancel } }.focusGroup().testTag("playlist-picker")) {
-            if (naming) NameEntry({ name -> val pl = Store.newList(name); if (t != null) add(pl) else { LastFocus.fr = null; close(); Nav.go(Route.UserListR(pl.id)) } }, { if (t != null) naming = false else close() })
+            if (naming) NameEntry({ name -> val pl = Store.newList(name); if (p != null) add(pl) else { LastFocus.fr = null; close(); Nav.go(Route.UserListR(pl.id)) } }, { if (p != null) naming = false else close() })
             else {
-                Kicker("Add to playlist")
-                T(t?.title ?: "", 22.sp, FontWeight.Bold, modifier = Modifier.padding(top = 6.dp, bottom = 12.dp), spacing = (-0.4).sp)
+                Kicker(if (busy) "Adding…" else "Add to playlist")
+                T(p?.title ?: "", 22.sp, FontWeight.Bold, modifier = Modifier.padding(top = 6.dp, bottom = 12.dp), spacing = (-0.4).sp)
                 LazyColumn {
-                    item { PickRow("New playlist", "Give it a name and add this song", Lucide.Plus, "picker-new", fr) { naming = true } }
+                    item { PickRow("New playlist", "Give it a name and add ${p?.what ?: "songs"}", Lucide.Plus, "picker-new", fr) { naming = true } }
                     itemsIndexed(Store.lists.toList(), key = { _, x -> x.id }) { i, pl -> PickRow(pl.name, "${pl.tracks.size} songs" + (if (t != null && pl.tracks.any { it.id == t.id }) "  ·  already in here" else ""), Lucide.ListMusic, "picker-list-$i", null) { add(pl) } }
                 }
             }

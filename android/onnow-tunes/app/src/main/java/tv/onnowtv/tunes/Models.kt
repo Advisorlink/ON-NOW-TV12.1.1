@@ -32,4 +32,16 @@ data class Artist(val id: String, val name: String, val picture: String)
 data class Mix(val id: String, val title: String, val subtitle: String = "", val cover: String = "", val tint: Long = 0xFF1ED760)
 data class Podcast(val id: String, val title: String, val author: String, val cover: String, val feed: String)
 
+/** What is waiting to go into a playlist: one song, or everything in an album, artist, playlist, station or show. */
+class Pick(val title: String, val what: String, val one: Track? = null, val load: suspend () -> List<Track>) {
+    companion object {
+        fun song(t: Track) = Pick(t.title, if (t.kind == "radio") "this station" else if (t.kind == "episode") "this episode" else "this song", t) { listOf(t) }
+        fun album(id: String, title: String) = Pick(title, "every song on this album") { Deezer.album(id).second }
+        fun artist(id: String, name: String) = Pick(name, "this artist's top songs") { Deezer.artistTop(id) }
+        fun mixes(m: List<Mix>, title: String) = Pick(title, "these songs") { m.take(4).flatMap { Deezer.playlists(it.id.removePrefix("pl:")) }.distinctBy { it.id }.take(300) }
+        fun podcast(p: Podcast) = Pick(p.title, "this show's latest episodes") { Podcasts.episodes(p).take(50) }
+        fun songs(title: String, l: List<Track>) = Pick(title, "these songs") { l.toList() }
+    }
+}
+
 data class LyricLine(val ms: Long, val text: String)

@@ -60,8 +60,8 @@ object Nav {
     val stack = mutableStateListOf<Route>(Route.Tab("home"))
     var nowOpen by mutableStateOf(false)
     var forward by mutableStateOf(true)
-    /** The song waiting to be put into a playlist (hold OK, or press and hold, on any song). */
-    var pickFor by mutableStateOf<Track?>(null)
+    /** What is waiting to be put into a playlist (hold OK, or press and hold, on any song, album, artist, playlist, station or show). */
+    var pickFor by mutableStateOf<Pick?>(null)
     /** True while the "name a new playlist" box is open on its own. */
     var newList by mutableStateOf(false)
     /** Not null while the "import from Spotify" box is open; holds a link that was shared to the app, if any. */
@@ -107,6 +107,8 @@ class MainActivity : ComponentActivity() {
         kotlinx.coroutines.MainScope().launch { Account.check() }
         setContent { if (phone) PhoneCanvas { if (Account.signedIn) MobileApp() else LoginScreen() } else TvCanvas(true) { if (Account.signedIn) App() else LoginScreen() } }
     }
+
+    override fun onResume() { super.onResume(); Updater.check(this) }
 
     private fun shared(i: android.content.Intent?) { if (phone && i?.action == android.content.Intent.ACTION_SEND) i.getStringExtra(android.content.Intent.EXTRA_TEXT)?.takeIf { "spotify" in it }?.let { Nav.importLink = it } }
     override fun onNewIntent(intent: android.content.Intent) { super.onNewIntent(intent); shared(intent) }

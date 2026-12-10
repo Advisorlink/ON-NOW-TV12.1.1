@@ -112,6 +112,8 @@
     .live-app-badge[data-app="tunes"]  { background: #10321F; color: #7BE6B0; }
     .live-app-badge[data-app="kids"]   { background: #24280C; color: #F0E27C; }
     .live-app-badge[data-app="fta"]    { background: #12233D; color: #7EC8FF; }
+    .live-app-badge[data-app="gamesnight"] { background: #3A1030; color: #FF8FDc; }
+    .live-filter[data-count]::after { content: " " attr(data-count); opacity: .65; font-weight: 600; }
     .live-username { font-weight: 600; color: #F4F7FB; }
     .live-what {
         display: flex; flex-direction: column; gap: 2px;
@@ -1029,7 +1031,7 @@
     <section id="tab-live" class="tab-panel">
         <div class="panel-head">
             <h2>Live · Who's watching right now</h2>
-            <p>Every user who's currently streaming something across Movies, Live TV, Music, Kids and FTA.  Click any row to see that user's last 7 days of activity.  Auto-refreshes every 10 seconds.</p>
+            <p>Every user who's currently streaming something across Movies, Live TV, Music, Kids, FTA and Games Night.  Click any row to see that user's last 7 days of activity.  Auto-refreshes every 10 seconds.</p>
         </div>
 
         <div class="live-toolbar">
@@ -1040,6 +1042,7 @@
                 <button type="button" class="live-filter"        data-app="tunes"  data-testid="live-filter-tunes">Music</button>
                 <button type="button" class="live-filter"        data-app="kids"   data-testid="live-filter-kids">Kids</button>
                 <button type="button" class="live-filter"        data-app="fta"    data-testid="live-filter-fta">FTA</button>
+                <button type="button" class="live-filter"        data-app="gamesnight" data-testid="live-filter-gamesnight">Games Night</button>
             </div>
             <div class="live-status">
                 <span id="liveCountBadge" class="live-count-badge" data-testid="live-count">0 online</span>
@@ -1216,6 +1219,7 @@
             tunes:  'Music',
             kids:   'Kids',
             fta:    'FTA',
+            gamesnight: 'Games Night',
         };
         const KIND_LABELS = {
             movie:         'Movie',
@@ -1224,6 +1228,11 @@
             fta_channel:   'FTA channel',
             music_track:   'Music track',
             kids_show:     'Kids show',
+            game:          'Game',
+            radio:         'Radio',
+            podcast:       'Podcast',
+            karaoke:       'Karaoke',
+            browsing:      'App open',
         };
 
         const $  = (sel, root) => (root || document).querySelector(sel);
@@ -1328,6 +1337,10 @@
                 ? latest
                 : latest.filter(s => s.app === activeFilter);
             countBadge.textContent = rows.length + ' online';
+            $$('.live-filter').forEach(b => {
+                const a = b.dataset.app;
+                b.dataset.count = a === 'all' ? latest.length : latest.filter(s => s.app === a).length;
+            });
             if (!rows.length) {
                 tbody.innerHTML =
                     '<tr><td colspan="7" class="live-empty">Nobody is watching anything on ' +

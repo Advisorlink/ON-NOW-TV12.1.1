@@ -43,3 +43,23 @@ class DjTest {
         assertEquals(set.size, set.distinctBy { it.id }.size)
     }
 }
+
+class UsageTest {
+    private val song = Track("1", "Hey Ya!", "OutKast")
+    @Test fun whatThePanelShows() {
+        assertEquals("Hey Ya! - OutKast" to "music_track", Usage.now(true, true, song, false))
+        assertEquals("Triple J" to "radio", Usage.now(true, true, Track("2", "Triple J", "", kind = "radio"), true))
+        assertEquals("Browsing" to "browsing", Usage.now(true, false, song, true))
+        assertEquals(null, Usage.now(true, false, song, false))
+        assertEquals(null, Usage.now(false, true, song, true))
+    }
+}
+
+class UpdaterTest {
+    @Test fun offersOnlyNewerVersions() {
+        assertEquals(true, Updater.newer("4.6.3", "4.6.2"))
+        assertEquals(true, Updater.newer("4.10.0", "4.9.9"))
+        assertEquals(false, Updater.newer("4.6.2", "4.6.2"))
+        assertEquals(false, Updater.newer("4.6.0", "4.6.2"))
+    }
+}

@@ -2072,3 +2072,12 @@ Recording: https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/
 
 ## 2026-12-10 — Tunes 4.6.0 added to LIVE App Store (owner asked)
 - Uploaded via live launcher admin API (`https://onnowhub.com/launcher/api/admin/apks/upload`, auth is disabled there): entry id `5792366c5dd5`, package tv.onnow.tunes, icon uploaded. Old WebView "ON NOW Tunes 2.10.75" entry `fbe6b849c82b` left in place (not removed; ask owner). To update later: upload new APK, then DELETE old id.
+
+## 2026-12-10 Live launcher refresh + usage tracking + Tunes 4.6.2 / Games Night 3.13.1
+- LIVE launcher (onnowhub.com/launcher) home tiles + App Store now carry: Movies/TV `tv.onnowtv.app` 2.10.109, Live TV 2.12.2, FTA 0.1.24, Tunes `tv.onnow.tunes` 4.6.2-410, Games Night 3.13.1-27. All re-downloaded and sha-matched. Music tile target switched to `tv.onnow.tunes`. 33 older store copies of those packages deleted (user approved); pre-change tiles+apks list saved at `memory/live_launcher_tiles_apks_before_2026-12-10.json`. Old WebView Tunes `tv.onnowtv.tunes` 2.10.75 entry left in store.
+- Uploads >100 MB must use chunk API (`/api/admin/uploads/chunk/init|append|finalize`, kind `apk` or `dock-apk`+key); direct upload 413s at Cloudflare.
+- Signing: Movies/Tunes/Games Night = onnowtv-stable-debug.keystore (0e16e2…); Live TV/FTA = onnow-launcher-debug.keystore (db4c81…).
+- Usage tracking: `Usage.kt` in Tunes (app `tunes`, song/radio/podcast title or "Browsing", username) and Games Night (app `gamesnight`, kind `game`, game title or "Choosing a game", user "Box XXXXXX" since no login) → POST onnowhub.com `/api/presence/heartbeat|end`. Shows in launcher panel Live tab. Curl-verified both apps appear in `/launcher/api/admin/presence/active`; not seen from a real box.
+- Launcher admin `index.html`: Games Night filter button, labels, per-filter counts — LOCAL ONLY until launcher is redeployed (GitHub deploy-launcher workflow).
+- Tunes 4.6.2: hold OK / press-and-hold on any album, artist, playlist, genre/decade tile, podcast, station or song opens playlist picker (`Pick` in Models.kt, `Store.addAll`); `Updater.kt` (ported from Games Night) checks launcher config on app open, downloads newer `tv.onnow.tunes`, shows "Update Available" Update Now/Later. 10 unit tests pass. Not device-tested.
+- Build env note: /tmp and /android-sdk get wiped between sessions; build scripts re-run `/app/scripts/setup-vesper-build-env.sh`. Use `/root/both_build.sh`, logs to /root.
