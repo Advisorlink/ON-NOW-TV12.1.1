@@ -19,7 +19,7 @@ export const GenreTile = ({ g, width }) => (
     <PhotoTile title={g.label} badge="Genre" image={g.image} width={width} testid={`tunes-genre-${g.id}`} onClick={() => openGenre(g)} onLong={() => pickFor(Pick.mixes(g.mixes, g.label))} />
 );
 export const ChristmasTile = ({ width, testid }) => (
-    <PhotoTile title="Christmas" badge="Seasonal" image="/tunes/tunes_christmas.jpg" width={width} testid={testid} onClick={openChristmas} onLong={() => pickFor(Pick.mixes(christmas, 'Christmas'))} />
+    <PhotoTile title="Christmas" badge="Seasonal" image="/tunes-assets/tunes_christmas.jpg" width={width} testid={testid} onClick={openChristmas} onLong={() => pickFor(Pick.mixes(christmas, 'Christmas'))} />
 );
 
 export function Avatar() {
@@ -34,7 +34,7 @@ export function Avatar() {
 function Hero({ xmas }) {
     return (
         <div data-testid="home-hero" className="relative mx-4 h-[214px] rounded-[18px] overflow-hidden bg-[var(--surface)]" style={{ border: '1.5px solid rgba(139,123,255,.7)' }}>
-            <img src="/tunes/tunes_christmas.jpg" alt="" className="absolute inset-0 w-full h-full object-cover object-right" />
+            <img src="/tunes-assets/tunes_christmas.jpg" alt="" className="absolute inset-0 w-full h-full object-cover object-right" />
             <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg,rgba(11,10,42,.4),rgba(11,10,42,.95))' }} />
             <div className="absolute left-4 right-4 bottom-4">
                 <Kicker>Seasonal  /  Christmas</Kicker>
