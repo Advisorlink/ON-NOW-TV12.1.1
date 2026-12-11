@@ -217,20 +217,21 @@ fun <T> Loaded(l: Load<T>, modifier: Modifier = Modifier, content: @Composable (
 
 val pad: Dp get() = 51.dp
 
-/** Portrait poster with the name underneath. */
+/** Wide picture for a title: its own backdrop, or the standard one for its IMDb id. */
+fun artFor(t: Title): String = t.backdrop.ifEmpty { if (t.id.startsWith("tt")) "https://images.metahub.space/background/medium/${t.id}/img" else "" }
+
+/** Portrait cover, same as V2: the name and year sit on the bottom of the picture. */
 @Composable
-fun PosterCard(t: Title, tag: String, width: Dp = 150.dp, requester: FocusRequester? = null, onFocus: ((Boolean) -> Unit)? = null, onLong: (() -> Unit)? = null, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(10.dp)
-    Column(Modifier.width(width)) {
-        Press(onClick, tag = tag, onLong = onLong, shape = shape, lift = 1.05f, requester = requester, onFocus = onFocus) { f ->
-            Img(t.poster, Modifier.width(width).height(width * 1.5f), shape, 360)
-            if (!f) Box(Modifier.width(width).height(width * 1.5f).border(1.dp, Color.White.copy(alpha = 0.10f), shape))
-            if (t.rating.isNotEmpty()) Row(Modifier.padding(8.dp).clip(RoundedCornerShape(5.dp)).background(Color(0xB3060914)).padding(horizontal = 6.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Lucide.Star, null, Modifier.size(9.dp), tint = Gold); Spacer(Modifier.width(4.dp)); Mono(t.rating, 8.sp, Txt, spacing = 0.5.sp)
-            }
+fun PosterCard(t: Title, tag: String, width: Dp = 144.dp, requester: FocusRequester? = null, onFocus: ((Boolean) -> Unit)? = null, onLong: (() -> Unit)? = null, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(12.dp)
+    Press(onClick, Modifier.width(width), tag = tag, onLong = onLong, shape = shape, lift = 1.06f, requester = requester, onFocus = onFocus) { f ->
+        Img(t.poster, Modifier.width(width).height(width * 1.5f), shape, 360)
+        Box(Modifier.align(Alignment.BottomStart).width(width).height(width * 0.6f).background(Brush.verticalGradient(0f to Color.Transparent, 0.78f to Color(0xEE06080F), 1f to Color(0xFF06080F))))
+        if (!f) Box(Modifier.width(width).height(width * 1.5f).border(1.dp, Color.White.copy(alpha = 0.06f), shape))
+        Column(Modifier.align(Alignment.BottomStart).width(width).padding(horizontal = 11.dp, vertical = 10.dp)) {
+            T(t.name, 13.sp, FontWeight.SemiBold, Txt, lines = 2, spacing = (-0.2).sp)
+            Mono(listOf(t.year, if (t.type == "series") "Series" else "Movie").filter { it.isNotEmpty() }.joinToString(" · "), 7.5.sp, Txt2, Modifier.padding(top = 4.dp), spacing = 1.4.sp)
         }
-        T(t.name, 13.sp, FontWeight.Bold, Txt, Modifier.padding(top = 9.dp))
-        T(listOf(t.year, if (t.type == "series") "Series" else "Movie").filter { it.isNotEmpty() }.joinToString(" · "), 11.sp, FontWeight.Normal, Txt3, Modifier.padding(top = 2.dp))
     }
 }
 

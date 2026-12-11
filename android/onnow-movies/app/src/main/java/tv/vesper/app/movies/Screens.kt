@@ -1,7 +1,15 @@
 package tv.vesper.app.movies
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -27,6 +35,12 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
@@ -55,63 +69,108 @@ private fun RowHead(title: String, kicker: String) {
     }
 }
 
-@Composable
-private fun HeroArt(t: Title?) {
-    Crossfade(t, label = "hero") { h ->
-        Box(Modifier.fillMaxSize()) {
-            if (h != null) Img(h.backdrop, Modifier.fillMaxSize(), RoundedCornerShape(0.dp), 1280)
-            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Bg, 0.45f to Bg.copy(alpha = 0.75f), 1f to Color.Transparent)))
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to Bg)))
-        }
-    }
-}
+private class HomeRow(val title: String, val kicker: String, val kind: Int, val shelf: Shelf? = null)
 
+/** Laid out like ON NOW Tunes: the hero and phone card stay put, and one row at a time sits underneath (as in V2). */
 @Composable
 fun HomeScreen() {
-    val hero = rememberLoad("trending") { Catalog.trending() }
+    val trending = rememberLoad("trending") { Catalog.trending() }
     var focused by remember { mutableStateOf<Title?>(null) }
-    val show = focused ?: hero.value?.firstOrNull()
-    val first = rememberEntryFocus(hero.value != null)
-    Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxWidth().height(430.dp).offset(y = (-96).dp)) { HeroArt(show) }
-        LazyColumn(Modifier.fillMaxSize().testTag("home-screen"), contentPadding = PaddingValues(bottom = 30.dp)) {
-            item {
-                Row(Modifier.fillMaxWidth().padding(start = pad, end = pad, top = 70.dp), verticalAlignment = Alignment.Bottom) {
-                    Column(Modifier.weight(1f).padding(end = 40.dp)) {
-                        Kicker(if (show?.type == "series") "Trending  /  TV show" else "Trending  /  Movie")
-                        T(show?.name ?: "", 40.sp, FontWeight.ExtraBold, modifier = Modifier.padding(top = 8.dp).testTag("hero-title"), lines = 2, spacing = (-1.2).sp)
-                        Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            if (show?.rating?.isNotEmpty() == true) { Icon(Lucide.Star, null, Modifier.size(12.dp), tint = Gold); Spacer(Modifier.width(5.dp)); T(show.rating, 13.sp, FontWeight.Bold); Spacer(Modifier.width(14.dp)) }
-                            T(show?.year ?: "", 13.sp, FontWeight.SemiBold, Txt2)
-                        }
-                        T(show?.synopsis ?: "", 14.sp, FontWeight.Normal, Txt2, Modifier.padding(top = 10.dp).widthIn(max = 560.dp), lines = 3)
-                    }
-                    PhoneCard()
-                }
+    val show = focused ?: trending.value?.firstOrNull()
+    val hasCw = Store.cw.isNotEmpty()
+    val who = Store.profile?.name ?: ""
+    val rows = remember(hasCw, who) {
+        buildList {
+            if (hasCw) add(HomeRow("Continue Watching", who, 1))
+            add(HomeRow("Trending Now", "This week", 0))
+            SHELVES.forEach { add(HomeRow(it.title, it.kicker, 2, it)) }
+        }
+    }
+    var row by rememberSaveable { mutableStateOf(0) }
+    val cur = row.coerceIn(0, rows.lastIndex)
+    Column(Modifier.fillMaxSize().testTag("home-screen")) {
+        Row(Modifier.padding(horizontal = pad).padding(top = 8.dp).height(300.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Hero(show, Modifier.weight(1f))
+            PhoneCard()
+        }
+        Box(Modifier.fillMaxWidth().height(286.dp).onPreviewKeyEvent { e ->
+            if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+            when (e.key) {
+                Key.DirectionDown -> { if (cur < rows.lastIndex) row = cur + 1; true }
+                Key.DirectionUp -> if (cur > 0) { row = cur - 1; true } else false
+                else -> false
             }
-            item {
-                RowHead("Trending Now", "This week")
-                Loaded(hero) { list ->
-                    LazyRow(contentPadding = PaddingValues(horizontal = pad), horizontalArrangement = Arrangement.spacedBy(gap())) {
-                        itemsIndexed(list) { i, t -> PosterCard(t, "trending-$i", requester = if (i == 0) first else null, onFocus = { if (it) focused = t }, onLong = { toggleList(t) }) { Nav.open(t) } }
-                    }
-                }
-            }
-            if (Store.cw.isNotEmpty()) item {
-                RowHead("Continue Watching", Store.profile?.name ?: "")
-                LazyRow(contentPadding = PaddingValues(horizontal = pad), horizontalArrangement = Arrangement.spacedBy(gap())) {
-                    itemsIndexed(Store.cw.toList()) { i, e -> CwCard(e, i) }
-                }
-            }
-            SHELVES.forEach { s -> item(s.title) { CatalogRow(s) { focused = it } } }
+        }) {
+            AnimatedContent(cur, label = "rows", transitionSpec = {
+                val d = if (targetState > initialState) 1 else -1
+                (fadeIn(tween(200)) + slideInVertically(tween(240, easing = FastOutSlowInEasing)) { d * it / 4 }) togetherWith (fadeOut(tween(110)) + slideOutVertically(tween(160)) { -d * it / 6 })
+            }) { i -> HomeRowView(rows[i.coerceIn(0, rows.lastIndex)], i, rows, i == cur, trending) { focused = it } }
         }
     }
 }
 
 @Composable
-fun CwCard(e: CwEntry, i: Int) {
-    WideCard(e.title, listOf(e.label, if (e.durationMs > 0) "${((e.durationMs - e.positionMs) / 60000).coerceAtLeast(1)} min left" else "").filter { it.isNotEmpty() }.joinToString(" · "), e.backdrop, e.progress, "cw-$i",
-        onLong = { Store.forget(e); Nav.message = "Removed ${e.title} from Continue Watching" }) { Nav.open(Title(e.imdb, e.type, e.title, e.poster, e.backdrop)) }
+private fun Hero(t: Title?, modifier: Modifier) {
+    val ctx = LocalContext.current
+    val card = RoundedCornerShape(18.dp)
+    val saved = t != null && Store.inList(t.id)
+    Box(modifier.fillMaxHeight().clip(card).background(Surface).border(1.5.dp, Brush.linearGradient(listOf(Color(0xFF8B7BFF), Brand.copy(alpha = 0.5f))), card).testTag("home-hero")) {
+        Crossfade(t?.let { artFor(it) }, animationSpec = tween(320), label = "hero") { b -> if (!b.isNullOrEmpty()) Img(b, Modifier.fillMaxSize(), RoundedCornerShape(0.dp), 1280) }
+        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color(0xF20B0A2A), 0.5f to Color(0x990B0A2A), 1f to Color.Transparent)))
+        Column(Modifier.align(Alignment.CenterStart).padding(start = 28.dp, top = 46.dp).fillMaxWidth(0.62f)) {
+            val name = t?.name ?: ""
+            Kicker(if (t?.type == "series") "Now showing  /  TV show" else "Now showing  /  Movie")
+            T(name, if (name.length > 22) 30.sp else 44.sp, FontWeight.ExtraBold, modifier = Modifier.padding(top = 8.dp).testTag("home-hero-title"), lines = if (name.length > 22) 2 else 1, spacing = (-1.4).sp)
+            Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (t?.rating?.isNotEmpty() == true) { Icon(Lucide.Star, null, Modifier.size(12.dp), tint = Gold); Spacer(Modifier.width(5.dp)); T(t.rating, 13.sp, FontWeight.Bold); Spacer(Modifier.width(14.dp)) }
+                T(t?.year ?: "", 13.sp, FontWeight.SemiBold, Txt2)
+            }
+            T(t?.synopsis ?: "", 13.5.sp, FontWeight.Normal, Txt2, Modifier.padding(top = 8.dp), lines = 2)
+            Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                PillButton(if (t?.type == "series") "Episodes" else "Play", Lucide.Play, tag = "hero-play-button", violet = true) { t?.let { Player.open(ctx, it) } }
+                PillButton("Details", Lucide.Info, tag = "hero-details-button") { t?.let { Nav.open(it) } }
+                PillButton(if (saved) "In My List" else "My List", if (saved) Lucide.Check else Lucide.Plus, tag = "hero-mylist-button") { t?.let { toggleList(it) } }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeRowView(r: HomeRow, i: Int, rows: List<HomeRow>, active: Boolean, trending: Load<List<Title>>, onFocus: (Title) -> Unit) {
+    val ctx = LocalContext.current
+    val fr = remember { FocusRequester() }
+    val shelf = r.shelf
+    val l = if (shelf != null) rememberLoad(shelf.type, shelf.id) { Catalog.catalog(shelf.type, shelf.id) } else trending
+    val ready = r.kind == 1 || l.value != null
+    LaunchedEffect(active, ready) { if (active && ready) { delay(90); runCatching { fr.requestFocus() } } }
+    Column(Modifier.fillMaxSize().testTag("home-row-$i")) {
+        Row(Modifier.padding(start = pad, end = pad, top = 14.dp, bottom = 8.dp).height(34.dp), verticalAlignment = Alignment.CenterVertically) {
+            T(r.title, 25.sp, FontWeight.Bold, spacing = (-0.6).sp); Spacer(Modifier.width(16.dp)); Kicker(r.kicker)
+            Spacer(Modifier.weight(1f))
+            Column(horizontalAlignment = Alignment.End) {
+                Mono(if (i < rows.lastIndex) "↓  " + rows[i + 1].title else "↑  " + rows[i - 1].title, 8.sp, Brand, spacing = 1.6.sp)
+                Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Mono("Row ${i + 1}/${rows.size}", 7.5.sp, Txt2, Modifier.padding(end = 6.dp), spacing = 1.4.sp)
+                    rows.indices.forEach { n -> Box(Modifier.size(18.dp, 2.dp).background(if (n == i) BrandHi else Color.White.copy(alpha = 0.18f))) }
+                }
+            }
+        }
+        if (r.kind == 1) LazyRow(contentPadding = PaddingValues(horizontal = pad, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(gap())) {
+            itemsIndexed(Store.cw.toList()) { n, e -> CwCard(e, n, if (n == 0) fr else null) { onFocus(Title(e.imdb, e.type, e.title, e.poster, e.backdrop)) } }
+        }
+        else Loaded(l) { list ->
+            LazyRow(contentPadding = PaddingValues(horizontal = pad, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(gap())) {
+                itemsIndexed(list.take(30)) { n, t -> PosterCard(t, "row$i-$n", requester = if (n == 0) fr else null, onFocus = { if (it) onFocus(t) }, onLong = { toggleList(t) }) { Player.open(ctx, t) } }
+            }
+        }
+    }
+}
+
+@Composable
+fun CwCard(e: CwEntry, i: Int, requester: FocusRequester? = null, onFocus: (() -> Unit)? = null) {
+    val ctx = LocalContext.current
+    WideCard(e.title, listOf(e.label, if (e.durationMs > 0) "${((e.durationMs - e.positionMs) / 60000).coerceAtLeast(1)} min left" else "").filter { it.isNotEmpty() }.joinToString(" · "), e.backdrop, e.progress, "cw-$i", width = 290.dp, requester = requester, onFocus = { if (it) onFocus?.invoke() },
+        onLong = { Store.forget(e); Nav.message = "Removed ${e.title} from Continue Watching" }) { Player.open(ctx, Title(e.imdb, e.type, e.title, e.poster, e.backdrop)) }
 }
 
 fun toggleList(t: Title) {
@@ -126,26 +185,16 @@ fun toggleList(t: Title) {
 object MainScopeHolder { val scope = kotlinx.coroutines.MainScope() }
 
 @Composable
-private fun CatalogRow(s: Shelf, onFocus: (Title) -> Unit) {
-    val l = rememberLoad(s.type, s.id) { Catalog.catalog(s.type, s.id) }
-    RowHead(s.title, s.kicker)
-    Loaded(l) { list ->
-        LazyRow(contentPadding = PaddingValues(horizontal = pad), horizontalArrangement = Arrangement.spacedBy(gap())) {
-            itemsIndexed(list.take(30)) { i, t -> PosterCard(t, "${s.type}-${s.id}-$i", onFocus = { if (it) onFocus(t) }, onLong = { toggleList(t) }) { Nav.open(t) } }
-        }
-    }
-}
-
-@Composable
 private fun PhoneCard() {
-    Row(Modifier.width(330.dp).clip(RoundedCornerShape(18.dp)).background(Color(0xE6121733)).border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(18.dp)).padding(14.dp).testTag("home-phone-card"), verticalAlignment = Alignment.CenterVertically) {
-        QrCode(Phone.url, Modifier.size(104.dp))
-        Spacer(Modifier.width(14.dp))
-        Column {
-            Kicker(if (Phone.connected) "Phone connected" else "Phone remote", color = if (Phone.connected) Gold else Brand)
-            T("Search and control from your phone", 14.sp, FontWeight.Bold, modifier = Modifier.padding(top = 6.dp), lines = 2)
-            T("Scan with the camera. Same Wi-Fi as the TV.", 11.sp, FontWeight.Normal, Txt3, Modifier.padding(top = 4.dp), lines = 2)
-        }
+    val card = RoundedCornerShape(18.dp)
+    Column(Modifier.width(258.dp).fillMaxHeight().clip(card).background(Color(0xFF0B1022)).border(1.5.dp, Brand.copy(alpha = 0.55f), card).padding(18.dp).testTag("home-phone-card"), horizontalAlignment = Alignment.CenterHorizontally) {
+        T("Phone Controller", 17.sp, FontWeight.Bold, modifier = Modifier.fillMaxWidth())
+        Spacer(Modifier.height(12.dp))
+        QrCode(Phone.url, Modifier.size(150.dp))
+        T("Scan to search and control", 13.5.sp, FontWeight.Bold, modifier = Modifier.padding(top = 14.dp))
+        T("Find a movie, play, pause, skip", 11.sp, FontWeight.Normal, Txt2, Modifier.padding(top = 4.dp))
+        Spacer(Modifier.weight(1f))
+        Mono(if (Phone.connected) "Phone connected" else if (Phone.url.isEmpty()) "No network found" else "Same wi-fi  ·  ready", 7.5.sp, if (Phone.connected) Brand else Txt3, Modifier.testTag("phone-status"), spacing = 1.6.sp)
     }
 }
 
@@ -156,8 +205,9 @@ private fun PageHead(kicker: String, title: String) {
 
 @Composable
 private fun TitleGrid(list: List<Title>, tagp: String, first: FocusRequester? = null) {
+    val ctx = LocalContext.current
     LazyVerticalGrid(GridCells.Fixed(7), Modifier.fillMaxSize(), contentPadding = PaddingValues(start = pad, end = pad, top = 8.dp, bottom = 30.dp), horizontalArrangement = Arrangement.spacedBy(gap()), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        itemsIndexed(list) { i, t -> PosterCard(t, "$tagp-$i", width = 146.dp, requester = if (i == 0) first else null, onLong = { toggleList(t) }) { Nav.open(t) } }
+        itemsIndexed(list) { i, t -> PosterCard(t, "$tagp-$i", width = 146.dp, requester = if (i == 0) first else null, onLong = { toggleList(t) }) { Player.open(ctx, t) } }
     }
 }
 
@@ -211,6 +261,7 @@ fun SearchScreen() {
 @Composable
 fun MyListScreen() {
     val first = rememberEntryFocus()
+    val ctx = LocalContext.current
     LazyColumn(Modifier.fillMaxSize().testTag("mylist-screen"), contentPadding = PaddingValues(bottom = 30.dp)) {
         item { PageHead("Your collection  /  ${Store.profile?.name ?: ""}", "My List") }
         item {
@@ -225,7 +276,7 @@ fun MyListScreen() {
         Store.myList.toList().chunked(7).forEachIndexed { r, row ->
             item("ml$r") {
                 Row(Modifier.padding(start = pad, end = pad, bottom = 20.dp), horizontalArrangement = Arrangement.spacedBy(gap())) {
-                    row.forEachIndexed { i, t -> PosterCard(t, "mylist-${r * 7 + i}", width = 146.dp, requester = if (r == 0 && i == 0) first else null, onLong = { Store.toggleList(t); Nav.message = "Removed ${t.name} from My List" }) { Nav.open(t) } }
+                    row.forEachIndexed { i, t -> PosterCard(t, "mylist-${r * 7 + i}", width = 146.dp, requester = if (r == 0 && i == 0) first else null, onLong = { Store.toggleList(t); Nav.message = "Removed ${t.name} from My List" }) { Player.open(ctx, t) } }
                 }
             }
         }

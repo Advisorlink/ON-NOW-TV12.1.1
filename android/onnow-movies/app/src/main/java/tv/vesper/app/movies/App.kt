@@ -10,6 +10,11 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.StartOffset
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -33,7 +38,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
+import coil.compose.AsyncImage
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -58,8 +67,8 @@ object Nav {
     var exitAsk by mutableStateOf(false)
     var account by mutableStateOf(false)
     var message by mutableStateOf<String?>(null)
-    /** Not null while sources are being looked up for something about to play. */
-    var finding by mutableStateOf<String?>(null)
+    /** Not null from the moment something is picked to play until its player closes. */
+    var launch by mutableStateOf<Launch?>(null)
     val top: Route get() = stack.last()
     val tab: String get() = (stack.first() as Route.Tab).id
     fun go(r: Route) { forward = true; if (top.key != r.key) stack.add(r) }
@@ -81,29 +90,54 @@ val TABS = listOf(
 /** What's playing, so its position can go into Continue Watching when the player closes. */
 private class Playing(val cwId: String, val meta: Meta, val label: String)
 
+/** What the loading screen shows from the moment something is picked until the player takes over. */
+class Launch(val title: String, val backdrop: String, val poster: String, val facts: String, val synopsis: String)
+
 object Player {
     private var last: Playing? = null
+    private fun launchOf(t: Title, name: String = t.name, runtime: String = "", backdrop: String = t.backdrop, synopsis: String = t.synopsis) =
+        Launch(name, backdrop.ifEmpty { artFor(t) }, t.poster, listOf(t.year, runtime, t.rating).filter { it.isNotEmpty() }.joinToString("  ·  "), synopsis)
+
+    /** Same as V2: a movie cover plays straight away, a show opens its episodes. */
+    fun open(ctx: android.content.Context, t: Title) {
+        if (t.type == "series") { Nav.open(t); return }
+        if (Nav.launch != null) return
+        val mine = launchOf(t); Nav.launch = mine
+        MainScope().launch {
+            val m = runCatching { Catalog.meta("movie", Catalog.imdbFor(t)) }.getOrNull()
+            if (Nav.launch !== mine) return@launch
+            if (m == null) { Nav.launch = null; Nav.message = "Couldn't open ${t.name} right now — try again"; return@launch }
+            start(ctx, m, null, mine)
+        }
+    }
 
     fun play(ctx: android.content.Context, m: Meta, ep: Episode? = null) {
-        if (Nav.finding != null) return
+        if (Nav.launch != null) return
+        val label = ep?.let { "S%02dE%02d".format(it.season, it.number) } ?: ""
+        val mine = launchOf(m.t, if (ep != null) "${m.t.name} · $label" else m.t.name, m.runtime, ep?.thumb?.ifEmpty { null } ?: m.t.backdrop, ep?.overview?.ifEmpty { null } ?: m.t.synopsis)
+        Nav.launch = mine
+        MainScope().launch { start(ctx, m, ep, mine) }
+    }
+
+    private suspend fun start(ctx: android.content.Context, m: Meta, ep: Episode?, mine: Launch) {
         val sid = ep?.id ?: m.t.id
         val label = ep?.let { "S%02dE%02d".format(it.season, it.number) } ?: ""
-        Nav.finding = if (ep != null) "${m.t.name} · $label" else m.t.name
-        MainScope().launch {
-            val list = runCatching { Sources.find(m.t.type, sid) }.getOrDefault(emptyList())
-            if (Nav.finding == null) return@launch
-            Nav.finding = null
-            if (list.isEmpty()) { Nav.message = "No working sources found for ${m.t.name} yet — try again later"; return@launch }
-            val resume = Store.resumeFor(sid)?.takeIf { it.id == sid }?.positionMs ?: 0L
-            val cls = if (!list.first().url.startsWith("magnet:", true) && ExoPlayerActivity.shouldUseExoPlayer(ctx)) ExoPlayerActivity::class.java else VlcPlayerActivity::class.java
-            last = Playing(sid, m, label)
+        val list = runCatching { Sources.find(m.t.type, sid) }.getOrDefault(emptyList())
+        if (Nav.launch !== mine) return
+        if (list.isEmpty()) { Nav.launch = null; Nav.message = "No working sources found for ${m.t.name} yet — try again later"; return }
+        val resume = Store.resumeFor(sid)?.takeIf { it.id == sid }?.positionMs ?: 0L
+        val cls = if (!list.first().url.startsWith("magnet:", true) && ExoPlayerActivity.shouldUseExoPlayer(ctx)) ExoPlayerActivity::class.java else VlcPlayerActivity::class.java
+        last = Playing(sid, m, label)
+        runCatching {
             ctx.startActivity(Intent(ctx, cls).apply {
+                if (ctx !is android.app.Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION)
                 putExtra(VlcPlayerActivity.EXTRA_URL, list.first().url)
                 putExtra(VlcPlayerActivity.EXTRA_TITLE, if (ep != null) "${m.t.name} · $label ${ep.name}" else m.t.name)
                 putExtra(VlcPlayerActivity.EXTRA_SUB_URL, "")
                 putExtra(VlcPlayerActivity.EXTRA_POSTER, m.t.poster)
-                putExtra(VlcPlayerActivity.EXTRA_BACKDROP, ep?.thumb?.ifEmpty { null } ?: m.t.backdrop)
-                putExtra(VlcPlayerActivity.EXTRA_SYNOPSIS, ep?.overview?.ifEmpty { null } ?: m.t.synopsis)
+                putExtra(VlcPlayerActivity.EXTRA_BACKDROP, mine.backdrop)
+                putExtra(VlcPlayerActivity.EXTRA_SYNOPSIS, mine.synopsis)
                 putExtra(VlcPlayerActivity.EXTRA_YEAR, m.t.year)
                 putExtra(VlcPlayerActivity.EXTRA_RATING, m.t.rating)
                 putExtra(VlcPlayerActivity.EXTRA_RUNTIME, m.runtime)
@@ -114,10 +148,11 @@ object Player {
                 putExtra(VlcPlayerActivity.EXTRA_STREAMS_JSON, Sources.json(list, sid))
                 putExtra(VlcPlayerActivity.EXTRA_CURRENT_STREAM_IDX, 0)
             })
-        }
+        }.onFailure { last = null; Nav.launch = null; Nav.message = "Couldn't start the player — try again" }
     }
 
-    fun returned(ctx: android.content.Context) { last?.let { Store.recordProgress(ctx, it.cwId, it.meta, it.label) }; last = null }
+    /** The loading screen stays up behind the player and is cleared when the player closes. */
+    fun returned(ctx: android.content.Context) { last?.let { Nav.launch = null; Store.recordProgress(ctx, it.cwId, it.meta, it.label) }; last = null }
 }
 
 class MoviesActivity : ComponentActivity() {
@@ -125,6 +160,7 @@ class MoviesActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         getSharedPreferences("app_meta", MODE_PRIVATE).edit().putString("backend_base", BASE).apply()
         Account.init(this)
+        tv.vesper.app.PlayerDockSkin.brand = "ON NOW MOVIES"
         Phone.start(this)
         setContent { TvCanvas { Root() } }
     }
@@ -146,7 +182,7 @@ private fun Root() {
 
 private fun hint(): String = when (val r = Nav.top) {
     is Route.Tab -> when (r.id) {
-        "home" -> "↑  ↓  CHANGE ROW     ←  →  BROWSE     OK  OPEN     HOLD OK  ADD TO MY LIST"
+        "home" -> "↑  ↓  CHANGE ROW     ←  →  BROWSE     OK  PLAY     HOLD OK  ADD TO MY LIST"
         "search" -> "TYPE TO SEARCH     ↓  RESULTS     OK  OPEN     BACK  HOME"
         "phone" -> "SCAN THE CODE WITH YOUR PHONE CAMERA     BACK  HOME"
         else -> "←  →  ↑  ↓  BROWSE     OK  OPEN     HOLD OK  ADD TO MY LIST     BACK  HOME"
@@ -156,7 +192,7 @@ private fun hint(): String = when (val r = Nav.top) {
 
 @Composable
 fun App() {
-    BackHandler { if (Nav.finding != null) Nav.finding = null else if (!Nav.back()) Nav.exitAsk = true }
+    BackHandler { if (Nav.launch != null) Nav.launch = null else if (!Nav.back()) Nav.exitAsk = true }
     LaunchedEffect(Nav.exitAsk, Nav.account, Nav.top.key) { if (!Nav.exitAsk && !Nav.account) { delay(160); runCatching { LastFocus.fr?.requestFocus() } } }
     Box(Modifier.fillMaxSize().background(Bg).background(Brush.verticalGradient(0f to Color(0xFF1A1440), 0.45f to Color.Transparent))) {
         Box(Modifier.fillMaxSize().padding(top = if (Nav.top is Route.DetailR) 0.dp else 96.dp, bottom = 30.dp)) { Screens() }
@@ -168,7 +204,7 @@ fun App() {
                 Mono("ON NOW MOVIES  v" + BuildConfig.VERSION_NAME, 8.sp, Brand, spacing = 1.6.sp, caps = false)
             }
         }
-        Nav.finding?.let { Finding(it) }
+        Nav.launch?.let { LaunchScreen(it) }
         if (Nav.account) AccountPanel()
         if (Nav.exitAsk) ExitAsk()
         Toast()
@@ -263,15 +299,31 @@ private fun BoxScope.Toast() {
     }
 }
 
+/** The same loading screen V2 and the player show, so Play is one continuous screen until the picture starts. */
 @Composable
-private fun Finding(what: String) {
-    Box(Modifier.fillMaxSize().background(Color(0xE6060914)), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Spinner(size = 52.dp); Spacer(Modifier.height(22.dp))
-            Kicker("Finding the best source"); Spacer(Modifier.height(8.dp))
-            T(what, 26.sp, FontWeight.ExtraBold); Spacer(Modifier.height(8.dp))
-            T("Back to cancel", 12.sp, FontWeight.Normal, Txt3)
+private fun LaunchScreen(l: Launch) {
+    val cyan = Color(0xFF5DC8FF); val night = Color(0xFF06080F)
+    val pulse = rememberInfiniteTransition(label = "dots")
+    Box(Modifier.fillMaxSize().background(night).testTag("launch-screen")) {
+        if (l.backdrop.isNotEmpty()) AsyncImage(l.backdrop, null, Modifier.fillMaxSize().graphicsLayer { alpha = 0.55f }, contentScale = ContentScale.Crop)
+        Box(Modifier.fillMaxSize().drawBehind { drawRect(Brush.radialGradient(0f to Color.Transparent, 0.8f to night, 1f to night, radius = kotlin.math.hypot(size.width, size.height) / 2f)) })
+        Row(Modifier.fillMaxSize().padding(horizontal = 80.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (l.poster.isNotEmpty()) { AsyncImage(l.poster, null, Modifier.size(220.dp, 330.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFF101723)).testTag("launch-screen-poster"), contentScale = ContentScale.Crop); Spacer(Modifier.width(48.dp)) }
+            Column(Modifier.weight(1f)) {
+                Mono("NOW PLAYING · ON NOW MOVIES", 12.sp, cyan, spacing = 2.6.sp)
+                T(l.title, 44.sp, FontWeight.Bold, modifier = Modifier.padding(top = 14.dp).testTag("launch-screen-title"), lines = 2)
+                if (l.facts.isNotEmpty()) T(l.facts, 15.sp, FontWeight.Normal, Color(0xFFA8B5C7), Modifier.padding(top = 14.dp))
+                if (l.synopsis.isNotEmpty()) T(l.synopsis, 15.sp, FontWeight.Normal, Color(0xCCC7CFDB), Modifier.padding(top = 18.dp), lines = 3)
+                Mono("ON NOW MOVIES is loading your program", 13.sp, cyan, Modifier.padding(top = 28.dp).testTag("launch-screen-status"), spacing = 1.6.sp, caps = false)
+                Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    repeat(3) { i ->
+                        val a by pulse.animateFloat(0.25f, 1f, infiniteRepeatable(tween(800), RepeatMode.Reverse, StartOffset(i * 260)), label = "dot$i")
+                        Box(Modifier.size(8.dp).graphicsLayer { alpha = a }.background(cyan, CircleShape))
+                    }
+                }
+            }
         }
+        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(2.dp).background(cyan))
     }
 }
 

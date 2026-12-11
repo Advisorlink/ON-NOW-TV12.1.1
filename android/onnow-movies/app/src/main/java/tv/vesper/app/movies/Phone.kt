@@ -63,7 +63,7 @@ object Phone {
                         json(JSONObject().put("ok", true))
                     }
                     "/key" -> { keys[q["k"]]?.let { code -> Thread { runCatching { android.app.Instrumentation().sendKeyDownUpSync(code) } }.start() }; json(JSONObject().put("ok", true)) }
-                    "/state" -> json(runBlocking(Dispatchers.Main) { JSONObject().put("screen", (Nav.top as? Route.DetailR)?.t?.name ?: Nav.tab).put("finding", Nav.finding ?: "") })
+                    "/state" -> json(runBlocking(Dispatchers.Main) { JSONObject().put("screen", (Nav.top as? Route.DetailR)?.t?.name ?: Nav.tab).put("finding", Nav.launch?.title ?: "") })
                     else -> newFixedLengthResponse(Response.Status.OK, "text/html; charset=utf-8", PAGE)
                 }
             } catch (e: Exception) { newFixedLengthResponse(Response.Status.INTERNAL_ERROR, "application/json", JSONObject().put("error", e.message ?: "error").toString()) }
@@ -99,7 +99,7 @@ function home(){fetch('/popular').then(r=>r.json()).then(show)}
 q.oninput=()=>{clearTimeout(tm);tm=setTimeout(()=>{const v=q.value.trim();if(v.length<2)return home();fetch('/search?q='+encodeURIComponent(v)).then(r=>r.json()).then(show)},400)};
 q.onkeydown=e=>{if(e.key==='Enter')q.blur()};
 document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{fetch('/key?k='+b.dataset.k);navigator.vibrate&&navigator.vibrate(10)});
-setInterval(()=>fetch('/state').then(r=>r.json()).then(s=>{if(s.finding)st.textContent='Finding the best source for '+s.finding+'…'}),3000);
+setInterval(()=>fetch('/state').then(r=>r.json()).then(s=>{if(s.finding)st.textContent='On the TV: '+s.finding}),3000);
 home();
 </script></body></html>"""
 }
