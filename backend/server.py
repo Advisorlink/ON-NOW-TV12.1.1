@@ -5411,6 +5411,10 @@ from vesper_sync import router as vesper_sync_router, configure_vesper_sync  # n
 app.include_router(vesper_sync_router)
 configure_vesper_sync(db, make_get_current_account(lambda: db))
 
+# ON NOW Tunes web app (iPhone "Add to Home Screen") — /api/tunes/*, Vesper login required.
+from tunes_web import tunes_web as _tunes_web, make_guard as _tunes_guard  # noqa: E402
+app.include_router(_tunes_web, prefix="/api", dependencies=[__import__("fastapi").Depends(_tunes_guard(make_get_current_account(lambda: db)))])
+
 from reborn_cloud import router as reborn_cloud_router, configure_reborn_cloud  # noqa: E402
 app.include_router(reborn_cloud_router)
 configure_reborn_cloud(db)

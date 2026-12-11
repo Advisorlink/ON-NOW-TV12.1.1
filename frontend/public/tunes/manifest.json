@@ -1,0 +1,16 @@
+{
+  "name": "ON NOW Tunes",
+  "short_name": "Tunes",
+  "id": "/tunes",
+  "start_url": "/tunes",
+  "scope": "/tunes",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#060914",
+  "theme_color": "#060914",
+  "icons": [
+    { "src": "/tunes/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/tunes/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/tunes/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

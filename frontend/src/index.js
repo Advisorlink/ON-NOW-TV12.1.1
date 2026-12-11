@@ -17,6 +17,24 @@ import "@/index.css";
 import "@/lib/host"; // sets html.vesper-host-android / html.vesper-low-end
 import App from "@/App";
 
+// ON NOW Tunes for iPhone: /tunes is its own full-screen web app (Add to Home Screen).
+const IS_TUNES = typeof window !== "undefined" && /^\/tunes(\/|$)/.test(window.location.pathname);
+const TunesApp = React.lazy(() => import("@/tunes/TunesApp"));
+if (IS_TUNES) {
+    document.title = "ON NOW Tunes";
+    const head = document.head;
+    const tag = (name, attrs) => { const el = document.createElement(name); Object.entries(attrs).forEach(([k, v]) => el.setAttribute(k, v)); head.appendChild(el); };
+    head.querySelectorAll('link[rel="manifest"], link[rel="apple-touch-icon"], meta[name="theme-color"], meta[name="viewport"]').forEach((el) => el.remove());
+    tag("link", { rel: "manifest", href: "/tunes/manifest.json" });
+    tag("link", { rel: "apple-touch-icon", href: "/tunes/icon-180.png" });
+    tag("meta", { name: "viewport", content: "width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" });
+    tag("meta", { name: "theme-color", content: "#060914" });
+    tag("meta", { name: "apple-mobile-web-app-capable", content: "yes" });
+    tag("meta", { name: "mobile-web-app-capable", content: "yes" });
+    tag("meta", { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" });
+    tag("meta", { name: "apple-mobile-web-app-title", content: "Tunes" });
+}
+
 // ── Phone-remote keyboard bridge ─────────────────────────────────
 // When any text field gains focus (search bar etc.) tell the native
 // shell so the paired phone remote can pop its keyboard instantly.
@@ -58,7 +76,7 @@ function mount() {
     const root = ReactDOM.createRoot(document.getElementById("root"));
     root.render(
         <React.StrictMode>
-            <App />
+            {IS_TUNES ? <React.Suspense fallback={null}><TunesApp /></React.Suspense> : <App />}
         </React.StrictMode>
     );
 }
