@@ -2106,3 +2106,13 @@ Recording: https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/
 - Backend: backend/tunes_web.py mounted in server.py at /api/tunes/* (Vesper bearer required): /dz/{path} Deezer proxy (allow-list), /match (yt-dlp flat search + Python port of Match.kt → up to 3 YouTube ids), /lyrics (lrclib).
 - Playback = YouTube embedded player (server-side audio proxy tried: YouTube 403s server IPs). iPhone may need one tap on the video first ("Tap the video once" overlay). LIMITS: music stops when screen locks/app backgrounded; no My DJ, podcasts, Spotify import yet. Radio = Radio Browser https streams only.
 - Verified in preview (headless): login, home shelves, search, hold artist → create playlist (40 songs), persistence after reload, charts, song match + YouTube video load. NOT verified: actual sound on a real iPhone.
+
+## 2026-12-11 ON NOW Movies 1.0.0 (1) — new separate TV app, Tunes design (phase 1)
+- User chose: main screens first; same sources + players as V2; NEW separate app next to V2; same Vesper login + profiles; name default "ON NOW Movies".
+- Project /app/android/onnow-movies = copy of vesper-tv (players ExoPlayerActivity/VlcPlayerActivity/MPV engines untouched), applicationId tv.onnow.movies, label ON NOW Movies; MainActivity (WebView) kept but NOT launcher; new launcher tv.vesper.app.movies.MoviesActivity (Compose, Tunes palette/Geist fonts/Press focus/frosted top menu).
+- Code: movies/{Ui,Api,Store,App,Screens,Detail,Phone}.kt. Tabs: Home (trending hero + QR phone card + Trending/Continue Watching/Cinemeta rows), Search (/api/tmdb/search), Movies & TV Shows (Popular/New/Top rated + genres), My List (CW + saved), Phone Remote (QR). Detail: logo, meta, Play/Resume, My List, seasons + episodes.
+- Play: Sources.find = same 3 endpoints + same ranking as V2 player (/api/streams, /api/vod/match, /api/vod/test-direct), launches V2 player with EXTRA_STREAMS_JSON (+_meta row) so Swap stream/auto-advance work; resume from CW; on return copies onnowtv_progress into CW.
+- Profiles/CW/My List: /api/vesper/sync/pull + push (merge into fresh pull), keys onnowtv-profiles-v1[:user], onnowtv-continue-watching-v1:<pid>, vesper-library:<pid>.
+- Phone remote: NanoHTTPD port 8785-8795: search, open/play on TV, D-pad/back/play-pause/ff/rw via Instrumentation key injection.
+- Build: VC=1 VN=1.0.0 bash /app/memory/scripts/movies_build.sh (→ /tmp/movies-build, signed with launcher keystore). Download: /api/dl/movies/<code> (SLUGS "movies").
+- NOT device-tested (no emulator in pod). NOT on launcher/App Store. Phase 2 backlog: Anime, Box Sets, Calendar, Networks, Collections, Person pages, Kids mode, Watch Together, Settings, phone (touch) layout.

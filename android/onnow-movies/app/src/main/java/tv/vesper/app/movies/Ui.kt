@@ -1,0 +1,279 @@
+package tv.vesper.app.movies
+
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
+import com.composables.icons.lucide.*
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.EncodeHintType
+import com.google.zxing.qrcode.QRCodeWriter
+import tv.vesper.app.R
+
+// Same palette, type and controls as ON NOW Tunes.
+val Bg = Color(0xFF060914)
+val Surface = Color(0xFF0D1224)
+val Elev = Color(0xFF151B33)
+val Brand = Color(0xFF9FE3FA)
+val BrandHi = Color(0xFFDFF6FF)
+val Violet = Color(0xFF6D5DF6)
+val Ink = Color(0xFF07101C)
+val Gold = Color(0xFFFFC350)
+val Txt = Color(0xFFFFFFFF)
+val Txt2 = Color.White.copy(alpha = 0.72f)
+val Txt3 = Color.White.copy(alpha = 0.40f)
+val Hair = Color.White.copy(alpha = 0.08f)
+
+val Pjs = FontFamily(
+    Font(R.font.geist_regular, FontWeight.Normal), Font(R.font.geist_medium, FontWeight.Medium), Font(R.font.geist_semibold, FontWeight.SemiBold),
+    Font(R.font.geist_bold, FontWeight.Bold), Font(R.font.geist_extrabold, FontWeight.ExtraBold),
+)
+val MonoF = FontFamily(Font(R.font.geistmono_regular, FontWeight.Normal), Font(R.font.geistmono_medium, FontWeight.Medium))
+
+@Composable
+fun Mono(text: String, size: TextUnit = 10.sp, color: Color = Txt3, modifier: Modifier = Modifier, spacing: TextUnit = 2.sp, caps: Boolean = true) =
+    Text(if (caps) text.uppercase() else text, modifier, color = color, fontFamily = MonoF, fontWeight = FontWeight.Medium, fontSize = size, maxLines = 1, overflow = TextOverflow.Ellipsis, letterSpacing = spacing)
+
+@Composable
+fun T(text: String, size: TextUnit = 14.sp, weight: FontWeight = FontWeight.Medium, color: Color = Txt, modifier: Modifier = Modifier, lines: Int = 1, align: TextAlign? = null, spacing: TextUnit = 0.sp) =
+    Text(text, modifier, color = color, fontFamily = Pjs, fontWeight = weight, fontSize = size, maxLines = lines, overflow = TextOverflow.Ellipsis, textAlign = align, letterSpacing = spacing, lineHeight = size * 1.25f)
+
+@Composable
+fun Kicker(text: String, modifier: Modifier = Modifier, color: Color = Brand) = Mono(text, 9.5.sp, color, modifier, spacing = 2.4.sp)
+
+/** The control that was last pressed, so focus returns there after the player or a page closes. */
+object LastFocus { var fr: FocusRequester? = null }
+
+/** Every TV draws on the same 1280-wide canvas so the layout is identical on every box. */
+@Composable
+fun TvCanvas(content: @Composable () -> Unit) {
+    val cfg = LocalConfiguration.current
+    val real = LocalDensity.current
+    val d = maxOf(cfg.screenWidthDp, cfg.screenHeightDp) * real.density / 1280f
+    val canvas = remember(cfg, d) { android.content.res.Configuration(cfg).apply { screenWidthDp = 1280; screenHeightDp = Math.round(minOf(cfg.screenWidthDp, cfg.screenHeightDp) * real.density / d); densityDpi = Math.round(d * 160f); fontScale = 1f } }
+    CompositionLocalProvider(LocalDensity provides Density(d, 1f), LocalConfiguration provides canvas) { content() }
+}
+
+/** Everything pressable: remote focus (lift, ice ring, glow), touch dip, OK = click, hold OK = long. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun Press(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    tag: String = "",
+    onLong: (() -> Unit)? = null,
+    shape: Shape = RoundedCornerShape(14.dp),
+    lift: Float = 1.06f,
+    ring: Boolean = true,
+    requester: FocusRequester? = null,
+    onFocus: ((Boolean) -> Unit)? = null,
+    content: @Composable BoxScope.(focused: Boolean) -> Unit,
+) {
+    var focused by remember { mutableStateOf(false) }
+    var held by remember { mutableStateOf(false) }
+    val own = requester ?: remember { FocusRequester() }
+    val click = { LastFocus.fr = own; onClick() }
+    val long: (() -> Unit)? = onLong?.let { f -> { LastFocus.fr = own; f() } }
+    val src = remember { MutableInteractionSource() }
+    val pressed by src.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed) 0.96f else if (focused) lift else 1f, spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow), label = "lift")
+    val glow by animateFloatAsState(if (focused) 1f else 0f, tween(180), label = "glow")
+    Box(
+        modifier.focusRequester(own)
+            .then(if (tag.isNotEmpty()) Modifier.testTag(tag) else Modifier)
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .drawBehind {
+                if (glow > 0f && ring) for (i in 1..4) {
+                    val o = shape.createOutline(Size(size.width + i * 6f, size.height + i * 6f), layoutDirection, this)
+                    translate(-i * 3f, -i * 3f + 3f) { drawOutline(o, Brand.copy(alpha = 0.07f * glow)) }
+                }
+            }
+            .onFocusChanged { focused = it.isFocused; onFocus?.invoke(it.isFocused) }
+            .onPreviewKeyEvent { e ->
+                if (onLong == null || (e.key != Key.DirectionCenter && e.key != Key.Enter && e.key != Key.NumPadEnter)) return@onPreviewKeyEvent false
+                if (e.type == KeyEventType.KeyDown) { if (e.nativeKeyEvent.repeatCount >= 2 && !held) { held = true; long?.invoke() }; true }
+                else { val was = held; held = false; if (!was) click(); true }
+            }
+            .clip(shape)
+            .combinedClickable(interactionSource = src, indication = null, onClick = click, onLongClick = long)
+            .then(if (ring && focused) Modifier.border(2.dp, Brand, shape) else Modifier),
+    ) { content(focused) }
+}
+
+@Composable
+fun Img(url: String, modifier: Modifier = Modifier, shape: Shape = RoundedCornerShape(10.dp), px: Int = 400, icon: ImageVector = Lucide.Film) {
+    Box(modifier.clip(shape).background(Elev), contentAlignment = Alignment.Center) {
+        Icon(icon, null, Modifier.fillMaxSize(0.26f), tint = Color.White.copy(alpha = 0.12f))
+        if (url.isNotEmpty()) AsyncImage(ImageRequest.Builder(LocalContext.current).data(url).size(px).crossfade(250).build(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+    }
+}
+
+@Composable
+fun PillButton(label: String, icon: ImageVector? = null, primary: Boolean = false, tag: String = "", modifier: Modifier = Modifier, requester: FocusRequester? = null, violet: Boolean = false, onClick: () -> Unit) {
+    Press(onClick, modifier, tag, shape = CircleShape, lift = 1.06f, requester = requester) { f ->
+        val bg = when { violet -> Brush.horizontalGradient(listOf(Color(0xFF5B4BE0), Color(0xFF8B7BFF))); primary -> Brush.verticalGradient(listOf(Color.White, BrandHi)); else -> Brush.verticalGradient(listOf(Color(0xFF151A2E).copy(alpha = if (f) 1f else 0.82f), Color(0xFF151A2E).copy(alpha = if (f) 1f else 0.82f))) }
+        Row(Modifier.height(40.dp).background(bg).then(if (primary || violet || f) Modifier else Modifier.border(1.dp, Color.White.copy(alpha = 0.22f), CircleShape)).padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+            val fg = if (primary) Ink else Txt
+            if (icon != null) { Icon(icon, null, Modifier.size(15.dp), tint = fg); Spacer(Modifier.width(8.dp)) }
+            T(label, 13.5.sp, FontWeight.Bold, fg)
+        }
+    }
+}
+
+@Composable
+fun Chip(label: String, on: Boolean, tag: String, requester: FocusRequester? = null, onClick: () -> Unit) {
+    Press(onClick, tag = tag, shape = CircleShape, lift = 1.06f, requester = requester) { f ->
+        Box(Modifier.height(32.dp).background(if (on) BrandHi else Color.White.copy(alpha = if (f) 0.18f else 0.07f)).then(if (on || f) Modifier else Modifier.border(1.dp, Color.White.copy(alpha = 0.14f), CircleShape)).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
+            T(label, 12.sp, FontWeight.Bold, if (on) Ink else Txt)
+        }
+    }
+}
+
+@Composable
+fun Spinner(modifier: Modifier = Modifier, size: Dp = 34.dp) {
+    val t = rememberInfiniteTransition(label = "spin")
+    val a by t.animateFloat(0f, 360f, infiniteRepeatable(tween(900, easing = androidx.compose.animation.core.LinearEasing)), label = "a")
+    Box(modifier.size(size).graphicsLayer { rotationZ = a }.drawBehind {
+        drawArc(Brush.sweepGradient(listOf(Color.Transparent, Brand)), 0f, 300f, false, style = androidx.compose.ui.graphics.drawscope.Stroke(size.toPx() * 0.11f, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+    })
+}
+
+class Load<T>(val value: T?, val failed: Boolean, val retry: () -> Unit)
+@Composable
+fun <T> rememberLoad(vararg keys: Any?, block: suspend () -> T): Load<T> {
+    var v by remember(*keys) { mutableStateOf<T?>(null) }
+    var failed by remember(*keys) { mutableStateOf(false) }
+    var n by remember { mutableIntStateOf(0) }
+    LaunchedEffect(n, *keys) { failed = false; runCatching { block() }.onSuccess { v = it }.onFailure { if (it !is kotlinx.coroutines.CancellationException) failed = true } }
+    return Load(v, failed) { n++ }
+}
+
+@Composable
+fun <T> Loaded(l: Load<T>, modifier: Modifier = Modifier, content: @Composable (T) -> Unit) {
+    val v = l.value
+    when {
+        v != null -> content(v)
+        l.failed -> Column(modifier.fillMaxWidth().padding(40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            T("Couldn't load this right now", 16.sp, FontWeight.SemiBold, Txt2); Spacer(Modifier.height(14.dp))
+            PillButton("Try again", Lucide.RefreshCw, tag = "retry-button") { l.retry() }
+        }
+        else -> Box(modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) { Spinner() }
+    }
+}
+
+val pad: Dp get() = 51.dp
+
+/** Portrait poster with the name underneath. */
+@Composable
+fun PosterCard(t: Title, tag: String, width: Dp = 150.dp, requester: FocusRequester? = null, onFocus: ((Boolean) -> Unit)? = null, onLong: (() -> Unit)? = null, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(10.dp)
+    Column(Modifier.width(width)) {
+        Press(onClick, tag = tag, onLong = onLong, shape = shape, lift = 1.05f, requester = requester, onFocus = onFocus) { f ->
+            Img(t.poster, Modifier.width(width).height(width * 1.5f), shape, 360)
+            if (!f) Box(Modifier.width(width).height(width * 1.5f).border(1.dp, Color.White.copy(alpha = 0.10f), shape))
+            if (t.rating.isNotEmpty()) Row(Modifier.padding(8.dp).clip(RoundedCornerShape(5.dp)).background(Color(0xB3060914)).padding(horizontal = 6.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Lucide.Star, null, Modifier.size(9.dp), tint = Gold); Spacer(Modifier.width(4.dp)); Mono(t.rating, 8.sp, Txt, spacing = 0.5.sp)
+            }
+        }
+        T(t.name, 13.sp, FontWeight.Bold, Txt, Modifier.padding(top = 9.dp))
+        T(listOf(t.year, if (t.type == "series") "Series" else "Movie").filter { it.isNotEmpty() }.joinToString(" · "), 11.sp, FontWeight.Normal, Txt3, Modifier.padding(top = 2.dp))
+    }
+}
+
+/** 16:9 card with a progress line, for Continue Watching. */
+@Composable
+fun WideCard(title: String, sub: String, image: String, progress: Float, tag: String, width: Dp = 260.dp, requester: FocusRequester? = null, onFocus: ((Boolean) -> Unit)? = null, onLong: (() -> Unit)? = null, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(10.dp)
+    Column(Modifier.width(width)) {
+        Press(onClick, tag = tag, onLong = onLong, shape = shape, lift = 1.04f, requester = requester, onFocus = onFocus) { _ ->
+            Img(image, Modifier.width(width).height(width * 0.5625f), shape, 560)
+            Box(Modifier.width(width).height(width * 0.5625f).background(Brush.verticalGradient(0.55f to Color.Transparent, 1f to Color(0xCC060914))))
+            Icon(Lucide.Play, null, Modifier.align(Alignment.Center).size(30.dp).clip(CircleShape).background(Color(0x99060914)).padding(8.dp), tint = Txt)
+            if (progress > 0f) Box(Modifier.align(Alignment.BottomStart).padding(10.dp).fillMaxWidth().height(3.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.2f))) {
+                Box(Modifier.fillMaxWidth(progress.coerceIn(0.02f, 1f)).fillMaxHeight().background(Brand))
+            }
+        }
+        T(title, 13.sp, FontWeight.Bold, Txt, Modifier.padding(top = 9.dp))
+        if (sub.isNotEmpty()) T(sub, 11.sp, FontWeight.Normal, Txt3, Modifier.padding(top = 2.dp))
+    }
+}
+
+@Composable
+fun BackChip(label: String = "Back", requester: FocusRequester? = null) {
+    Press({ Nav.back() }, tag = "back-button", shape = CircleShape, lift = 1.05f, requester = requester) { f ->
+        Row(Modifier.height(32.dp).background(Color.White.copy(alpha = if (f) 0.18f else 0.07f)).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Lucide.ArrowLeft, null, Modifier.size(12.dp), tint = Txt); Spacer(Modifier.width(8.dp)); T(label, 11.5.sp, FontWeight.SemiBold)
+        }
+    }
+}
+
+@Composable
+fun QrCode(text: String, modifier: Modifier = Modifier) {
+    val m = remember(text) { runCatching { QRCodeWriter().encode(text.ifEmpty { "http://movies" }, BarcodeFormat.QR_CODE, 0, 0, mapOf(EncodeHintType.MARGIN to 1)) }.getOrNull() }
+    Canvas(modifier.clip(RoundedCornerShape(14.dp)).background(Color.White).padding(9.dp).testTag("phone-qr-code")) {
+        if (m == null) return@Canvas
+        val cell = size.width / m.width
+        for (y in 0 until m.height) for (x in 0 until m.width) if (m.get(x, y)) drawRect(Color.Black, Offset(x * cell, y * cell), Size(cell + 0.5f, cell + 0.5f))
+    }
+}
+
+@Composable
+fun rememberEntryFocus(ready: Boolean = true): FocusRequester {
+    val fr = remember { FocusRequester() }
+    LaunchedEffect(ready) { if (ready) { kotlinx.coroutines.delay(140); runCatching { fr.requestFocus() } } }
+    return fr
+}

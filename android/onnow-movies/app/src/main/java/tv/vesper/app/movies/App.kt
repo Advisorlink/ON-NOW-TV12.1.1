@@ -1,0 +1,311 @@
+package tv.vesper.app.movies
+
+import android.content.Intent
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.composables.icons.lucide.*
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import tv.vesper.app.BuildConfig
+import tv.vesper.app.ExoPlayerActivity
+import tv.vesper.app.VlcPlayerActivity
+
+sealed class Route(val key: String) {
+    class Tab(val id: String) : Route("tab:$id")
+    class DetailR(val t: Title) : Route("title:${t.id}")
+}
+
+object Nav {
+    val stack = mutableStateListOf<Route>(Route.Tab("home"))
+    var forward by mutableStateOf(true)
+    var exitAsk by mutableStateOf(false)
+    var account by mutableStateOf(false)
+    var message by mutableStateOf<String?>(null)
+    /** Not null while sources are being looked up for something about to play. */
+    var finding by mutableStateOf<String?>(null)
+    val top: Route get() = stack.last()
+    val tab: String get() = (stack.first() as Route.Tab).id
+    fun go(r: Route) { forward = true; if (top.key != r.key) stack.add(r) }
+    fun tab(id: String) { forward = true; LastFocus.fr = null; stack.clear(); stack.add(Route.Tab(id)) }
+    fun open(t: Title) = go(Route.DetailR(t))
+    fun back(): Boolean {
+        forward = false
+        when { stack.size > 1 -> stack.removeAt(stack.size - 1); tab != "home" -> tab("home"); else -> return false }
+        return true
+    }
+}
+
+class NavItem(val id: String, val label: String, val icon: ImageVector)
+val TABS = listOf(
+    NavItem("home", "Home", Lucide.House), NavItem("search", "Search", Lucide.Search), NavItem("movies", "Movies", Lucide.Film),
+    NavItem("series", "TV Shows", Lucide.Tv), NavItem("mylist", "My List", Lucide.Bookmark), NavItem("phone", "Phone Remote", Lucide.Smartphone),
+)
+
+/** What's playing, so its position can go into Continue Watching when the player closes. */
+private class Playing(val cwId: String, val meta: Meta, val label: String)
+
+object Player {
+    private var last: Playing? = null
+
+    fun play(ctx: android.content.Context, m: Meta, ep: Episode? = null) {
+        if (Nav.finding != null) return
+        val sid = ep?.id ?: m.t.id
+        val label = ep?.let { "S%02dE%02d".format(it.season, it.number) } ?: ""
+        Nav.finding = if (ep != null) "${m.t.name} · $label" else m.t.name
+        MainScope().launch {
+            val list = runCatching { Sources.find(m.t.type, sid) }.getOrDefault(emptyList())
+            if (Nav.finding == null) return@launch
+            Nav.finding = null
+            if (list.isEmpty()) { Nav.message = "No working sources found for ${m.t.name} yet — try again later"; return@launch }
+            val resume = Store.resumeFor(sid)?.takeIf { it.id == sid }?.positionMs ?: 0L
+            val cls = if (!list.first().url.startsWith("magnet:", true) && ExoPlayerActivity.shouldUseExoPlayer(ctx)) ExoPlayerActivity::class.java else VlcPlayerActivity::class.java
+            last = Playing(sid, m, label)
+            ctx.startActivity(Intent(ctx, cls).apply {
+                putExtra(VlcPlayerActivity.EXTRA_URL, list.first().url)
+                putExtra(VlcPlayerActivity.EXTRA_TITLE, if (ep != null) "${m.t.name} · $label ${ep.name}" else m.t.name)
+                putExtra(VlcPlayerActivity.EXTRA_SUB_URL, "")
+                putExtra(VlcPlayerActivity.EXTRA_POSTER, m.t.poster)
+                putExtra(VlcPlayerActivity.EXTRA_BACKDROP, ep?.thumb?.ifEmpty { null } ?: m.t.backdrop)
+                putExtra(VlcPlayerActivity.EXTRA_SYNOPSIS, ep?.overview?.ifEmpty { null } ?: m.t.synopsis)
+                putExtra(VlcPlayerActivity.EXTRA_YEAR, m.t.year)
+                putExtra(VlcPlayerActivity.EXTRA_RATING, m.t.rating)
+                putExtra(VlcPlayerActivity.EXTRA_RUNTIME, m.runtime)
+                putExtra(VlcPlayerActivity.EXTRA_GENRES, m.genres.joinToString(" · "))
+                putExtra(VlcPlayerActivity.EXTRA_TYPE, m.t.type)
+                putExtra(VlcPlayerActivity.EXTRA_START_AT_MS, resume)
+                putExtra(VlcPlayerActivity.EXTRA_CW_ID, sid)
+                putExtra(VlcPlayerActivity.EXTRA_STREAMS_JSON, Sources.json(list, sid))
+                putExtra(VlcPlayerActivity.EXTRA_CURRENT_STREAM_IDX, 0)
+            })
+        }
+    }
+
+    fun returned(ctx: android.content.Context) { last?.let { Store.recordProgress(ctx, it.cwId, it.meta, it.label) }; last = null }
+}
+
+class MoviesActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        getSharedPreferences("app_meta", MODE_PRIVATE).edit().putString("backend_base", BASE).apply()
+        Account.init(this)
+        Phone.start(this)
+        setContent { TvCanvas { Root() } }
+    }
+
+    override fun onResume() { super.onResume(); Player.returned(this) }
+}
+
+@Composable
+private fun Root() {
+    val ctx = LocalContext.current
+    LaunchedEffect(Account.token) { if (Account.signedIn && !Store.ready) Store.load(ctx) }
+    when {
+        !Account.signedIn -> LoginScreen()
+        !Store.ready -> Box(Modifier.fillMaxSize().background(Bg), contentAlignment = Alignment.Center) { Spinner() }
+        Store.profile == null -> ProfilesScreen()
+        else -> App()
+    }
+}
+
+private fun hint(): String = when (val r = Nav.top) {
+    is Route.Tab -> when (r.id) {
+        "home" -> "↑  ↓  CHANGE ROW     ←  →  BROWSE     OK  OPEN     HOLD OK  ADD TO MY LIST"
+        "search" -> "TYPE TO SEARCH     ↓  RESULTS     OK  OPEN     BACK  HOME"
+        "phone" -> "SCAN THE CODE WITH YOUR PHONE CAMERA     BACK  HOME"
+        else -> "←  →  ↑  ↓  BROWSE     OK  OPEN     HOLD OK  ADD TO MY LIST     BACK  HOME"
+    }
+    is Route.DetailR -> "OK  PLAY     ↓  EPISODES     BACK  RETURN"
+}
+
+@Composable
+fun App() {
+    BackHandler { if (Nav.finding != null) Nav.finding = null else if (!Nav.back()) Nav.exitAsk = true }
+    LaunchedEffect(Nav.exitAsk, Nav.account, Nav.top.key) { if (!Nav.exitAsk && !Nav.account) { delay(160); runCatching { LastFocus.fr?.requestFocus() } } }
+    Box(Modifier.fillMaxSize().background(Bg).background(Brush.verticalGradient(0f to Color(0xFF1A1440), 0.45f to Color.Transparent))) {
+        Box(Modifier.fillMaxSize().padding(top = if (Nav.top is Route.DetailR) 0.dp else 96.dp, bottom = 30.dp)) { Screens() }
+        if (Nav.top !is Route.DetailR) TopBar(big = Nav.top.key == "tab:home") else Box(Modifier.padding(start = pad, top = 28.dp)) { BackChip() }
+        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = pad).height(30.dp)) {
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Hair))
+            Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                Mono(hint(), 8.sp, Txt2, Modifier.weight(1f), spacing = 1.6.sp, caps = false)
+                Mono("ON NOW MOVIES  v" + BuildConfig.VERSION_NAME, 8.sp, Brand, spacing = 1.6.sp, caps = false)
+            }
+        }
+        Nav.finding?.let { Finding(it) }
+        if (Nav.account) AccountPanel()
+        if (Nav.exitAsk) ExitAsk()
+        Toast()
+    }
+}
+
+@Composable
+private fun Screens() {
+    val holder = rememberSaveableStateHolder()
+    val dir = if (Nav.forward) 1 else -1
+    AnimatedContent(
+        Nav.top, label = "screens", contentKey = { it.key },
+        transitionSpec = { (fadeIn(tween(200)) + slideInHorizontally(tween(240, easing = FastOutSlowInEasing)) { dir * it / 14 }) togetherWith (fadeOut(tween(120)) + slideOutHorizontally(tween(160)) { -dir * it / 18 }) using androidx.compose.animation.SizeTransform(clip = false) },
+    ) { r ->
+        holder.SaveableStateProvider(r.key) {
+            when (r) {
+                is Route.Tab -> when (r.id) {
+                    "search" -> SearchScreen(); "movies" -> BrowseScreen("movie"); "series" -> BrowseScreen("series")
+                    "mylist" -> MyListScreen(); "phone" -> PhoneScreen(); else -> HomeScreen()
+                }
+                is Route.DetailR -> DetailScreen(r.t)
+            }
+        }
+    }
+}
+
+@Composable
+fun Logo(big: Boolean, modifier: Modifier = Modifier) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        val s = if (big) 78.dp else 30.dp
+        Box(Modifier.size(s).clip(RoundedCornerShape(if (big) 20.dp else 8.dp)).background(Color(0xFF14123A)).border(if (big) 2.dp else 1.dp, Brush.linearGradient(listOf(Color(0xFF8B7BFF), Brand)), RoundedCornerShape(if (big) 20.dp else 8.dp)), contentAlignment = Alignment.Center) {
+            Icon(Lucide.Clapperboard, null, Modifier.size(s * 0.5f), tint = BrandHi)
+        }
+        Spacer(Modifier.width(if (big) 14.dp else 9.dp))
+        Column {
+            Mono("ON NOW", if (big) 15.sp else 8.5.sp, Txt, spacing = if (big) 3.sp else 2.sp)
+            androidx.compose.material3.Text("MOVIES", fontFamily = Pjs, fontWeight = FontWeight.ExtraBold, fontSize = if (big) 50.sp else 23.sp, letterSpacing = (-1).sp, lineHeight = if (big) 50.sp else 24.sp,
+                style = androidx.compose.ui.text.TextStyle(brush = Brush.verticalGradient(listOf(Color.White, Color(0xFFB9B4FF)))))
+        }
+    }
+}
+
+/** The frosted menu from ON NOW Tunes: a glowing bead slides to the focused icon and its name rides underneath. */
+@Composable
+private fun TopBar(big: Boolean) {
+    var foc by remember { mutableIntStateOf(-1) }
+    val sel = TABS.indexOfFirst { it.id == Nav.tab }
+    val idx = if (foc >= 0) foc else sel
+    val x by animateDpAsState(12.dp + 58.dp * idx.coerceAtLeast(0), spring(dampingRatio = 0.72f, stiffness = 420f), label = "slider")
+    val lit by animateFloatAsState(if (foc >= 0) 1f else 0f, tween(160), label = "lit")
+    val glass = Brush.verticalGradient(listOf(Color(0xF22A3260), Color(0xF2121733), Color(0xF2080B1A)))
+    val bevel = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.42f), Color.White.copy(alpha = 0.05f)))
+    Box(Modifier.fillMaxWidth().height(150.dp).focusGroup()) {
+        Logo(big, Modifier.align(Alignment.TopStart).padding(start = if (big) 64.dp else pad, top = if (big) 56.dp else 28.dp))
+        Box(Modifier.align(Alignment.TopCenter).padding(top = 26.dp).height(46.dp)
+            .drawBehind { drawRoundRect(Brush.verticalGradient(listOf(Color.Transparent, Color(0x556D5DF6), Color.Transparent), -8.dp.toPx(), size.height + 26.dp.toPx()), androidx.compose.ui.geometry.Offset(-14.dp.toPx(), 4.dp.toPx()), androidx.compose.ui.geometry.Size(size.width + 28.dp.toPx(), size.height + 20.dp.toPx()), androidx.compose.ui.geometry.CornerRadius(40.dp.toPx())) }
+            .background(glass, CircleShape).border(1.dp, bevel, CircleShape)) {
+            if (idx >= 0) Box(Modifier.align(Alignment.CenterStart).offset(x = x).size(36.dp)
+                .drawBehind { drawCircle(Brush.radialGradient(listOf(Brand.copy(alpha = 0.55f * lit), Color.Transparent), radius = size.minDimension), size.minDimension) }
+                .background(Brush.linearGradient(listOf(Brand.copy(alpha = 0.22f + 0.78f * lit), Color(0xFF8B7BFF).copy(alpha = 0.22f + 0.78f * lit))), CircleShape).border(1.5.dp, Color.White.copy(alpha = 0.35f + 0.5f * lit), CircleShape))
+            if (idx >= 0) Box(Modifier.align(Alignment.CenterStart).offset(x = x - 42.dp, y = 40.dp).width(120.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.background(Color(0xF2121733), RoundedCornerShape(8.dp)).border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 4.dp)) { T(TABS[idx].label, 10.5.sp, FontWeight.Bold, BrandHi) }
+            }
+            Row(Modifier.fillMaxHeight().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(22.dp)) {
+                TABS.forEachIndexed { i, item ->
+                    Press({ Nav.tab(item.id) }, tag = "movies-nav-${item.id}", shape = CircleShape, lift = 1.12f, ring = false, onFocus = { if (it) foc = i else if (foc == i) foc = -1 }) { _ ->
+                        Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) { Icon(item.icon, null, Modifier.size(17.dp), tint = if (i == idx) (if (foc >= 0) Ink else BrandHi) else Txt2) }
+                    }
+                }
+            }
+        }
+        Box(Modifier.align(Alignment.TopEnd).padding(end = pad, top = 26.dp)) { AvatarButton() }
+    }
+}
+
+@Composable
+private fun AvatarButton() {
+    val p = Store.profile
+    Press({ Nav.account = true }, tag = "account-button", shape = CircleShape, lift = 1.1f) { f ->
+        Box(Modifier.size(44.dp).background(Brush.linearGradient(listOf(Color(0xFF2A3260), Color(0xFF14123A))), CircleShape).border(1.5.dp, if (f) Brand else Color(0xFF8B7BFF), CircleShape), contentAlignment = Alignment.Center) {
+            T((p?.name?.firstOrNull() ?: '?').uppercase(), 17.sp, FontWeight.ExtraBold, BrandHi)
+        }
+    }
+}
+
+@Composable
+private fun BoxScope.Toast() {
+    val msg = Nav.message
+    LaunchedEffect(msg) { if (msg != null) { delay(3800); if (Nav.message == msg) Nav.message = null } }
+    AnimatedVisibility(msg != null, Modifier.align(Alignment.BottomCenter).padding(bottom = 46.dp), enter = fadeIn() + slideInVertically { it / 2 }, exit = fadeOut()) {
+        Box(Modifier.clip(CircleShape).background(Color(0xFF232A52)).padding(horizontal = 20.dp, vertical = 11.dp)) { T(msg ?: "", 13.5.sp, FontWeight.SemiBold, modifier = Modifier.widthIn(max = 620.dp), lines = 2) }
+    }
+}
+
+@Composable
+private fun Finding(what: String) {
+    Box(Modifier.fillMaxSize().background(Color(0xE6060914)), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Spinner(size = 52.dp); Spacer(Modifier.height(22.dp))
+            Kicker("Finding the best source"); Spacer(Modifier.height(8.dp))
+            T(what, 26.sp, FontWeight.ExtraBold); Spacer(Modifier.height(8.dp))
+            T("Back to cancel", 12.sp, FontWeight.Normal, Txt3)
+        }
+    }
+}
+
+@Composable
+fun Dialog(kicker: String, title: String, body: String, content: @Composable RowScope.() -> Unit) {
+    Box(Modifier.fillMaxSize().background(Color(0xD9030510)), contentAlignment = Alignment.Center) {
+        Column(Modifier.width(520.dp).clip(RoundedCornerShape(22.dp)).background(Surface).border(1.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(22.dp)).padding(32.dp)) {
+            Kicker(kicker); Spacer(Modifier.height(8.dp)); T(title, 26.sp, FontWeight.ExtraBold, lines = 2)
+            if (body.isNotEmpty()) { Spacer(Modifier.height(8.dp)); T(body, 14.sp, FontWeight.Normal, Txt2, lines = 3) }
+            Spacer(Modifier.height(24.dp)); Row(horizontalArrangement = Arrangement.spacedBy(12.dp), content = content)
+        }
+    }
+}
+
+@Composable
+private fun ExitAsk() {
+    val act = LocalContext.current as? ComponentActivity
+    BackHandler { Nav.exitAsk = false }
+    val fr = rememberEntryFocus()
+    Dialog("Leaving", "Are you sure you want to exit this app?", "") {
+        PillButton("Stay", primary = true, tag = "exit-stay", requester = fr) { Nav.exitAsk = false }
+        PillButton("Exit", tag = "exit-confirm") { act?.finish() }
+    }
+}
+
+@Composable
+private fun AccountPanel() {
+    BackHandler { Nav.account = false }
+    val fr = rememberEntryFocus()
+    Dialog("Account", "Signed in as ${Account.user}", "Watching as ${Store.profile?.name ?: ""}. Profiles, Continue Watching and My List are the same as ON NOW TV V2.") {
+        if (Store.profiles.size > 1) PillButton("Switch profile", Lucide.User, primary = true, tag = "switch-profile", requester = fr) { Nav.account = false; Store.profile = null }
+        PillButton("Sign out", Lucide.LogOut, tag = "sign-out-button", requester = if (Store.profiles.size > 1) null else fr) { Nav.account = false; Account.signOut() }
+        PillButton("Close", tag = "account-close") { Nav.account = false }
+    }
+}
+
+fun gap(): Dp = 18.dp
