@@ -247,7 +247,7 @@ object IntegrityGuard {
         // ── 1. Package identity ─────────────────────────────────
         val running = ctx.packageName
         val expected = expectedPackage()
-        if (running != expected && running != expectedOnePackage()) {
+        if (running != expected && running != expectedOnePackage() && running != "tv.onnow.movies") {
             Log.e(TAG, "FAIL: package=$running, expected=$expected — exit")
             exitProcess(0)
         }

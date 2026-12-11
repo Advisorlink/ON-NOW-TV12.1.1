@@ -2116,3 +2116,4 @@ Recording: https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/
 - Phone remote: NanoHTTPD port 8785-8795: search, open/play on TV, D-pad/back/play-pause/ff/rw via Instrumentation key injection.
 - Build: VC=1 VN=1.0.0 bash /app/memory/scripts/movies_build.sh (→ /tmp/movies-build, signed with launcher keystore). Download: /api/dl/movies/<code> (SLUGS "movies").
 - NOT device-tested (no emulator in pod). NOT on launcher/App Store. Phase 2 backlog: Anime, Box Sets, Calendar, Networks, Collections, Person pages, Kids mode, Watch Together, Settings, phone (touch) layout.
+- 2026-12-11 Movies 1.0.1 (2): FIX black screen on open — V2's IntegrityGuard.runChecks exitProcess(0) when package != tv.onnowtv.app/one; now also allows "tv.onnow.movies" (signing cert already matches V2 key). Gradle cache corruption fixed by deleting /tmp/vesper-gradle-cache/caches/transforms-4. Still not device-tested.
