@@ -76,11 +76,11 @@ export function Library() {
     );
 }
 
-export function PodcastList() {
+export function PodcastList({ tab }) {
     const l = useLoad('pods', Podcasts.top);
     return (
         <div className="tn-scroll pb-6 tn-fade" data-testid="podcasts-screen">
-            <Head title="Podcasts" kicker="Popular shows" back />
+            <Head title="Podcasts" kicker="Popular shows" back={!tab} />
             <Loaded load={l}>
                 <div className="grid grid-cols-2 gap-x-[13px] gap-y-[18px] px-4 pt-2">
                     {(l.value || []).map((p, i) => <CoverCard key={p.id} title={p.title} sub={p.author} cover={p.cover} width="100%" testid={`podcast-${i}`} onClick={() => nav.go({ t: 'podcast', p })} onLong={() => pickFor(Pick.podcast(p))} />)}

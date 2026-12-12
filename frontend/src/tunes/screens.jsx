@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Play, ListMusic } from 'lucide-react';
-import { Deezer } from './api';
+import { Deezer, Podcasts } from './api';
 import { eras, genres, christmas, heroMix } from './catalogue';
 import { nav, pickFor, Pick, useLoad, useT, toast, set } from './state';
 import { playNow } from './player';
@@ -55,6 +55,7 @@ export function Home() {
     const releases = useLoad('releases', Deezer.newReleases);
     const artists = useLoad('artists', Deezer.topArtists);
     const xmas = useLoad(`mix:${christmas[0].id}`, () => Deezer.playlists(christmas[0].id));
+    const pods = useLoad('pods', Podcasts.top);
     const curId = useT((s) => s.queue[s.index]?.id);
     const tracks = chart.value || [];
     const albums = tracks.filter((t, i, a) => t.albumId && a.findIndex((x) => x.albumId === t.albumId) === i).slice(0, 18);
@@ -67,6 +68,9 @@ export function Home() {
             </Shelf>
             <Shelf title="Top Charts" kicker="Songs right now" testid="shelf-charts">
                 {tracks.slice(0, 30).map((t, n) => <CoverCard key={`${n}${t.id}`} title={t.title} sub={t.artist} cover={t.cover} badge={`#${n + 1}`} playing={curId === t.id} testid={`chart-${n}`} onClick={() => playNow(tracks, n)} onLong={() => pickFor(Pick.song(t))} />)}
+            </Shelf>
+            <Shelf title="Podcasts" kicker="Popular shows" testid="shelf-podcasts">
+                {(pods.value || []).slice(0, 20).map((p, n) => <CoverCard key={p.id} title={p.title} sub={p.author} cover={p.cover} testid={`home-podcast-${n}`} onClick={() => nav.go({ t: 'podcast', p })} onLong={() => pickFor(Pick.podcast(p))} />)}
             </Shelf>
             <Shelf title="Top Artists" kicker="Artist picks" testid="shelf-artists">
                 {(artists.value || []).map((a, n) => <CoverCard key={a.id} title={a.name} sub="Artist" cover={a.picture} width={112} round testid={`artist-${n}`} onClick={() => nav.go({ t: 'artist', id: a.id })} onLong={() => pickFor(Pick.artist(a.id, a.name))} />)}
