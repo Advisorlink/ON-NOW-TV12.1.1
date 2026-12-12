@@ -8,6 +8,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -129,54 +130,94 @@ object Catalog {
     }
 }
 
-/** Same sources and order the V2 player uses: ON NOW Direct → Torrentio → MediaFusion → EasyNews → rest; 1080p, cached, English first. */
+/** Same sources and order as V2: ON NOW Direct, then Torrentio, MediaFusion, EasyNews, the rest; inside each, 1080p copies of 1–4 GB first, smallest first. */
 object Sources {
     private val UHD = Regex("(^|[^0-9a-z])(2160p|4k|uhd)([^0-9a-z]|$)", RegexOption.IGNORE_CASE)
+    private val AV1 = Regex("\\bav1\\b", RegexOption.IGNORE_CASE)
     private val SIZE = Regex("(\\d+(?:[.,]\\d+)?)\\s*(GB|MB)\\b", RegexOption.IGNORE_CASE)
 
-    private fun score(s: JSONObject): Int {
-        val addon = s.s("_addon_id").lowercase()
-        val hay = "$addon ${s.s("_addon_name")} ${s.s("_addon_source")} ${s.s("name")}".lowercase()
-        val src = when {
-            s.optBoolean("_onnow_direct", false) || addon == "onnowtv-direct" || addon == "gorilla-direct" -> 0
-            "torrentio" in hay -> 1
-            "mediafusion" in hay || "media fusion" in hay -> 2
-            "easynews" in hay || "easy news" in hay -> 3
-            else -> 4
-        }
-        val q = s.s("_quality_label").lowercase()
-        return (if (s.optBoolean("_pm_uncached", false)) 1000 else 0) + src * 100 + (if ("1080" in q || q == "hd") 0 else 20) + (if (s.optBoolean("_pm_cached", false)) 0 else 4) + (if (s.optBoolean("_is_english", true)) 0 else 1)
-    }
+    private class Row(val s: Stream, val group: Int, val fhd: Int, val band: Int, val gb: Double, val key: Int, val i: Int)
 
-    private fun entry(s: JSONObject): Stream? {
-        val url = s.s("url").ifEmpty { s.s("externalUrl") }.trim()
+    private fun row(o: JSONObject, i: Int): Row? {
+        val url = o.s("url").ifEmpty { o.s("externalUrl") }.trim()
         if (!url.startsWith("http", true)) return null
-        val title = s.s("title").ifEmpty { s.s("name") }
-        val all = "$title ${s.s("name")} ${s.s("description")}"
-        if (UHD.containsMatchIn("$all ${s.s("_quality_label")}") || "3D" in all) return null
-        val size = SIZE.find(all)?.let { "${it.groupValues[1].replace(',', '.')} ${it.groupValues[2].uppercase()}" } ?: ""
-        val src = s.s("_addon_source").ifEmpty { s.s("_addon_name") }.ifEmpty { s.s("name").substringBefore('\n') }
-        return Stream(url, title.ifBlank { "Stream" }.take(200), src, s.s("_quality_label"), s.optBoolean("_pm_cached", false), s.optBoolean("_is_english", false), size, s.optInt("_seeders", s.optInt("seeders", 0)).coerceAtLeast(0))
+        val title = o.s("title").ifEmpty { o.s("name") }
+        val all = "$title ${o.s("name")} ${o.s("description")}"
+        if (UHD.containsMatchIn("$all ${o.s("_quality_label")}") || "3D" in all) return null
+        val addon = o.s("_addon_id").lowercase()
+        if (addon == "gorilla-direct") return null
+        val hay = "$addon ${o.s("_addon_name")} ${o.s("_addon_source")} ${o.s("name")}".lowercase()
+        val direct = o.optBoolean("_onnow_direct", false) || addon == "onnowtv-direct"
+        val src = when { direct -> 0; "torrentio" in hay -> 1; "mediafusion" in hay || "media fusion" in hay -> 2; "easynews" in hay || "easy news" in hay -> 3; else -> 4 }
+        val gb = o.optDouble("_size_gb").takeIf { !it.isNaN() && it > 0 }
+        val band = when { gb == null -> 3; gb < 1.0 -> 1; gb > 4.0 -> 2; else -> 0 }
+        val fhd = if ("1080" in all && !AV1.containsMatchIn(all)) 0 else 1
+        val key = (if (o.optBoolean("_pm_cached", false)) 0 else 4) + (if (o.optBoolean("_english_strict", false)) 0 else 2) + (if (o.optBoolean("_is_english", true)) 0 else 1)
+        val size = SIZE.find(all)?.let { "${it.groupValues[1].replace(',', '.')} ${it.groupValues[2].uppercase()}" } ?: gb?.let { "%.1f GB".format(it) } ?: ""
+        val name = o.s("_addon_source").ifEmpty { o.s("_addon_name") }.ifEmpty { o.s("name").substringBefore('\n') }
+        val st = Stream(url, title.ifBlank { "Stream" }.take(200), name, o.s("_quality_label"), o.optBoolean("_pm_cached", false), o.optBoolean("_is_english", false), size, o.optInt("_seeders", o.optInt("seeders", 0)).coerceAtLeast(0))
+        return Row(st, if (o.optBoolean("_pm_uncached", false)) 5 else src, if (direct) 0 else fhd, if (direct) 0 else band, if (direct) 0.0 else gb ?: Double.MAX_VALUE, if (direct) 0 else key, i)
     }
 
-    suspend fun find(type: String, sid: String): List<Stream> = coroutineScope {
+    private fun order(lists: List<JSONObject?>): List<Stream> {
+        val rows = mutableListOf<Row>()
+        for (j in lists) {
+            val arr = j?.optJSONArray("streams") ?: continue
+            for (i in 0 until arr.length()) arr.optJSONObject(i)?.let { o -> row(o, rows.size)?.let { rows += it } }
+        }
+        return rows.sortedWith(compareBy({ it.group }, { it.fhd }, { it.band }, { it.gb }, { it.key }, { it.i })).map { it.s }.distinctBy { it.url }
+    }
+
+    /** Returns the list and whether more are still coming (the player then fills its own picker). */
+    suspend fun find(type: String, sid: String): Pair<List<Stream>, Boolean> = coroutineScope {
         val imdb = sid.substringBefore(":")
         val addons = async { runCatching { Net.get("/api/streams/$type/$sid", timeoutS = 40) }.getOrNull() }
-        val direct = async { if (type == "movie") runCatching { Net.get("/api/vod/match?imdb_id=$imdb", auth = true, timeoutS = 10) }.getOrNull() else null }
-        val test = async { runCatching { Net.get("/api/vod/test-direct?type=$type&id=${enc(sid)}", auth = true, timeoutS = 25) }.getOrNull() }
-        val rows = mutableListOf<Pair<Int, Stream>>()
-        for (j in listOf(direct.await(), test.await(), addons.await())) {
-            val arr = j?.optJSONArray("streams") ?: continue
-            for (i in 0 until arr.length()) { val o = arr.optJSONObject(i) ?: continue; entry(o)?.let { rows += score(o) to it } }
+        val direct = async {
+            if (!Account.signedIn) null
+            else runCatching { Net.get(if (type == "movie") "/api/vod/match?imdb_id=$imdb" else "/api/vod/match-episode?id=${enc(sid)}", auth = true, timeoutS = 8) }.getOrNull()
         }
-        rows.sortedBy { it.first }.map { it.second }.distinctBy { it.url }
+        val d = direct.await()
+        // ON NOW Direct is ready: start on it now instead of waiting for every other source.
+        if ((d?.optJSONArray("streams")?.length() ?: 0) > 0) {
+            val a = withTimeoutOrNull(1200) { addons.await() }
+            if (a == null) addons.cancel()
+            order(listOf(d, a)) to (a == null)
+        } else order(listOf(addons.await())) to false
     }
 
     /** The list the V2 player's "Swap stream" picker reads, plus the meta row so it can refresh it itself. */
-    fun json(list: List<Stream>, sid: String): String {
+    fun json(list: List<Stream>, sid: String, pending: Boolean = false): String {
         val a = JSONArray()
         list.forEach { a.put(JSONObject().put("label", it.label).put("url", it.url).put("isEnglish", it.english).put("addonSource", it.source).put("quality", it.quality).put("pmCached", it.cached).put("size", it.size).put("seeds", it.seeds)) }
-        a.put(JSONObject().put("_meta", true).put("token", Account.token).put("stremioId", sid).put("pending", list.isEmpty()))
+        a.put(JSONObject().put("_meta", true).put("token", Account.token).put("stremioId", sid).put("pending", pending || list.isEmpty()))
         return a.toString()
+    }
+}
+
+/** Trailer for the home hero: same lookup as V2 (TMDB candidates, played from YouTube's own file). */
+object Trailers {
+    private val cache = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    suspend fun urlFor(t: Title): String? {
+        cache[t.id]?.let { return it.ifEmpty { null } }
+        val url = try { lookup(t) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { "" }
+        cache[t.id] = url
+        return url.ifEmpty { null }
+    }
+
+    private suspend fun lookup(t: Title): String {
+        var tmdb = t.tmdb; var kind = if (t.type == "series") "tv" else "movie"
+        if (tmdb.isEmpty() && t.id.startsWith("tt")) {
+            val f = Net.get("/api/tmdb/find-by-imdb/${t.id}")
+            tmdb = f.optLong("tmdb_id").takeIf { it > 0 }?.toString() ?: return ""
+            kind = f.s("media_type").ifEmpty { kind }
+        }
+        if (tmdb.isEmpty()) return ""
+        val d = Net.get("/api/tmdb/trailer/$kind/$tmdb").optJSONObject("data") ?: return ""
+        val c = d.optJSONArray("candidates")
+        val keys = ((0 until (c?.length() ?: 0)).mapNotNull { c?.optJSONObject(it)?.s("key") } + d.s("key")).filter { it.isNotEmpty() }.distinct().take(3)
+        for (k in keys) withContext(Dispatchers.IO) { runCatching { tv.vesper.app.YouTubeTrailerExtractor.extractMuxed(k)?.videoUrl }.getOrNull() }?.let { if (it.isNotEmpty()) return it }
+        for (k in keys.take(2)) runCatching { Net.get("/api/trailer-stream/$k?combined=1", timeoutS = 20).s("url") }.getOrNull()?.let { if (it.isNotEmpty()) return it }
+        return ""
     }
 }

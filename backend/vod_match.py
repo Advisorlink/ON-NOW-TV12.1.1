@@ -201,6 +201,170 @@ def _fmt_run(secs: int) -> str:
 
 
 # ---------------------------------------------------------------------------
+# Per-line catalogues.  Each ON NOW TV line has its own package, and the same
+# film has a DIFFERENT stream id on each one — so a direct link only works
+# when its id comes from the catalogue of the line that will play it.
+# ---------------------------------------------------------------------------
+MAX_LINES = 6
+_lines: Dict[str, Dict[str, Any]] = {}    # line username -> {"movies": (at, idx), "series": (at, idx), "info": {...}}
+_line_tasks: Dict[tuple, asyncio.Task] = {}
+_tv_find: Dict[str, tuple] = {}
+
+
+async def _line_api(line, timeout: float = 90.0, **params) -> Any:
+    async with httpx.AsyncClient(timeout=timeout, verify=False, headers={"User-Agent": "ONNowTV/1.0"}) as c:
+        r = await c.get(f"{_ib._base_url(_provider())}/player_api.php", params={"username": line[0], "password": line[1], **params})
+        r.raise_for_status()
+        return r.json()
+
+
+def _row_year(row: Dict[str, Any], fallback: Optional[int]) -> Optional[int]:
+    y = str(row.get("year") or row.get("releaseDate") or row.get("release_date") or "")[:4]
+    return int(y) if y.isdigit() else fallback
+
+
+async def _load_line(line, kind: str) -> None:
+    try:
+        rows = await _line_api(line, action="get_vod_streams" if kind == "movies" else "get_series")
+    except Exception as e:  # noqa: BLE001
+        log.warning("line %s catalogue failed: %s", kind, type(e).__name__)
+        return
+    idx: Dict[str, List[tuple]] = {}
+    for row in rows if isinstance(rows, list) else []:
+        name = row.get("name") or ""
+        title, year = _split_name(name)
+        if kind == "movies":
+            sid = str(row.get("stream_id") or "")
+            try:
+                rating = float(row.get("rating") or 0)
+            except (TypeError, ValueError):
+                rating = 0.0
+            entry = (sid, year, (row.get("container_extension") or "mkv").strip(".") or "mkv", name, rating, int(row.get("added") or 0))
+        else:
+            sid = str(row.get("series_id") or "")
+            title = re.sub(r"\s*[\(\[][A-Za-z]{2,3}[\)\]]\s*$", "", title)
+            entry = (sid, _row_year(row, year), name)
+        key = _norm(title)
+        if sid and key:
+            idx.setdefault(key, []).append(entry)
+    if not idx:
+        return
+    while len(_lines) >= MAX_LINES and line[0] not in _lines:
+        _lines.pop(next(iter(_lines)))
+    _lines.setdefault(line[0], {"info": {}})[kind] = (time.time(), idx)
+    log.info("line %s catalogue loaded: %d titles", kind, len(idx))
+
+
+async def _line_index(line, kind: str, wait: float = 6.5) -> Optional[Dict[str, List[tuple]]]:
+    hit = (_lines.get(line[0]) or {}).get(kind)
+    if hit and time.time() - hit[0] < CATALOG_TTL:
+        return hit[1]
+    key = (line[0], kind)
+    task = _line_tasks.get(key)
+    if task is None or task.done():
+        task = _line_tasks[key] = asyncio.create_task(_load_line(line, kind))
+    if hit:
+        return hit[1]
+    try:
+        await asyncio.wait_for(asyncio.shield(task), wait)
+    except Exception:  # noqa: BLE001
+        return None
+    return ((_lines.get(line[0]) or {}).get(kind) or (0, None))[1]
+
+
+async def _tv_titles(imdb_id: str):
+    hit = _tv_find.get(imdb_id)
+    if hit and time.time() - hit[0] < 7 * 86400:
+        return hit[1], hit[2]
+    titles, year = [], None
+    if _tmdb_get is not None:
+        try:
+            data = await _tmdb_get(f"/find/{imdb_id}", {"external_source": "imdb_id"})
+            tv = (data.get("tv_results") or [None])[0] or {}
+            titles = [t for t in [tv.get("name"), tv.get("original_name")] if t]
+            year = int(tv["first_air_date"][:4]) if tv.get("first_air_date") else None
+        except Exception:  # noqa: BLE001
+            pass
+    _tv_find[imdb_id] = (time.time(), titles, year)
+    return titles, year
+
+
+async def _own_line(authorization: Optional[str]):
+    acct_id = _account_from_bearer(authorization)
+    row = None
+    if acct_id and _db is not None:
+        row = await _db.vesper_accounts.find_one({"id": acct_id}, {"_id": 0, "xtream_username": 1, "xtream_password": 1})
+    user, pwd = ((row or {}).get("xtream_username") or "").strip(), ((row or {}).get("xtream_password") or "").strip()
+    return (user, pwd) if user and pwd else None
+
+
+def _direct_stream(i: int, url: str, detail: str) -> Dict[str, Any]:
+    label = "ON NOW TV Direct" if i == 0 else f"ON NOW TV Direct · Alt {i + 1}"
+    meta = ("Recommended · " if i == 0 else "") + "Direct from your ON NOW TV subscription"
+    return {
+        "name": label, "title": f"{label}\n{meta}\n{detail}", "url": url,
+        "_onnow_direct": True, "_addon_id": "onnowtv-direct", "_addon_name": "ON NOW TV Direct", "_addon_source": "ON NOW TV",
+        "_recommended": i == 0, "_quality_label": "HD", "_is_english": True, "_english_strict": True,
+        "behaviorHints": {"notWebReady": False},
+    }
+
+
+@router.get("/match-episode")
+async def vod_match_episode(
+    id: str = Query(default=""),
+    authorization: Optional[str] = Header(default=None),
+) -> Dict[str, Any]:
+    """ON NOW TV Direct for one episode: id = tt…:season:episode."""
+    parts = id.strip().split(":")
+    if len(parts) < 3 or not parts[0].startswith("tt") or not (parts[1].isdigit() and parts[2].isdigit()):
+        return {"streams": []}
+    line = await _own_line(authorization)
+    if not line:
+        return {"streams": [], "reason": "no_own_line"}
+    season, episode = str(int(parts[1])), int(parts[2])
+    idx = await _line_index(line, "series")
+    if idx is None:
+        return {"streams": [], "reason": "warming"}
+    titles, year = await _tv_titles(parts[0])
+    cands, seen = [], set()
+    for t in titles:
+        for e in idx.get(_norm(t), []):
+            if e[0] in seen or (year and e[1] and abs(e[1] - year) > 1):
+                continue
+            seen.add(e[0]); cands.append(e)
+    cands.sort(key=lambda e: 0 if (year and e[1] == year) else 1)
+    base = _ib._base_url(_provider())
+    infos = _lines[line[0]].setdefault("info", {})
+    out: List[Dict[str, Any]] = []
+    for series_id, _y, name in cands[:2]:
+        cached = infos.get(series_id)
+        if cached and time.time() - cached[0] < 3600:
+            eps_by_season = cached[1]
+        else:
+            try:
+                info = await _line_api(line, timeout=12.0, action="get_series_info", series_id=series_id) or {}
+            except Exception:  # noqa: BLE001
+                continue
+            eps_by_season = info.get("episodes") or {}
+            if isinstance(eps_by_season, list):
+                eps_by_season = {str(i): v for i, v in enumerate(eps_by_season)}
+            if len(infos) > 40:
+                infos.pop(next(iter(infos)))
+            infos[series_id] = (time.time(), eps_by_season)
+        for ep in eps_by_season.get(season) or []:
+            try:
+                num = int(ep.get("episode_num") or 0)
+            except (TypeError, ValueError):
+                continue
+            if num == episode and ep.get("id"):
+                ext = (ep.get("container_extension") or "mkv").strip(".") or "mkv"
+                out.append(_direct_stream(len(out), f"{base}/series/{line[0]}/{line[1]}/{ep.get('id')}.{ext}",
+                                          f"{name} S{int(season):02d}E{episode:02d} · {ext.upper()}"))
+                break
+    return {"streams": out}
+
+
+# ---------------------------------------------------------------------------
 # Endpoint
 # ---------------------------------------------------------------------------
 @router.get("/match")
@@ -210,65 +374,39 @@ async def vod_match(
     year: Optional[int] = Query(default=None),
     authorization: Optional[str] = Header(default=None),
 ) -> Dict[str, Any]:
-    await _ensure_catalog()
     titles, year = await _titles_for(imdb_id.strip(), title.strip(), year)
     if not titles:
         return {"matches": [], "streams": []}
+    # 2026-10-20 — operator spec: Direct is offered ONLY to accounts with
+    # their own ON NOW TV line (the managed line allows 1 connection).
+    line = await _own_line(authorization)
+    if not line:
+        return {"matches": [], "streams": [], "reason": "no_own_line"}
+    idx = await _line_index(line, "movies")
+    if idx is None:
+        return {"matches": [], "streams": [], "reason": "warming"}
 
-    cands: List[Dict[str, Any]] = []
+    cands: List[tuple] = []
     seen: set = set()
     for t in titles:
-        for e in _index.get(_norm(t), []):
-            if e["stream_id"] in seen:
+        for e in idx.get(_norm(t), []):
+            if e[0] in seen or (year and e[1] and abs(e[1] - year) > 1):
                 continue
-            if year and e["year"] and abs(e["year"] - year) > 1:
-                continue
-            seen.add(e["stream_id"])
+            seen.add(e[0])
             cands.append(e)
     if not cands:
         return {"matches": [], "streams": []}
-    cands.sort(key=lambda e: (0 if (year and e["year"] == year) else 1, -e["rating"], -e["added"]))
+    cands.sort(key=lambda e: (0 if (year and e[1] == year) else 1, -e[4], -e[5]))
     cands = cands[:3]
-
-    # 2026-10-20 — operator spec: Direct is offered ONLY to accounts with
-    # their own ON NOW TV line.  The managed line allows 1 connection and is
-    # shared, so households on it were cut off mid-movie.
-    p = _provider()
-    acct_id = _account_from_bearer(authorization)
-    row = None
-    if acct_id and _db is not None:
-        row = await _db.vesper_accounts.find_one({"id": acct_id}, {"_id": 0, "xtream_username": 1, "xtream_password": 1})
-    if not (row and (row.get("xtream_username") or "").strip() and (row.get("xtream_password") or "").strip()):
-        return {"matches": [], "streams": [], "reason": "no_own_line"}
-    user, pwd = row["xtream_username"].strip(), row["xtream_password"].strip()
-    base = _ib._base_url(p)
-
-    streams = []
-    for i, e in enumerate(cands):
-        url = f"{base}/movie/{user}/{pwd}/{e['stream_id']}.{e['ext']}"
-        bits = [b for b in ["HD", _fmt_run(e["run_secs"]), e["ext"].upper(), f"★ {e['rating']:.1f}" if e["rating"] else ""] if b]
-        label = "ON NOW TV Direct" if i == 0 else f"ON NOW TV Direct · Alt {i + 1}"
-        meta = ("Recommended · " if i == 0 else "") + "Direct from your ON NOW TV subscription"
-        streams.append({
-            "name": label,
-            # line 1 = heading shown in the picker, line 2 = meta strip
-            "title": f"{label}\n{meta}\n{e['name']}" + (" · " + " · ".join(bits) if bits else ""),
-            "url": url,
-            "_onnow_direct": True,
-            "_addon_id": "onnowtv-direct",
-            "_addon_name": "ON NOW TV Direct",
-            "_addon_source": "ON NOW TV",
-            "_recommended": i == 0,
-            "_quality_label": "HD",
-            "_is_english": True,
-            "_english_strict": True,
-            "behaviorHints": {"notWebReady": False},
-        })
+    base = _ib._base_url(_provider())
+    streams = [
+        _direct_stream(i, f"{base}/movie/{line[0]}/{line[1]}/{sid}.{ext}",
+                       f"{name} · HD · {ext.upper()}" + (f" · ★ {rating:.1f}" if rating else ""))
+        for i, (sid, _y, ext, name, rating, _added) in enumerate(cands)
+    ]
     return {
-        "matches": [{"stream_id": e["stream_id"], "name": e["name"], "year": e["year"]} for e in cands],
+        "matches": [{"stream_id": e[0], "name": e[3], "year": e[1]} for e in cands],
         "streams": streams,
-        "catalog_titles": len(_index),
-        "catalog_age_secs": int(time.time() - _fetched_at) if _fetched_at else None,
     }
 
 

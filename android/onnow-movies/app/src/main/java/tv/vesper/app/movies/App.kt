@@ -69,6 +69,8 @@ object Nav {
     var message by mutableStateOf<String?>(null)
     /** Not null from the moment something is picked to play until its player closes. */
     var launch by mutableStateOf<Launch?>(null)
+    /** True while another screen (the player) is in front. */
+    var paused by mutableStateOf(false)
     val top: Route get() = stack.last()
     val tab: String get() = (stack.first() as Route.Tab).id
     fun go(r: Route) { forward = true; if (top.key != r.key) stack.add(r) }
@@ -95,6 +97,8 @@ class Launch(val title: String, val backdrop: String, val poster: String, val fa
 
 object Player {
     private var last: Playing? = null
+    /** True while a player screen is open. */
+    val playing get() = last != null
     private fun launchOf(t: Title, name: String = t.name, runtime: String = "", backdrop: String = t.backdrop, synopsis: String = t.synopsis) =
         Launch(name, backdrop.ifEmpty { artFor(t) }, t.poster, listOf(t.year, runtime, t.rating).filter { it.isNotEmpty() }.joinToString("  ·  "), synopsis)
 
@@ -111,8 +115,9 @@ object Player {
         }
     }
 
-    fun play(ctx: android.content.Context, m: Meta, ep: Episode? = null) {
-        if (Nav.launch != null) return
+    fun play(ctx: android.content.Context, m: Meta, ep: Episode? = null, replace: Boolean = false) {
+        if (Nav.launch != null && !replace) return
+        if (replace) last?.let { old -> last = null; MoviesActivity.closePlayers?.invoke(); MainScope().launch { delay(700); Store.recordProgress(ctx, old.cwId, old.meta, old.label) } }
         val label = ep?.let { "S%02dE%02d".format(it.season, it.number) } ?: ""
         val mine = launchOf(m.t, if (ep != null) "${m.t.name} · $label" else m.t.name, m.runtime, ep?.thumb?.ifEmpty { null } ?: m.t.backdrop, ep?.overview?.ifEmpty { null } ?: m.t.synopsis)
         Nav.launch = mine
@@ -122,7 +127,7 @@ object Player {
     private suspend fun start(ctx: android.content.Context, m: Meta, ep: Episode?, mine: Launch) {
         val sid = ep?.id ?: m.t.id
         val label = ep?.let { "S%02dE%02d".format(it.season, it.number) } ?: ""
-        val list = runCatching { Sources.find(m.t.type, sid) }.getOrDefault(emptyList())
+        val (list, pending) = runCatching { Sources.find(m.t.type, sid) }.getOrDefault(emptyList<Stream>() to false)
         if (Nav.launch !== mine) return
         if (list.isEmpty()) { Nav.launch = null; Nav.message = "No working sources found for ${m.t.name} yet — try again later"; return }
         val resume = Store.resumeFor(sid)?.takeIf { it.id == sid }?.positionMs ?: 0L
@@ -145,14 +150,19 @@ object Player {
                 putExtra(VlcPlayerActivity.EXTRA_TYPE, m.t.type)
                 putExtra(VlcPlayerActivity.EXTRA_START_AT_MS, resume)
                 putExtra(VlcPlayerActivity.EXTRA_CW_ID, sid)
-                putExtra(VlcPlayerActivity.EXTRA_STREAMS_JSON, Sources.json(list, sid))
+                putExtra(VlcPlayerActivity.EXTRA_STREAMS_JSON, Sources.json(list, sid, pending))
                 putExtra(VlcPlayerActivity.EXTRA_CURRENT_STREAM_IDX, 0)
             })
         }.onFailure { last = null; Nav.launch = null; Nav.message = "Couldn't start the player — try again" }
     }
 
     /** The loading screen stays up behind the player and is cleared when the player closes. */
-    fun returned(ctx: android.content.Context) { last?.let { Nav.launch = null; Store.recordProgress(ctx, it.cwId, it.meta, it.label) }; last = null }
+    fun returned(ctx: android.content.Context) {
+        val was = last ?: return
+        last = null
+        Store.recordProgress(ctx, was.cwId, was.meta, was.label)
+        Nav.launch = null
+    }
 }
 
 class MoviesActivity : ComponentActivity() {
@@ -165,7 +175,10 @@ class MoviesActivity : ComponentActivity() {
         setContent { TvCanvas { Root() } }
     }
 
-    override fun onResume() { super.onResume(); Player.returned(this) }
+    override fun onResume() { super.onResume(); Nav.paused = false; closePlayers = { startActivity(Intent(this, MoviesActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NO_ANIMATION)) }; Player.returned(this) }
+    override fun onPause() { super.onPause(); Nav.paused = true }
+    override fun onDestroy() { super.onDestroy(); closePlayers = null }
+    companion object { var closePlayers: (() -> Unit)? = null }
 }
 
 @Composable

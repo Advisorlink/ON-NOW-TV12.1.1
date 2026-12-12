@@ -3,6 +3,13 @@ package tv.vesper.app.movies
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.key
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -116,6 +123,15 @@ private fun Hero(t: Title?, modifier: Modifier) {
     val saved = t != null && Store.inList(t.id)
     Box(modifier.fillMaxHeight().clip(card).background(Surface).border(1.5.dp, Brush.linearGradient(listOf(Color(0xFF8B7BFF), Brand.copy(alpha = 0.5f))), card).testTag("home-hero")) {
         Crossfade(t?.let { artFor(it) }, animationSpec = tween(320), label = "hero") { b -> if (!b.isNullOrEmpty()) Img(b, Modifier.fillMaxSize(), RoundedCornerShape(0.dp), 1280) }
+        var trailer by remember { mutableStateOf<String?>(null) }
+        val quiet = Nav.launch != null || Nav.paused || Nav.top.key != "tab:home" || Nav.account || Nav.exitAsk
+        LaunchedEffect(t?.id, quiet) {
+            trailer = null
+            if (t == null || quiet) return@LaunchedEffect
+            delay(1600)
+            trailer = Trailers.urlFor(t)
+        }
+        trailer?.let { u -> key(u) { TrailerView(u) { trailer = null } } }
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color(0xF20B0A2A), 0.5f to Color(0x990B0A2A), 1f to Color.Transparent)))
         Column(Modifier.align(Alignment.CenterStart).padding(start = 28.dp, top = 46.dp).fillMaxWidth(0.62f)) {
             val name = t?.name ?: ""
@@ -132,6 +148,29 @@ private fun Hero(t: Title?, modifier: Modifier) {
                 PillButton(if (saved) "In My List" else "My List", if (saved) Lucide.Check else Lucide.Plus, tag = "hero-mylist-button") { t?.let { toggleList(it) } }
             }
         }
+    }
+}
+
+/** The trailer plays inside the hero card (cropped to fill it), with sound, once; then the picture comes back. */
+@Composable
+private fun TrailerView(url: String, onDone: () -> Unit) {
+    val ctx = LocalContext.current
+    var shown by remember { mutableStateOf(false) }
+    val player = remember {
+        androidx.media3.exoplayer.ExoPlayer.Builder(ctx).build().apply {
+            addListener(object : androidx.media3.common.Player.Listener {
+                override fun onRenderedFirstFrame() { shown = true }
+                override fun onPlaybackStateChanged(state: Int) { if (state == androidx.media3.common.Player.STATE_ENDED) onDone() }
+                override fun onPlayerError(error: androidx.media3.common.PlaybackException) { onDone() }
+            })
+            setMediaItem(androidx.media3.common.MediaItem.fromUri(url)); playWhenReady = true; prepare()
+        }
+    }
+    DisposableEffect(Unit) { onDispose { player.release() } }
+    val a by animateFloatAsState(if (shown) 1f else 0f, tween(300), label = "trailer")
+    BoxWithConstraints(Modifier.fillMaxSize().testTag("home-hero-trailer"), contentAlignment = Alignment.Center) {
+        val h = maxOf(maxHeight, maxWidth * 9f / 16f)
+        AndroidView({ c -> android.view.TextureView(c).also { player.setVideoTextureView(it) } }, Modifier.requiredSize(h * 16f / 9f, h).graphicsLayer { alpha = a })
     }
 }
 

@@ -668,7 +668,7 @@ class ExoPlayerActivity : ComponentActivity(),
         val addon = s.optString("_addon_id", "").lowercase()
         val hay = "$addon ${s.optString("_addon_name", "")} ${s.optString("_addon_source", "")} ${s.optString("name", "")}".lowercase()
         val src = when {
-            s.optBoolean("_onnow_direct", false) || addon == "onnowtv-direct" || addon == "gorilla-direct" -> 0
+            s.optBoolean("_onnow_direct", false) || addon == "onnowtv-direct" -> 0
             hay.contains("torrentio") -> 1
             hay.contains("mediafusion") || hay.contains("media fusion") -> 2
             hay.contains("easynews") || hay.contains("easy news") -> 3
@@ -720,10 +720,10 @@ class ExoPlayerActivity : ComponentActivity(),
                 val fetched: List<org.json.JSONObject?> = kotlinx.coroutines.coroutineScope {
                     val addons = async { httpGetJson("$base/api/streams/$typeSlug/$sid") }
                     val direct = async {
-                        if (token.isNotBlank() && typeSlug == "movie") httpGetJson("$base/api/vod/match?imdb_id=$imdb", token) else null
+                        if (token.isBlank()) null else if (typeSlug == "movie") httpGetJson("$base/api/vod/match?imdb_id=$imdb", token) else httpGetJson("$base/api/vod/match-episode?id=${android.net.Uri.encode(sid)}", token)
                     }
                     val test = async {
-                        if (token.isNotBlank()) httpGetJson("$base/api/vod/test-direct?type=$typeSlug&id=${android.net.Uri.encode(sid)}", token, 25_000) else null
+                        null as org.json.JSONObject?
                     }
                     listOf(direct.await(), test.await(), addons.await())
                 }
