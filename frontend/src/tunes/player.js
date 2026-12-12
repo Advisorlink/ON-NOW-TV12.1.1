@@ -1,5 +1,6 @@
 import { get, set, current, lib, toast } from './state';
 import { match } from './api';
+import { djAdvanced } from './djEngine';
 
 // Playback: songs play through YouTube's own embedded player (original recordings), radio through an <audio> tag.
 let yt = null;
@@ -8,6 +9,14 @@ let run = 0;
 let watchdog = null;
 const audio = typeof Audio !== 'undefined' ? new Audio() : null;
 const ids = new Map();
+// Radio and podcast episodes play straight from their own address.
+const direct = (t) => !!t && t.kind !== 'song';
+if (audio) {
+    audio.addEventListener('ended', () => { if (direct(current())) skipOn(); });
+    audio.addEventListener('waiting', () => direct(current()) && set({ buffering: true }));
+    audio.addEventListener('playing', () => direct(current()) && set({ playing: true, buffering: false }));
+    audio.addEventListener('pause', () => direct(current()) && set({ playing: false }));
+}
 
 function loadYT() {
     if (ytReady) return ytReady;
@@ -77,11 +86,12 @@ async function start() {
     clearTimeout(watchdog);
     lib.played(t);
     mediaSession(t);
+    djAdvanced();
     set({ buffering: true, playing: false });
-    if (t.kind === 'radio') {
+    if (direct(t)) {
         yt?.stopVideo?.();
         audio.src = t.url;
-        audio.play().then(() => my === run && set({ playing: true, buffering: false })).catch(() => { toast("That station won't play here"); set({ buffering: false }); });
+        audio.play().then(() => my === run && set({ playing: true, buffering: false })).catch(() => { if (my !== run) return; toast(t.kind === 'radio' ? "That station won't play here" : "That episode won't play here"); set({ buffering: false }); });
         return;
     }
     audio.pause();
@@ -102,10 +112,11 @@ async function start() {
     watchdog = setTimeout(() => { if (my === run && p.getPlayerState() !== 1) set({ needTap: true, buffering: false }); }, 3500);
 }
 
-export function playNow(list, i = 0) {
+export function playNow(list, i = 0, dj = false) {
     if (!list?.length) return;
-    const q = get().shuffle ? [list[i], ...shuffled(list.filter((_, k) => k !== i))] : list;
-    set({ queue: q, index: get().shuffle ? 0 : i });
+    const mix = get().shuffle && !dj;
+    const q = mix ? [list[i], ...shuffled(list.filter((_, k) => k !== i))] : list;
+    set({ queue: q, index: mix ? 0 : i, djActive: dj });
     start();
 }
 export function jump(i) { set({ index: i }); start(); }
@@ -115,13 +126,15 @@ export function prev() { if (position().pos > 4) seek(0); else back(); }
 export function toggle() {
     const t = current();
     if (!t) return;
-    if (t.kind === 'radio') { if (audio.paused) { audio.play(); set({ playing: true }); } else { audio.pause(); set({ playing: false }); } return; }
+    if (direct(t)) { if (audio.paused) { audio.play(); set({ playing: true }); } else { audio.pause(); set({ playing: false }); } return; }
     if (!yt) return;
     if (yt.getPlayerState() === 1) yt.pauseVideo(); else yt.playVideo();
 }
-export function seek(sec) { if (current()?.kind !== 'radio') yt?.seekTo?.(sec, true); }
+export function seek(sec) { const t = current(); if (t?.kind === 'episode') audio.currentTime = sec; else if (t?.kind === 'song') yt?.seekTo?.(sec, true); }
 export function position() {
-    if (!yt || current()?.kind === 'radio') return { pos: 0, dur: 0 };
+    const t = current();
+    if (t?.kind === 'episode') return { pos: audio.currentTime || 0, dur: (Number.isFinite(audio.duration) && audio.duration) || t.duration || 0 };
+    if (!yt || t?.kind === 'radio') return { pos: 0, dur: 0 };
     return { pos: yt.getCurrentTime?.() || 0, dur: yt.getDuration?.() || current()?.duration || 0 };
 }
 export function toggleShuffle() {
@@ -131,9 +144,9 @@ export function toggleShuffle() {
     set({ shuffle: on });
 }
 export const cycleRepeat = () => set((s) => ({ repeat: (s.repeat + 1) % 3 }));
-export function stop() { run += 1; clearTimeout(watchdog); audio?.pause(); yt?.stopVideo?.(); set({ queue: [], index: -1, playing: false, buffering: false, needTap: false }); }
+export function stop() { run += 1; clearTimeout(watchdog); audio?.pause(); yt?.stopVideo?.(); set({ queue: [], index: -1, playing: false, buffering: false, needTap: false, djActive: false }); }
 
-function shuffled(a) {
+export function shuffled(a) {
     const r = [...a];
     for (let i = r.length - 1; i > 0; i -= 1) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; }
     return r;

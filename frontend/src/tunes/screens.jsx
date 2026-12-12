@@ -6,6 +6,7 @@ import { nav, pickFor, Pick, useLoad, useT, toast, set } from './state';
 import { playNow } from './player';
 import { Kicker, Pill, Chip, Logo, Press } from './ui';
 import { Shelf, CoverCard, PhotoTile, SongPage } from './blocks';
+import { DjButton } from './Dj';
 
 export const openChristmas = () => nav.go({ t: 'mix', mixes: christmas, kicker: 'Seasonal  /  Christmas', title: 'Christmas Favourites' });
 export const eraTitle = (e) => e.title.replace('Top 100 ', '').replace(/^The /, '');
@@ -59,7 +60,7 @@ export function Home() {
     const albums = tracks.filter((t, i, a) => t.albumId && a.findIndex((x) => x.albumId === t.albumId) === i).slice(0, 18);
     return (
         <div className="tn-scroll pb-6 tn-fade" data-testid="home-screen">
-            <div className="flex items-center px-4 pt-[14px] pb-3"><div className="flex-1"><Logo /></div><Avatar /></div>
+            <div className="flex items-center px-4 pt-[14px] pb-3"><div className="flex-1"><Logo /></div><DjButton /><div className="w-[10px]" /><Avatar /></div>
             <Hero xmas={xmas} />
             <Shelf title="Trending Now" kicker="Albums" testid="shelf-trending">
                 {albums.map((t, n) => <CoverCard key={t.albumId} title={t.album} sub={t.artist} cover={t.cover} testid={`trending-${n}`} onClick={() => nav.go({ t: 'album', id: t.albumId })} onLong={() => pickFor(Pick.album(t.albumId, t.album))} />)}

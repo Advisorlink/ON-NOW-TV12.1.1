@@ -1,0 +1,285 @@
+package tv.vesper.app.movies
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import com.composables.icons.lucide.*
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+/** True while a cover's buttons are showing, so Up/Down move between them instead of changing rows. */
+object Preview { var actions by mutableStateOf(false) }
+
+/**
+ * A home-row cover that behaves like V2's: rest on it and it slides open into a wide card that plays the trailer;
+ * press OK on the open card for Open Trailer / Play / Library / Details. A quick OK before it opens plays straight away.
+ */
+@Composable
+fun PreviewCard(t: Title, tag: String, requester: FocusRequester? = null, onFocus: (Boolean) -> Unit, onOpened: () -> Unit) {
+    val ctx = LocalContext.current
+    val shape = RoundedCornerShape(12.dp)
+    val h = 216.dp
+    val card = requester ?: remember { FocusRequester() }
+    var focused by remember { mutableStateOf(false) }
+    var open by remember { mutableStateOf(false) }
+    var actions by remember { mutableStateOf(false) }
+    var trailer by remember { mutableStateOf<String?>(null) }
+    val showActions: (Boolean) -> Unit = { v -> if (actions != v) { actions = v; Preview.actions = v } }
+    val quiet = Nav.launch != null || Nav.paused || Nav.trailer != null || Nav.top.key != "tab:home" || Nav.account || Nav.exitAsk
+    LaunchedEffect(focused, quiet) {
+        if (!focused || quiet) { if (!quiet) delay(140); open = false; trailer = null; showActions(false); return@LaunchedEffect }
+        if (!open) { delay(450); open = true; onOpened(); delay(700) }
+        if (trailer == null) trailer = Trailers.urlFor(t)
+    }
+    DisposableEffect(Unit) { onDispose { if (actions) Preview.actions = false } }
+    val w by animateDpAsState(if (open) h * 16f / 9f else 144.dp, tween(220), label = "open")
+    Box(Modifier.onFocusChanged { focused = it.hasFocus; onFocus(it.hasFocus) }.focusGroup().size(w, h)) {
+        Press({ if (open) showActions(true) else Player.open(ctx, t) }, Modifier.fillMaxSize(), tag = tag, onLong = { toggleList(t) }, shape = shape, lift = if (open) 1.03f else 1.06f, requester = card) { f ->
+            Crossfade(open, Modifier.fillMaxSize(), animationSpec = tween(200), label = "art") { wide -> Img(if (wide) artFor(t).ifEmpty { t.poster } else t.poster, Modifier.fillMaxSize(), shape, if (wide) 640 else 360) }
+            if (open) trailer?.let { u -> key(u) { TrailerView(u) { trailer = null } } }
+            Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(86.dp).background(Brush.verticalGradient(0f to Color.Transparent, 0.78f to Color(0xEE06080F), 1f to Color(0xFF06080F))))
+            if (!f && !open) Box(Modifier.fillMaxSize().border(1.dp, Color.White.copy(alpha = 0.06f), shape))
+            Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 11.dp, vertical = 10.dp)) {
+                T(t.name, if (open) 15.sp else 13.sp, FontWeight.SemiBold, Txt, lines = if (open) 1 else 2, spacing = (-0.2).sp)
+                Mono(listOf(t.year, if (t.type == "series") "Series" else "Movie", if (open && !actions) "OK for options" else "").filter { it.isNotEmpty() }.joinToString(" · "), 7.5.sp, Txt2, Modifier.padding(top = 4.dp), spacing = 1.4.sp)
+            }
+        }
+        if (actions) PreviewActions(t, trailer, card) { showActions(false) }
+    }
+}
+
+@Composable
+private fun ActionButton(label: String, icon: ImageVector, tag: String, modifier: Modifier, requester: FocusRequester? = null, onFocus: ((Boolean) -> Unit)? = null, onClick: () -> Unit) {
+    Press(onClick, modifier, tag, shape = CircleShape, lift = 1.05f, requester = requester, onFocus = onFocus) { f ->
+        Row(Modifier.fillMaxWidth().height(32.dp).background(if (f) BrandHi else Color(0xF0151A2E)), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+            Icon(icon, null, Modifier.size(13.dp), tint = if (f) Ink else Txt); Spacer(Modifier.width(7.dp)); T(label, 12.sp, FontWeight.Bold, if (f) Ink else Txt)
+        }
+    }
+}
+
+/** The same four buttons V2 shows on an open cover. Left / Right or Back puts them away. */
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+private fun PreviewActions(t: Title, trailer: String?, card: FocusRequester, close: () -> Unit) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val first = remember { FocusRequester() }
+    var onLib by remember { mutableStateOf(false) }
+    var onDet by remember { mutableStateOf(false) }
+    val saved = Store.inList(t.id)
+    val leave: () -> Unit = { LastFocus.fr = card; close(); MainScopeHolder.scope.launch { delay(50); runCatching { card.requestFocus() } } }
+    LaunchedEffect(Unit) { delay(60); runCatching { first.requestFocus() } }
+    BackHandler { leave() }
+    Column(Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)).background(Color(0x9905070D)).testTag("preview-actions")
+        .onPreviewKeyEvent { e ->
+            val side = e.key == Key.DirectionLeft || e.key == Key.DirectionRight
+            if (!side || (e.key == Key.DirectionLeft && onDet) || (e.key == Key.DirectionRight && onLib)) return@onPreviewKeyEvent false
+            if (e.type == KeyEventType.KeyDown) leave()
+            true
+        }
+        .focusProperties { exit = { FocusRequester.Cancel } }.focusGroup(),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)) {
+        ActionButton("Open Trailer", Lucide.Maximize2, "preview-open-trailer", Modifier.width(208.dp), first) {
+            scope.launch { val u = trailer ?: Trailers.urlFor(t); if (u == null) Nav.message = "No trailer for ${t.name} yet" else { LastFocus.fr = card; close(); Nav.trailer = u } }
+        }
+        ActionButton(if (t.type == "series") "Play Show" else "Play Movie", Lucide.Play, "preview-play", Modifier.width(208.dp)) { LastFocus.fr = card; close(); Player.open(ctx, t) }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ActionButton(if (saved) "Saved" else "Library", if (saved) Lucide.Check else Lucide.Plus, "preview-library", Modifier.width(100.dp), onFocus = { onLib = it }) { toggleList(t) }
+            ActionButton("Details", Lucide.Info, "preview-details", Modifier.width(100.dp), onFocus = { onDet = it }) { LastFocus.fr = card; close(); Nav.open(t) }
+        }
+    }
+}
+
+/** A trailer on the whole screen. Back closes it. */
+@Composable
+fun FullTrailer(url: String) {
+    val fr = remember { FocusRequester() }
+    LaunchedEffect(Unit) { delay(60); runCatching { fr.requestFocus() } }
+    BackHandler { Nav.trailer = null }
+    Box(Modifier.fillMaxSize().background(Color.Black).focusRequester(fr).focusable().onPreviewKeyEvent { it.key != Key.Back && it.key != Key.Escape }.testTag("trailer-fullscreen")) {
+        key(url) { TrailerView(url, crop = false) { Nav.trailer = null } }
+        Mono("Trailer  ·  Back to close", 9.sp, Txt2, Modifier.align(Alignment.TopStart).padding(start = pad, top = 28.dp), spacing = 2.sp)
+    }
+}
+
+/** A network, studio or box-set tile for the home rows. */
+@Composable
+fun BrandTile(b: Hub, art: Pair<String, String>?, tag: String, requester: FocusRequester? = null) {
+    val shape = RoundedCornerShape(20.dp)
+    Press({ Nav.go(Route.BrandR(b)) }, tag = tag, shape = shape, lift = 1.05f, requester = requester) { _ ->
+        Box(Modifier.size(232.dp, 130.5.dp).background(Brush.linearGradient(listOf(Color(0xFF14123A), Color(0xFF0B1022)))), contentAlignment = Alignment.Center) {
+            if (b.kind == "networks") AsyncImage("$BASE/networks/${b.slug}.webp", b.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            else {
+                if (!art?.first.isNullOrEmpty()) AsyncImage(art?.first, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                Box(Modifier.fillMaxSize().background(Color(0x8C05070D)))
+                if (!art?.second.isNullOrEmpty()) AsyncImage(art?.second, b.name, Modifier.fillMaxWidth(0.72f).fillMaxHeight(0.6f), contentScale = ContentScale.Fit)
+                else T(b.name, 20.sp, FontWeight.ExtraBold, Txt, Modifier.padding(horizontal = 14.dp), lines = 2, align = androidx.compose.ui.text.style.TextAlign.Center)
+            }
+        }
+    }
+}
+
+/** Everything on one network, studio or box set: TV Shows / Movies tabs and a grid that keeps loading as you go down. */
+@Composable
+fun BrandScreen(b: Hub) {
+    val network = b.kind == "networks"
+    var type by rememberSaveable(b.slug) { mutableStateOf(if (network) "tv" else "movie") }
+    val items = remember(b.slug, type) { mutableStateListOf<Title>() }
+    var page by remember(b.slug, type) { mutableIntStateOf(0) }
+    var pages by remember(b.slug, type) { mutableIntStateOf(1) }
+    var busy by remember(b.slug, type) { mutableStateOf(false) }
+    var failed by remember(b.slug, type) { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val more: () -> Unit = {
+        if (!busy && page < pages) {
+            busy = true; failed = false
+            scope.launch {
+                runCatching { Tmdb.brand(b, type, page + 1) }.onSuccess { (list, total) -> val have = items.map { it.id }.toHashSet(); items.addAll(list.filter { have.add(it.id) }); page += 1; pages = total }.onFailure { failed = true }
+                busy = false
+            }
+        }
+    }
+    LaunchedEffect(b.slug, type) { more() }
+    val first = rememberEntryFocus()
+    Column(Modifier.fillMaxSize().testTag("brand-screen")) {
+        Column(Modifier.padding(start = pad, top = 18.dp, bottom = 8.dp)) {
+            Kicker(if (network) "Browse  /  By network" else "Browse  /  Studios & box sets"); T(b.name, 34.sp, FontWeight.ExtraBold, modifier = Modifier.padding(top = 4.dp), spacing = (-1).sp)
+        }
+        Row(Modifier.padding(horizontal = pad), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (network || !b.moviesOnly) Chip("TV Shows", type == "tv", "brand-tab-tv", if (network) first else null) { type = "tv" }
+            Chip("Movies", type == "movie", "brand-tab-movie", if (network) null else first) { type = "movie" }
+        }
+        Spacer(Modifier.height(10.dp))
+        when {
+            items.isEmpty() && failed -> Column(Modifier.fillMaxWidth().padding(40.dp), horizontalAlignment = Alignment.CenterHorizontally) { T("Couldn't load this right now", 16.sp, FontWeight.SemiBold, Txt2); Spacer(Modifier.height(14.dp)); PillButton("Try again", Lucide.RefreshCw, tag = "retry-button") { more() } }
+            items.isEmpty() && !busy && page > 0 -> T("Nothing here right now.", 14.sp, FontWeight.Normal, Txt3, Modifier.padding(horizontal = pad))
+            items.isEmpty() -> Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) { Spinner() }
+            else -> LazyVerticalGrid(GridCells.Fixed(7), Modifier.fillMaxSize(), contentPadding = PaddingValues(start = pad, end = pad, top = 8.dp, bottom = 30.dp), horizontalArrangement = Arrangement.spacedBy(gap()), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                itemsIndexed(items, key = { _, t -> t.id }) { i, t ->
+                    if (i >= items.size - 8) LaunchedEffect(items.size) { more() }
+                    PosterCard(t, "brand-$i", width = 146.dp, onLong = { toggleList(t) }) { Nav.open(t) }
+                }
+            }
+        }
+    }
+}
+
+/** An actor's page: photo, a little about them, and everything they've been in. */
+@Composable
+fun PersonScreen(id: String, name: String) {
+    val l = rememberLoad("person", id) { Tmdb.person(id) }
+    val first = rememberEntryFocus(l.value != null)
+    Loaded(l, Modifier.padding(top = 80.dp)) { p ->
+        Row(Modifier.fillMaxSize().padding(start = pad).testTag("person-screen")) {
+            Column(Modifier.width(250.dp).padding(top = 18.dp)) {
+                Img(p.photo, Modifier.size(250.dp, 330.dp), RoundedCornerShape(16.dp), 500, Lucide.User)
+                Kicker("Cast", Modifier.padding(top = 16.dp)); T(p.name.ifEmpty { name }, 26.sp, FontWeight.ExtraBold, modifier = Modifier.padding(top = 4.dp), lines = 2)
+                if (p.facts.isNotEmpty()) T(p.facts, 11.5.sp, FontWeight.SemiBold, Txt2, Modifier.padding(top = 6.dp), lines = 2)
+                T(p.bio, 12.sp, FontWeight.Normal, Txt3, Modifier.padding(top = 10.dp), lines = 7)
+            }
+            LazyVerticalGrid(GridCells.Fixed(5), Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 34.dp, end = pad, top = 18.dp, bottom = 30.dp), horizontalArrangement = Arrangement.spacedBy(gap()), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                itemsIndexed(p.titles) { i, t -> PosterCard(t, "person-title-$i", width = 146.dp, requester = if (i == 0) first else null, onLong = { toggleList(t) }) { Nav.open(t) } }
+            }
+        }
+    }
+}
+
+/** Cast lane for the title page, as in V2: round photos, name and part; OK opens the actor. */
+@Composable
+fun CastLane(t: Title) {
+    val l = rememberLoad("cast", t.id) { Tmdb.cast(t) }
+    val cast = l.value ?: return
+    if (cast.isEmpty()) return
+    Column(Modifier.padding(top = 30.dp).testTag("detail-cast-lane")) {
+        Row(Modifier.padding(start = pad, bottom = 12.dp), verticalAlignment = Alignment.Bottom) { T("Cast", 20.sp, FontWeight.Bold); Spacer(Modifier.width(10.dp)); Mono("OK to see their films and shows", 8.sp, Brand, Modifier.padding(bottom = 4.dp), spacing = 1.8.sp) }
+        LazyRow(contentPadding = PaddingValues(horizontal = pad, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+            itemsIndexed(cast) { i, c ->
+                Column(Modifier.width(104.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Press({ Nav.go(Route.PersonR(c.id, c.name)) }, tag = "cast-$i", shape = CircleShape, lift = 1.08f) { _ -> Img(c.photo, Modifier.size(96.dp), CircleShape, 240, Lucide.User) }
+                    T(c.name, 12.sp, FontWeight.Bold, Txt, Modifier.padding(top = 9.dp), align = androidx.compose.ui.text.style.TextAlign.Center)
+                    T(c.role, 10.5.sp, FontWeight.Normal, Txt3, Modifier.padding(top = 2.dp), align = androidx.compose.ui.text.style.TextAlign.Center)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun SimilarLane(t: Title) {
+    val l = rememberLoad("similar", t.id) { Tmdb.similar(t) }
+    val list = l.value ?: return
+    if (list.isEmpty()) return
+    Column(Modifier.padding(top = 30.dp).testTag("detail-similar-lane")) {
+        Row(Modifier.padding(start = pad, bottom = 12.dp), verticalAlignment = Alignment.Bottom) { T("More Like This", 20.sp, FontWeight.Bold); Spacer(Modifier.width(10.dp)); Mono("Recommended", 8.sp, Brand, Modifier.padding(bottom = 4.dp), spacing = 1.8.sp) }
+        LazyRow(contentPadding = PaddingValues(horizontal = pad, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(gap())) {
+            itemsIndexed(list) { i, s -> PosterCard(s, "similar-$i", onLong = { toggleList(s) }) { Nav.open(s) } }
+        }
+    }
+}
+
+/** "Choose Stream": every source for this film or episode, best first. OK plays that one. */
+@Composable
+fun StreamPicker(m: Meta, ep: Episode?, close: () -> Unit) {
+    val ctx = LocalContext.current
+    val sid = ep?.id ?: m.t.id
+    val l = rememberLoad("streams", sid) { Sources.find(m.t.type, sid, all = true).first }
+    val first = rememberEntryFocus(l.value != null)
+    BackHandler { close() }
+    Box(Modifier.fillMaxSize().background(Color(0xE6030510)).testTag("stream-picker"), contentAlignment = Alignment.Center) {
+        Column(Modifier.width(760.dp).heightIn(max = 560.dp).clip(RoundedCornerShape(22.dp)).background(Surface).border(1.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(22.dp)).padding(28.dp)) {
+            Kicker("Choose stream"); T(if (ep != null) "${m.t.name} · S%02dE%02d".format(ep.season, ep.number) else m.t.name, 24.sp, FontWeight.ExtraBold, modifier = Modifier.padding(top = 6.dp, bottom = 14.dp))
+            Loaded(l) { list ->
+                if (list.isEmpty()) T("No sources found for this yet — try again later.", 14.sp, FontWeight.Normal, Txt3)
+                else LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(4.dp)) {
+                    itemsIndexed(list.take(60)) { i, s ->
+                        Press({ close(); Player.playFrom(ctx, m, ep, list, i) }, Modifier.fillMaxWidth(), "stream-$i", shape = RoundedCornerShape(12.dp), lift = 1.015f, requester = if (i == 0) first else null) { f ->
+                            Column(Modifier.fillMaxWidth().background(if (f) Color(0xFF232A52) else Color.White.copy(alpha = 0.05f)).padding(horizontal = 16.dp, vertical = 10.dp)) {
+                                T(s.label.lineSequence().firstOrNull { it.isNotBlank() } ?: "Stream", 13.5.sp, FontWeight.Bold)
+                                Mono(listOf(s.source, s.quality, s.size, if (s.cached) "Instant" else "").filter { it.isNotEmpty() }.joinToString("  ·  "), 8.5.sp, if (i == 0) Brand else Txt2, Modifier.padding(top = 4.dp), spacing = 1.4.sp)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

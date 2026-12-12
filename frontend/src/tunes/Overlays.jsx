@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { Plus, X, Check, LogOut } from 'lucide-react';
-import { useT, set, lib, toast } from './state';
-import { signOut } from './api';
+import { Plus, X, Check, LogOut, Download } from 'lucide-react';
+import { useT, set, lib, toast, nav } from './state';
+import { signOut, spotifyImport } from './api';
 import { Press, Pill, Spinner, Kicker, IconBtn } from './ui';
 
 function Sheet({ children, onClose, testid }) {
@@ -59,6 +59,49 @@ export function PlaylistPicker() {
                 </div>
             ) : null}
             {busy ? <div className="flex justify-center pt-3"><Spinner /></div> : null}
+        </Sheet>
+    );
+}
+
+/** Paste a Spotify Share link: the playlist is copied into Your Playlists. */
+export function SpotifyImport() {
+    const open = useT((s) => s.importOpen);
+    const [link, setLink] = useState('');
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState('');
+    if (!open) return null;
+    const close = () => { if (busy) return; setLink(''); setError(''); set({ importOpen: false }); };
+    const run = async () => {
+        if (busy || !link.trim()) return;
+        setBusy(true); setError('');
+        try {
+            const p = await spotifyImport(link.trim());
+            const l = lib.imported(p.id, p.name, p.tracks);
+            toast(`Imported ${l.name} · ${l.tracks.length} songs`);
+            setBusy(false); setLink(''); set({ importOpen: false });
+            nav.tab('playlists'); nav.go({ t: 'list', id: l.id });
+        } catch (e) {
+            setBusy(false);
+            setError(e.status === 400 || e.status === 404 ? e.message : "Couldn't import that just now. Check the internet and try again.");
+        }
+    };
+    return (
+        <Sheet onClose={close} testid="spotify-import">
+            <div className="flex items-start">
+                <div className="flex-1 min-w-0">
+                    <Kicker>Import from Spotify</Kicker>
+                    <div className="text-[20px] font-extrabold mt-1">Bring a playlist over</div>
+                    <div className="text-[12.5px] text-[var(--txt2)] mt-[3px]">In Spotify open the playlist, tap Share, then Copy link, and paste it here. The playlist must be public. Up to the first 100 songs come across.</div>
+                </div>
+                <IconBtn icon={X} size={38} onClick={close} testid="spotify-import-close" />
+            </div>
+            <input data-testid="spotify-link-input" value={link} onChange={(e) => setLink(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && run()} placeholder="https://open.spotify.com/playlist/…" autoCapitalize="off" autoCorrect="off" inputMode="url" disabled={busy}
+                className="mt-4 h-[46px] rounded-[12px] bg-[#10162C] border border-white/15 px-4 text-[16px] font-semibold text-white outline-none focus:border-[var(--brand)] placeholder:text-[var(--txt3)] placeholder:font-medium" />
+            {error ? <div data-testid="spotify-import-error" className="text-[13px] font-semibold text-[#FF9B9B] mt-3">{error}</div> : null}
+            <div className="flex items-center gap-3 mt-4 min-h-[38px]">
+                {busy ? <><Spinner size={22} /><div data-testid="spotify-import-busy" className="text-[13px] text-[var(--txt2)]">Reading the playlist and finding each song. This can take up to 20 seconds.</div></>
+                    : <Pill label="Import playlist" icon={Download} violet testid="spotify-import-submit" onClick={run} />}
+            </div>
         </Sheet>
     );
 }

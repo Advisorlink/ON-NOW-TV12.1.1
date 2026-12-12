@@ -5,6 +5,7 @@ import { toggle, next, prev, back, jump, seek, position, toggleShuffle, cycleRep
 import { lyrics } from './api';
 import { Press, Cover, IconBtn, Chip, Spinner, mmss } from './ui';
 import { Row } from './blocks';
+import { DjNextCard } from './Dj';
 
 function usePos() {
     const [p, setP] = useState(position());
@@ -77,6 +78,7 @@ export function NowPlaying() {
     const buffering = useT((s) => s.buffering);
     const shuffle = useT((s) => s.shuffle);
     const repeat = useT((s) => s.repeat);
+    const dj = useT((s) => s.djActive);
     useT((s) => s.likes);
     const { pos, dur } = usePos();
     const [pane, setPane] = useState('art');
@@ -88,10 +90,11 @@ export function NowPlaying() {
         <div data-testid="now-playing-screen" className="fixed inset-0 z-40 bg-[var(--bg)] overflow-hidden tn-up">
             {t.cover ? <img src={t.cover} alt="" className="absolute inset-0 w-full h-full object-cover opacity-50 blur-3xl scale-150" /> : null}
             <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg,rgba(6,9,20,.6),rgba(6,9,20,.55),rgba(6,9,20,.94))' }} />
+            {dj && !live && dur > 0 && dur - pos < 12 ? <DjNextCard t={queue[index + 1]} playing={playing} /> : null}
             <div className="relative h-full flex flex-col px-[22px]" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 8px)', paddingBottom: 'calc(env(safe-area-inset-bottom) + 14px)' }}>
                 <div className="flex items-center">
                     <IconBtn icon={ChevronDown} size={42} onClick={() => set({ nowOpen: false })} testid="player-close-button" />
-                    <div className="flex-1 text-center tn-mono text-[10px] tracking-[2.6px] text-[var(--brand)]">{live ? 'Live radio' : 'Now playing'}</div>
+                    <div className="flex-1 text-center tn-mono text-[10px] tracking-[2.6px]" data-testid="player-kicker" style={{ color: dj && !live ? '#39D5FF' : 'var(--brand)' }}>{live ? 'Live radio' : t.kind === 'episode' ? 'Podcast' : dj ? 'My DJ' : 'Now playing'}</div>
                     <IconBtn icon={Heart} size={42} tint={lib.liked(t) ? 'var(--brand)' : '#fff'} onClick={() => lib.toggleLike(t)} testid="player-like-button" />
                 </div>
                 <div className="flex-1 min-h-0 py-[14px] flex items-center justify-center">

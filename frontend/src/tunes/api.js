@@ -29,7 +29,7 @@ export function signOut() {
 async function call(path) {
     const r = await fetch(API + path, { headers: { Authorization: `Bearer ${auth.token()}` } });
     if (r.status === 401) { signOut(); throw new Error('Signed out'); }
-    if (!r.ok) { const e = new Error(r.status === 404 ? 'Not found' : 'Could not load'); e.status = r.status; throw e; }
+    if (!r.ok) { const d = await r.json().catch(() => ({})); const e = new Error(typeof d.detail === 'string' ? d.detail : r.status === 404 ? 'Not found' : 'Could not load'); e.status = r.status; throw e; }
     return r.json();
 }
 
@@ -42,7 +42,7 @@ const enc = encodeURIComponent;
 const cover = (o) => (o && (o.cover_xl || o.cover_big || o.picture_xl || o.picture_big)) || '';
 
 export const norm = (s) => (s || '').toLowerCase().normalize('NFD').replace(/\p{M}+/gu, '').replace(/&/g, ' and ').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
-const core = (t) => norm((t || '').toLowerCase().replace(/[([][^)\]]*(feat|ft\.|with |remaster|version|edit|mix|mono|stereo|bonus|deluxe|from |single|explicit|album)[^)\]]*[)\]]/g, ' ').replace(/ - .*(remaster|version|edit|mix|mono|stereo|single|bonus|from ).*$/, ' ').replace(/\b(feat\.?|ft\.?|featuring)\b.*$/, ' '));
+export const core = (t) => norm((t || '').toLowerCase().replace(/[([][^)\]]*(feat|ft\.|with |remaster|version|edit|mix|mono|stereo|bonus|deluxe|from |single|explicit|album)[^)\]]*[)\]]/g, ' ').replace(/ - .*(remaster|version|edit|mix|mono|stereo|single|bonus|from ).*$/, ' ').replace(/\b(feat\.?|ft\.?|featuring)\b.*$/, ' '));
 
 function track(t, alb) {
     const a = t.artist; const al = t.album || alb;
@@ -64,11 +64,20 @@ export const Deezer = {
     topArtists: async () => ((await dz('chart/0/artists?limit=30')).data || []).map(artist),
     async album(id) { const o = await dz(`album/${id}`); return { album: album(o), tracks: tracks(o.tracks?.data, o) }; },
     artist: async (id) => artist(await dz(`artist/${id}`)),
+    radioFor: async (id) => tracks((await dz(`artist/${id}/radio?limit=40`)).data),
     artistTop: async (id) => tracks((await dz(`artist/${id}/top?limit=40`)).data),
     artistAlbums: async (id) => ((await dz(`artist/${id}/albums?limit=50`)).data || []).map((o) => ({ ...album(o), artist: (o.record_type || '').replace(/^./, (c) => c.toUpperCase()) })),
     searchTracks: async (q, n = 12) => tracks((await dz(`search?limit=${n}&q=${enc(q)}`)).data),
     searchAlbums: async (q) => ((await dz(`search/album?limit=20&q=${enc(q)}`)).data || []).map(album),
     searchArtists: async (q) => ((await dz(`search/artist?limit=12&q=${enc(q)}`)).data || []).map(artist).filter((a) => !FAKE.test(a.name)),
+};
+
+export const spotifyImport = (link) => call(`/api/tunes/spotify?link=${enc(link)}`);
+
+export const Podcasts = {
+    top: async () => (await call('/api/tunes/podcasts/top')).shows,
+    search: async (q) => (await call(`/api/tunes/podcasts/search?q=${enc(q)}`)).shows,
+    episodes: async (id) => (await call(`/api/tunes/podcasts/episodes?id=${id}`)).episodes,
 };
 
 export const match = (t) => call(`/api/tunes/match?artist=${enc(t.artist)}&title=${enc(t.title)}&seconds=${t.duration || 0}`);

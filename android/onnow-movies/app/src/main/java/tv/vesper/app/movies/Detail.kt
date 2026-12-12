@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.composables.icons.lucide.*
+import kotlinx.coroutines.launch
 
 /** Film or show page: big picture, play / resume, My List, and seasons with their episodes. */
 @Composable
@@ -28,6 +29,8 @@ fun DetailScreen(seed: Title) {
     val play = rememberEntryFocus(l.value != null)
     val m = l.value
     val t = m?.t ?: seed
+    var picking by remember { mutableStateOf<Episode?>(null) }
+    var pickOpen by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxSize().testTag("detail-screen")) {
         Img(t.backdrop.ifEmpty { seed.backdrop }, Modifier.fillMaxWidth().height(520.dp), RoundedCornerShape(0.dp), 1280)
         Box(Modifier.fillMaxWidth().height(520.dp).background(Brush.horizontalGradient(0f to Bg, 0.5f to Bg.copy(alpha = 0.7f), 1f to Color.Transparent)))
@@ -35,7 +38,7 @@ fun DetailScreen(seed: Title) {
         if (m == null) Box(Modifier.fillMaxSize().padding(top = 200.dp)) { Loaded(l) { } }
         else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 86.dp, bottom = 40.dp)) {
             item {
-                Column(Modifier.padding(horizontal = pad).widthIn(max = 640.dp)) {
+                Column(Modifier.padding(horizontal = pad).widthIn(max = 820.dp)) {
                     Kicker(if (t.type == "series") "TV show" else "Movie")
                     if (m.logo.isNotEmpty()) AsyncImage(m.logo, t.name, Modifier.padding(top = 10.dp).height(96.dp).widthIn(max = 420.dp), contentScale = ContentScale.Fit, alignment = Alignment.CenterStart)
                     else T(t.name, 42.sp, FontWeight.ExtraBold, modifier = Modifier.padding(top = 8.dp), lines = 2, spacing = (-1.2).sp)
@@ -46,17 +49,21 @@ fun DetailScreen(seed: Title) {
                     T(t.synopsis, 14.5.sp, FontWeight.Normal, Txt2, Modifier.padding(top = 12.dp), lines = 4)
                     if (m.cast.isNotEmpty()) T("Starring " + m.cast.joinToString(", "), 12.sp, FontWeight.Normal, Txt3, Modifier.padding(top = 10.dp), lines = 1)
                     Spacer(Modifier.height(22.dp))
-                    Actions(m, play)
+                    Actions(m, play) { ep -> picking = ep; pickOpen = true }
                 }
             }
             if (t.type == "series" && m.episodes.isNotEmpty()) item { Seasons(m) }
+            item { CastLane(t.copy(tmdb = t.tmdb.ifEmpty { seed.tmdb })) }
+            item { SimilarLane(t.copy(tmdb = t.tmdb.ifEmpty { seed.tmdb })) }
         }
+        if (pickOpen && m != null) StreamPicker(m, picking) { pickOpen = false }
     }
 }
 
 @Composable
-private fun Actions(m: Meta, play: androidx.compose.ui.focus.FocusRequester) {
+private fun Actions(m: Meta, play: androidx.compose.ui.focus.FocusRequester, choose: (Episode?) -> Unit) {
     val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
     val series = m.t.type == "series"
     val resume = Store.resumeFor(m.t.id)
     val nextEp = if (series) resume?.let { r -> m.episodes.firstOrNull { it.id == r.id } } ?: m.episodes.firstOrNull() else null
@@ -69,6 +76,8 @@ private fun Actions(m: Meta, play: androidx.compose.ui.focus.FocusRequester) {
     val saved = Store.inList(m.t.id)
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         PillButton(label, Lucide.Play, primary = true, tag = "detail-play-button", requester = play) { Player.play(ctx, m, nextEp) }
+        PillButton("Choose Stream", Lucide.ListVideo, tag = "detail-choose-stream") { choose(nextEp) }
+        PillButton("Trailer", Lucide.Clapperboard, tag = "detail-trailer") { scope.launch { val u = Trailers.urlFor(m.t); if (u == null) Nav.message = "No trailer for ${m.t.name} yet" else Nav.trailer = u } }
         PillButton(if (saved) "In My List" else "My List", if (saved) Lucide.Check else Lucide.Plus, tag = "detail-mylist-button") { Store.toggleList(m.t); Nav.message = if (saved) "Removed from My List" else "Added to My List" }
         if (resume != null && !series && resume.durationMs > 0) Mono("${((resume.durationMs - resume.positionMs) / 60000).coerceAtLeast(1)} min left", 9.sp, Brand, spacing = 1.6.sp)
     }

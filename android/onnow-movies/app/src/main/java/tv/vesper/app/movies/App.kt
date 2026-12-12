@@ -59,6 +59,8 @@ import tv.vesper.app.VlcPlayerActivity
 sealed class Route(val key: String) {
     class Tab(val id: String) : Route("tab:$id")
     class DetailR(val t: Title) : Route("title:${t.id}")
+    class BrandR(val b: Hub) : Route("brand:${b.kind}:${b.slug}")
+    class PersonR(val id: String, val name: String) : Route("person:$id")
 }
 
 object Nav {
@@ -71,6 +73,8 @@ object Nav {
     var launch by mutableStateOf<Launch?>(null)
     /** True while another screen (the player) is in front. */
     var paused by mutableStateOf(false)
+    /** A trailer filling the screen. */
+    var trailer by mutableStateOf<String?>(null)
     val top: Route get() = stack.last()
     val tab: String get() = (stack.first() as Route.Tab).id
     fun go(r: Route) { forward = true; if (top.key != r.key) stack.add(r) }
@@ -118,26 +122,39 @@ object Player {
     fun play(ctx: android.content.Context, m: Meta, ep: Episode? = null, replace: Boolean = false) {
         if (Nav.launch != null && !replace) return
         if (replace) last?.let { old -> last = null; MoviesActivity.closePlayers?.invoke(); MainScope().launch { delay(700); Store.recordProgress(ctx, old.cwId, old.meta, old.label) } }
-        val label = ep?.let { "S%02dE%02d".format(it.season, it.number) } ?: ""
-        val mine = launchOf(m.t, if (ep != null) "${m.t.name} · $label" else m.t.name, m.runtime, ep?.thumb?.ifEmpty { null } ?: m.t.backdrop, ep?.overview?.ifEmpty { null } ?: m.t.synopsis)
+        val mine = launchFor(m, ep)
         Nav.launch = mine
         MainScope().launch { start(ctx, m, ep, mine) }
     }
 
-    private suspend fun start(ctx: android.content.Context, m: Meta, ep: Episode?, mine: Launch) {
+    /** Choose Stream: play the source the viewer picked. */
+    fun playFrom(ctx: android.content.Context, m: Meta, ep: Episode?, list: List<Stream>, index: Int) {
+        if (Nav.launch != null) return
+        val mine = launchFor(m, ep)
+        Nav.launch = mine
+        MainScope().launch { start(ctx, m, ep, mine, list, index) }
+    }
+
+    private fun launchFor(m: Meta, ep: Episode?): Launch {
+        val label = ep?.let { "S%02dE%02d".format(it.season, it.number) } ?: ""
+        return launchOf(m.t, if (ep != null) "${m.t.name} · $label" else m.t.name, m.runtime, ep?.thumb?.ifEmpty { null } ?: m.t.backdrop, ep?.overview?.ifEmpty { null } ?: m.t.synopsis)
+    }
+
+    private suspend fun start(ctx: android.content.Context, m: Meta, ep: Episode?, mine: Launch, preset: List<Stream>? = null, index: Int = 0) {
         val sid = ep?.id ?: m.t.id
         val label = ep?.let { "S%02dE%02d".format(it.season, it.number) } ?: ""
-        val (list, pending) = runCatching { Sources.find(m.t.type, sid) }.getOrDefault(emptyList<Stream>() to false)
+        val (list, pending) = preset?.let { it to false } ?: runCatching { Sources.find(m.t.type, sid) }.getOrDefault(emptyList<Stream>() to false)
         if (Nav.launch !== mine) return
         if (list.isEmpty()) { Nav.launch = null; Nav.message = "No working sources found for ${m.t.name} yet — try again later"; return }
         val resume = Store.resumeFor(sid)?.takeIf { it.id == sid }?.positionMs ?: 0L
-        val cls = if (!list.first().url.startsWith("magnet:", true) && ExoPlayerActivity.shouldUseExoPlayer(ctx)) ExoPlayerActivity::class.java else VlcPlayerActivity::class.java
+        val pick = list[index.coerceIn(0, list.lastIndex)]
+        val cls = if (!pick.url.startsWith("magnet:", true) && ExoPlayerActivity.shouldUseExoPlayer(ctx)) ExoPlayerActivity::class.java else VlcPlayerActivity::class.java
         last = Playing(sid, m, label)
         runCatching {
             ctx.startActivity(Intent(ctx, cls).apply {
                 if (ctx !is android.app.Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION)
-                putExtra(VlcPlayerActivity.EXTRA_URL, list.first().url)
+                putExtra(VlcPlayerActivity.EXTRA_URL, pick.url)
                 putExtra(VlcPlayerActivity.EXTRA_TITLE, if (ep != null) "${m.t.name} · $label ${ep.name}" else m.t.name)
                 putExtra(VlcPlayerActivity.EXTRA_SUB_URL, "")
                 putExtra(VlcPlayerActivity.EXTRA_POSTER, m.t.poster)
@@ -151,7 +168,7 @@ object Player {
                 putExtra(VlcPlayerActivity.EXTRA_START_AT_MS, resume)
                 putExtra(VlcPlayerActivity.EXTRA_CW_ID, sid)
                 putExtra(VlcPlayerActivity.EXTRA_STREAMS_JSON, Sources.json(list, sid, pending))
-                putExtra(VlcPlayerActivity.EXTRA_CURRENT_STREAM_IDX, 0)
+                putExtra(VlcPlayerActivity.EXTRA_CURRENT_STREAM_IDX, list.indexOf(pick))
             })
         }.onFailure { last = null; Nav.launch = null; Nav.message = "Couldn't start the player — try again" }
     }
@@ -195,18 +212,19 @@ private fun Root() {
 
 private fun hint(): String = when (val r = Nav.top) {
     is Route.Tab -> when (r.id) {
-        "home" -> "↑  ↓  CHANGE ROW     ←  →  BROWSE     OK  PLAY     HOLD OK  ADD TO MY LIST"
+        "home" -> "↑  ↓  CHANGE ROW     ←  →  BROWSE     REST ON A COVER  TRAILER     OK  OPTIONS     HOLD OK  ADD TO MY LIST"
         "search" -> "TYPE TO SEARCH     ↓  RESULTS     OK  OPEN     BACK  HOME"
         "phone" -> "SCAN THE CODE WITH YOUR PHONE CAMERA     BACK  HOME"
         else -> "←  →  ↑  ↓  BROWSE     OK  OPEN     HOLD OK  ADD TO MY LIST     BACK  HOME"
     }
-    is Route.DetailR -> "OK  PLAY     ↓  EPISODES     BACK  RETURN"
+    is Route.DetailR -> "OK  PLAY     ←  →  CHOOSE STREAM  ·  TRAILER  ·  MY LIST     ↓  EPISODES  ·  CAST     BACK  RETURN"
+    else -> "←  →  ↑  ↓  BROWSE     OK  OPEN     HOLD OK  ADD TO MY LIST     BACK  RETURN"
 }
 
 @Composable
 fun App() {
     BackHandler { if (Nav.launch != null) Nav.launch = null else if (!Nav.back()) Nav.exitAsk = true }
-    LaunchedEffect(Nav.exitAsk, Nav.account, Nav.top.key) { if (!Nav.exitAsk && !Nav.account) { delay(160); runCatching { LastFocus.fr?.requestFocus() } } }
+    LaunchedEffect(Nav.exitAsk, Nav.account, Nav.top.key, Nav.trailer) { if (!Nav.exitAsk && !Nav.account && Nav.trailer == null) { delay(160); runCatching { LastFocus.fr?.requestFocus() } } }
     Box(Modifier.fillMaxSize().background(Bg).background(Brush.verticalGradient(0f to Color(0xFF1A1440), 0.45f to Color.Transparent))) {
         Box(Modifier.fillMaxSize().padding(top = if (Nav.top is Route.DetailR) 0.dp else 96.dp, bottom = 30.dp)) { Screens() }
         if (Nav.top !is Route.DetailR) TopBar(big = Nav.top.key == "tab:home") else Box(Modifier.padding(start = pad, top = 28.dp)) { BackChip() }
@@ -217,6 +235,7 @@ fun App() {
                 Mono("ON NOW MOVIES  v" + BuildConfig.VERSION_NAME, 8.sp, Brand, spacing = 1.6.sp, caps = false)
             }
         }
+        Nav.trailer?.let { FullTrailer(it) }
         Nav.launch?.let { LaunchScreen(it) }
         if (Nav.account) AccountPanel()
         if (Nav.exitAsk) ExitAsk()
@@ -239,6 +258,8 @@ private fun Screens() {
                     "mylist" -> MyListScreen(); "phone" -> PhoneScreen(); else -> HomeScreen()
                 }
                 is Route.DetailR -> DetailScreen(r.t)
+                is Route.BrandR -> BrandScreen(r.b)
+                is Route.PersonR -> PersonScreen(r.id, r.name)
             }
         }
     }

@@ -47,7 +47,7 @@ export function CoverCard({ title, sub, cover, width = 136, round, badge, playin
     return (
         <div className="shrink-0" style={{ width }}>
             <Press onClick={onClick} onLong={onLong} testid={testid} className="relative" style={{ borderRadius: round ? '50%' : 10 }}>
-                <Cover src={cover} size={width} round={round} />
+                <Cover src={cover} size={width} round={round} style={typeof width === 'string' ? { height: 'auto', aspectRatio: '1' } : undefined} />
                 {badge ? <div className="tn-mono absolute top-[9px] left-[9px] rounded-[5px] bg-[#060914b3] px-[7px] py-1 text-[8px] tracking-[1.4px]">{badge}</div> : null}
             </Press>
             <div className={`tn-ell text-[13.5px] font-bold mt-[10px] ${round ? 'text-center' : ''}`} style={{ color: playing ? 'var(--brand)' : '#fff' }}>{title}</div>

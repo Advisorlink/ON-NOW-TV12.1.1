@@ -37,3 +37,26 @@ html.tunes, html.tunes body { margin: 0; height: 100%; background: #060914; over
 #tunes-yt-host { position: fixed; left: 0; bottom: 0; width: 2px; height: 2px; opacity: .01; pointer-events: none; z-index: 1; overflow: hidden; }
 #tunes-yt-host.tap { left: 50%; top: 50%; bottom: auto; width: min(86vw, 420px); height: calc(min(86vw, 420px) * .5625); transform: translate(-50%, -50%); opacity: 1; pointer-events: auto; z-index: 90; border-radius: 14px; box-shadow: 0 0 0 1px rgba(159,227,250,.5), 0 30px 80px rgba(0,0,0,.7); }
 #tunes-yt-host iframe { width: 100%; height: 100%; border: 0; }
+
+/* My DJ */
+.dj-brush { background: linear-gradient(90deg, #FF4FD8, #8B7BFF, #39D5FF); }
+.dj-text { background: linear-gradient(90deg, #FF4FD8, #8B7BFF, #39D5FF); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.dj-blob { position: absolute; width: 100vw; height: 100vw; border-radius: 50%; filter: blur(30px); pointer-events: none; animation: djDrift 9s ease-in-out infinite alternate; }
+.dj-beam { position: absolute; top: -10%; width: 3.5vw; height: 120%; border-radius: 4vw; transform-origin: top center; pointer-events: none; animation: djSweep 5s ease-in-out infinite alternate; }
+.dj-bars { display: flex; align-items: flex-end; gap: 2%; }
+.dj-bars span { flex: 1; height: 100%; border-radius: 99px; background: linear-gradient(180deg, #FF4FD8, #8B7BFF, #39D5FF); transform-origin: bottom; animation: djBar 1s ease-in-out infinite alternate; }
+.dj-spin { animation: tnSpin 2.4s linear infinite; }
+.dj-spin.rev { animation-duration: 2.8s; animation-direction: reverse; }
+.dj-glow { animation: djPulse .9s ease-in-out infinite alternate; }
+.dj-knob { animation: djFade 2.2s ease-in-out infinite alternate; }
+.dj-prog { animation: djProg 5.2s linear both; }
+.dj-step { animation: djStep .32s ease both; }
+.dj-drop { animation: djDrop .3s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes djDrift { to { transform: translate(7vw, 6vh) } }
+@keyframes djSweep { from { transform: rotate(-16deg) } to { transform: rotate(16deg) } }
+@keyframes djBar { from { transform: scaleY(.16) } to { transform: scaleY(1) } }
+@keyframes djPulse { from { transform: scale(1) ; opacity: .7 } to { transform: scale(1.07); opacity: 1 } }
+@keyframes djFade { from { left: 6% } to { left: calc(94% - 16px) } }
+@keyframes djProg { from { width: 0 } to { width: 96% } }
+@keyframes djStep { from { opacity: 0; transform: translateY(50%) } to { opacity: 1; transform: none } }
+@keyframes djDrop { from { opacity: 0; transform: translateY(-100%) } to { opacity: 1; transform: none } }

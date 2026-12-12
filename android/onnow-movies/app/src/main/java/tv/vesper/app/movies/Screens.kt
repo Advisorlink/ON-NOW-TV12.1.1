@@ -89,8 +89,12 @@ fun HomeScreen() {
     val rows = remember(hasCw, who) {
         buildList {
             if (hasCw) add(HomeRow("Continue Watching", who, 1))
+            add(HomeRow("By Network", "${NETWORKS.size} networks", 3))
+            add(HomeRow("Studios", "Browse", 4))
+            add(HomeRow("Box Sets", "${BOX_SETS.size} collections", 5))
             add(HomeRow("Trending Now", "This week", 0))
             SHELVES.forEach { add(HomeRow(it.title, it.kicker, 2, it)) }
+            add(HomeRow("Upcoming Movies", "Next 60 days", 6))
         }
     }
     var row by rememberSaveable { mutableStateOf(0) }
@@ -101,7 +105,7 @@ fun HomeScreen() {
             PhoneCard()
         }
         Box(Modifier.fillMaxWidth().height(286.dp).onPreviewKeyEvent { e ->
-            if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+            if (e.type != KeyEventType.KeyDown || Preview.actions) return@onPreviewKeyEvent false
             when (e.key) {
                 Key.DirectionDown -> { if (cur < rows.lastIndex) row = cur + 1; true }
                 Key.DirectionUp -> if (cur > 0) { row = cur - 1; true } else false
@@ -123,15 +127,6 @@ private fun Hero(t: Title?, modifier: Modifier) {
     val saved = t != null && Store.inList(t.id)
     Box(modifier.fillMaxHeight().clip(card).background(Surface).border(1.5.dp, Brush.linearGradient(listOf(Color(0xFF8B7BFF), Brand.copy(alpha = 0.5f))), card).testTag("home-hero")) {
         Crossfade(t?.let { artFor(it) }, animationSpec = tween(320), label = "hero") { b -> if (!b.isNullOrEmpty()) Img(b, Modifier.fillMaxSize(), RoundedCornerShape(0.dp), 1280) }
-        var trailer by remember { mutableStateOf<String?>(null) }
-        val quiet = Nav.launch != null || Nav.paused || Nav.top.key != "tab:home" || Nav.account || Nav.exitAsk
-        LaunchedEffect(t?.id, quiet) {
-            trailer = null
-            if (t == null || quiet) return@LaunchedEffect
-            delay(1600)
-            trailer = Trailers.urlFor(t)
-        }
-        trailer?.let { u -> key(u) { TrailerView(u) { trailer = null } } }
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color(0xF20B0A2A), 0.5f to Color(0x990B0A2A), 1f to Color.Transparent)))
         Column(Modifier.align(Alignment.CenterStart).padding(start = 28.dp, top = 46.dp).fillMaxWidth(0.62f)) {
             val name = t?.name ?: ""
@@ -151,9 +146,9 @@ private fun Hero(t: Title?, modifier: Modifier) {
     }
 }
 
-/** The trailer plays inside the hero card (cropped to fill it), with sound, once; then the picture comes back. */
+/** Plays a trailer once, with sound: cropped to fill a card, or fitted to the whole screen. */
 @Composable
-private fun TrailerView(url: String, onDone: () -> Unit) {
+fun TrailerView(url: String, crop: Boolean = true, onDone: () -> Unit) {
     val ctx = LocalContext.current
     var shown by remember { mutableStateOf(false) }
     val player = remember {
@@ -168,8 +163,8 @@ private fun TrailerView(url: String, onDone: () -> Unit) {
     }
     DisposableEffect(Unit) { onDispose { player.release() } }
     val a by animateFloatAsState(if (shown) 1f else 0f, tween(300), label = "trailer")
-    BoxWithConstraints(Modifier.fillMaxSize().testTag("home-hero-trailer"), contentAlignment = Alignment.Center) {
-        val h = maxOf(maxHeight, maxWidth * 9f / 16f)
+    BoxWithConstraints(Modifier.fillMaxSize().testTag("trailer-view"), contentAlignment = Alignment.Center) {
+        val h = if (crop) maxOf(maxHeight, maxWidth * 9f / 16f) else minOf(maxHeight, maxWidth * 9f / 16f)
         AndroidView({ c -> android.view.TextureView(c).also { player.setVideoTextureView(it) } }, Modifier.requiredSize(h * 16f / 9f, h).graphicsLayer { alpha = a })
     }
 }
@@ -179,9 +174,18 @@ private fun HomeRowView(r: HomeRow, i: Int, rows: List<HomeRow>, active: Boolean
     val ctx = LocalContext.current
     val fr = remember { FocusRequester() }
     val shelf = r.shelf
-    val l = if (shelf != null) rememberLoad(shelf.type, shelf.id) { Catalog.catalog(shelf.type, shelf.id) } else trending
-    val ready = r.kind == 1 || l.value != null
+    val scope = rememberCoroutineScope()
+    val state = androidx.compose.foundation.lazy.rememberLazyListState()
+    val l: Load<List<Title>>? = when (r.kind) {
+        2 -> rememberLoad(shelf!!.type, shelf.id) { Catalog.catalog(shelf.type, shelf.id) }
+        0 -> trending
+        6 -> rememberLoad("upcoming") { Tmdb.upcoming() }
+        else -> null
+    }
+    val art = if (r.kind == 4 || r.kind == 5) rememberLoad("collection-art") { Tmdb.collectionArt() }.value else null
+    val ready = l == null || l.value != null
     LaunchedEffect(active, ready) { if (active && ready) { delay(90); runCatching { fr.requestFocus() } } }
+    val edge = PaddingValues(horizontal = pad, vertical = 8.dp)
     Column(Modifier.fillMaxSize().testTag("home-row-$i")) {
         Row(Modifier.padding(start = pad, end = pad, top = 14.dp, bottom = 8.dp).height(34.dp), verticalAlignment = Alignment.CenterVertically) {
             T(r.title, 25.sp, FontWeight.Bold, spacing = (-0.6).sp); Spacer(Modifier.width(16.dp)); Kicker(r.kicker)
@@ -190,16 +194,26 @@ private fun HomeRowView(r: HomeRow, i: Int, rows: List<HomeRow>, active: Boolean
                 Mono(if (i < rows.lastIndex) "↓  " + rows[i + 1].title else "↑  " + rows[i - 1].title, 8.sp, Brand, spacing = 1.6.sp)
                 Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Mono("Row ${i + 1}/${rows.size}", 7.5.sp, Txt2, Modifier.padding(end = 6.dp), spacing = 1.4.sp)
-                    rows.indices.forEach { n -> Box(Modifier.size(18.dp, 2.dp).background(if (n == i) BrandHi else Color.White.copy(alpha = 0.18f))) }
+                    rows.indices.forEach { n -> Box(Modifier.size(14.dp, 2.dp).background(if (n == i) BrandHi else Color.White.copy(alpha = 0.18f))) }
                 }
             }
         }
-        if (r.kind == 1) LazyRow(contentPadding = PaddingValues(horizontal = pad, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(gap())) {
-            itemsIndexed(Store.cw.toList()) { n, e -> CwCard(e, n, if (n == 0) fr else null) { onFocus(Title(e.imdb, e.type, e.title, e.poster, e.backdrop)) } }
-        }
-        else Loaded(l) { list ->
-            LazyRow(contentPadding = PaddingValues(horizontal = pad, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(gap())) {
-                itemsIndexed(list.take(30)) { n, t -> PosterCard(t, "row$i-$n", requester = if (n == 0) fr else null, onFocus = { if (it) onFocus(t) }, onLong = { toggleList(t) }) { Player.open(ctx, t) } }
+        when {
+            r.kind == 1 -> LazyRow(contentPadding = edge, horizontalArrangement = Arrangement.spacedBy(gap())) {
+                itemsIndexed(Store.cw.toList()) { n, e -> CwCard(e, n, if (n == 0) fr else null) { onFocus(Title(e.imdb, e.type, e.title, e.poster, e.backdrop)) } }
+            }
+            l == null -> LazyRow(contentPadding = PaddingValues(horizontal = pad, vertical = 30.dp), horizontalArrangement = Arrangement.spacedBy(gap())) {
+                itemsIndexed(when (r.kind) { 3 -> NETWORKS; 4 -> STUDIOS; else -> BOX_SETS }) { n, b -> BrandTile(b, art?.get(b.slug), "brand-tile-${b.slug}", if (n == 0) fr else null) }
+            }
+            r.kind == 6 -> Loaded(l) { list ->
+                LazyRow(contentPadding = edge, horizontalArrangement = Arrangement.spacedBy(gap())) {
+                    itemsIndexed(list) { n, t -> PosterCard(t, "row$i-$n", requester = if (n == 0) fr else null, onFocus = { if (it) onFocus(t) }, onLong = { toggleList(t) }) { Nav.open(t) } }
+                }
+            }
+            else -> Loaded(l) { list ->
+                LazyRow(state = state, contentPadding = edge, horizontalArrangement = Arrangement.spacedBy(gap())) {
+                    itemsIndexed(list.take(30), key = { _, t -> t.id }) { n, t -> PreviewCard(t, "row$i-$n", if (n == 0) fr else null, onFocus = { if (it) onFocus(t) }) { scope.launch { runCatching { state.animateScrollToItem(n) } } } }
+                }
             }
         }
     }

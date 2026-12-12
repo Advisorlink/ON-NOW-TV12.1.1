@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Search as SearchIcon, X, Heart, Clock, User, LogOut, Plus, ChevronRight, Trash2 } from 'lucide-react';
-import { Deezer, radio, signOut } from './api';
+import { Search as SearchIcon, X, Heart, Clock, User, LogOut, Plus, ChevronRight, Trash2, Download, Headphones, Mic } from 'lucide-react';
+import { Deezer, Podcasts, radio, signOut } from './api';
 import { eras, genres, moods } from './catalogue';
 import { nav, pickFor, Pick, useLoad, useT, set, lib } from './state';
 import { playNow } from './player';
@@ -61,16 +61,38 @@ export function Library() {
             <Link title="Liked Songs" sub={`${likes.length} songs`} icon={Heart} testid="playlist-liked" onClick={() => nav.go({ t: 'liked' })} />
             <Link title="Recently Played" sub={`${recents.length} songs`} icon={Clock} testid="playlist-recents" onClick={() => nav.go({ t: 'recents' })} />
             <Link title="Artists" sub="Popular right now" icon={User} testid="library-artists" onClick={() => nav.go({ t: 'artists' })} />
+            <Link title="Podcasts" sub="Popular shows" icon={Mic} testid="library-podcasts" onClick={() => nav.go({ t: 'podcasts' })} />
             <div className="flex items-center px-4 pt-5 pb-2">
                 <div className="flex-1 text-[20px] font-bold tracking-[-.4px]">Your Playlists</div>
                 <Pill label="New" icon={Plus} primary testid="new-playlist-button" onClick={() => set({ newList: true })} />
             </div>
+            <Link title="Import from Spotify" sub="Paste a playlist's Share link" icon={Download} testid="import-spotify-button" onClick={() => set({ importOpen: true })} />
+            <Link title="My DJ" sub="Your songs mixed with new ones that fit" icon={Headphones} testid="library-dj-button" onClick={() => set({ dj: true })} />
             {!lists.length ? <div className="px-4 py-[10px] text-[13.5px] text-[var(--txt3)]">No playlists yet. Tap New, or hold any song, album or artist to add it to a playlist.</div> : null}
             {lists.map((x, i) => <Row key={x.id} testid={`user-playlist-${i}`} title={x.name} sub={`${x.tracks.length} songs`} cover={x.tracks[0]?.cover} onClick={() => nav.go({ t: 'list', id: x.id })} onLong={() => pickFor(Pick.songs(x.name, x.tracks))} />)}
             <Link title="Sign Out" sub={user ? `Signed in as ${user}` : 'Switch account'} icon={LogOut} testid="sign-out-button" onClick={signOut} />
             <Shelf title="Editor mixes" kicker="Moods">{moods.map((m, i) => <MoodCard key={m.id} m={m} i={i} />)}</Shelf>
         </div>
     );
+}
+
+export function PodcastList() {
+    const l = useLoad('pods', Podcasts.top);
+    return (
+        <div className="tn-scroll pb-6 tn-fade" data-testid="podcasts-screen">
+            <Head title="Podcasts" kicker="Popular shows" back />
+            <Loaded load={l}>
+                <div className="grid grid-cols-2 gap-x-[13px] gap-y-[18px] px-4 pt-2">
+                    {(l.value || []).map((p, i) => <CoverCard key={p.id} title={p.title} sub={p.author} cover={p.cover} width="100%" testid={`podcast-${i}`} onClick={() => nav.go({ t: 'podcast', p })} onLong={() => pickFor(Pick.podcast(p))} />)}
+                </div>
+            </Loaded>
+        </div>
+    );
+}
+
+export function PodcastShow({ p }) {
+    const l = useLoad(`pod:${p.id}`, () => Podcasts.episodes(p.id));
+    return <SongPage testid="podcast-screen" kicker="Podcast" title={p.title} sub={l.value ? `${p.author} · ${l.value.length} episodes` : p.author} cover={p.cover} tracks={l.value} load={l} empty="No episodes found for this show." />;
 }
 
 export function Artists() {
@@ -109,11 +131,12 @@ export function Search() {
     const res = useLoad(`search:${shown}`, async () => {
         if (!shown) return [];
         const safe = (p) => p.catch(() => []);
-        const [tracks, albums, artists, stations] = await Promise.all([safe(Deezer.searchTracks(shown)), safe(Deezer.searchAlbums(shown)), safe(Deezer.searchArtists(shown)), safe(radio(`name=${encodeURIComponent(shown)}`))]);
+        const [tracks, albums, artists, stations, pods] = await Promise.all([safe(Deezer.searchTracks(shown)), safe(Deezer.searchAlbums(shown)), safe(Deezer.searchArtists(shown)), safe(radio(`name=${encodeURIComponent(shown)}`)), safe(Podcasts.search(shown))]);
         return [
             ['Songs', tracks.slice(0, 8).map((x, i) => ({ title: x.title, sub: `Song · ${x.artist}`, cover: x.cover, pick: Pick.song(x), go: () => playNow(tracks, i) }))],
             ['Artists', artists.slice(0, 4).map((a) => ({ title: a.name, sub: 'Artist', cover: a.picture, round: true, pick: Pick.artist(a.id, a.name), go: () => nav.go({ t: 'artist', id: a.id }) }))],
             ['Albums', albums.slice(0, 5).map((a) => ({ title: a.title, sub: `Album · ${a.artist}`, cover: a.cover, pick: Pick.album(a.id, a.title), go: () => nav.go({ t: 'album', id: a.id }) }))],
+            ['Podcasts', pods.slice(0, 4).map((p) => ({ title: p.title, sub: `Podcast · ${p.author}`, cover: p.cover, pick: Pick.podcast(p), go: () => nav.go({ t: 'podcast', p }) }))],
             ['Radio', stations.slice(0, 4).map((x, i) => ({ title: x.title, sub: `Radio · ${x.artist}`, cover: x.cover, pick: Pick.song(x), go: () => playNow(stations, i) }))],
         ].filter((s) => s[1].length);
     });
@@ -122,7 +145,7 @@ export function Search() {
             <Head title="Search" kicker="Find something to play" />
             <div className="mx-4 h-[50px] rounded-[14px] bg-[#10162C] flex items-center px-4 gap-3" style={{ border: '1.5px solid rgba(159,227,250,.7)' }}>
                 <SearchIcon className="w-4 h-4 text-[var(--txt2)]" />
-                <input data-testid="search-input" value={q} onChange={(e) => setQ(e.target.value)} enterKeyHint="search" placeholder="Songs, albums, artists, radio"
+                <input data-testid="search-input" value={q} onChange={(e) => setQ(e.target.value)} enterKeyHint="search" placeholder="Songs, artists, podcasts, radio"
                     onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} className="flex-1 bg-transparent outline-none text-[16px] font-semibold text-white placeholder:text-[var(--txt3)] placeholder:font-medium" />
                 {q ? <Press onClick={() => setQ('')} testid="search-clear"><X className="w-5 h-5 text-[var(--txt2)]" /></Press> : null}
             </div>

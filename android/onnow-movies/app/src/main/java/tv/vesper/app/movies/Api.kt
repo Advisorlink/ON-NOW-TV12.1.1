@@ -169,7 +169,7 @@ object Sources {
     }
 
     /** Returns the list and whether more are still coming (the player then fills its own picker). */
-    suspend fun find(type: String, sid: String): Pair<List<Stream>, Boolean> = coroutineScope {
+    suspend fun find(type: String, sid: String, all: Boolean = false): Pair<List<Stream>, Boolean> = coroutineScope {
         val imdb = sid.substringBefore(":")
         val addons = async { runCatching { Net.get("/api/streams/$type/$sid", timeoutS = 40) }.getOrNull() }
         val direct = async {
@@ -179,7 +179,7 @@ object Sources {
         val d = direct.await()
         // ON NOW Direct is ready: start on it now instead of waiting for every other source.
         if ((d?.optJSONArray("streams")?.length() ?: 0) > 0) {
-            val a = withTimeoutOrNull(1200) { addons.await() }
+            val a = if (all) addons.await() else withTimeoutOrNull(1200) { addons.await() }
             if (a == null) addons.cancel()
             order(listOf(d, a)) to (a == null)
         } else order(listOf(addons.await())) to false

@@ -3,7 +3,7 @@ package tv.vesper.app.movies
 /** The phone controller page the TV serves. Plain HTML/JS, no dollar signs so it can live in a Kotlin string. */
 const val PHONE_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#060914"><title>ON NOW Movies</title>
+<meta name="theme-color" content="#060914"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="ON NOW Movies"><title>ON NOW Movies</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;margin:0}
 html,body{background:#060914;color:#fff;font:500 14px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overscroll-behavior:none}
@@ -24,13 +24,13 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 h2{font-size:15px;font-weight:700;letter-spacing:-.2px;padding:16px 14px 8px;display:flex;align-items:baseline;gap:8px}
 h2 small{font:600 9px ui-monospace,Menlo,monospace;letter-spacing:1.6px;text-transform:uppercase;color:#9FE3FA}
 .rail{display:flex;gap:9px;overflow-x:auto;padding:0 14px 2px;scroll-snap-type:x proximity;scrollbar-width:none}.rail::-webkit-scrollbar{display:none}
-.c{flex:none;width:96px;scroll-snap-align:start;text-align:left}
+.c{flex:none;width:calc((100vw - 46px)/3);scroll-snap-align:start;text-align:left}
 .c .p{width:100%;aspect-ratio:2/3;border-radius:8px;background:#151B33 center/cover no-repeat;display:block;overflow:hidden}
-.c .n{font-size:11px;font-weight:600;margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:rgba(255,255,255,.85)}
+.c .n{font-size:12px;font-weight:600;margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:rgba(255,255,255,.85)}
 .w{flex:none;width:168px;text-align:left}.w .p{width:100%;aspect-ratio:16/9;border-radius:8px;background:#151B33 center/cover no-repeat;position:relative;overflow:hidden}
 .w .bar{position:absolute;left:0;bottom:0;height:3px;background:#9FE3FA}
 .w .n{font-size:11.5px;font-weight:600;margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.w .s{font-size:10px;color:rgba(255,255,255,.45)}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:12px 9px;padding:12px 14px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px 9px;padding:12px 14px}
 .grid .c{width:auto}
 .empty{padding:40px 24px;text-align:center;color:rgba(255,255,255,.45);font-size:13px}
 .sk{background:linear-gradient(90deg,#11172E,#1A2242,#11172E);background-size:200% 100%;animation:sk 1.2s linear infinite}
@@ -170,5 +170,6 @@ E('tb').onclick=function(){mode(false)};E('tr').onclick=function(){mode(true)};
 document.addEventListener('click',function(e){var b=e.target.closest('[data-k],[data-tab]');if(!b)return;buzz();
  if(b.dataset.k)fetch('/key?k='+b.dataset.k).catch(function(){});else api('/tab',{id:b.dataset.tab}).catch(function(){})});
 function poll(){api('/state').then(function(s){var on=!!s.title;E('now').className='now'+(on?' on':'');if(on){E('nowt').textContent=s.title;E('nowk').textContent=s.loading?'Starting on the TV':'Playing on the TV'}}).catch(function(){})}
+document.addEventListener('click',function(){var d=document.documentElement,f=d.requestFullscreen||d.webkitRequestFullscreen;if(f&&!document.fullscreenElement&&!document.webkitFullscreenElement){try{var r=f.call(d,{navigationUI:'hide'});if(r&&r.catch)r.catch(function(){})}catch(e){}}},{once:true});
 setInterval(poll,2500);poll();load();
 </script></body></html>"""

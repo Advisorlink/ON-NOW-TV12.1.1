@@ -6,9 +6,10 @@ import { useT, nav, loadLibrary, set } from './state';
 import { stop, warmUp } from './player';
 import { Press } from './ui';
 import { Home, Mix, Album, Artist } from './screens';
-import { Charts, Radio, Library, Search, Artists, SavedList } from './tabs';
+import { Charts, Radio, Library, Search, Artists, SavedList, PodcastList, PodcastShow } from './tabs';
 import { Mini, NowPlaying } from './NowPlaying';
-import { PlaylistPicker, AccountPanel, Toast, TapToStart } from './Overlays';
+import { PlaylistPicker, AccountPanel, Toast, TapToStart, SpotifyImport } from './Overlays';
+import { DjScreen } from './Dj';
 import { Login, InstallHint } from './Login';
 
 const TABS = [['home', 'Home', House], ['search', 'Search', SearchIcon], ['charts', 'Charts', ListOrdered], ['radio', 'Radio', RadioIcon], ['playlists', 'Library', LibraryIcon]];
@@ -18,7 +19,7 @@ function Screen() {
     const key = JSON.stringify(r);
     const view = r.t === 'tab' ? ({ search: <Search />, charts: <Charts />, radio: <Radio />, playlists: <Library /> }[r.id] || <Home />)
         : r.t === 'mix' ? <Mix r={r} /> : r.t === 'album' ? <Album id={r.id} /> : r.t === 'artist' ? <Artist id={r.id} />
-            : r.t === 'artists' ? <Artists /> : <SavedList r={r} />;
+            : r.t === 'artists' ? <Artists /> : r.t === 'podcasts' ? <PodcastList /> : r.t === 'podcast' ? <PodcastShow p={r.p} /> : <SavedList r={r} />;
     return <div key={key} className="h-full">{view}</div>;
 }
 
@@ -46,7 +47,7 @@ export default function TunesApp() {
     const nowOpen = useT((s) => s.nowOpen);
     useEffect(() => {
         document.documentElement.classList.add('tunes');
-        const out = () => { stop(); set({ stack: [{ t: 'tab', id: 'home' }], nowOpen: false }); setUser(''); };
+        const out = () => { stop(); set({ stack: [{ t: 'tab', id: 'home' }], nowOpen: false, dj: false, importOpen: false }); setUser(''); };
         window.addEventListener('tunes-signed-out', out);
         return () => window.removeEventListener('tunes-signed-out', out);
     }, []);
@@ -65,7 +66,9 @@ export default function TunesApp() {
                     <Mini />
                     <BottomBar />
                     {nowOpen ? <NowPlaying /> : null}
+                    <DjScreen />
                     <PlaylistPicker />
+                    <SpotifyImport />
                     <AccountPanel />
                     <TapToStart />
                     <Toast />
