@@ -119,6 +119,20 @@ object Player {
         }
     }
 
+    /** Continue Watching, as in V2: straight back into the film or the exact episode, where it was left. */
+    fun resume(ctx: android.content.Context, e: CwEntry) {
+        if (Nav.launch != null) return
+        val t = Title(e.imdb, e.type, e.title, e.poster, e.backdrop)
+        val mine = launchOf(t, if (e.label.isNotEmpty()) "${e.title} · ${e.label}" else e.title); Nav.launch = mine
+        MainScope().launch {
+            val m = runCatching { Catalog.meta(e.type, e.imdb) }.getOrNull()
+            if (Nav.launch !== mine) return@launch
+            if (m == null) { Nav.launch = null; Nav.message = "Couldn't open ${e.title} right now — try again"; return@launch }
+            val ep = if (e.type == "series") m.episodes.firstOrNull { it.id == e.id } ?: run { Nav.launch = null; Nav.open(m.t); return@launch } else null
+            start(ctx, m, ep, mine)
+        }
+    }
+
     fun play(ctx: android.content.Context, m: Meta, ep: Episode? = null, replace: Boolean = false) {
         if (Nav.launch != null && !replace) return
         if (replace) last?.let { old -> last = null; MoviesActivity.closePlayers?.invoke(); MainScope().launch { delay(700); Store.recordProgress(ctx, old.cwId, old.meta, old.label) } }
@@ -150,6 +164,7 @@ object Player {
         val pick = list[index.coerceIn(0, list.lastIndex)]
         val cls = if (!pick.url.startsWith("magnet:", true) && ExoPlayerActivity.shouldUseExoPlayer(ctx)) ExoPlayerActivity::class.java else VlcPlayerActivity::class.java
         last = Playing(sid, m, label)
+        EpisodeQueue.set(m, ep)
         runCatching {
             ctx.startActivity(Intent(ctx, cls).apply {
                 if (ctx !is android.app.Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -188,6 +203,7 @@ class MoviesActivity : ComponentActivity() {
         getSharedPreferences("app_meta", MODE_PRIVATE).edit().putString("backend_base", BASE).apply()
         Account.init(this)
         tv.vesper.app.PlayerDockSkin.brand = "ON NOW MOVIES"
+        EpisodeQueue.install(this)
         Phone.start(this)
         setContent { TvCanvas { Root() } }
     }
