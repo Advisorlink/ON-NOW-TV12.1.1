@@ -21,8 +21,8 @@ from fastapi import APIRouter, HTTPException, Query
 from espn import ESPN_LEAGUES
 
 log = logging.getLogger("sportshub")
-from sports_mirror import MirrorRoute
-router = APIRouter(prefix="/api/sportshub", route_class=MirrorRoute)
+import espn_fetch
+router = APIRouter(prefix="/api/sportshub")
 from sports_official_sources import router as official_sources_router
 router.include_router(official_sources_router)
 from sports_catchup import router as catchup_router
@@ -132,7 +132,6 @@ def _geo(venue: Dict[str, Any]) -> Optional[Dict[str, float]]:
 
 
 _cache: Dict[str, Tuple[float, Any]] = {}
-_last_error = ""
 
 
 def _cget(key: str, ttl: float):
@@ -154,10 +153,7 @@ async def _get(url: str, params: Optional[Dict[str, Any]] = None, ttl: float = 2
     hit = _cget(key, ttl)
     if hit is not None:
         return hit
-    async with httpx.AsyncClient(timeout=12) as client:
-        r = await client.get(url, params=params, headers={"User-Agent": "Mozilla/5.0 ONNOWTV"})
-        r.raise_for_status()
-        data = r.json()
+    data = await espn_fetch.fetch_json(url, params)
     _cput(key, data)
     return data
 
@@ -282,17 +278,14 @@ async def _scoreboard(sport: str, league: str, date: Optional[str]) -> List[Dict
     if not meta:
         raise HTTPException(404, "unknown league")
     params = {"dates": date} if date else None
-    global _last_error
     try:
         data = await _get(f"{ESPN}/{sport}/{league}/scoreboard", params, ttl=15)
-    except httpx.HTTPStatusError as e:
-        if e.response.status_code in (400, 404):  # the score service doesn't carry this league right now
+    except espn_fetch.Refused as e:
+        if e.status in (400, 404):  # the score service doesn't carry this league right now
             return []
-        _last_error = f"HTTP {e.response.status_code}"
         log.warning("scoreboard %s/%s failed: %s", sport, league, e)
         raise HTTPException(502, "Scores are temporarily unavailable for this league") from e
     except Exception as e:  # noqa: BLE001
-        _last_error = type(e).__name__
         log.warning("scoreboard %s/%s failed: %s", sport, league, e)
         raise HTTPException(502, "Scores are temporarily unavailable for this league") from e
     out = []
@@ -301,6 +294,12 @@ async def _scoreboard(sport: str, league: str, date: Optional[str]) -> List[Dict
         if n:
             out.append(n)
     return out
+
+
+@router.get("/health")
+async def health():
+    """Whether this server can reach the score service, and by which route."""
+    return await espn_fetch.diagnose()
 
 
 @router.get("/scoreboard")
@@ -360,7 +359,7 @@ async def live(tier: int = Query(3, ge=1, le=3), date: Optional[str] = None):
     out = {"games": games, "liveCount": sum(1 for g in games if g["state"] == "in"), "generatedMs": now,
            "status": status, "failedLeagues": failed}
     if status == "unavailable":
-        out["reason"] = _last_error or "timeout"
+        out["reason"] = espn_fetch.last_error or "timeout"
         return out
     _cput(cache_key, out)
     return out
@@ -568,10 +567,7 @@ async def _league_teams(sport: str, league: str) -> List[Dict[str, Any]]:
     if hit and hit[0] > time.time():
         return hit[1]
     async with _TEAMS_SEM:
-        async with httpx.AsyncClient(timeout=12) as client:
-            r = await client.get(f"{ESPN}/{sport}/{league}/teams", params={"limit": 1000}, headers={"User-Agent": "Mozilla/5.0 ONNOWTV"})
-            r.raise_for_status()
-            data = r.json()
+        data = await espn_fetch.fetch_json(f"{ESPN}/{sport}/{league}/teams", {"limit": 1000})
     rows = []
     for row in ((data.get("sports") or [{}])[0].get("leagues") or [{}])[0].get("teams") or []:
         t = row.get("team") or {}
