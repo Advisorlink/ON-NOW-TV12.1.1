@@ -67,7 +67,7 @@ fun PreviewCard(t: Title, tag: String, requester: FocusRequester? = null, onFocu
     val quiet = Nav.launch != null || Nav.paused || Nav.trailer != null || Nav.top.key != "tab:home" || Nav.account || Nav.exitAsk
     LaunchedEffect(focused, quiet) {
         if (!focused || quiet) { if (!quiet) delay(140); open = false; trailer = null; showActions(false); return@LaunchedEffect }
-        if (!open) { delay(450); open = true; onOpened(); delay(700) }
+        if (!open) { delay(450); open = true; onOpened(); if (t.type != "series") MainScopeHolder.scope.launch { val id = runCatching { Catalog.imdbFor(t) }.getOrDefault(""); if (id.isNotEmpty()) Sources.prepare("movie", id) }; delay(700) }
         if (trailer == null) trailer = Trailers.urlFor(t)
     }
     DisposableEffect(Unit) { onDispose { if (actions) Preview.actions = false } }

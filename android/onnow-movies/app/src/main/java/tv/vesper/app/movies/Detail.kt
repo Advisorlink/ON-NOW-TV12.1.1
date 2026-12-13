@@ -73,6 +73,7 @@ private fun Actions(m: Meta, play: androidx.compose.ui.focus.FocusRequester, cho
         series && nextEp != null -> "Play S%02dE%02d".format(nextEp.season, nextEp.number)
         else -> "Play"
     }
+    LaunchedEffect(m.t.id, nextEp?.id) { Sources.prepare(m.t.type, nextEp?.id ?: m.t.id) }
     val saved = Store.inList(m.t.id)
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         PillButton(label, Lucide.Play, primary = true, tag = "detail-play-button", requester = play) { Player.play(ctx, m, nextEp) }
@@ -100,7 +101,7 @@ private fun Seasons(m: Meta) {
             itemsIndexed(eps, key = { _, e -> e.id }) { i, e ->
                 val r = Store.cw.firstOrNull { it.id == e.id }
                 Column(Modifier.width(250.dp)) {
-                    WideCard("${e.number}. ${e.name}", "", e.thumb.ifEmpty { m.t.backdrop }, r?.progress ?: 0f, "episode-$i", width = 250.dp) { Player.play(ctx, m, e) }
+                    WideCard("${e.number}. ${e.name}", "", e.thumb.ifEmpty { m.t.backdrop }, r?.progress ?: 0f, "episode-$i", width = 250.dp, onFocus = { f -> if (f) Sources.prepareSoon(m.t.type, e.id) }) { Player.play(ctx, m, e) }
                     T(e.overview, 11.sp, FontWeight.Normal, Txt3, Modifier.padding(top = 4.dp), lines = 2)
                 }
             }

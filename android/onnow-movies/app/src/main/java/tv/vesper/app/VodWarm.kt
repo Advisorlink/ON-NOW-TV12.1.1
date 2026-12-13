@@ -48,6 +48,12 @@ object VodWarm {
         thread(name = "vod-warm") { val relay = relayFor(source) ?: resolve(source) ?: return@thread; repeat(n) { thread(name = "vod-warm") { ping(relay) } } }
     }
 
+    /** Find where the file is served from, ahead of time, without opening any connection to it. */
+    fun locate(source: String) {
+        if (!source.startsWith("http") || !ExoPlayerActivity.isXtreamVodUrl(source) || relayFor(source) != null) return
+        thread(name = "vod-locate") { resolve(source) }
+    }
+
     /** One more spare connection, ready for the player's next jump within the file. */
     fun spare(relay: String) {
         if (!sparing.compareAndSet(false, true)) return

@@ -510,6 +510,8 @@ class ExoPlayerActivity : ComponentActivity(),
     /** True when okClient shares VodWarm's connection pool, which must outlive this screen. */
     private var okShared = false
     private var traceId = 0
+    // How the session went after it started: stalls, frames the box could not keep up with, and which decoder it used.
+    private var sessStalls = 0; private var sessStallMs = 0L; private var sessStallAt = 0L; private var sessDropped = 0; private var sessDecoder = ""; private var sessStarted = 0L; private var sessReady = false
     private var streamClosed = false
     private var launchingHelperApp = false
     private fun closeStreamNow(reason: String) {
@@ -1575,13 +1577,23 @@ class ExoPlayerActivity : ComponentActivity(),
         // existing UX (skip resume for the first 5 s of a stream).
         val startPos = if (startAtMs > 5_000L) startAtMs else 0L
         traceId = StartTrace.begin(engine.token, startPos, streamUrl); StartTrace.note("hops", intent.getIntExtra(EXTRA_RESTART_HOPS, 0))
+        player.addAnalyticsListener(object : androidx.media3.exoplayer.analytics.AnalyticsListener {
+            override fun onDroppedVideoFrames(eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, droppedFrames: Int, elapsedMs: Long) { sessDropped += droppedFrames }
+            override fun onVideoDecoderInitialized(eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, decoderName: String, initializedTimestampMs: Long, initializationDurationMs: Long) { sessDecoder = decoderName; StartTrace.note("decoder", decoderName) }
+        })
         player.addListener(object : Player.Listener {
-            override fun onPlaybackStateChanged(state: Int) { StartTrace.mark(if (state == Player.STATE_READY) "ready_ms" else if (state == Player.STATE_BUFFERING) "buffering_ms" else "state$state") }
+            override fun onPlaybackStateChanged(state: Int) {
+                val now = android.os.SystemClock.elapsedRealtime()
+                if (state == Player.STATE_BUFFERING && sessReady && sessStallAt == 0L) sessStallAt = now
+                if (state == Player.STATE_READY) { if (sessStallAt != 0L && now - sessStallAt > 700) { sessStalls++; sessStallMs += now - sessStallAt }; sessStallAt = 0L; sessReady = true }
+                StartTrace.mark(if (state == Player.STATE_READY) "ready_ms" else if (state == Player.STATE_BUFFERING) "buffering_ms" else "state$state")
+            }
             override fun onTracksChanged(tracks: androidx.media3.common.Tracks) { StartTrace.mark("tracks_ms") }
             override fun onRenderedFirstFrame() { StartTrace.mark("frame_ms") }
             override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) { StartTrace.mark("jump${reason}_ms") }
             override fun onPlayerError(error: PlaybackException) { StartTrace.note("error", error.errorCodeName) }
             override fun onIsPlayingChanged(isPlaying: Boolean) {
+                if (isPlaying && sessStarted == 0L) sessStarted = android.os.SystemClock.elapsedRealtime()
                 if (!isPlaying) return
                 player.videoFormat?.let { StartTrace.note("video", "${it.sampleMimeType} ${it.width}x${it.height}") }; player.audioFormat?.let { StartTrace.note("audio", "${it.sampleMimeType}") }
                 StartTrace.note("at_s", player.currentPosition / 1000); StartTrace.finish("playing")
@@ -2461,6 +2473,8 @@ class ExoPlayerActivity : ComponentActivity(),
     override fun onResume()  { super.onResume();  hideSystemUi(); try { pbPlay() } catch (_: Exception) {} }
     override fun onDestroy() {
         StartTrace.finish("closed", traceId)
+        if (sessStarted != 0L && !isLive) StartTrace.post?.invoke(mapOf("kind" to "vod_session", "engine" to engine.token, "watched_s" to (android.os.SystemClock.elapsedRealtime() - sessStarted) / 1000,
+            "stalls" to sessStalls, "stall_ms" to sessStallMs, "dropped_frames" to sessDropped, "decoder" to sessDecoder, "streams" to altStreams.size, "stream_idx" to currentStreamIdx, "direct" to isXtreamVodUrl(streamUrl)))
         midStallJob?.cancel()
         altStreamsRefreshJob?.cancel()
         runCatching { stallHelp.dismiss() }

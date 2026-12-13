@@ -98,7 +98,7 @@ val TABS = listOf(
 private class Playing(val cwId: String, val meta: Meta, val label: String)
 
 /** What the loading screen shows from the moment something is picked until the player takes over. */
-class Launch(val title: String, val backdrop: String, val poster: String, val facts: String, val synopsis: String)
+class Launch(val title: String, val backdrop: String, val poster: String, val facts: String, val synopsis: String) { val pressedAt = android.os.SystemClock.elapsedRealtime() }
 
 object Player {
     private var last: Playing? = null
@@ -167,7 +167,9 @@ object Player {
         if (list.isEmpty()) { Nav.launch = null; Nav.message = "No working sources found for ${m.t.name} yet — try again later"; return }
         val resume = Store.resumeFor(sid)?.takeIf { it.id == sid }?.positionMs ?: 0L
         val pick = list[index.coerceIn(0, list.lastIndex)]
+        val located = tv.vesper.app.VodWarm.relayFor(pick.url) != null
         tv.vesper.app.VodWarm.warm(pick.url)
+        Diag.send(mapOf("kind" to "vod_launch", "wait_ms" to android.os.SystemClock.elapsedRealtime() - mine.pressedAt, "type" to m.t.type, "source" to pick.source.take(40), "located" to located, "choices" to list.size))
         val cls = if (!pick.url.startsWith("magnet:", true) && ExoPlayerActivity.shouldUseExoPlayer(ctx)) ExoPlayerActivity::class.java else VlcPlayerActivity::class.java
         last = Playing(sid, m, label)
         EpisodeQueue.set(m, ep)
@@ -210,6 +212,7 @@ class MoviesActivity : ComponentActivity() {
         Account.init(this)
         tv.vesper.app.PlayerDockSkin.brand = "ON NOW MOVIES"
         EpisodeQueue.install(this)
+        Diag.install()
         Phone.start(this)
         setContent { TvCanvas { Root() } }
     }

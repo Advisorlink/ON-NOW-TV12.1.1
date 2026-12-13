@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.MediaType.Companion.toMediaType
@@ -184,19 +185,44 @@ object Sources {
         return rows.sortedWith(compareBy({ it.group }, { it.fhd }, { it.band }, { it.gb }, { it.key }, { it.i })).map { it.s }.distinctBy { it.url }
     }
 
+    private class Hit(val json: JSONObject?, val at: Long)
+    private val hits = java.util.concurrent.ConcurrentHashMap<String, kotlinx.coroutines.Deferred<Hit>>()
+
+    /** The ON NOW Direct answer for one film or episode, kept for three minutes so pressing Play doesn't ask again. */
+    private suspend fun direct(type: String, sid: String): JSONObject? {
+        if (!Account.signedIn) return null
+        val key = "${Account.token.hashCode()}:$type:$sid"
+        hits[key]?.let { d -> val running = !d.isCompleted; val h = d.await(); if (running || (h.json != null && System.currentTimeMillis() - h.at < 180_000)) return h.json }
+        val job = MainScopeHolder.scope.async {
+            val imdb = sid.substringBefore(":")
+            val j = runCatching { Net.get(if (type == "movie") "/api/vod/match?imdb_id=$imdb" else "/api/vod/match-episode?id=${enc(sid)}", auth = true, timeoutS = 8) }.getOrNull()
+            Hit(j?.takeIf { (it.optJSONArray("streams")?.length() ?: 0) > 0 }, System.currentTimeMillis())
+        }
+        hits[key] = job
+        if (hits.size > 40) hits.keys.take(20).forEach { if (it != key) hits.remove(it) }
+        return job.await().json
+    }
+
+    /** Called when a film or episode is highlighted: find its file and where it is served from, before Play is pressed. */
+    fun prepare(type: String, sid: String) {
+        if (!sid.startsWith("tt")) return
+        MainScopeHolder.scope.launch {
+            val url = direct(type, sid)?.optJSONArray("streams")?.optJSONObject(0)?.optString("url").orEmpty()
+            if (url.isNotEmpty()) tv.vesper.app.VodWarm.locate(url)
+        }
+    }
+    private var soon: kotlinx.coroutines.Job? = null
+    /** Same, once the highlight has rested for a moment (so scrolling past episodes asks for nothing). */
+    fun prepareSoon(type: String, sid: String) { soon?.cancel(); soon = MainScopeHolder.scope.launch { kotlinx.coroutines.delay(500); prepare(type, sid) } }
+    val ready: (String, String) -> Boolean = { type, sid -> hits["${Account.token.hashCode()}:$type:$sid"]?.isCompleted == true }
+
     /** Returns the list and whether more are still coming (the player then fills its own picker). */
     suspend fun find(type: String, sid: String, all: Boolean = false): Pair<List<Stream>, Boolean> = coroutineScope {
         val imdb = sid.substringBefore(":")
         val addons = async { runCatching { Net.get("/api/streams/$type/$sid", timeoutS = 40) }.getOrNull() }
-        val direct = async {
-            if (!Account.signedIn) null
-            else runCatching { Net.get(if (type == "movie") "/api/vod/match?imdb_id=$imdb" else "/api/vod/match-episode?id=${enc(sid)}", auth = true, timeoutS = 8) }.getOrNull()
-        }
-        val d = direct.await()
+        val d = direct(type, sid)
         // ON NOW Direct is ready: start on it now instead of waiting for every other source.
         if ((d?.optJSONArray("streams")?.length() ?: 0) > 0) {
-            // Open the connection to the file now, while the player is still starting (as Reborn Play does).
-            d?.optJSONArray("streams")?.optJSONObject(0)?.optString("url")?.let { tv.vesper.app.VodWarm.warm(it) }
             val a = if (all) addons.await() else { addons.cancel(); null }
             order(listOf(d, a)) to (a == null)
         } else order(listOf(addons.await())) to false

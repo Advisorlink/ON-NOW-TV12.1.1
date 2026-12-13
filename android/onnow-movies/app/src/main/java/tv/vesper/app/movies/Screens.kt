@@ -222,7 +222,7 @@ private fun HomeRowView(r: HomeRow, i: Int, rows: List<HomeRow>, active: Boolean
 @Composable
 fun CwCard(e: CwEntry, i: Int, requester: FocusRequester? = null, onFocus: (() -> Unit)? = null) {
     val ctx = LocalContext.current
-    WideCard(e.title, listOf(e.label, if (e.durationMs > 0) "${((e.durationMs - e.positionMs) / 60000).coerceAtLeast(1)} min left" else "").filter { it.isNotEmpty() }.joinToString(" · "), e.backdrop, e.progress, "cw-$i", width = 290.dp, requester = requester, onFocus = { if (it) onFocus?.invoke() },
+    WideCard(e.title, listOf(e.label, if (e.durationMs > 0) "${((e.durationMs - e.positionMs) / 60000).coerceAtLeast(1)} min left" else "").filter { it.isNotEmpty() }.joinToString(" · "), e.backdrop, e.progress, "cw-$i", width = 290.dp, requester = requester, onFocus = { if (it) { onFocus?.invoke(); Sources.prepareSoon(e.type, e.id) } },
         onLong = { Store.forget(e); Nav.message = "Removed ${e.title} from Continue Watching" }) { Player.resume(ctx, e) }
 }
 
