@@ -195,7 +195,13 @@ object Sources {
         hits[key]?.let { d -> val running = !d.isCompleted; val h = d.await(); if (running || (h.json != null && System.currentTimeMillis() - h.at < 180_000)) return h.json }
         val job = MainScopeHolder.scope.async {
             val imdb = sid.substringBefore(":")
-            val j = runCatching { Net.get(if (type == "movie") "/api/vod/match?imdb_id=$imdb" else "/api/vod/match-episode?id=${enc(sid)}", auth = true, timeoutS = 8) }.getOrNull()
+            var j: JSONObject? = null
+            // "retry" / "warming" mean the server couldn't finish the look-up this time, not that the title is missing.
+            for (attempt in 0 until 3) {
+                j = runCatching { Net.get(if (type == "movie") "/api/vod/match?imdb_id=$imdb" else "/api/vod/match-episode?id=${enc(sid)}", auth = true, timeoutS = 10) }.getOrNull()
+                if (j != null && j.optString("reason") !in listOf("retry", "warming")) break
+                kotlinx.coroutines.delay(1200)
+            }
             Hit(j?.takeIf { (it.optJSONArray("streams")?.length() ?: 0) > 0 }, System.currentTimeMillis())
         }
         hits[key] = job

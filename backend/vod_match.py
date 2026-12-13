@@ -160,6 +160,27 @@ async def _ensure_catalog() -> None:
 # Title lookup (IMDb → TMDB find, cached 7 d in memory)
 # ---------------------------------------------------------------------------
 _find_cache: Dict[str, Any] = {}
+_tmdb_ids: Dict[str, tuple] = {}
+_alt_cache: Dict[str, List[str]] = {}
+
+
+async def _other_names(imdb_id: str) -> List[str]:
+    """Names the same title goes by elsewhere ("Sorcerer's Stone" / "Philosopher's Stone"); asked for only when the usual name finds nothing."""
+    if imdb_id in _alt_cache:
+        return _alt_cache[imdb_id]
+    kind, tmdb_id = _tmdb_ids.get(imdb_id) or (None, None)
+    if not tmdb_id or _tmdb_get is None:
+        return []
+    try:
+        data = await _tmdb_get(f"/{kind}/{tmdb_id}/alternative_titles")
+    except Exception:  # noqa: BLE001
+        return []
+    rows = data.get("titles") or data.get("results") or []
+    names = [r.get("title") for r in rows if r.get("title") and r.get("iso_3166_1") in ("US", "GB", "AU", "CA", "NZ", "IE")]
+    if len(_alt_cache) > 2000:
+        _alt_cache.clear()
+    _alt_cache[imdb_id] = names[:12]
+    return _alt_cache[imdb_id]
 
 
 async def _titles_for(imdb_id: str, title: str, year: Optional[int]):
@@ -170,16 +191,20 @@ async def _titles_for(imdb_id: str, title: str, year: Optional[int]):
             try:
                 data = await _tmdb_get(f"/find/{imdb_id}", {"external_source": "imdb_id"})
                 mv = (data.get("movie_results") or [None])[0] or {}
+                names = [t for t in [mv.get("title"), mv.get("original_title")] if t]
                 hit = {
-                    "at": time.time(),
-                    "titles": [t for t in [mv.get("title"), mv.get("original_title")] if t],
+                    "at": time.time() if names else time.time() - 7 * 86400 + 600,
+                    "titles": names, "tmdb": mv.get("id"),
                     "year": int(mv["release_date"][:4]) if mv.get("release_date") else None,
                 }
             except Exception:  # noqa: BLE001
-                hit = {"at": time.time(), "titles": [], "year": None}
+                hit = {"at": 0, "titles": [], "year": None, "failed": True}   # look-up failed: ask again next time
             _find_cache[imdb_id] = hit
+            _tmdb_ids[imdb_id] = ("movie", hit.get("tmdb"))
         titles = hit["titles"] + [t for t in titles if t not in hit["titles"]]
         year = year or hit["year"]
+        if hit.get("failed") and not titles:
+            return None, year
     return titles, year
 
 
@@ -284,8 +309,9 @@ async def _tv_titles(imdb_id: str):
             titles = [t for t in [tv.get("name"), tv.get("original_name")] if t]
             year = int(tv["first_air_date"][:4]) if tv.get("first_air_date") else None
         except Exception:  # noqa: BLE001
-            pass
-    _tv_find[imdb_id] = (time.time(), titles, year)
+            return None, None   # look-up failed: not remembered, ask again next time
+    _tv_find[imdb_id] = (time.time() if titles else time.time() - 7 * 86400 + 600, titles, year)
+    _tmdb_ids[imdb_id] = ("tv", tv.get("id"))
     return titles, year
 
 
@@ -309,6 +335,53 @@ def _direct_stream(i: int, url: str, detail: str) -> Dict[str, Any]:
     }
 
 
+_info_gate = asyncio.Lock()
+_info_next = 0.0
+
+
+async def _series_info(line, series_id: str) -> Optional[Dict[str, Any]]:
+    """One show's episode list. The provider answers "429 Too Many Requests" to bursts, so these are spaced out
+    and a refusal is waited out (up to ~9 s) instead of silently dropping ON NOW Direct for that play."""
+    global _info_next
+    for wait in (0.0, 1.5, 3.0, 4.5):
+        if wait:
+            await asyncio.sleep(wait)
+        async with _info_gate:
+            gap = _info_next - time.time()
+            if gap > 0:
+                await asyncio.sleep(gap)
+            _info_next = time.time() + 0.25
+            try:
+                return await _line_api(line, timeout=10.0, action="get_series_info", series_id=series_id) or {}
+            except httpx.HTTPStatusError as e:
+                log.warning("series info %s refused: HTTP %s", series_id, e.response.status_code)
+                if e.response.status_code not in (429, 500, 502, 503, 504):
+                    return None
+            except Exception as e:  # noqa: BLE001
+                log.warning("series info %s failed: %s", series_id, type(e).__name__)
+    return None
+
+
+def _wordy_suffix(a: str, b: str) -> bool:
+    """One title is the tail of the other ("Christmas Vacation" / "National Lampoon's Christmas Vacation")."""
+    short, long = (a, b) if len(a) <= len(b) else (b, a)
+    return short != long and len(short.split()) >= 2 and long.endswith(" " + short)
+
+
+def _candidates(idx: Dict[str, List[tuple]], titles: List[str], year: Optional[int], series: bool) -> List[tuple]:
+    keys = [k for k in dict.fromkeys(_norm(t) for t in titles) if k]
+    named = [e for k in keys for e in idx.get(k, [])]
+    out = [e for e in named if not (year and e[1] and abs(e[1] - year) > 1)]
+    if not out and series and year:
+        # Shows are often dated by a different season or premiere; a remake is never this close.
+        out = [e for e in named if e[1] and abs(e[1] - year) <= 3]
+    if not out and year:
+        # Same year, and one name is the tail of the other.
+        out = [e for k2, rows in idx.items() if any(_wordy_suffix(k, k2) for k in keys) for e in rows if e[1] == year]
+    seen: set = set()
+    return [e for e in out if not (e[0] in seen or seen.add(e[0]))]
+
+
 @router.get("/match-episode")
 async def vod_match_episode(
     id: str = Query(default=""),
@@ -326,29 +399,29 @@ async def vod_match_episode(
     if idx is None:
         return {"streams": [], "reason": "warming"}
     titles, year = await _tv_titles(parts[0])
-    cands, seen = [], set()
-    for t in titles:
-        for e in idx.get(_norm(t), []):
-            if e[0] in seen or (year and e[1] and abs(e[1] - year) > 1):
-                continue
-            seen.add(e[0]); cands.append(e)
+    if titles is None:
+        return {"streams": [], "reason": "retry"}
+    cands = _candidates(idx, titles, year, series=True)
+    if not cands:
+        cands = _candidates(idx, await _other_names(parts[0]), year, series=True)
     cands.sort(key=lambda e: 0 if (year and e[1] == year) else 1)
     base = _ib._base_url(_provider())
     infos = _lines[line[0]].setdefault("info", {})
     out: List[Dict[str, Any]] = []
-    for series_id, _y, name in cands[:2]:
+    failed = False
+    for series_id, _y, name in cands[:3]:
         cached = infos.get(series_id)
-        if cached and time.time() - cached[0] < 3600:
+        if cached and time.time() - cached[0] < 6 * 3600:
             eps_by_season = cached[1]
         else:
-            try:
-                info = await _line_api(line, timeout=12.0, action="get_series_info", series_id=series_id) or {}
-            except Exception:  # noqa: BLE001
+            info = await _series_info(line, series_id)
+            if info is None:
+                failed = True
                 continue
             eps_by_season = info.get("episodes") or {}
             if isinstance(eps_by_season, list):
                 eps_by_season = {str(i): v for i, v in enumerate(eps_by_season)}
-            if len(infos) > 40:
+            if len(infos) > 300:
                 infos.pop(next(iter(infos)))
             infos[series_id] = (time.time(), eps_by_season)
         for ep in eps_by_season.get(season) or []:
@@ -361,6 +434,8 @@ async def vod_match_episode(
                 out.append(_direct_stream(len(out), f"{base}/series/{line[0]}/{line[1]}/{ep.get('id')}.{ext}",
                                           f"{name} S{int(season):02d}E{episode:02d} · {ext.upper()}"))
                 break
+    if not out and failed:
+        return {"streams": [], "reason": "retry"}
     return {"streams": out}
 
 
@@ -375,6 +450,8 @@ async def vod_match(
     authorization: Optional[str] = Header(default=None),
 ) -> Dict[str, Any]:
     titles, year = await _titles_for(imdb_id.strip(), title.strip(), year)
+    if titles is None:
+        return {"matches": [], "streams": [], "reason": "retry"}
     if not titles:
         return {"matches": [], "streams": []}
     # 2026-10-20 — operator spec: Direct is offered ONLY to accounts with
@@ -386,14 +463,9 @@ async def vod_match(
     if idx is None:
         return {"matches": [], "streams": [], "reason": "warming"}
 
-    cands: List[tuple] = []
-    seen: set = set()
-    for t in titles:
-        for e in idx.get(_norm(t), []):
-            if e[0] in seen or (year and e[1] and abs(e[1] - year) > 1):
-                continue
-            seen.add(e[0])
-            cands.append(e)
+    cands = _candidates(idx, titles, year, series=False)
+    if not cands and imdb_id.strip():
+        cands = _candidates(idx, await _other_names(imdb_id.strip()), year, series=False)
     if not cands:
         return {"matches": [], "streams": []}
     cands.sort(key=lambda e: (0 if (year and e[1] == year) else 1, -e[4], -e[5]))
