@@ -1301,8 +1301,9 @@ class ExoPlayerActivity : ComponentActivity(),
         // stalls on flaky Wi-Fi).  Same library Stremio uses.
         okShared = directVod
         okClient = (if (directVod) VodWarm.client.newBuilder() else okhttp3.OkHttpClient.Builder())
-            .connectTimeout(20, java.util.concurrent.TimeUnit.SECONDS)
-            .readTimeout(25, java.util.concurrent.TimeUnit.SECONDS)
+            // Direct: a connection that hasn't answered in 10 s won't; try again instead of sitting for 20-25 s.
+            .connectTimeout(if (directVod) 10 else 20, java.util.concurrent.TimeUnit.SECONDS)
+            .readTimeout(if (directVod) 15 else 25, java.util.concurrent.TimeUnit.SECONDS)
             .writeTimeout(25, java.util.concurrent.TimeUnit.SECONDS)
             .retryOnConnectionFailure(true)
             .followRedirects(true)
@@ -1320,7 +1321,7 @@ class ExoPlayerActivity : ComponentActivity(),
             .setUserAgent("Vesper-ExoPlayer/2.7.43")
             .setTransferListener(object : androidx.media3.datasource.TransferListener {
                 override fun onTransferInitializing(source: androidx.media3.datasource.DataSource, dataSpec: androidx.media3.datasource.DataSpec, isNetwork: Boolean) = StartTrace.asking()
-                override fun onTransferStart(source: androidx.media3.datasource.DataSource, dataSpec: androidx.media3.datasource.DataSpec, isNetwork: Boolean) { StartTrace.opened(dataSpec.position); if (directVod) VodWarm.spare(dataSpec.uri.toString()) }
+                override fun onTransferStart(source: androidx.media3.datasource.DataSource, dataSpec: androidx.media3.datasource.DataSpec, isNetwork: Boolean) { StartTrace.opened(dataSpec.position); StartTrace.note("server", "h" + (kotlin.math.abs((dataSpec.uri.host ?: "").hashCode()) % 1000)); if (directVod) VodWarm.spare(dataSpec.uri.toString()) }
                 override fun onBytesTransferred(source: androidx.media3.datasource.DataSource, dataSpec: androidx.media3.datasource.DataSpec, isNetwork: Boolean, bytesTransferred: Int) = StartTrace.read(bytesTransferred)
                 override fun onTransferEnd(source: androidx.media3.datasource.DataSource, dataSpec: androidx.media3.datasource.DataSpec, isNetwork: Boolean) {}
             })

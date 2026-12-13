@@ -44,6 +44,7 @@ object Phone {
     private fun brief(l: List<Title>) = JSONArray().apply { l.take(60).forEach { put(one(it)) } }
     private fun titleOf(q: Map<String, String>) = Title(q["id"].orEmpty(), q["type"] ?: "movie", q["name"].orEmpty(), q["poster"].orEmpty(), q["backdrop"].orEmpty(), q["year"].orEmpty(), tmdb = q["tmdb"].orEmpty())
     private fun <T> ui(block: () -> T): T = runBlocking(Dispatchers.Main) { block() }
+    private fun vol(): Int = runCatching { val am = app.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager; val max = am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC); if (max <= 0) 0 else am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) * 100 / max }.getOrDefault(0)
     private val ok get() = json(JSONObject().put("ok", true))
 
     private class Srv(p: Int) : NanoHTTPD(p) {
@@ -83,7 +84,22 @@ object Phone {
                         ok
                     }
                     "/key" -> { keys[q["k"]]?.let { code -> Thread { runCatching { android.app.Instrumentation().sendKeyDownUpSync(code) } }.start() }; ok }
-                    "/state" -> json(ui { val l = Nav.launch; JSONObject().put("title", l?.title ?: "").put("loading", !Player.playing).put("poster", l?.poster ?: "").put("backdrop", l?.backdrop ?: "").put("facts", l?.facts ?: "").put("synopsis", l?.synopsis ?: "") })
+                    "/state" -> json(ui {
+                        val l = Nav.launch; val pl = tv.vesper.app.PlayerLink; val on = pl.active && Player.playing
+                        JSONObject().put("title", l?.title ?: "").put("loading", !Player.playing || (on && pl.loading && pl.positionMs <= 0)).put("poster", l?.poster ?: "").put("backdrop", l?.backdrop ?: "").put("facts", l?.facts ?: "").put("synopsis", l?.synopsis ?: "")
+                            .put("player", on).put("playing", on && pl.playing).put("pos", if (on) pl.positionMs else 0).put("dur", if (on) pl.durationMs else 0).put("ahead", if (on) pl.aheadMs / 1000 else 0)
+                            .put("streams", if (on) pl.streams.size else 0).put("source", if (on) pl.streams.firstOrNull { it.selected }?.let { it.addonSource.ifEmpty { it.label.take(30) } } ?: "" else "")
+                            .put("vol", vol())
+                    })
+                    "/streams" -> json(ui { JSONArray().apply { tv.vesper.app.PlayerLink.streams.forEach { o -> put(JSONObject().put("i", o.idx).put("label", o.label.lineSequence().firstOrNull().orEmpty().take(90)).put("source", o.addonSource).put("quality", o.quality).put("size", o.sizeChip).put("on", o.selected).put("eng", o.isEnglish).put("cached", o.pmCached)) } } })
+                    "/stream" -> { val i = q["i"]?.toIntOrNull(); ui { if (i != null) tv.vesper.app.PlayerLink.pick?.invoke(i) }; ok }
+                    "/seek" -> { ui { val pl = tv.vesper.app.PlayerLink; val to = q["ms"]?.toLongOrNull() ?: (pl.positionMs + (q["by"]?.toLongOrNull() ?: 0L)); pl.seekTo?.invoke(to.coerceIn(0L, (pl.durationMs - 2000).coerceAtLeast(0L))) }; ok }
+                    "/toggle" -> { ui { tv.vesper.app.PlayerLink.playPause?.invoke() }; ok }
+                    "/vol" -> {
+                        val am = app.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
+                        runCatching { am.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, when (q["d"]) { "1" -> android.media.AudioManager.ADJUST_RAISE; "-1" -> android.media.AudioManager.ADJUST_LOWER; else -> android.media.AudioManager.ADJUST_TOGGLE_MUTE }, android.media.AudioManager.FLAG_SHOW_UI) }
+                        json(JSONObject().put("vol", vol()))
+                    }
                     "/hubs" -> {
                         val art = runBlocking { runCatching { Tmdb.collectionArt() }.getOrDefault(emptyMap()) }
                         fun arr(l: List<Hub>) = JSONArray().apply { l.forEach { h -> put(JSONObject().put("kind", h.kind).put("slug", h.slug).put("name", h.name).put("region", h.region).put("moviesOnly", h.moviesOnly)

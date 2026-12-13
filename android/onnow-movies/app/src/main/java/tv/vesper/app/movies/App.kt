@@ -114,6 +114,7 @@ object Player {
         val mine = launchOf(t); Nav.launch = mine
         MainScope().launch {
             val imdb = runCatching { Catalog.imdbFor(t) }.getOrDefault("")
+            Sources.note(imdb, t.name, t.year)
             // Look for the file while the film's details load, not after.
             val found = async { runCatching { Sources.find("movie", imdb) }.getOrNull() }
             val m = if (imdb.isEmpty()) null else runCatching { Catalog.meta("movie", imdb) }.getOrNull()
@@ -128,6 +129,7 @@ object Player {
         if (Nav.launch != null) return
         val t = Title(e.imdb, e.type, e.title, e.poster, e.backdrop)
         val mine = launchOf(t, if (e.label.isNotEmpty()) "${e.title} · ${e.label}" else e.title); Nav.launch = mine
+        Sources.note(e.imdb, e.title, "")
         MainScope().launch {
             val found = async { runCatching { Sources.find(e.type, e.id) }.getOrNull() }
             val m = runCatching { Catalog.meta(e.type, e.imdb) }.getOrNull()
@@ -169,7 +171,7 @@ object Player {
         val pick = list[index.coerceIn(0, list.lastIndex)]
         val located = tv.vesper.app.VodWarm.relayFor(pick.url) != null
         tv.vesper.app.VodWarm.warm(pick.url)
-        Diag.send(mapOf("kind" to "vod_launch", "wait_ms" to android.os.SystemClock.elapsedRealtime() - mine.pressedAt, "type" to m.t.type, "source" to pick.source.take(40), "located" to located, "choices" to list.size))
+        Diag.send(mapOf("kind" to "vod_launch", "wait_ms" to android.os.SystemClock.elapsedRealtime() - mine.pressedAt, "type" to m.t.type, "source" to pick.source.take(40), "located" to located, "choices" to list.size, "direct" to Sources.lastWhy, "title_id" to sid))
         val cls = if (!pick.url.startsWith("magnet:", true) && ExoPlayerActivity.shouldUseExoPlayer(ctx)) ExoPlayerActivity::class.java else VlcPlayerActivity::class.java
         last = Playing(sid, m, label)
         EpisodeQueue.set(m, ep)

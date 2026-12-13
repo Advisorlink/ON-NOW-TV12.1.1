@@ -147,6 +147,20 @@ object PlayerNextUp {
     @Volatile var cardShowing = false
 }
 
+/** What a phone remote needs from the open player: where it is, how much is buffered, the stream choices. */
+object PlayerLink {
+    @Volatile var active = false
+    @Volatile var playing = false
+    @Volatile var positionMs = 0L
+    @Volatile var durationMs = 0L
+    @Volatile var aheadMs = 0L
+    @Volatile var loading = true
+    @Volatile var streams: List<StreamOption> = emptyList()
+    @Volatile var seekTo: ((Long) -> Unit)? = null
+    @Volatile var pick: ((Int) -> Unit)? = null
+    @Volatile var playPause: (() -> Unit)? = null
+}
+
 /** An app built on this player can supply its own control bar; left null, the standard one is used. */
 object PlayerDockSkin { var dock: (@Composable (DockState) -> Unit)? = null; var logo: (() -> String)? = null; var brand: String = "ON NOW TV V2"
     /** Optional extra row in the player settings sheet: label, current value, action. */
@@ -292,6 +306,11 @@ fun PlayerOverlay(
     // is the unmissable visual confirmation the user demanded — no
     // more "tiny corner spinner with the OLD frozen frame" UX that
     // looked like the same episode was being replayed.
+    androidx.compose.runtime.SideEffect {
+        PlayerLink.active = true; PlayerLink.playing = playing; PlayerLink.positionMs = pos; PlayerLink.durationMs = dur; PlayerLink.aheadMs = bufAhead
+        PlayerLink.loading = loading; PlayerLink.streams = streamList; PlayerLink.seekTo = onSeekTo; PlayerLink.pick = onPickStream; PlayerLink.playPause = onPlayPause
+    }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { PlayerLink.active = false; PlayerLink.seekTo = null; PlayerLink.pick = null; PlayerLink.playPause = null; PlayerLink.streams = emptyList() } }
     val showFullLoader = swappingEpisode || (loading && !hasEverPlayed)
     val showRebufferSpinner = loading && hasEverPlayed && !swappingEpisode
 

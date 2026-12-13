@@ -183,13 +183,37 @@ async def _other_names(imdb_id: str) -> List[str]:
     return _alt_cache[imdb_id]
 
 
+async def _saved_names(imdb_id: str) -> Optional[Dict[str, Any]]:
+    """Title names already looked up once are kept in the database, so a slow or failing TMDB never costs Direct twice."""
+    if _db is None:
+        return None
+    try:
+        return await _db.vod_title_names.find_one({"_id": imdb_id})
+    except Exception:  # noqa: BLE001
+        return None
+
+
+async def _save_names(imdb_id: str, kind: str, titles: List[str], year: Optional[int], tmdb: Any) -> None:
+    if _db is None or not titles:
+        return
+    try:
+        await _db.vod_title_names.update_one({"_id": imdb_id}, {"$set": {"kind": kind, "titles": titles, "year": year, "tmdb": tmdb}}, upsert=True)
+    except Exception:  # noqa: BLE001
+        pass
+
+
 async def _titles_for(imdb_id: str, title: str, year: Optional[int]):
     titles = [t for t in [title] if t]
     if imdb_id and _tmdb_get is not None:
         hit = _find_cache.get(imdb_id)
+        if hit is None:
+            row = await _saved_names(imdb_id)
+            if row and row.get("titles"):
+                hit = _find_cache[imdb_id] = {"at": time.time(), "titles": row["titles"], "year": row.get("year"), "tmdb": row.get("tmdb")}
+                _tmdb_ids[imdb_id] = ("movie", row.get("tmdb"))
         if hit is None or time.time() - hit["at"] > 7 * 86400:
             try:
-                data = await _tmdb_get(f"/find/{imdb_id}", {"external_source": "imdb_id"})
+                data = await asyncio.wait_for(_tmdb_get(f"/find/{imdb_id}", {"external_source": "imdb_id"}), 4.0)
                 mv = (data.get("movie_results") or [None])[0] or {}
                 names = [t for t in [mv.get("title"), mv.get("original_title")] if t]
                 hit = {
@@ -197,6 +221,7 @@ async def _titles_for(imdb_id: str, title: str, year: Optional[int]):
                     "titles": names, "tmdb": mv.get("id"),
                     "year": int(mv["release_date"][:4]) if mv.get("release_date") else None,
                 }
+                await _save_names(imdb_id, "movie", names, hit["year"], hit["tmdb"])
             except Exception:  # noqa: BLE001
                 hit = {"at": 0, "titles": [], "year": None, "failed": True}   # look-up failed: ask again next time
             _find_cache[imdb_id] = hit
@@ -301,10 +326,17 @@ async def _tv_titles(imdb_id: str):
     hit = _tv_find.get(imdb_id)
     if hit and time.time() - hit[0] < 7 * 86400:
         return hit[1], hit[2]
+    if hit is None:
+        row = await _saved_names(imdb_id)
+        if row and row.get("titles"):
+            _tv_find[imdb_id] = (time.time(), row["titles"], row.get("year"))
+            _tmdb_ids[imdb_id] = ("tv", row.get("tmdb"))
+            return row["titles"], row.get("year")
     titles, year = [], None
+    tv: Dict[str, Any] = {}
     if _tmdb_get is not None:
         try:
-            data = await _tmdb_get(f"/find/{imdb_id}", {"external_source": "imdb_id"})
+            data = await asyncio.wait_for(_tmdb_get(f"/find/{imdb_id}", {"external_source": "imdb_id"}), 4.0)
             tv = (data.get("tv_results") or [None])[0] or {}
             titles = [t for t in [tv.get("name"), tv.get("original_name")] if t]
             year = int(tv["first_air_date"][:4]) if tv.get("first_air_date") else None
@@ -312,6 +344,7 @@ async def _tv_titles(imdb_id: str):
             return None, None   # look-up failed: not remembered, ask again next time
     _tv_find[imdb_id] = (time.time() if titles else time.time() - 7 * 86400 + 600, titles, year)
     _tmdb_ids[imdb_id] = ("tv", tv.get("id"))
+    await _save_names(imdb_id, "tv", titles, year, tv.get("id"))
     return titles, year
 
 
@@ -385,6 +418,8 @@ def _candidates(idx: Dict[str, List[tuple]], titles: List[str], year: Optional[i
 @router.get("/match-episode")
 async def vod_match_episode(
     id: str = Query(default=""),
+    title: str = Query(default=""),
+    year: Optional[int] = Query(default=None),
     authorization: Optional[str] = Header(default=None),
 ) -> Dict[str, Any]:
     """ON NOW TV Direct for one episode: id = tt…:season:episode."""
@@ -398,7 +433,10 @@ async def vod_match_episode(
     idx = await _line_index(line, "series")
     if idx is None:
         return {"streams": [], "reason": "warming"}
-    titles, year = await _tv_titles(parts[0])
+    titles, found_year = await _tv_titles(parts[0])
+    if not titles and title.strip():
+        titles = [title.strip()]   # the app's own name for the show, when the look-up is down
+    year = found_year or year
     if titles is None:
         return {"streams": [], "reason": "retry"}
     cands = _candidates(idx, titles, year, series=True)

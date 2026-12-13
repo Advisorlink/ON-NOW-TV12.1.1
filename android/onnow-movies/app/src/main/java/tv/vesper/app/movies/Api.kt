@@ -136,6 +136,7 @@ object Catalog {
     suspend fun meta(type: String, id: String): Meta {
         val m = Net.get("/api/meta/$type/$id").optJSONObject("data")?.optJSONObject("meta") ?: error("no meta")
         val t = title(m) ?: error("bad meta")
+        Sources.note(id, t.name, t.year)
         val v = m.optJSONArray("videos") ?: JSONArray()
         val eps = (0 until v.length()).mapNotNull { i ->
             val e = v.optJSONObject(i) ?: return@mapNotNull null
@@ -185,9 +186,16 @@ object Sources {
         return rows.sortedWith(compareBy({ it.group }, { it.fhd }, { it.band }, { it.gb }, { it.key }, { it.i })).map { it.s }.distinctBy { it.url }
     }
 
+    /** Names and years of titles seen, so the server can find the file even when its own name look-up is down. */
+    private val names = java.util.concurrent.ConcurrentHashMap<String, Pair<String, String>>()
+    fun note(id: String, name: String, year: String) { if (id.startsWith("tt") && name.isNotBlank()) names[id.substringBefore(":")] = name to (Regex("(19|20)\\d\\d").find(year)?.value ?: "") }
+    private fun hint(imdb: String, key: String = "title"): String = names[imdb]?.let { (n, y) -> "&$key=${enc(n)}" + if (y.isNotEmpty()) "&year=$y" else "" } ?: ""
+
     private class Hit(val json: JSONObject?, val at: Long)
     private val hits = java.util.concurrent.ConcurrentHashMap<String, kotlinx.coroutines.Deferred<Hit>>()
 
+    /** Why the last Direct look-up ended the way it did (sent with the start report). */
+    @Volatile var lastWhy = ""
     /** The ON NOW Direct answer for one film or episode, kept for three minutes so pressing Play doesn't ask again. */
     private suspend fun direct(type: String, sid: String): JSONObject? {
         if (!Account.signedIn) return null
@@ -196,12 +204,15 @@ object Sources {
         val job = MainScopeHolder.scope.async {
             val imdb = sid.substringBefore(":")
             var j: JSONObject? = null
+            var why = ""
             // "retry" / "warming" mean the server couldn't finish the look-up this time, not that the title is missing.
             for (attempt in 0 until 3) {
-                j = runCatching { Net.get(if (type == "movie") "/api/vod/match?imdb_id=$imdb" else "/api/vod/match-episode?id=${enc(sid)}", auth = true, timeoutS = 10) }.getOrNull()
-                if (j != null && j.optString("reason") !in listOf("retry", "warming")) break
-                kotlinx.coroutines.delay(1200)
+                j = runCatching { Net.get(if (type == "movie") "/api/vod/match?imdb_id=$imdb${hint(imdb)}" else "/api/vod/match-episode?id=${enc(sid)}${hint(imdb)}", auth = true, timeoutS = 12) }.getOrNull()
+                why = j?.optString("reason").orEmpty().ifEmpty { if (j == null) "no answer" else "" }
+                if (j != null && why !in listOf("retry", "warming")) break
+                if (attempt < 2) kotlinx.coroutines.delay(1200)
             }
+            lastWhy = if ((j?.optJSONArray("streams")?.length() ?: 0) > 0) "found" else why.ifEmpty { "not on the line" }
             Hit(j?.takeIf { (it.optJSONArray("streams")?.length() ?: 0) > 0 }, System.currentTimeMillis())
         }
         hits[key] = job
