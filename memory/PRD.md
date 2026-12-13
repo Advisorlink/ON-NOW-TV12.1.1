@@ -2136,3 +2136,8 @@ Recording: https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/
   - Continue Watching tile now resumes directly (Player.resume): film or exact episode, as V2.
   - Checked on onnowhub.com: /api/tmdb/search returns results. Prod login with the preview test account returned no token, so login/profiles/CW sync were not exercised against production.
   - Build note: after a pod restart /tmp is wiped; export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-arm64 before movies_build.sh (first run reinstalls the SDK/JDK).
+- 2026-12-13 Sports Hub fixtures blank on onnowhub.com (Live TV + Reborn Play share SportsHubActivity)
+  - onnowhub.com = user's own Contabo VPS (deploy-backend.yml, .env NOT synced), NOT the Emergent deployment (rebrand-app-5.emergent.host). On the VPS every ESPN call fails fast (all 69 leagues, /scoreboard 502); Emergent deployment + preview work. Real VPS-side error still unknown (no log access).
+  - Fix (needs Save to GitHub): backend/sports_mirror.py MirrorRoute on the sportshub router: on 502 / status "unavailable" / empty myteams, answers the same request from SPORTS_MIRROR_URL (default the Emergent deployment); header x-sports-mirror prevents loops; response header x-sports-source: mirror. /live adds "reason" (e.g. "HTTP 403", "ConnectError") when unavailable; ESPN 400/404 for a league now = no games, not a failure.
+  - Verified locally by pointing ESPN at a dead address: /live 58 games, scoreboard, standings all served via mirror. Not verified on the VPS.
+  - To read the VPS's real error after deploy: curl -H "x-sports-mirror: 1" https://onnowhub.com/api/sportshub/live?tier=3 -> "reason".
