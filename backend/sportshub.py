@@ -148,14 +148,85 @@ def _cput(key: str, data: Any):
             _cache.pop(k, None)
 
 
-async def _get(url: str, params: Optional[Dict[str, Any]] = None, ttl: float = 20) -> Dict[str, Any]:
+_inflight: Dict[str, asyncio.Future] = {}
+_saved_at: Dict[str, float] = {}
+_store = None
+STALE_OK = 36 * 3600
+
+
+def _coll():
+    global _store
+    if _store is None:
+        import os
+        from motor.motor_asyncio import AsyncIOMotorClient
+        _store = AsyncIOMotorClient(os.environ["MONGO_URL"])[os.environ["DB_NAME"]]["sportshub_cache"]
+    return _store
+
+
+async def _remember(key: str, data: Any):
+    """Keep the last good answer on this server so a restart or a refusal doesn't blank the hub."""
+    if time.time() - _saved_at.get(key, 0) < 300:
+        return
+    _saved_at[key] = time.time()
+    try:
+        await _coll().update_one({"key": key}, {"$set": {"data": data, "at": time.time()}}, upsert=True)
+    except Exception as e:  # noqa: BLE001
+        log.warning("sports cache save failed: %s", type(e).__name__)
+
+
+async def _recall(key: str):
+    v = _cache.get(key)
+    if v and time.time() - v[0] < STALE_OK:
+        return v[1]
+    try:
+        doc = await _coll().find_one({"key": key}, {"_id": 0, "data": 1, "at": 1})
+    except Exception:  # noqa: BLE001
+        return None
+    if doc and time.time() - doc["at"] < STALE_OK:
+        _cache[key] = (doc["at"], doc["data"])
+        return doc["data"]
+    return None
+
+
+async def _get(url: str, params: Optional[Dict[str, Any]] = None, ttl: Any = 20) -> Dict[str, Any]:
+    """ttl is seconds, or a function of the last answer (so quiet leagues are asked for far less often)."""
     key = url + "?" + "&".join(f"{k}={v}" for k, v in sorted((params or {}).items()))
-    hit = _cget(key, ttl)
-    if hit is not None:
-        return hit
-    data = await espn_fetch.fetch_json(url, params)
+    v = _cache.get(key)
+    if v and time.time() - v[0] < (ttl(v[1]) if callable(ttl) else ttl):
+        return v[1]
+    running = _inflight.get(key)
+    if running is None:
+        running = _inflight[key] = asyncio.ensure_future(_refresh(key, url, params))
+        running.add_done_callback(lambda _f: _inflight.pop(key, None))
+    return await asyncio.shield(running)
+
+
+async def _refresh(key: str, url: str, params: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    try:
+        data = await espn_fetch.fetch_json(url, params)
+    except Exception as e:  # noqa: BLE001
+        if isinstance(e, espn_fetch.Refused) and e.status in (400, 404):
+            raise
+        old = await _recall(key)
+        if old is None:
+            raise
+        return old
     _cput(key, data)
+    await _remember(key, data)
     return data
+
+
+def _board_ttl(data: Dict[str, Any]) -> float:
+    """Ask again in 20 s while a game is on, a minute when one is about to start, otherwise every 10 minutes."""
+    now = time.time() * 1000
+    soon = False
+    for ev in data.get("events") or []:
+        state = ((ev.get("status") or {}).get("type") or {}).get("state")
+        if state == "in":
+            return 20
+        if state == "pre" and -3600_000 <= _ms(ev.get("date") or "") - now <= 1800_000:
+            soon = True
+    return 60 if soon else 600
 
 
 def _ms(iso: str) -> int:
@@ -279,7 +350,7 @@ async def _scoreboard(sport: str, league: str, date: Optional[str]) -> List[Dict
         raise HTTPException(404, "unknown league")
     params = {"dates": date} if date else None
     try:
-        data = await _get(f"{ESPN}/{sport}/{league}/scoreboard", params, ttl=15)
+        data = await _get(f"{ESPN}/{sport}/{league}/scoreboard", params, ttl=_board_ttl)
     except espn_fetch.Refused as e:
         if e.status in (400, 404):  # the score service doesn't carry this league right now
             return []
@@ -324,7 +395,7 @@ async def live(tier: int = Query(3, ge=1, le=3), date: Optional[str] = None):
     if hit is not None:
         return hit
     metas = [l for l in LEAGUES if l.get("tier", 3) <= tier]
-    sem = asyncio.Semaphore(12)
+    sem = asyncio.Semaphore(6)
 
     async def one(m):
         async with sem:
@@ -360,7 +431,7 @@ async def live(tier: int = Query(3, ge=1, le=3), date: Optional[str] = None):
            "status": status, "failedLeagues": failed}
     if status == "unavailable":
         out["reason"] = espn_fetch.last_error or "timeout"
-        return out
+        out["retryInSeconds"] = espn_fetch.blocked_for()
     _cput(cache_key, out)
     return out
 

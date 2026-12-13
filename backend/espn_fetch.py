@@ -33,6 +33,12 @@ ROUTES = [
 _best = 0
 _checked = 0.0
 last_error = ""
+# The score service blocks an address that asks too fast, so every request queues here.
+_gate = asyncio.Semaphore(3)
+_GAP = 0.12
+_next_at = 0.0
+_blocked_until = 0.0
+_backoff = 60.0
 
 
 class Refused(Exception):
@@ -62,8 +68,37 @@ def _why(e: Exception) -> str:
     return str(e) if isinstance(e, Refused) else type(e).__name__
 
 
+def blocked_for() -> int:
+    """Seconds left before this server asks the score service again after being refused."""
+    return max(0, int(_blocked_until - time.time()))
+
+
 async def fetch_json(url: str, params: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
-    """One score-service request. A 400/404 is a real answer (league not carried) and is raised straight away."""
+    """One score-service request, paced. While the service is refusing this server, nothing is sent at all."""
+    global _next_at, _blocked_until, _backoff
+    if time.time() < _blocked_until:
+        raise Refused(403)
+    async with _gate:
+        wait = _next_at - time.time()
+        _next_at = max(_next_at, time.time()) + _GAP
+        if wait > 0:
+            await asyncio.sleep(wait)
+        if time.time() < _blocked_until:
+            raise Refused(403)
+        try:
+            data = await _fetch(url, params)
+        except Refused as e:
+            if e.status in (401, 403, 429) and time.time() >= _blocked_until:
+                _blocked_until = time.time() + _backoff
+                log.warning("score service refused this server (%s): resting %ss", e, int(_backoff))
+                _backoff = min(_backoff * 2, 900.0)
+            raise
+        _backoff = 60.0
+        return data
+
+
+async def _fetch(url: str, params: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """A 400/404 is a real answer (league not carried) and is raised straight away."""
     global _best, _checked, last_error
     try:
         return await _try(ROUTES[_best], url, params)
@@ -109,4 +144,4 @@ async def diagnose() -> Dict[str, Any]:
             return {"route": route[0], "ok": False, "error": _why(e), "ms": int((time.time() - t) * 1000)}
 
     rows: List[Dict[str, Any]] = await asyncio.gather(*[one(r) for r in ROUTES])
-    return {"using": ROUTES[_best][0], "lastError": last_error, "routes": rows}
+    return {"using": ROUTES[_best][0], "lastError": last_error, "restingSeconds": blocked_for(), "routes": rows}
