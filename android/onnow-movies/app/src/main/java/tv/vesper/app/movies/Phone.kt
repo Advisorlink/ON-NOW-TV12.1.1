@@ -83,7 +83,18 @@ object Phone {
                         ok
                     }
                     "/key" -> { keys[q["k"]]?.let { code -> Thread { runCatching { android.app.Instrumentation().sendKeyDownUpSync(code) } }.start() }; ok }
-                    "/state" -> json(ui { JSONObject().put("title", Nav.launch?.title ?: "").put("loading", !Player.playing) })
+                    "/state" -> json(ui { val l = Nav.launch; JSONObject().put("title", l?.title ?: "").put("loading", !Player.playing).put("poster", l?.poster ?: "").put("backdrop", l?.backdrop ?: "").put("facts", l?.facts ?: "").put("synopsis", l?.synopsis ?: "") })
+                    "/hubs" -> {
+                        val art = runBlocking { runCatching { Tmdb.collectionArt() }.getOrDefault(emptyMap()) }
+                        fun arr(l: List<Hub>) = JSONArray().apply { l.forEach { h -> put(JSONObject().put("kind", h.kind).put("slug", h.slug).put("name", h.name).put("region", h.region).put("moviesOnly", h.moviesOnly)
+                            .put("fill", h.kind == "networks").put("logo", if (h.kind == "networks") "$BASE/networks/${h.slug}.webp" else art[h.slug]?.second ?: "")) } }
+                        json(JSONObject().put("networks", arr(NETWORKS)).put("studios", arr(STUDIOS)).put("sets", arr(BOX_SETS)))
+                    }
+                    "/hub" -> {
+                        val h = Hub(q["kind"] ?: "networks", q["slug"].orEmpty(), "", q["region"] ?: "US")
+                        val (items, pages) = runBlocking { Tmdb.brand(h, if (q["type"] == "movie") "movie" else "tv", q["page"]?.toIntOrNull() ?: 1) }
+                        json(JSONObject().put("items", brief(items)).put("pages", pages))
+                    }
                     else -> newFixedLengthResponse(Response.Status.OK, "text/html; charset=utf-8", PHONE_PAGE).also { it.addHeader("Cache-Control", "no-store") }
                 }
             } catch (e: Exception) { newFixedLengthResponse(Response.Status.INTERNAL_ERROR, "application/json", JSONObject().put("error", e.message ?: "error").toString()) }

@@ -76,6 +76,38 @@ private fun RowHead(title: String, kicker: String) {
     }
 }
 
+/** Home rows are fetched together when the home page opens and kept, so moving down never waits. */
+object HomeData {
+    val lists = mutableStateMapOf<String, List<Title>>()
+    val failed = mutableStateMapOf<String, Boolean>()
+    var art by mutableStateOf<Map<String, Pair<String, String>>?>(null)
+    private val busy = mutableSetOf<String>()
+    fun key(s: Shelf) = "${s.type}/${s.id}"
+    fun fetch(scope: kotlinx.coroutines.CoroutineScope, key: String, block: suspend () -> List<Title>) {
+        if (lists.containsKey(key) || !busy.add(key)) return
+        failed.remove(key)
+        scope.launch { runCatching { block() }.onSuccess { lists[key] = it }.onFailure { failed[key] = true }; busy.remove(key) }
+    }
+    fun warm(scope: kotlinx.coroutines.CoroutineScope) {
+        SHELVES.forEach { s -> fetch(scope, key(s)) { Catalog.catalog(s.type, s.id) } }
+        fetch(scope, "upcoming") { Tmdb.upcoming() }
+        if (art == null) scope.launch { art = runCatching { Tmdb.collectionArt() }.getOrNull() }
+    }
+}
+private val appScope = kotlinx.coroutines.MainScope()
+private const val ROW_STEP = 18
+
+@Composable
+private fun MoreTile(tag: String, left: Int, onClick: () -> Unit) {
+    Press(onClick, tag = tag, shape = RoundedCornerShape(12.dp), lift = 1.06f) { _ ->
+        Column(Modifier.size(144.dp, 216.dp).background(Brush.linearGradient(listOf(Color(0xFF1A1F3D), Color(0xFF0D1124)))), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            Box(Modifier.size(46.dp).clip(CircleShape).background(Brand.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) { Icon(Lucide.Plus, null, Modifier.size(22.dp), tint = Brand) }
+            T("Load more", 14.sp, FontWeight.Bold, modifier = Modifier.padding(top = 12.dp))
+            Mono("$left more", 8.sp, Txt2, Modifier.padding(top = 4.dp), spacing = 1.4.sp)
+        }
+    }
+}
+
 private class HomeRow(val title: String, val kicker: String, val kind: Int, val shelf: Shelf? = null)
 
 /** Laid out like ON NOW Tunes: the hero and phone card stay put, and one row at a time sits underneath (as in V2). */
@@ -97,6 +129,7 @@ fun HomeScreen() {
             add(HomeRow("Upcoming Movies", "Next 60 days", 6))
         }
     }
+    LaunchedEffect(Unit) { HomeData.warm(appScope) }
     var row by rememberSaveable { mutableStateOf(0) }
     val cur = row.coerceIn(0, rows.lastIndex)
     Column(Modifier.fillMaxSize().testTag("home-screen")) {
@@ -176,13 +209,14 @@ private fun HomeRowView(r: HomeRow, i: Int, rows: List<HomeRow>, active: Boolean
     val shelf = r.shelf
     val scope = rememberCoroutineScope()
     val state = androidx.compose.foundation.lazy.rememberLazyListState()
+    val dataKey = if (r.kind == 2) HomeData.key(shelf!!) else "upcoming"
     val l: Load<List<Title>>? = when (r.kind) {
-        2 -> rememberLoad(shelf!!.type, shelf.id) { Catalog.catalog(shelf.type, shelf.id) }
+        2, 6 -> Load(HomeData.lists[dataKey], HomeData.failed[dataKey] == true) { if (r.kind == 2) HomeData.fetch(appScope, dataKey) { Catalog.catalog(shelf!!.type, shelf.id) } else HomeData.fetch(appScope, dataKey) { Tmdb.upcoming() } }
         0 -> trending
-        6 -> rememberLoad("upcoming") { Tmdb.upcoming() }
         else -> null
     }
-    val art = if (r.kind == 4 || r.kind == 5) rememberLoad("collection-art") { Tmdb.collectionArt() }.value else null
+    val art = HomeData.art
+    var shown by rememberSaveable(r.title) { mutableIntStateOf(ROW_STEP) }
     val ready = l == null || l.value != null
     LaunchedEffect(active, ready) { if (active && ready) { delay(90); runCatching { fr.requestFocus() } } }
     val edge = PaddingValues(horizontal = pad, vertical = 8.dp)
@@ -212,7 +246,8 @@ private fun HomeRowView(r: HomeRow, i: Int, rows: List<HomeRow>, active: Boolean
             }
             else -> Loaded(l) { list ->
                 LazyRow(state = state, contentPadding = edge, horizontalArrangement = Arrangement.spacedBy(gap())) {
-                    itemsIndexed(list.take(30), key = { _, t -> t.id }) { n, t -> PreviewCard(t, "row$i-$n", if (n == 0) fr else null, onFocus = { if (it) onFocus(t) }) { scope.launch { runCatching { state.animateScrollToItem(n) } } } }
+                    itemsIndexed(list.take(shown), key = { _, t -> t.id }) { n, t -> PreviewCard(t, "row$i-$n", if (n == 0) fr else null, onFocus = { if (it) onFocus(t) }) { scope.launch { runCatching { state.animateScrollToItem(n) } } } }
+                    if (list.size > shown) item(key = "more") { MoreTile("row$i-more", list.size - shown) { shown += ROW_STEP } }
                 }
             }
         }
@@ -257,10 +292,10 @@ private fun PageHead(kicker: String, title: String) {
 }
 
 @Composable
-private fun TitleGrid(list: List<Title>, tagp: String, first: FocusRequester? = null) {
+private fun TitleGrid(list: List<Title>, tagp: String, first: FocusRequester? = null, cols: Int = 7, start: androidx.compose.ui.unit.Dp = pad) {
     val ctx = LocalContext.current
-    LazyVerticalGrid(GridCells.Fixed(7), Modifier.fillMaxSize(), contentPadding = PaddingValues(start = pad, end = pad, top = 8.dp, bottom = 30.dp), horizontalArrangement = Arrangement.spacedBy(gap()), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        itemsIndexed(list) { i, t -> PosterCard(t, "$tagp-$i", width = 146.dp, requester = if (i == 0) first else null, onLong = { toggleList(t) }) { Player.open(ctx, t) } }
+    LazyVerticalGrid(GridCells.Fixed(cols), Modifier.fillMaxSize(), contentPadding = PaddingValues(start = start, end = pad, top = 8.dp, bottom = 30.dp), horizontalArrangement = Arrangement.spacedBy(gap()), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        itemsIndexed(list) { i, t -> PosterCard(t, "$tagp-$i", width = if (cols == 7) 146.dp else 132.dp, requester = if (i == 0) first else null, onLong = { toggleList(t) }) { Player.open(ctx, t) } }
     }
 }
 
@@ -289,24 +324,43 @@ fun SearchScreen() {
     var shown by remember { mutableStateOf("") }
     LaunchedEffect(q) { delay(450); shown = q.trim() }
     val res = rememberLoad(shown) { if (shown.length < 2) emptyList() else Catalog.search(shown) }
-    val box = rememberEntryFocus()
-    var foc by remember { mutableStateOf(false) }
-    val fm = LocalFocusManager.current
-    Column(Modifier.fillMaxSize().testTag("search-screen")) {
-        PageHead("Find something to watch", "Search")
-        Row(Modifier.padding(horizontal = pad).width(620.dp).height(52.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFF10162C)).border(1.5.dp, if (foc) Brand else Color.White.copy(alpha = 0.15f), RoundedCornerShape(14.dp)).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Lucide.Search, null, Modifier.size(16.dp), tint = Txt2); Spacer(Modifier.width(12.dp))
-            Box(Modifier.weight(1f)) {
-                if (q.isEmpty()) T("Movies and TV shows", 16.sp, FontWeight.Medium, Txt3)
-                BasicTextField(q, { q = it }, Modifier.fillMaxWidth().focusRequester(box).onFocusChanged { foc = it.isFocused }.testTag("search-input"), singleLine = true,
-                    textStyle = TextStyle(color = Txt, fontFamily = Pjs, fontWeight = FontWeight.SemiBold, fontSize = 16.sp), cursorBrush = SolidColor(Brand),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { shown = q.trim(); fm.moveFocus(androidx.compose.ui.focus.FocusDirection.Down) }))
+    val first = rememberEntryFocus()
+    val keys = "ABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890".map { it.toString() }
+    Row(Modifier.fillMaxSize().testTag("search-screen")) {
+        Column(Modifier.padding(start = pad, top = 6.dp).width(318.dp).fillMaxHeight()) {
+            Kicker("Find something to watch")
+            T("Search", 34.sp, FontWeight.ExtraBold, modifier = Modifier.padding(top = 4.dp), spacing = (-1).sp)
+            Row(Modifier.padding(top = 14.dp).fillMaxWidth().height(50.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFF10162C)).border(1.5.dp, Brand.copy(alpha = 0.5f), RoundedCornerShape(14.dp)).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Lucide.Search, null, Modifier.size(16.dp), tint = Txt2); Spacer(Modifier.width(12.dp))
+                T(if (q.isEmpty()) "Movies and TV shows" else q + "▏", 16.sp, FontWeight.SemiBold, if (q.isEmpty()) Txt3 else Txt, Modifier.testTag("search-input"))
+            }
+            Spacer(Modifier.height(14.dp))
+            keys.chunked(6).forEachIndexed { r, line ->
+                Row(Modifier.padding(bottom = 7.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    line.forEachIndexed { c, k -> SearchKey(k, "search-key-$k", 47.dp, if (r == 0 && c == 0) first else null) { if (q.length < 40) q += k } }
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                SearchKey("Space", "search-key-space", 128.dp) { if (q.isNotEmpty() && !q.endsWith(" ")) q += " " }
+                SearchKey("Delete", "search-key-delete", 87.dp) { q = q.dropLast(1) }
+                SearchKey("Clear", "search-key-clear", 87.dp) { q = "" }
             }
         }
-        Spacer(Modifier.height(14.dp))
-        when {
-            shown.length < 2 -> T("Type a film or a show. You can also search from your phone — open Phone Remote in the menu.", 14.sp, FontWeight.Normal, Txt3, Modifier.padding(horizontal = pad))
-            else -> Loaded(res) { list -> if (list.isEmpty()) T("Nothing found for \"$shown\".", 14.sp, FontWeight.Normal, Txt3, Modifier.padding(horizontal = pad)) else TitleGrid(list, "result") }
+        Column(Modifier.weight(1f).fillMaxHeight().padding(top = 6.dp)) {
+            Kicker(if (shown.length < 2) "Results" else "Results for  /  $shown", Modifier.padding(start = 26.dp, bottom = 8.dp))
+            when {
+                shown.length < 2 -> T("Pick letters on the left. Results appear here as you type.", 14.sp, FontWeight.Normal, Txt3, Modifier.padding(start = 26.dp, top = 10.dp))
+                else -> Loaded(res) { list -> if (list.isEmpty()) T("Nothing found for \"$shown\".", 14.sp, FontWeight.Normal, Txt3, Modifier.padding(start = 26.dp, top = 10.dp)) else TitleGrid(list, "result", cols = 4, start = 26.dp) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SearchKey(label: String, tag: String, width: androidx.compose.ui.unit.Dp, requester: FocusRequester? = null, onClick: () -> Unit) {
+    Press(onClick, tag = tag, shape = RoundedCornerShape(10.dp), lift = 1.08f, requester = requester) { f ->
+        Box(Modifier.size(width, 42.dp).background(if (f) Brand else Color(0xFF141A33)), contentAlignment = Alignment.Center) {
+            T(label, if (label.length > 1) 12.sp else 16.sp, FontWeight.Bold, if (f) Color(0xFF07101C) else Txt)
         }
     }
 }
