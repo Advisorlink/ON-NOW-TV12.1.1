@@ -33,11 +33,21 @@ object Net {
         val c = if (timeoutS == 30L) http else http.newBuilder().readTimeout(timeoutS, TimeUnit.SECONDS).build()
         val b = Request.Builder().url(if (path.startsWith("http")) path else BASE + path)
         if (auth && Account.token.isNotEmpty()) b.header("Authorization", "Bearer ${Account.token}")
-        c.newCall(b.build()).execute().use { r ->
-            if (r.code == 401 && auth) withContext(Dispatchers.Main) { Account.signOut() }
-            if (!r.isSuccessful) error("HTTP ${r.code}")
-            JSONObject(r.body?.string().orEmpty())
+        val call = c.newCall(b.build())
+        // Dropping a request must end it at once, not leave the caller waiting for the answer.
+        val (code, body) = kotlinx.coroutines.suspendCancellableCoroutine<Pair<Int, String>> { k ->
+            k.invokeOnCancellation { call.cancel() }
+            call.enqueue(object : okhttp3.Callback {
+                override fun onFailure(call: okhttp3.Call, e: java.io.IOException) { if (k.isActive) k.resumeWith(Result.failure(e)) }
+                override fun onResponse(call: okhttp3.Call, response: okhttp3.Response) {
+                    val out = runCatching { response.use { it.code to it.body?.string().orEmpty() } }
+                    if (k.isActive) k.resumeWith(out)
+                }
+            })
         }
+        if (code == 401 && auth) withContext(Dispatchers.Main) { Account.signOut() }
+        if (code !in 200..299) error("HTTP $code")
+        JSONObject(body)
     }
 
     suspend fun post(path: String, body: JSONObject, auth: Boolean = false): Pair<Int, JSONObject> = withContext(Dispatchers.IO) {
@@ -108,8 +118,14 @@ object Catalog {
     }
 
     /** Search/trending results carry TMDB ids; the players and sources need the IMDb id. */
+    private val imdbIds = java.util.concurrent.ConcurrentHashMap<String, String>()
     suspend fun imdbFor(t: Title): String {
         if (t.id.startsWith("tt")) return t.id
+        imdbIds[t.id]?.let { return it }
+        return lookupImdb(t).also { if (it.isNotEmpty()) imdbIds[t.id] = it }
+    }
+
+    private suspend fun lookupImdb(t: Title): String {
         val kind = if (t.type == "series") "tv" else "movie"
         return runCatching { Net.get("/api/tmdb/imdb/$kind/${t.tmdb}").s("imdb_id") }.getOrDefault("").ifEmpty {
             Net.get("/api/tmdb/imdb/${t.type}/${t.tmdb}").s("imdb_id")
@@ -179,8 +195,9 @@ object Sources {
         val d = direct.await()
         // ON NOW Direct is ready: start on it now instead of waiting for every other source.
         if ((d?.optJSONArray("streams")?.length() ?: 0) > 0) {
-            val a = if (all) addons.await() else withTimeoutOrNull(1200) { addons.await() }
-            if (a == null) addons.cancel()
+            // Open the connection to the file now, while the player is still starting (as Reborn Play does).
+            d?.optJSONArray("streams")?.optJSONObject(0)?.optString("url")?.let { tv.vesper.app.VodWarm.warm(it) }
+            val a = if (all) addons.await() else { addons.cancel(); null }
             order(listOf(d, a)) to (a == null)
         } else order(listOf(addons.await())) to false
     }

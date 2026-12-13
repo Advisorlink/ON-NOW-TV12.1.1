@@ -193,6 +193,8 @@ fun MoviesPlayerDock(st: DockState) {
                 Volume(ctx, u, st.onActivity)
                 Spacer(Modifier.weight(1f))
                 if (st.hasNextEp) { Pill(Icons.Filled.SkipNext, "Next episode", u, st.onNextEp, nextFocus); Spacer(Modifier.width(d(12f))) }
+                Pill(Icons.Filled.SwapHoriz, "Swap stream", u, st.onStreams)
+                Spacer(Modifier.width(d(12f)))
                 Pill(Icons.Outlined.ClosedCaption, "Subs", u, st.onSubs)
                 Spacer(Modifier.width(d(12f)))
                 val layout = st.audios.firstOrNull { it.selected }?.label.orEmpty().lowercase().let { l ->

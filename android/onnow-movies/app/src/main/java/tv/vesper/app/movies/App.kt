@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.sp
 import com.composables.icons.lucide.*
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import tv.vesper.app.BuildConfig
 import tv.vesper.app.ExoPlayerActivity
@@ -112,10 +113,13 @@ object Player {
         if (Nav.launch != null) return
         val mine = launchOf(t); Nav.launch = mine
         MainScope().launch {
-            val m = runCatching { Catalog.meta("movie", Catalog.imdbFor(t)) }.getOrNull()
-            if (Nav.launch !== mine) return@launch
-            if (m == null) { Nav.launch = null; Nav.message = "Couldn't open ${t.name} right now — try again"; return@launch }
-            start(ctx, m, null, mine)
+            val imdb = runCatching { Catalog.imdbFor(t) }.getOrDefault("")
+            // Look for the file while the film's details load, not after.
+            val found = async { runCatching { Sources.find("movie", imdb) }.getOrNull() }
+            val m = if (imdb.isEmpty()) null else runCatching { Catalog.meta("movie", imdb) }.getOrNull()
+            if (Nav.launch !== mine) { found.cancel(); return@launch }
+            if (m == null) { found.cancel(); Nav.launch = null; Nav.message = "Couldn't open ${t.name} right now — try again"; return@launch }
+            start(ctx, m, null, mine, found = found.await())
         }
     }
 
@@ -125,11 +129,12 @@ object Player {
         val t = Title(e.imdb, e.type, e.title, e.poster, e.backdrop)
         val mine = launchOf(t, if (e.label.isNotEmpty()) "${e.title} · ${e.label}" else e.title); Nav.launch = mine
         MainScope().launch {
+            val found = async { runCatching { Sources.find(e.type, e.id) }.getOrNull() }
             val m = runCatching { Catalog.meta(e.type, e.imdb) }.getOrNull()
-            if (Nav.launch !== mine) return@launch
-            if (m == null) { Nav.launch = null; Nav.message = "Couldn't open ${e.title} right now — try again"; return@launch }
-            val ep = if (e.type == "series") m.episodes.firstOrNull { it.id == e.id } ?: run { Nav.launch = null; Nav.open(m.t); return@launch } else null
-            start(ctx, m, ep, mine)
+            if (Nav.launch !== mine) { found.cancel(); return@launch }
+            if (m == null) { found.cancel(); Nav.launch = null; Nav.message = "Couldn't open ${e.title} right now — try again"; return@launch }
+            val ep = if (e.type == "series") m.episodes.firstOrNull { it.id == e.id } ?: run { found.cancel(); Nav.launch = null; Nav.open(m.t); return@launch } else null
+            start(ctx, m, ep, mine, found = found.await())
         }
     }
 
@@ -154,14 +159,15 @@ object Player {
         return launchOf(m.t, if (ep != null) "${m.t.name} · $label" else m.t.name, m.runtime, ep?.thumb?.ifEmpty { null } ?: m.t.backdrop, ep?.overview?.ifEmpty { null } ?: m.t.synopsis)
     }
 
-    private suspend fun start(ctx: android.content.Context, m: Meta, ep: Episode?, mine: Launch, preset: List<Stream>? = null, index: Int = 0) {
+    private suspend fun start(ctx: android.content.Context, m: Meta, ep: Episode?, mine: Launch, preset: List<Stream>? = null, index: Int = 0, found: Pair<List<Stream>, Boolean>? = null) {
         val sid = ep?.id ?: m.t.id
         val label = ep?.let { "S%02dE%02d".format(it.season, it.number) } ?: ""
-        val (list, pending) = preset?.let { it to false } ?: runCatching { Sources.find(m.t.type, sid) }.getOrDefault(emptyList<Stream>() to false)
+        val (list, pending) = preset?.let { it to false } ?: found ?: runCatching { Sources.find(m.t.type, sid) }.getOrDefault(emptyList<Stream>() to false)
         if (Nav.launch !== mine) return
         if (list.isEmpty()) { Nav.launch = null; Nav.message = "No working sources found for ${m.t.name} yet — try again later"; return }
         val resume = Store.resumeFor(sid)?.takeIf { it.id == sid }?.positionMs ?: 0L
         val pick = list[index.coerceIn(0, list.lastIndex)]
+        tv.vesper.app.VodWarm.warm(pick.url)
         val cls = if (!pick.url.startsWith("magnet:", true) && ExoPlayerActivity.shouldUseExoPlayer(ctx)) ExoPlayerActivity::class.java else VlcPlayerActivity::class.java
         last = Playing(sid, m, label)
         EpisodeQueue.set(m, ep)

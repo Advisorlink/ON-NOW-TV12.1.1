@@ -115,6 +115,9 @@ jobs:
               if [ -f $VPS_PATH/requirements.txt ]; then
                 /opt/onnowtv/venv/bin/pip install --quiet --disable-pip-version-check -r $VPS_PATH/requirements.txt
               fi
+              # Optional extra route for the score service; the backend runs without it.
+              /opt/onnowtv/venv/bin/pip install --quiet --disable-pip-version-check curl_cffi || echo 'curl_cffi not available on this server (optional).'
+              /opt/onnowtv/venv/bin/python --version
             "
 
       - name: Set kill switch password on VPS (only this one key in .env)

@@ -131,7 +131,7 @@ class DockState(
     val audios: List<TrackOption>, val subs: List<TrackOption>, val streams: List<StreamOption>, val hasNextEp: Boolean,
     val onPlayPause: () -> Unit, val onSeekBy: (Long) -> Unit, val onSeekTo: (Long) -> Unit,
     val onAudio: () -> Unit, val onSubs: () -> Unit, val onInfo: () -> Unit, val onSettings: () -> Unit, val onAspect: () -> Unit,
-    val onNextEp: () -> Unit, val onActivity: () -> Unit,
+    val onNextEp: () -> Unit, val onActivity: () -> Unit, val onStreams: () -> Unit = {},
 )
 
 /** What an app says plays after the current item (its own episode list). */
@@ -395,7 +395,7 @@ fun PlayerOverlay(
                 onPlayPause = { bump(); onPlayPause() }, onSeekBy = { dt -> bump(); onSeekBy(dt) }, onSeekTo = { t -> bump(); onSeekTo(t) },
                 onAudio = { bump(); sheet = SheetKind.Audio }, onSubs = { bump(); sheet = SheetKind.Subs }, onInfo = { bump(); sheet = SheetKind.Info },
                 onSettings = { bump(); sheet = SheetKind.Engine }, onAspect = { bump(); sheet = SheetKind.Aspect },
-                onNextEp = { bump(); onNextEpisode() }, onActivity = bump,
+                onNextEp = { bump(); onNextEpisode() }, onActivity = bump, onStreams = { bump(); sheet = SheetKind.Stream },
             )) else
             ControlDock(
                 info        = info,
