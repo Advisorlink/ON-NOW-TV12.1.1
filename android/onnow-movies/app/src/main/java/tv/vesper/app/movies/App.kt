@@ -75,7 +75,7 @@ object Nav {
     /** True while another screen (the player) is in front. */
     var paused by mutableStateOf(false)
     /** A trailer filling the screen. */
-    var trailer by mutableStateOf<String?>(null)
+    var trailer by mutableStateOf<Trailer?>(null)
     val top: Route get() = stack.last()
     val tab: String get() = (stack.first() as Route.Tab).id
     fun go(r: Route) { forward = true; if (top.key != r.key) stack.add(r) }
@@ -91,21 +91,21 @@ object Nav {
 class NavItem(val id: String, val label: String, val icon: ImageVector)
 val TABS = listOf(
     NavItem("home", "Home", Lucide.House), NavItem("search", "Search", Lucide.Search), NavItem("movies", "Movies", Lucide.Film),
-    NavItem("series", "TV Shows", Lucide.Tv), NavItem("mylist", "My List", Lucide.Bookmark), NavItem("phone", "Phone Remote", Lucide.Smartphone),
+    NavItem("series", "TV Shows", Lucide.Tv), NavItem("boxsets", "Box Sets", Lucide.Boxes), NavItem("mylist", "My List", Lucide.Bookmark), NavItem("phone", "Phone Remote", Lucide.Smartphone),
 )
 
 /** What's playing, so its position can go into Continue Watching when the player closes. */
 private class Playing(val cwId: String, val meta: Meta, val label: String)
 
 /** What the loading screen shows from the moment something is picked until the player takes over. */
-class Launch(val title: String, val backdrop: String, val poster: String, val facts: String, val synopsis: String) { val pressedAt = android.os.SystemClock.elapsedRealtime() }
+class Launch(val title: String, val backdrop: String, val poster: String, val facts: String, val synopsis: String, val type: String = "movie") { val pressedAt = android.os.SystemClock.elapsedRealtime() }
 
 object Player {
     private var last: Playing? = null
     /** True while a player screen is open. */
     val playing get() = last != null
     private fun launchOf(t: Title, name: String = t.name, runtime: String = "", backdrop: String = t.backdrop, synopsis: String = t.synopsis) =
-        Launch(name, backdrop.ifEmpty { artFor(t) }, t.poster, listOf(t.year, runtime, t.rating).filter { it.isNotEmpty() }.joinToString("  ·  "), synopsis)
+        Launch(name, backdrop.ifEmpty { artFor(t) }, t.poster, listOf(t.year, runtime, t.rating).filter { it.isNotEmpty() }.joinToString("  ·  "), synopsis, t.type)
 
     /** Same as V2: a movie cover plays straight away, a show opens its episodes. */
     fun open(ctx: android.content.Context, t: Title) {
@@ -282,7 +282,7 @@ private fun Screens() {
             when (r) {
                 is Route.Tab -> when (r.id) {
                     "search" -> SearchScreen(); "movies" -> BrowseScreen("movie"); "series" -> BrowseScreen("series")
-                    "mylist" -> MyListScreen(); "phone" -> PhoneScreen(); else -> HomeScreen()
+                    "mylist" -> MyListScreen(); "phone" -> PhoneScreen(); "boxsets" -> BoxSetsScreen(); else -> HomeScreen()
                 }
                 is Route.DetailR -> DetailScreen(r.t)
                 is Route.BrandR -> BrandScreen(r.b)

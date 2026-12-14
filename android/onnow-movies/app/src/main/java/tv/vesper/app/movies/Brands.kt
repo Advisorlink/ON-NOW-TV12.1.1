@@ -5,6 +5,7 @@ import org.json.JSONObject
 
 /** A streaming service, studio or box set (same lists and order as V2). */
 class Hub(val kind: String, val slug: String, val name: String, val region: String = "US", val moviesOnly: Boolean = false)
+class Art(val backdrop: String, val logo: String, val treatment: String)
 class CastMember(val id: String, val name: String, val role: String, val photo: String)
 class PersonInfo(val name: String, val photo: String, val bio: String, val facts: String, val titles: List<Title>)
 
@@ -15,16 +16,174 @@ val NETWORKS = listOf(
     n("britbox", "BritBox", "AU"), n("foxtel-now", "Foxtel Now", "AU"), n("abc-iview", "ABC iview", "AU"), n("sbs-on-demand", "SBS On Demand", "AU"), n("9now", "9Now", "AU"),
     n("7plus", "7plus", "AU"), n("10-play", "10 Play", "AU"), n("shudder", "Shudder", "AU"),
 )
-val STUDIOS = listOf("marvel" to "Marvel", "dc" to "DC", "disney" to "Disney", "pixar" to "Pixar").map { Hub("collections", it.first, it.second) }
+val STUDIOS = listOf(
+    "marvel" to "Marvel",
+    "dc" to "DC",
+    "disney" to "Disney",
+    "pixar" to "Pixar",
+    "dreamworks" to "DreamWorks",
+    "illumination" to "Illumination",
+    "ghibli" to "Studio Ghibli",
+    "warner-bros" to "Warner Bros.",
+    "universal" to "Universal",
+    "paramount" to "Paramount",
+    "20th-century" to "20th Century",
+    "a24" to "A24",
+    "blumhouse" to "Blumhouse",
+    "legendary" to "Legendary",
+    "lionsgate" to "Lionsgate",
+    "lucasfilm" to "Lucasfilm",
+    "sony-pictures" to "Sony Pictures",
+    "columbia" to "Columbia Pictures",
+    "mgm" to "MGM",
+    "new-line" to "New Line Cinema",
+    "amblin" to "Amblin",
+    "focus-features" to "Focus Features",
+    "searchlight" to "Searchlight",
+    "miramax" to "Miramax",
+    "aardman" to "Aardman",
+    "laika" to "LAIKA",
+    "disney-animation" to "Walt Disney Animation",
+    "sony-animation" to "Sony Pictures Animation",
+    "bad-robot" to "Bad Robot",
+    "working-title" to "Working Title",
+    "village-roadshow" to "Village Roadshow",
+    "touchstone" to "Touchstone",
+    "hbo" to "HBO",
+    "netflix-studios" to "Netflix",
+    "amazon-studios" to "Amazon Studios",
+    "apple-studios" to "Apple Studios",
+    "studiocanal" to "StudioCanal",
+    "gaumont" to "Gaumont",
+    "toho" to "TOHO",
+    "bbc-film" to "BBC Film",
+    "neon" to "NEON",
+    "plan-b" to "Plan B",
+    "skydance" to "Skydance",
+    "syncopy" to "Syncopy",
+    "bruckheimer" to "Jerry Bruckheimer Films",
+    "apatow" to "Apatow Productions",
+    "ghost-house" to "Ghost House Pictures",
+).map { Hub("collections", it.first, it.second) }
 val BOX_SETS = listOf(
-    "mcu-timeline" to "Marvel Cinematic Universe", "star-wars" to "Star Wars", "wizarding-world" to "Wizarding World", "middle-earth" to "Middle-earth", "james-bond" to "James Bond",
-    "fast-furious" to "Fast & Furious", "jurassic" to "Jurassic", "mission-impossible" to "Mission: Impossible", "john-wick" to "John Wick", "spider-man" to "Spider-Man", "batman" to "Batman",
-    "avengers" to "Avengers", "x-men" to "X-Men", "deadpool" to "Deadpool", "transformers" to "Transformers", "indiana-jones" to "Indiana Jones", "pirates" to "Pirates of the Caribbean",
-    "toy-story" to "Toy Story", "shrek" to "Shrek", "despicable-me" to "Despicable Me", "matrix" to "The Matrix", "rocky" to "Rocky & Creed", "alien" to "Alien", "terminator" to "Terminator",
-    "hunger-games" to "The Hunger Games", "twilight" to "Twilight", "godzilla" to "MonsterVerse", "star-trek" to "Star Trek", "mad-max" to "Mad Max", "back-to-the-future" to "Back to the Future",
-).map { Hub("collections", it.first, it.second, moviesOnly = it.first != "star-wars") }
+    Triple("mcu-timeline", "Marvel Cinematic Universe", true),
+    Triple("star-wars", "Star Wars", false),
+    Triple("wizarding-world", "Wizarding World", true),
+    Triple("middle-earth", "Middle-earth", true),
+    Triple("james-bond", "James Bond", true),
+    Triple("fast-furious", "Fast & Furious", true),
+    Triple("jurassic", "Jurassic", true),
+    Triple("mission-impossible", "Mission: Impossible", true),
+    Triple("john-wick", "John Wick", true),
+    Triple("spider-man", "Spider-Man", true),
+    Triple("batman", "Batman", true),
+    Triple("avengers", "Avengers", true),
+    Triple("x-men", "X-Men", true),
+    Triple("deadpool", "Deadpool", true),
+    Triple("transformers", "Transformers", true),
+    Triple("indiana-jones", "Indiana Jones", true),
+    Triple("pirates", "Pirates of the Caribbean", true),
+    Triple("toy-story", "Toy Story", true),
+    Triple("shrek", "Shrek", true),
+    Triple("despicable-me", "Despicable Me", true),
+    Triple("matrix", "The Matrix", true),
+    Triple("rocky", "Rocky & Creed", true),
+    Triple("alien", "Alien", true),
+    Triple("terminator", "Terminator", true),
+    Triple("hunger-games", "The Hunger Games", true),
+    Triple("twilight", "Twilight", true),
+    Triple("godzilla", "MonsterVerse", true),
+    Triple("star-trek", "Star Trek", true),
+    Triple("mad-max", "Mad Max", true),
+    Triple("back-to-the-future", "Back to the Future", true),
+    Triple("bourne", "Bourne", true),
+    Triple("die-hard", "Die Hard", true),
+    Triple("oceans", "Ocean's", true),
+    Triple("conjuring", "The Conjuring", true),
+    Triple("scream", "Scream", true),
+    Triple("planet-of-the-apes", "Planet of the Apes", true),
+    Triple("ice-age", "Ice Age", true),
+    Triple("kung-fu-panda", "Kung Fu Panda", true),
+    Triple("httyd", "How to Train Your Dragon", true),
+    Triple("iron-man", "Iron Man", true),
+    Triple("thor", "Thor", true),
+    Triple("captain-america", "Captain America", true),
+    Triple("guardians", "Guardians of the Galaxy", true),
+    Triple("ant-man", "Ant-Man", true),
+    Triple("doctor-strange", "Doctor Strange", true),
+    Triple("wolverine", "The Wolverine", true),
+    Triple("venom", "Venom", true),
+    Triple("fantastic-four", "Fantastic Four", true),
+    Triple("superman", "Superman", true),
+    Triple("wonder-woman", "Wonder Woman", true),
+    Triple("avatar", "Avatar", true),
+    Triple("dune", "Dune", true),
+    Triple("blade-runner", "Blade Runner", true),
+    Triple("men-in-black", "Men in Black", true),
+    Triple("ghostbusters", "Ghostbusters", true),
+    Triple("predator", "Predator", true),
+    Triple("riddick", "Riddick", true),
+    Triple("pacific-rim", "Pacific Rim", true),
+    Triple("jumanji", "Jumanji", true),
+    Triple("sonic", "Sonic the Hedgehog", true),
+    Triple("kingsman", "Kingsman", true),
+    Triple("sherlock-holmes", "Sherlock Holmes", true),
+    Triple("jack-reacher", "Jack Reacher", true),
+    Triple("expendables", "The Expendables", true),
+    Triple("rambo", "Rambo", true),
+    Triple("lethal-weapon", "Lethal Weapon", true),
+    Triple("bad-boys", "Bad Boys", true),
+    Triple("rush-hour", "Rush Hour", true),
+    Triple("beverly-hills-cop", "Beverly Hills Cop", true),
+    Triple("national-treasure", "National Treasure", true),
+    Triple("the-mummy", "The Mummy", true),
+    Triple("robert-langdon", "The Da Vinci Code", true),
+    Triple("kill-bill", "Kill Bill", true),
+    Triple("godfather", "The Godfather", true),
+    Triple("karate-kid", "The Karate Kid", true),
+    Triple("blade", "Blade", true),
+    Triple("underworld", "Underworld", true),
+    Triple("resident-evil", "Resident Evil", true),
+    Triple("divergent", "Divergent", true),
+    Triple("maze-runner", "The Maze Runner", true),
+    Triple("narnia", "The Chronicles of Narnia", true),
+    Triple("fifty-shades", "Fifty Shades", true),
+    Triple("saw", "Saw", true),
+    Triple("halloween", "Halloween", true),
+    Triple("friday-13th", "Friday the 13th", true),
+    Triple("elm-street", "A Nightmare on Elm Street", true),
+    Triple("chucky", "Child's Play", true),
+    Triple("evil-dead", "Evil Dead", true),
+    Triple("hellraiser", "Hellraiser", true),
+    Triple("final-destination", "Final Destination", true),
+    Triple("paranormal-activity", "Paranormal Activity", true),
+    Triple("insidious", "Insidious", true),
+    Triple("the-purge", "The Purge", true),
+    Triple("scary-movie", "Scary Movie", true),
+    Triple("hangover", "The Hangover", true),
+    Triple("american-pie", "American Pie", true),
+    Triple("meet-the-parents", "Meet the Parents", true),
+    Triple("austin-powers", "Austin Powers", true),
+    Triple("ace-ventura", "Ace Ventura", true),
+    Triple("home-alone", "Home Alone", true),
+    Triple("night-at-the-museum", "Night at the Museum", true),
+    Triple("cars", "Cars", true),
+    Triple("frozen", "Frozen", true),
+    Triple("incredibles", "The Incredibles", true),
+    Triple("finding-nemo", "Finding Nemo", true),
+    Triple("monsters-inc", "Monsters, Inc.", true),
+    Triple("wreck-it-ralph", "Wreck-It Ralph", true),
+    Triple("madagascar", "Madagascar", true),
+    Triple("hotel-transylvania", "Hotel Transylvania", true),
+    Triple("secret-life-of-pets", "The Secret Life of Pets", true),
+    Triple("lego-movie", "The LEGO Movie", true),
+    Triple("scooby-doo", "Scooby-Doo", true),
+    Triple("rio", "Rio", true),
+).map { Hub("collections", it.first, it.second, moviesOnly = it.third) }
 
 private fun JSONObject.str(k: String) = optString(k, "").let { if (it == "null") "" else it }
+/** Some lists come wrapped in "data", others at the top level. */
+private fun body(j: JSONObject): JSONObject = j.optJSONObject("data") ?: j
 private fun JSONArray?.objs(): List<JSONObject> = if (this == null) emptyList() else (0 until length()).mapNotNull { optJSONObject(it) }
 
 /** The TMDB-backed lists V2 uses: networks, studios, upcoming, cast, more like this, people. */
@@ -44,10 +203,10 @@ object Tmdb {
         return d.optJSONArray("results").objs().mapNotNull { title(it) } to d.optInt("total_pages", 1)
     }
 
-    /** slug -> (wide picture, logo) for studios and box sets. */
-    suspend fun collectionArt(): Map<String, Pair<String, String>> {
+    /** slug -> wide picture, logo and how V2 treats the logo ("invert" turns a black mark white) for studios and box sets. */
+    suspend fun collectionArt(): Map<String, Art> {
         val d = Net.get("/api/collections/logos").optJSONObject("data") ?: return emptyMap()
-        return d.keys().asSequence().associateWith { k -> d.optJSONObject(k).let { (it?.str("backdrop") ?: "") to (it?.str("logo") ?: "") } }
+        return d.keys().asSequence().associateWith { k -> d.optJSONObject(k).let { Art(it?.str("backdrop") ?: "", it?.str("logo") ?: "", it?.str("logo_treatment") ?: "") } }
     }
 
     suspend fun upcoming(): List<Title> = Net.get("/api/tmdb/upcoming-movies?limit=18&days=60").optJSONArray("data").objs().mapNotNull { o ->
@@ -63,16 +222,16 @@ object Tmdb {
 
     suspend fun cast(t: Title): List<CastMember> {
         val id = idFor(t).ifEmpty { return emptyList() }
-        return (Net.get("/api/tmdb/credits/${kind(t)}/$id").optJSONObject("data")?.optJSONArray("cast")).objs().map { CastMember(it.optLong("id").toString(), it.str("name"), it.str("character"), it.str("profile")) }.filter { it.name.isNotEmpty() }
+        return body(Net.get("/api/tmdb/credits/${kind(t)}/$id")).optJSONArray("cast").objs().map { CastMember(it.optLong("id").toString(), it.str("name"), it.str("character"), it.str("profile")) }.filter { it.name.isNotEmpty() }
     }
 
     suspend fun similar(t: Title): List<Title> {
         val id = idFor(t).ifEmpty { return emptyList() }
-        return (Net.get("/api/tmdb/recommendations/${kind(t)}/$id").optJSONObject("data")?.optJSONArray("results")).objs().mapNotNull { title(it, "media_type") }
+        return body(Net.get("/api/tmdb/recommendations/${kind(t)}/$id")).optJSONArray("results").objs().mapNotNull { title(it, "media_type") }
     }
 
     suspend fun person(id: String): PersonInfo {
-        val d = Net.get("/api/tmdb/person/$id").optJSONObject("data") ?: error("no person")
+        val d = body(Net.get("/api/tmdb/person/$id")).takeIf { it.has("name") } ?: error("no person")
         val facts = listOf(d.str("known_for_department"), d.str("age").takeIf { it.isNotEmpty() && d.str("deathday").isEmpty() }?.let { "Age $it" } ?: "", d.str("place_of_birth")).filter { it.isNotEmpty() }.joinToString("  ·  ")
         return PersonInfo(d.str("name"), d.str("profile"), d.str("biography"), facts, d.optJSONArray("filmography").objs().mapNotNull { title(it, "media_type") }.distinctBy { it.id })
     }

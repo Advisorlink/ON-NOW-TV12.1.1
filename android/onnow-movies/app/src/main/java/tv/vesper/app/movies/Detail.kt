@@ -78,7 +78,7 @@ private fun Actions(m: Meta, play: androidx.compose.ui.focus.FocusRequester, cho
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         PillButton(label, Lucide.Play, primary = true, tag = "detail-play-button", requester = play) { Player.play(ctx, m, nextEp) }
         PillButton("Choose Stream", Lucide.ListVideo, tag = "detail-choose-stream") { choose(nextEp) }
-        PillButton("Trailer", Lucide.Clapperboard, tag = "detail-trailer") { scope.launch { val u = Trailers.urlFor(m.t); if (u == null) Nav.message = "No trailer for ${m.t.name} yet" else Nav.trailer = u } }
+        PillButton("Trailer", Lucide.Clapperboard, tag = "detail-trailer") { Nav.message = "Finding the trailer…"; scope.launch { val u = Trailers.urlFor(m.t); if (u == null) Nav.message = "No trailer for ${m.t.name} yet" else Nav.trailer = u } }
         PillButton(if (saved) "In My List" else "My List", if (saved) Lucide.Check else Lucide.Plus, tag = "detail-mylist-button") { Store.toggleList(m.t); Nav.message = if (saved) "Removed from My List" else "Added to My List" }
         if (resume != null && !series && resume.durationMs > 0) Mono("${((resume.durationMs - resume.positionMs) / 60000).coerceAtLeast(1)} min left", 9.sp, Brand, spacing = 1.6.sp)
     }

@@ -12400,3 +12400,11 @@ User picked the final setup after testing; Settings → Performance section, HUD
 
 - Backend `sportshub.py` wired in server.py after livestats. Verified: /leagues 16 sports·69 leagues; /live tier=1 → 18 games (2 live) with venue geo; /game NFL 182 plays (from drives) + 168 win-prob points + 77 player lines; /game MLB 400 plays, 83 with hit coords (outcomes hit/out/homerun/score); /standings NFL 2 conferences × 16.
 - Android Live TV: SportsHubActivity, GameActivity, SportsUi, GamePlotView, WorldMapView, data/SportsHub.kt; PlayerActivity gained EXTRA_FAILOVER_QUEUE (hop to PlaybackQueue.next() after retries); SportFieldView made `open`; "SPORTS HUB" button under the What's-on pill; manifest. Brace/paren balanced; kotlinc-1.3 syntax pass clean apart from Kotlin-1.4+ trailing commas (project is 1.9.22). Needs CI APK.
+
+## 2026-12-14 — ON NOW Movies 1.9.0 (vc 12)
+- Phone now-playing: shows only "Loading your movie / TV show" (spinner + Remote) until the TV's loading screen clears (PlayerLink.started); then scrubber, buffer pill, stream swap, play/pause, stop appear. Fixed np() wiping classes.
+- Cast + More Like This + actor pages: backend returns credits/recommendations/person at top level (not under "data") — parser fixed (Brands.kt body()).
+- Studios: full V2 list (47) + box sets (113) generated from frontend/src/lib/collections.js; logo_treatment honoured (invert → white, plate → soft glow) on TV and phone.
+- Box Sets moved into the top menu (new tab, grid of box sets then studios); home Box Sets row removed.
+- Trailers: NewPipe returns no muxed streams any more, server trailer-stream 502s. Now native DASH pair (video+audio, MergingMediaSource) then YouTube iframe player fallback in a non-focusable WebView, cycling candidates. Pod could not verify googlevideo playback (403 from pod IP); embed loads in Chromium.
+- Not verified on a real device.

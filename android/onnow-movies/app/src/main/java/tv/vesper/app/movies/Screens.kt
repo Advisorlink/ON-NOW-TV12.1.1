@@ -80,7 +80,7 @@ private fun RowHead(title: String, kicker: String) {
 object HomeData {
     val lists = mutableStateMapOf<String, List<Title>>()
     val failed = mutableStateMapOf<String, Boolean>()
-    var art by mutableStateOf<Map<String, Pair<String, String>>?>(null)
+    var art by mutableStateOf<Map<String, Art>?>(null)
     private val busy = mutableSetOf<String>()
     fun key(s: Shelf) = "${s.type}/${s.id}"
     fun fetch(scope: kotlinx.coroutines.CoroutineScope, key: String, block: suspend () -> List<Title>) {
@@ -123,7 +123,6 @@ fun HomeScreen() {
             if (hasCw) add(HomeRow("Continue Watching", who, 1))
             add(HomeRow("By Network", "${NETWORKS.size} networks", 3))
             add(HomeRow("Studios", "Browse", 4))
-            add(HomeRow("Box Sets", "${BOX_SETS.size} collections", 5))
             add(HomeRow("Trending Now", "This week", 0))
             SHELVES.forEach { add(HomeRow(it.title, it.kicker, 2, it)) }
             add(HomeRow("Upcoming Movies", "Next 60 days", 6))
@@ -179,9 +178,16 @@ private fun Hero(t: Title?, modifier: Modifier) {
     }
 }
 
-/** Plays a trailer once, with sound: cropped to fill a card, or fitted to the whole screen. */
+/** Plays a trailer once, with sound: cropped to fill a card, or fitted to the whole screen. Falls back to YouTube's player. */
 @Composable
-fun TrailerView(url: String, crop: Boolean = true, onDone: () -> Unit) {
+fun TrailerView(tr: Trailer, crop: Boolean = true, onDone: () -> Unit) {
+    var embed by remember(tr) { mutableStateOf(tr.video.isEmpty()) }
+    if (embed) YouTubeEmbed(tr.keys, crop, onDone) else NativeTrailer(tr, crop, onDone) { embed = true }
+}
+
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+@Composable
+private fun NativeTrailer(tr: Trailer, crop: Boolean, onDone: () -> Unit, onFail: () -> Unit) {
     val ctx = LocalContext.current
     var shown by remember { mutableStateOf(false) }
     val player = remember {
@@ -189,16 +195,52 @@ fun TrailerView(url: String, crop: Boolean = true, onDone: () -> Unit) {
             addListener(object : androidx.media3.common.Player.Listener {
                 override fun onRenderedFirstFrame() { shown = true }
                 override fun onPlaybackStateChanged(state: Int) { if (state == androidx.media3.common.Player.STATE_ENDED) onDone() }
-                override fun onPlayerError(error: androidx.media3.common.PlaybackException) { onDone() }
+                override fun onPlayerError(error: androidx.media3.common.PlaybackException) { onFail() }
             })
-            setMediaItem(androidx.media3.common.MediaItem.fromUri(url)); playWhenReady = true; prepare()
+            val http = androidx.media3.datasource.DefaultHttpDataSource.Factory().setUserAgent("Mozilla/5.0 (Linux; Android 12) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36").setAllowCrossProtocolRedirects(true)
+            val f = androidx.media3.exoplayer.source.ProgressiveMediaSource.Factory(http)
+            val v = f.createMediaSource(androidx.media3.common.MediaItem.fromUri(tr.video))
+            setMediaSource(if (tr.audio.isEmpty()) v else androidx.media3.exoplayer.source.MergingMediaSource(v, f.createMediaSource(androidx.media3.common.MediaItem.fromUri(tr.audio))))
+            playWhenReady = true; prepare()
         }
     }
+    LaunchedEffect(Unit) { delay(9000); if (!shown) onFail() }
     DisposableEffect(Unit) { onDispose { player.release() } }
     val a by animateFloatAsState(if (shown) 1f else 0f, tween(300), label = "trailer")
     BoxWithConstraints(Modifier.fillMaxSize().testTag("trailer-view"), contentAlignment = Alignment.Center) {
         val h = if (crop) maxOf(maxHeight, maxWidth * 9f / 16f) else minOf(maxHeight, maxWidth * 9f / 16f)
         AndroidView({ c -> android.view.TextureView(c).also { player.setVideoTextureView(it) } }, Modifier.requiredSize(h * 16f / 9f, h).graphicsLayer { alpha = a })
+    }
+}
+
+/** YouTube's own player (as V2's fallback): plays each candidate in turn, never takes the remote's focus. */
+@android.annotation.SuppressLint("SetJavaScriptEnabled")
+@Composable
+private fun YouTubeEmbed(keys: List<String>, crop: Boolean, onDone: () -> Unit) {
+    var shown by remember { mutableStateOf(false) }
+    val done by rememberUpdatedState(onDone)
+    val main = remember { android.os.Handler(android.os.Looper.getMainLooper()) }
+    val list = keys.joinToString(",") { "'" + it.filter { c -> c.isLetterOrDigit() || c == '_' || c == '-' } + "'" }
+    val html = """<!doctype html><html><head><meta name=viewport content="width=device-width,initial-scale=1"><style>html,body{margin:0;height:100%;background:#000;overflow:hidden}#p{position:absolute;inset:0;width:100%;height:100%}</style></head><body><div id=p></div>
+<script>var k=[$list],i=0,pl;function nx(){i++;if(i<k.length)pl.loadVideoById(k[i]);else A.done()}
+function onYouTubeIframeAPIReady(){pl=new YT.Player('p',{width:'100%',height:'100%',videoId:k[0],playerVars:{autoplay:1,controls:0,rel:0,modestbranding:1,playsinline:1,iv_load_policy:3,fs:0,disablekb:1,cc_load_policy:0},events:{onReady:function(e){e.target.unMute();e.target.setVolume(100);e.target.playVideo()},onStateChange:function(e){if(e.data==1)A.shown();if(e.data==0)A.done()},onError:nx}})}</script>
+<script src="https://www.youtube.com/iframe_api"></script></body></html>"""
+    val a by animateFloatAsState(if (shown) 1f else 0f, tween(300), label = "embed")
+    BoxWithConstraints(Modifier.fillMaxSize().testTag("trailer-embed"), contentAlignment = Alignment.Center) {
+        val h = if (crop) maxOf(maxHeight, maxWidth * 9f / 16f) else minOf(maxHeight, maxWidth * 9f / 16f)
+        AndroidView({ c ->
+            android.webkit.WebView(c).apply {
+                isFocusable = false; isFocusableInTouchMode = false; descendantFocusability = android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS
+                setBackgroundColor(android.graphics.Color.BLACK)
+                settings.javaScriptEnabled = true; settings.domStorageEnabled = true; settings.mediaPlaybackRequiresUserGesture = false
+                webChromeClient = android.webkit.WebChromeClient()
+                addJavascriptInterface(object {
+                    @android.webkit.JavascriptInterface fun shown() { main.post { shown = true } }
+                    @android.webkit.JavascriptInterface fun done() { main.post { done() } }
+                }, "A")
+                loadDataWithBaseURL("https://onnowhub.com/", html, "text/html", "utf-8", null)
+            }
+        }, Modifier.requiredSize(h * 16f / 9f, h).graphicsLayer { alpha = a }, onRelease = { it.loadUrl("about:blank"); it.destroy() })
     }
 }
 

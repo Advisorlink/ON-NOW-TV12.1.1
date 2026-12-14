@@ -62,7 +62,7 @@ fun PreviewCard(t: Title, tag: String, requester: FocusRequester? = null, onFocu
     var focused by remember { mutableStateOf(false) }
     var open by remember { mutableStateOf(false) }
     var actions by remember { mutableStateOf(false) }
-    var trailer by remember { mutableStateOf<String?>(null) }
+    var trailer by remember { mutableStateOf<Trailer?>(null) }
     val showActions: (Boolean) -> Unit = { v -> if (actions != v) { actions = v; Preview.actions = v } }
     val quiet = Nav.launch != null || Nav.paused || Nav.trailer != null || Nav.top.key != "tab:home" || Nav.account || Nav.exitAsk
     LaunchedEffect(focused, quiet) {
@@ -99,7 +99,7 @@ private fun ActionButton(label: String, icon: ImageVector, tag: String, modifier
 /** The same four buttons V2 shows on an open cover. Left / Right or Back puts them away. */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun PreviewActions(t: Title, trailer: String?, card: FocusRequester, close: () -> Unit) {
+private fun PreviewActions(t: Title, trailer: Trailer?, card: FocusRequester, close: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val first = remember { FocusRequester() }
@@ -131,30 +131,49 @@ private fun PreviewActions(t: Title, trailer: String?, card: FocusRequester, clo
 
 /** A trailer on the whole screen. Back closes it. */
 @Composable
-fun FullTrailer(url: String) {
+fun FullTrailer(tr: Trailer) {
     val fr = remember { FocusRequester() }
     LaunchedEffect(Unit) { delay(60); runCatching { fr.requestFocus() } }
     BackHandler { Nav.trailer = null }
     Box(Modifier.fillMaxSize().background(Color.Black).focusRequester(fr).focusable().onPreviewKeyEvent { it.key != Key.Back && it.key != Key.Escape }.testTag("trailer-fullscreen")) {
-        key(url) { TrailerView(url, crop = false) { Nav.trailer = null } }
+        key(tr) { TrailerView(tr, crop = false) { Nav.trailer = null } }
         Mono("Trailer  ·  Back to close", 9.sp, Txt2, Modifier.align(Alignment.TopStart).padding(start = pad, top = 28.dp), spacing = 2.sp)
     }
 }
 
+/** Turns TMDB's black studio marks white, as V2 does. */
+private val INVERT = androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix(floatArrayOf(-1f, 0f, 0f, 0f, 255f, 0f, -1f, 0f, 0f, 255f, 0f, 0f, -1f, 0f, 255f, 0f, 0f, 0f, 1f, 0f)))
+
 /** A network, studio or box-set tile for the home rows. */
 @Composable
-fun BrandTile(b: Hub, art: Pair<String, String>?, tag: String, requester: FocusRequester? = null) {
+fun BrandTile(b: Hub, art: Art?, tag: String, requester: FocusRequester? = null) {
     val shape = RoundedCornerShape(20.dp)
     Press({ Nav.go(Route.BrandR(b)) }, tag = tag, shape = shape, lift = 1.05f, requester = requester) { _ ->
         Box(Modifier.size(232.dp, 130.5.dp).background(Brush.linearGradient(listOf(Color(0xFF14123A), Color(0xFF0B1022)))), contentAlignment = Alignment.Center) {
             if (b.kind == "networks") AsyncImage("$BASE/networks/${b.slug}.webp", b.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             else {
-                if (!art?.first.isNullOrEmpty()) AsyncImage(art?.first, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                if (!art?.backdrop.isNullOrEmpty()) AsyncImage(art?.backdrop, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                 Box(Modifier.fillMaxSize().background(Color(0x8C05070D)))
-                if (!art?.second.isNullOrEmpty()) AsyncImage(art?.second, b.name, Modifier.fillMaxWidth(0.72f).fillMaxHeight(0.6f), contentScale = ContentScale.Fit)
+                if (art?.treatment == "plate") Box(Modifier.fillMaxWidth(0.8f).fillMaxHeight(0.7f).background(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.55f), Color.Transparent))))
+                if (!art?.logo.isNullOrEmpty()) AsyncImage(art?.logo, b.name, Modifier.fillMaxWidth(0.72f).fillMaxHeight(0.6f), contentScale = ContentScale.Fit, colorFilter = if (art?.treatment == "invert") INVERT else null)
                 else T(b.name, 20.sp, FontWeight.ExtraBold, Txt, Modifier.padding(horizontal = 14.dp), lines = 2, align = androidx.compose.ui.text.style.TextAlign.Center)
             }
         }
+    }
+}
+
+/** Box Sets, as V2's top-menu page: every film series, then the studios. */
+@Composable
+fun BoxSetsScreen() {
+    LaunchedEffect(Unit) { HomeData.warm(MainScopeHolder.scope) }
+    val art = HomeData.art
+    val first = rememberEntryFocus()
+    val sets = if (art == null) BOX_SETS else BOX_SETS.filter { !art[it.slug]?.logo.isNullOrEmpty() || !art[it.slug]?.backdrop.isNullOrEmpty() }
+    LazyVerticalGrid(GridCells.Adaptive(244.dp), Modifier.fillMaxSize().testTag("boxsets-screen"), contentPadding = PaddingValues(start = pad, end = pad, top = 8.dp, bottom = 30.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { Column(Modifier.padding(top = 10.dp)) { Kicker("Browse  /  ${sets.size} collections"); T("Box Sets", 34.sp, FontWeight.ExtraBold, modifier = Modifier.padding(top = 4.dp), spacing = (-1).sp) } }
+        itemsIndexed(sets, key = { _, b -> "set-" + b.slug }) { i, b -> BrandTile(b, art?.get(b.slug), "boxset-tile-${b.slug}", if (i == 0) first else null) }
+        item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { Column(Modifier.padding(top = 18.dp)) { Kicker("Browse  /  ${STUDIOS.size} studios"); T("Studios", 28.sp, FontWeight.ExtraBold, modifier = Modifier.padding(top = 4.dp), spacing = (-1).sp) } }
+        itemsIndexed(STUDIOS, key = { _, b -> "studio-" + b.slug }) { _, b -> BrandTile(b, art?.get(b.slug), "studio-tile-${b.slug}") }
     }
 }
 

@@ -254,30 +254,34 @@ object Sources {
     }
 }
 
-/** Trailer for the home hero: same lookup as V2 (TMDB candidates, played from YouTube's own file). */
-object Trailers {
-    private val cache = java.util.concurrent.ConcurrentHashMap<String, String>()
+/** A trailer: YouTube's own picture + sound files when they can be read, otherwise YouTube's player (keys). */
+class Trailer(val video: String, val audio: String, val keys: List<String>)
 
-    suspend fun urlFor(t: Title): String? {
-        cache[t.id]?.let { return it.ifEmpty { null } }
-        val url = try { lookup(t) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { "" }
-        cache[t.id] = url
-        return url.ifEmpty { null }
+/** Trailer lookup as V2: TMDB candidates, native YouTube files first, YouTube's embedded player as the fallback. */
+object Trailers {
+    private val cache = java.util.concurrent.ConcurrentHashMap<String, Trailer>()
+    private val none = Trailer("", "", emptyList())
+
+    suspend fun urlFor(t: Title): Trailer? {
+        cache[t.id]?.let { return it.takeIf { it.keys.isNotEmpty() } }
+        val r = try { lookup(t) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { none }
+        cache[t.id] = r
+        return r.takeIf { it.keys.isNotEmpty() }
     }
 
-    private suspend fun lookup(t: Title): String {
+    private suspend fun lookup(t: Title): Trailer {
         var tmdb = t.tmdb; var kind = if (t.type == "series") "tv" else "movie"
         if (tmdb.isEmpty() && t.id.startsWith("tt")) {
             val f = Net.get("/api/tmdb/find-by-imdb/${t.id}")
-            tmdb = f.optLong("tmdb_id").takeIf { it > 0 }?.toString() ?: return ""
+            tmdb = f.optLong("tmdb_id").takeIf { it > 0 }?.toString() ?: return none
             kind = f.s("media_type").ifEmpty { kind }
         }
-        if (tmdb.isEmpty()) return ""
-        val d = Net.get("/api/tmdb/trailer/$kind/$tmdb").optJSONObject("data") ?: return ""
+        if (tmdb.isEmpty()) return none
+        val d = Net.get("/api/tmdb/trailer/$kind/$tmdb").optJSONObject("data") ?: return none
         val c = d.optJSONArray("candidates")
-        val keys = ((0 until (c?.length() ?: 0)).mapNotNull { c?.optJSONObject(it)?.s("key") } + d.s("key")).filter { it.isNotEmpty() }.distinct().take(3)
-        for (k in keys) withContext(Dispatchers.IO) { runCatching { tv.vesper.app.YouTubeTrailerExtractor.extractMuxed(k)?.videoUrl }.getOrNull() }?.let { if (it.isNotEmpty()) return it }
-        for (k in keys.take(2)) runCatching { Net.get("/api/trailer-stream/$k?combined=1", timeoutS = 20).s("url") }.getOrNull()?.let { if (it.isNotEmpty()) return it }
-        return ""
+        val keys = (listOf(d.s("key")) + (0 until (c?.length() ?: 0)).mapNotNull { c?.optJSONObject(it)?.takeIf { o -> o.s("type") != "Featurette" }?.s("key") }).filter { it.isNotEmpty() }.distinct().take(4)
+        if (keys.isEmpty()) return none
+        val s = withContext(Dispatchers.IO) { runCatching { tv.vesper.app.YouTubeTrailerExtractor.extract(keys[0], 1080) }.getOrNull() }
+        return Trailer(s?.videoUrl.orEmpty(), s?.audioUrl.orEmpty(), keys)
     }
 }

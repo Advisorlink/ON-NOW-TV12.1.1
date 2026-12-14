@@ -86,7 +86,7 @@ object Phone {
                     "/key" -> { keys[q["k"]]?.let { code -> Thread { runCatching { android.app.Instrumentation().sendKeyDownUpSync(code) } }.start() }; ok }
                     "/state" -> json(ui {
                         val l = Nav.launch; val pl = tv.vesper.app.PlayerLink; val on = pl.active && Player.playing
-                        JSONObject().put("title", l?.title ?: "").put("loading", !Player.playing || (on && pl.loading && pl.positionMs <= 0)).put("poster", l?.poster ?: "").put("backdrop", l?.backdrop ?: "").put("facts", l?.facts ?: "").put("synopsis", l?.synopsis ?: "")
+                        JSONObject().put("title", l?.title ?: "").put("loading", !on || !pl.started).put("kind", l?.type ?: "movie").put("poster", l?.poster ?: "").put("backdrop", l?.backdrop ?: "").put("facts", l?.facts ?: "").put("synopsis", l?.synopsis ?: "")
                             .put("player", on).put("playing", on && pl.playing).put("pos", if (on) pl.positionMs else 0).put("dur", if (on) pl.durationMs else 0).put("ahead", if (on) pl.aheadMs / 1000 else 0)
                             .put("streams", if (on) pl.streams.size else 0).put("source", if (on) pl.streams.firstOrNull { it.selected }?.let { it.addonSource.ifEmpty { it.label.take(30) } } ?: "" else "")
                             .put("vol", vol())
@@ -103,7 +103,7 @@ object Phone {
                     "/hubs" -> {
                         val art = runBlocking { runCatching { Tmdb.collectionArt() }.getOrDefault(emptyMap()) }
                         fun arr(l: List<Hub>) = JSONArray().apply { l.forEach { h -> put(JSONObject().put("kind", h.kind).put("slug", h.slug).put("name", h.name).put("region", h.region).put("moviesOnly", h.moviesOnly)
-                            .put("fill", h.kind == "networks").put("logo", if (h.kind == "networks") "$BASE/networks/${h.slug}.webp" else art[h.slug]?.second ?: "")) } }
+                            .put("fill", h.kind == "networks").put("logo", if (h.kind == "networks") "$BASE/networks/${h.slug}.webp" else art[h.slug]?.logo ?: "").put("invert", art[h.slug]?.treatment == "invert")) } }
                         json(JSONObject().put("networks", arr(NETWORKS)).put("studios", arr(STUDIOS)).put("sets", arr(BOX_SETS)))
                     }
                     "/hub" -> {

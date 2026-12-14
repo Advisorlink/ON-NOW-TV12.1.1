@@ -123,6 +123,12 @@ h2 small{font:700 9px ui-monospace,Menlo,monospace;letter-spacing:1.6px;text-tra
 .npx{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:10px;margin-top:18px}
 .npx button{height:50px;border-radius:25px;background:rgba(255,255,255,.08);border:1px solid var(--line);font-weight:700;font-size:12.5px;display:flex;align-items:center;justify-content:center;gap:7px}
 .npx .stop{color:#FCA5A5;border-color:rgba(248,113,113,.3)}
+#nplo{display:none;flex-direction:column;align-items:center;gap:14px;margin:auto 0 8px;padding:26px 0}
+#nplo .sp{width:46px;height:46px;border-radius:50%;border:3px solid rgba(124,196,255,.18);border-top-color:#7CC4FF;animation:spin .9s linear infinite}
+#nplo b{font-size:17px;font-weight:800;letter-spacing:-.3px}#nplo small{font:700 9.5px ui-monospace,Menlo,monospace;letter-spacing:2px;color:rgba(214,226,255,.55);text-transform:uppercase}
+@keyframes spin{to{transform:rotate(360deg)}}
+#np.ld #nplo{display:flex}#np.ld .pills,#np.ld .scrub,#np.ld .times,#np.ld .ctl,#np.ld #npswap,#np.ld #npstop{display:none!important}#np.ld .npx{grid-template-columns:1fr}
+.mini.ld .pp{display:none}
 .sr{display:flex;align-items:center;gap:12px;width:100%;padding:12px 18px;text-align:left;border-bottom:1px solid rgba(255,255,255,.05)}
 .sr .tx{flex:1;min-width:0}.sr b{display:block;font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sr span{font-size:11px;color:var(--mute)}
 .sr .tick{width:22px;height:22px;border-radius:11px;border:1.5px solid var(--line);flex:none;display:grid;place-items:center}.sr.on .tick{background:var(--ice);border-color:var(--ice);color:#050B18}.sr.on b{color:var(--ice)}
@@ -151,6 +157,7 @@ h2 small{font:700 9px ui-monospace,Menlo,monospace;letter-spacing:1.6px;text-tra
 <div id="np"><div id="npbg"></div><div class="npin">
  <div class="nptop"><button class="rnd" id="npmin"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button><span><i class="dot"></i><span id="npk">Playing on the TV</span></span><button class="rnd" id="nprem"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="7" y="2" width="10" height="20" rx="3"/><circle cx="12" cy="9" r="2.5"/></svg></button></div>
  <div id="npart"></div><div id="npt"></div><div id="npf"></div><div id="npd"></div>
+ <div id="nplo" data-testid="phone-np-loading"><div class="sp"></div><b id="nplot">Loading your movie</b><small>Controls appear once it starts on the TV</small></div>
  <div class="pills"><span class="pill r" id="npbuf"><i></i><span id="npbuft">0s ahead</span></span><button class="pill" id="npsrc" style="display:none"></button></div>
  <div class="scrub"><div class="trk"><i id="npbufbar"></i><i id="npbar"></i></div><input type="range" id="npseek" min="0" max="1000" value="0" step="1"></div>
  <div class="times"><span id="npcur">0:00</span><span id="npleft">0:00</span></div>
@@ -196,7 +203,7 @@ function hero(t){T[t.id]=t;var b=el('div','hero');bg(b,t.poster);var i=el('div',
  var r=el('div','row'),p=el('button','btn pri'),d=el('button','btn','Details');p.innerHTML='<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M6 4l14 8-14 8z"/></svg><span>Play on TV</span>';
  p.onclick=function(e){e.stopPropagation();play(t)};d.onclick=function(e){e.stopPropagation();openSheet(t)};r.appendChild(p);r.appendChild(d);i.appendChild(r);b.appendChild(i);b.onclick=function(){openSheet(t)};return b}
 function hubRow(list){var s=el('section');s.appendChild(head('Streaming services','Pick one'));var r=el('div','hubs');
- list.forEach(function(h){var b=el('button','hub');if(h.logo){var im=new Image();im.alt=h.name;im.onerror=function(){b.textContent=h.name};if(h.fill)im.className='fill';im.src=h.logo;b.appendChild(im)}else b.textContent=h.name;
+ list.forEach(function(h){var b=el('button','hub');if(h.logo){var im=new Image();im.alt=h.name;im.onerror=function(){b.textContent=h.name};if(h.fill)im.className='fill';if(h.invert)im.style.filter='invert(1)';im.src=h.logo;b.appendChild(im)}else b.textContent=h.name;
   b.onclick=function(){buzz();hub=h;hubType=h.moviesOnly?'movie':'tv';hubPage=1;load()};r.appendChild(b)});s.appendChild(r);return s}
 function home(my){view.innerHTML='';view.appendChild(skel('Trending Now'));
  api('/home').then(function(h){if(my!=seq)return;E('who').textContent=h.profile||'TV';view.innerHTML='';
@@ -246,7 +253,7 @@ E('sbg').onclick=closeSheet;
 q.oninput=function(){E('qx').style.display=q.value?'block':'none';clearTimeout(tm);tm=setTimeout(function(){if(tab=='remote')tab='home';load()},380)};
 q.onkeydown=function(e){if(e.key=='Enter')q.blur()};
 E('qx').onclick=function(){q.value='';E('qx').style.display='none';load()};
-function np(show){E('np').className=show?'on':''}
+function np(show){E('np').classList.toggle('on',!!show)}
 E('npmin').onclick=function(){npHidden=true;np(false)};
 E('nprem').onclick=E('nprem2').onclick=function(){npHidden=true;np(false);tab='remote';hub=null;load()};
 E('npstop').addEventListener('click',function(){npHidden=true;np(false)});
@@ -272,7 +279,7 @@ document.addEventListener('click',function(e){var b=e.target.closest('[data-k],[
  else if(b.dataset.by){st.pos=Math.max(0,st.pos+ +b.dataset.by);paint(st.pos);api('/seek',{by:b.dataset.by}).catch(function(){})}
  else api('/tab',{id:b.dataset.tab}).catch(function(){})});
 function poll(){api('/state').then(function(s){var on=!!s.title;
-  if(on){if(s.title!=npTitle)npHidden=false;npTitle=s.title;var k=s.loading?'Starting on the TV':'Playing on the TV';
+  if(on){if(s.title!=npTitle)npHidden=false;npTitle=s.title;var k=s.loading?'Starting on the TV':'Playing on the TV';E('np').classList.toggle('ld',!!s.loading);E('nplot').textContent=s.kind=='series'?'Loading your TV show':'Loading your movie';
    E('minit').textContent=s.title;E('minik').textContent=k;bg(E('minia'),s.poster||s.backdrop);
    E('npt').textContent=s.title;E('npk').textContent=k;E('npf').textContent=s.facts||'';E('npd').textContent=s.synopsis||'';bg(E('npart'),s.poster||s.backdrop);bg(E('npbg'),s.backdrop||s.poster);
    st.dur=s.dur||0;st.player=!!s.player;st.playing=!!s.playing;ico();
@@ -282,7 +289,7 @@ function poll(){api('/state').then(function(s){var on=!!s.title;
    var sr=E('npsrc');sr.style.display=s.source?'flex':'none';sr.textContent=s.source+(s.streams>1?'  ·  '+s.streams+' streams':'');
    if(!npHidden)np(true)}
   else{npTitle='';np(false)}
-  E('mini').className='mini'+(on&&npHidden?' on':'')}).catch(function(){})}
+  E('mini').className='mini'+(on&&npHidden?' on':'')+(on&&s.loading?' ld':'')}).catch(function(){})}
 document.addEventListener('click',function(){var d=document.documentElement,f=d.requestFullscreen||d.webkitRequestFullscreen;if(f&&!document.fullscreenElement&&!document.webkitFullscreenElement){try{var r=f.call(d,{navigationUI:'hide'});if(r&&r.catch)r.catch(function(){})}catch(e){}}},{once:true});
 setInterval(poll,1000);setInterval(function(){if(st.player&&st.playing&&!drag&&st.dur){st.pos=Math.min(st.dur,st.pos+250);paint(st.pos)}},250);poll();load();
 </script></body></html>"""

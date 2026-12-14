@@ -155,6 +155,8 @@ object PlayerLink {
     @Volatile var durationMs = 0L
     @Volatile var aheadMs = 0L
     @Volatile var loading = true
+    /** True once the first picture is on screen (the full loading screen has gone). */
+    @Volatile var started = false
     @Volatile var streams: List<StreamOption> = emptyList()
     @Volatile var seekTo: ((Long) -> Unit)? = null
     @Volatile var pick: ((Int) -> Unit)? = null
@@ -309,8 +311,9 @@ fun PlayerOverlay(
     androidx.compose.runtime.SideEffect {
         PlayerLink.active = true; PlayerLink.playing = playing; PlayerLink.positionMs = pos; PlayerLink.durationMs = dur; PlayerLink.aheadMs = bufAhead
         PlayerLink.loading = loading; PlayerLink.streams = streamList; PlayerLink.seekTo = onSeekTo; PlayerLink.pick = onPickStream; PlayerLink.playPause = onPlayPause
+        PlayerLink.started = !(swappingEpisode || (loading && !hasEverPlayed))
     }
-    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { PlayerLink.active = false; PlayerLink.seekTo = null; PlayerLink.pick = null; PlayerLink.playPause = null; PlayerLink.streams = emptyList() } }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { PlayerLink.active = false; PlayerLink.started = false; PlayerLink.seekTo = null; PlayerLink.pick = null; PlayerLink.playPause = null; PlayerLink.streams = emptyList() } }
     val showFullLoader = swappingEpisode || (loading && !hasEverPlayed)
     val showRebufferSpinner = loading && hasEverPlayed && !swappingEpisode
 
