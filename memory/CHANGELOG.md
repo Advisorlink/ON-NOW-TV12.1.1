@@ -12414,3 +12414,4 @@ User picked the final setup after testing; Settings → Performance section, HUD
 - Search/browse grid covers sized to the grid cell (BoxWithConstraints) — fixes the side overhang.
 - Disk at /app hit 100% (git loose objects 5.4G from APK commits); cleared node_modules/.cache. ~60MB free.
 - Not device-tested.
+- 2026-12-14 Movies 1.9.2 (14): cast cards 116dp (V2 clamp min), box sets grid stretches (Adaptive 200dp like V2 minmax), series: cast lane while on Play/Trailer/Library, episodes lane when on a season pill, footer hint bar removed on title page. NOT device-tested.

@@ -146,10 +146,10 @@ private val INVERT = androidx.compose.ui.graphics.ColorFilter.colorMatrix(androi
 
 /** A network, studio or box-set tile for the home rows. */
 @Composable
-fun BrandTile(b: Hub, art: Art?, tag: String, requester: FocusRequester? = null) {
+fun BrandTile(b: Hub, art: Art?, tag: String, requester: FocusRequester? = null, width: androidx.compose.ui.unit.Dp = 232.dp) {
     val shape = RoundedCornerShape(20.dp)
     Press({ Nav.go(Route.BrandR(b)) }, tag = tag, shape = shape, lift = 1.05f, requester = requester) { _ ->
-        Box(Modifier.size(232.dp, 130.5.dp).background(Brush.linearGradient(listOf(Color(0xFF14123A), Color(0xFF0B1022)))), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(width, width * 0.5625f).background(Brush.linearGradient(listOf(Color(0xFF14123A), Color(0xFF0B1022)))), contentAlignment = Alignment.Center) {
             if (b.kind == "networks") AsyncImage("$BASE/networks/${b.slug}.webp", b.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             else {
                 if (!art?.backdrop.isNullOrEmpty()) AsyncImage(art?.backdrop, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
@@ -169,11 +169,11 @@ fun BoxSetsScreen() {
     val art = HomeData.art
     val first = rememberEntryFocus()
     val sets = if (art == null) BOX_SETS else BOX_SETS.filter { !art[it.slug]?.logo.isNullOrEmpty() || !art[it.slug]?.backdrop.isNullOrEmpty() }
-    LazyVerticalGrid(GridCells.Adaptive(244.dp), Modifier.fillMaxSize().testTag("boxsets-screen"), contentPadding = PaddingValues(start = pad, end = pad, top = 8.dp, bottom = 30.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    LazyVerticalGrid(GridCells.Adaptive(200.dp), Modifier.fillMaxSize().testTag("boxsets-screen"), contentPadding = PaddingValues(start = pad, end = pad, top = 8.dp, bottom = 30.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { Column(Modifier.padding(top = 10.dp)) { Kicker("Browse  /  ${sets.size} collections"); T("Box Sets", 34.sp, FontWeight.ExtraBold, modifier = Modifier.padding(top = 4.dp), spacing = (-1).sp) } }
-        itemsIndexed(sets, key = { _, b -> "set-" + b.slug }) { i, b -> BrandTile(b, art?.get(b.slug), "boxset-tile-${b.slug}", if (i == 0) first else null) }
+        itemsIndexed(sets, key = { _, b -> "set-" + b.slug }) { i, b -> BoxWithConstraints { BrandTile(b, art?.get(b.slug), "boxset-tile-${b.slug}", if (i == 0) first else null, maxWidth) } }
         item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { Column(Modifier.padding(top = 18.dp)) { Kicker("Browse  /  ${STUDIOS.size} studios"); T("Studios", 28.sp, FontWeight.ExtraBold, modifier = Modifier.padding(top = 4.dp), spacing = (-1).sp) } }
-        itemsIndexed(STUDIOS, key = { _, b -> "studio-" + b.slug }) { _, b -> BrandTile(b, art?.get(b.slug), "studio-tile-${b.slug}") }
+        itemsIndexed(STUDIOS, key = { _, b -> "studio-" + b.slug }) { _, b -> BoxWithConstraints { BrandTile(b, art?.get(b.slug), "studio-tile-${b.slug}", width = maxWidth) } }
     }
 }
 

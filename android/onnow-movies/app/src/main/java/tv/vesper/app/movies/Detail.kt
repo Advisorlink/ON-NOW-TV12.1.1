@@ -7,10 +7,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -52,6 +50,8 @@ fun DetailScreen(seed: Title) {
     var pickOpen by remember { mutableStateOf(false) }
     var sel by remember(seed.id) { mutableStateOf<Sel>(Sel.None) }
     val epFirst = remember { FocusRequester() }
+    val seasonReq = remember { FocusRequester() }
+    var epMode by remember(seed.id) { mutableStateOf(false) }
     val series = t.type == "series" && !m?.episodes.isNullOrEmpty()
     val seasons = remember(m) { m?.episodes?.map { it.season }?.distinct().orEmpty() }
     var season by remember(m) { mutableIntStateOf(Store.resumeFor(t.id)?.let { r -> m?.episodes?.firstOrNull { it.id == r.id }?.season } ?: seasons.firstOrNull() ?: 1) }
@@ -61,22 +61,18 @@ fun DetailScreen(seed: Title) {
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Bg.copy(alpha = 0.9f), 0.4f to Bg.copy(alpha = 0.5f), 0.72f to Color.Transparent)))
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to Bg)))
         if (m == null) Box(Modifier.fillMaxSize().padding(top = 200.dp)) { Loaded(l) { } }
-        else Column(Modifier.fillMaxSize().padding(top = 70.dp, bottom = 34.dp)) {
-            Hero(t, m, sel, play, seasons, season, { season = it }) { ep -> picking = ep; pickOpen = true }
-            if (series) Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                Episodes(m, season, epFirst) { ep -> picking = ep; pickOpen = true }
-                Lane(t, epFirst) { sel = it }
-            } else {
-                Spacer(Modifier.weight(1f))
-                Lane(t, play) { sel = it }
-            }
+        else Column(Modifier.fillMaxSize().padding(top = 66.dp, bottom = 10.dp)) {
+            Hero(t, m, sel, play, seasons, season, seasonReq, { epMode = it }, { season = it }) { ep -> picking = ep; pickOpen = true }
+            Spacer(Modifier.weight(1f))
+            if (series && epMode) Episodes(m, season, epFirst, seasonReq) { ep -> picking = ep; pickOpen = true }
+            else Lane(t, play) { sel = it }
         }
         if (pickOpen && m != null) StreamPicker(m, picking) { pickOpen = false }
     }
 }
 
 @Composable
-private fun Hero(t: Title, m: Meta, sel: Sel, play: FocusRequester, seasons: List<Int>, season: Int, pickSeason: (Int) -> Unit, choose: (Episode?) -> Unit) {
+private fun Hero(t: Title, m: Meta, sel: Sel, play: FocusRequester, seasons: List<Int>, season: Int, seasonReq: FocusRequester, epMode: (Boolean) -> Unit, pickSeason: (Int) -> Unit, choose: (Episode?) -> Unit) {
     val film = (sel as? Sel.Film)?.t
     val actor = (sel as? Sel.Actor)?.c
     Column(Modifier.padding(horizontal = pad).testTag("detail-hero")) {
@@ -93,7 +89,7 @@ private fun Hero(t: Title, m: Meta, sel: Sel, play: FocusRequester, seasons: Lis
             else -> {
                 MetaLine(t.year, m.runtime, t.rating, m.genres.take(3).joinToString(" · "))
                 Blurb(t.synopsis)
-                Actions(m, play, seasons, season, pickSeason, choose)
+                Actions(m, play, seasons, season, seasonReq, epMode, pickSeason, choose)
             }
         }
     }
@@ -134,8 +130,8 @@ private fun OkHint(text: String, tag: String) {
 
 /** V2's pill buttons: blue Autoplay, dark outlined, blue-tinted Trailer, season chips. */
 @Composable
-private fun VPill(label: String, icon: ImageVector? = null, style: Int = 0, tag: String, requester: FocusRequester? = null, extra: String = "", onClick: () -> Unit) {
-    Press(onClick, tag = tag, shape = CircleShape, lift = 1.05f, requester = requester) { f ->
+private fun VPill(label: String, icon: ImageVector? = null, style: Int = 0, tag: String, requester: FocusRequester? = null, extra: String = "", onFocus: () -> Unit = {}, onClick: () -> Unit) {
+    Press(onClick, tag = tag, shape = CircleShape, lift = 1.05f, requester = requester, onFocus = { if (it) onFocus() }) { f ->
         val bg = when (style) { 1 -> Cyan; 2 -> Cyan.copy(alpha = if (f) 0.32f else 0.16f); 3 -> Color(0xFF1C3B2A).copy(alpha = 0.9f); else -> Color(0xFF0F1424).copy(alpha = if (f) 0.95f else 0.6f) }
         val fg = when (style) { 1 -> Color(0xFF04121F); 2 -> Color(0xFF8FDBFF); 3 -> Color(0xFF7BF0A8); else -> Txt }
         val line = when (style) { 1 -> Color.Transparent; 2 -> Cyan.copy(alpha = 0.35f); 3 -> Color(0xFF34D27B).copy(alpha = 0.4f); else -> Color.White.copy(alpha = 0.16f) }
@@ -148,7 +144,7 @@ private fun VPill(label: String, icon: ImageVector? = null, style: Int = 0, tag:
 }
 
 @Composable
-private fun Actions(m: Meta, play: FocusRequester, seasons: List<Int>, season: Int, pickSeason: (Int) -> Unit, choose: (Episode?) -> Unit) {
+private fun Actions(m: Meta, play: FocusRequester, seasons: List<Int>, season: Int, seasonReq: FocusRequester, epMode: (Boolean) -> Unit, pickSeason: (Int) -> Unit, choose: (Episode?) -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val series = m.t.type == "series"
@@ -163,18 +159,18 @@ private fun Actions(m: Meta, play: FocusRequester, seasons: List<Int>, season: I
     LaunchedEffect(m.t.id, nextEp?.id) { Sources.prepare(m.t.type, nextEp?.id ?: m.t.id) }
     val saved = Store.inList(m.t.id)
     LazyRow(Modifier.padding(top = 20.dp), contentPadding = PaddingValues(end = pad, top = 6.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-        item { VPill(label, Lucide.Play, 1, "detail-play-button", play) { Player.play(ctx, m, nextEp) } }
+        item { VPill(label, Lucide.Play, 1, "detail-play-button", play, onFocus = { epMode(false) }) { Player.play(ctx, m, nextEp) } }
         if (!series) item { VPill("Swap stream", null, 0, "detail-choose-stream") { choose(null) } }
-        item { VPill("Trailer", Lucide.Clapperboard, 2, "detail-trailer") { Nav.message = "Finding the trailer…"; scope.launch { val u = Trailers.urlFor(m.t); if (u == null) Nav.message = "No trailer for ${m.t.name} yet" else Nav.trailer = u } } }
-        item { VPill(if (saved) "In Library" else "Add to Library", if (saved) Lucide.Check else Lucide.Bookmark, 0, "detail-mylist-button") { Store.toggleList(m.t); Nav.message = if (saved) "Removed from My List" else "Added to My List" } }
-        if (series) itemsIndexed(seasons) { i, s -> SeasonPill(s, s == season, "season-$i") { pickSeason(s) } }
+        item { VPill("Trailer", Lucide.Clapperboard, 2, "detail-trailer", onFocus = { epMode(false) }) { Nav.message = "Finding the trailer…"; scope.launch { val u = Trailers.urlFor(m.t); if (u == null) Nav.message = "No trailer for ${m.t.name} yet" else Nav.trailer = u } } }
+        item { VPill(if (saved) "In Library" else "Add to Library", if (saved) Lucide.Check else Lucide.Bookmark, 0, "detail-mylist-button", onFocus = { epMode(false) }) { Store.toggleList(m.t); Nav.message = if (saved) "Removed from My List" else "Added to My List" } }
+        if (series) itemsIndexed(seasons) { i, s -> SeasonPill(s, s == season, "season-$i", if (s == season) seasonReq else null, { pickSeason(s); epMode(true) }) { pickSeason(s) } }
         if (resume != null && !series && resume.durationMs > 0) item { Mono("${((resume.durationMs - resume.positionMs) / 60000).coerceAtLeast(1)} min left", 9.sp, Brand, spacing = 1.6.sp) }
     }
 }
 
 @Composable
-private fun SeasonPill(s: Int, on: Boolean, tag: String, onClick: () -> Unit) {
-    Press(onClick, tag = tag, shape = CircleShape, lift = 1.05f) { f ->
+private fun SeasonPill(s: Int, on: Boolean, tag: String, requester: FocusRequester?, focus: () -> Unit, onClick: () -> Unit) {
+    Press(onClick, tag = tag, shape = CircleShape, lift = 1.05f, requester = requester, onFocus = { if (it) focus() }) { f ->
         Box(Modifier.height(36.dp).background(if (on) Cyan.copy(alpha = 0.22f) else Color(0xFF0F1424).copy(alpha = if (f) 0.95f else 0.55f)).border(1.dp, if (on) Cyan else Color.White.copy(alpha = 0.14f), CircleShape).padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
             T("Season $s", 12.5.sp, FontWeight.SemiBold, if (on) Txt else Txt2)
         }
@@ -182,10 +178,10 @@ private fun SeasonPill(s: Int, on: Boolean, tag: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun Episodes(m: Meta, season: Int, first: FocusRequester, choose: (Episode) -> Unit) {
+private fun Episodes(m: Meta, season: Int, first: FocusRequester, up: FocusRequester, choose: (Episode) -> Unit) {
     val ctx = LocalContext.current
     val eps = m.episodes.filter { it.season == season }
-    Column(Modifier.padding(top = 22.dp).testTag("detail-episodes")) {
+    Column(Modifier.padding(top = 8.dp).testTag("detail-episodes").onPreviewKeyEvent { e -> if (e.type == KeyEventType.KeyDown && e.key == Key.DirectionUp) { runCatching { up.requestFocus() }; true } else false }) {
         Row(Modifier.padding(start = pad, bottom = 10.dp), verticalAlignment = Alignment.Bottom) { T("Season $season", 15.sp, FontWeight.Bold); Mono("${eps.size} episodes  ·  hold OK for streams", 7.sp, Txt3, Modifier.padding(start = 10.dp, bottom = 2.dp), spacing = 2.sp) }
         key(season) {
             LazyRow(contentPadding = PaddingValues(horizontal = pad, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -218,7 +214,7 @@ private fun Lane(t: Title, up: FocusRequester, onSel: (Sel) -> Unit) {
     LaunchedEffect(want, view, items) { if (want > 0 && items > 0) { delay(40); runCatching { if (want == 2) actorReq.requestFocus() else first.requestFocus() }; want = 0 } }
     if (cast.isEmpty() && similar.isEmpty()) return
     Column(
-        Modifier.fillMaxWidth().padding(top = 14.dp).testTag("cast-row")
+        Modifier.fillMaxWidth().padding(top = 8.dp).testTag("cast-row")
             .onFocusChanged { if (!it.hasFocus) onSel(Sel.None) }
             .onPreviewKeyEvent { e ->
                 if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
@@ -267,7 +263,7 @@ private fun Level(similar: Boolean) {
     }
 }
 
-private val CARD_W = 92.dp
+private val CARD_W = 116.dp
 
 @Composable
 private fun LaneActor(c: CastMember, tag: String, requester: FocusRequester?, focus: () -> Unit, onClick: () -> Unit) {
@@ -294,8 +290,8 @@ private fun LaneTitle(t: Title, tag: String, requester: FocusRequester?, focus: 
 private fun BoxScope.CardFoot(name: String, sub: String, f: Boolean, shape: RoundedCornerShape) {
     Box(Modifier.align(Alignment.BottomStart).width(CARD_W).height(CARD_W * 0.6f).background(Brush.verticalGradient(0f to Color.Transparent, 0.78f to Color(0xED06080F), 1f to Color(0xFF06080F))))
     if (!f) Box(Modifier.size(CARD_W, CARD_W * 1.5f).border(1.dp, Color.White.copy(alpha = 0.05f), shape))
-    Column(Modifier.align(Alignment.BottomStart).width(CARD_W).padding(horizontal = 7.dp, vertical = 7.dp)) {
-        T(name, 10.sp, FontWeight.SemiBold, Txt, spacing = (-0.15).sp)
-        if (sub.isNotEmpty()) Mono(sub, 5.5.sp, Txt2, Modifier.padding(top = 2.dp), spacing = 1.1.sp)
+    Column(Modifier.align(Alignment.BottomStart).width(CARD_W).padding(horizontal = 9.dp, vertical = 9.dp)) {
+        T(name, 12.sp, FontWeight.SemiBold, Txt, spacing = (-0.15).sp)
+        if (sub.isNotEmpty()) Mono(sub, 7.sp, Txt2, Modifier.padding(top = 2.dp), spacing = 1.2.sp)
     }
 }
