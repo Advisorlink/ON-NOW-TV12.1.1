@@ -12408,3 +12408,9 @@ User picked the final setup after testing; Settings → Performance section, HUD
 - Box Sets moved into the top menu (new tab, grid of box sets then studios); home Box Sets row removed.
 - Trailers: NewPipe returns no muxed streams any more, server trailer-stream 502s. Now native DASH pair (video+audio, MergingMediaSource) then YouTube iframe player fallback in a non-focusable WebView, cycling candidates. Pod could not verify googlevideo playback (403 from pod IP); embed loads in Chromium.
 - Not verified on a real device.
+
+## 2026-12-14 — ON NOW Movies 1.9.1 (vc 13)
+- Detail page rebuilt to V2 layout (Detail.kt): full backdrop, hero top-left (kicker TYPE · ID, title, meta year/runtime/★/genres, 2-line blurb, V2 pills Autoplay/Swap stream/Trailer/Add to Library + season chips for series), bottom lane = V2 CastRow: rectangle 2:3 actor cards greyscale until focused, OK → actor's work, ↓ Just like this, ↑ back; hero swaps to actor (AS ROLE, age, birthplace, bio, PRESS OK hint) or focused film (backdrop swaps). Series: episodes row between actions and lane.
+- Search/browse grid covers sized to the grid cell (BoxWithConstraints) — fixes the side overhang.
+- Disk at /app hit 100% (git loose objects 5.4G from APK commits); cleared node_modules/.cache. ~60MB free.
+- Not device-tested.

@@ -337,7 +337,7 @@ private fun PageHead(kicker: String, title: String) {
 private fun TitleGrid(list: List<Title>, tagp: String, first: FocusRequester? = null, cols: Int = 7, start: androidx.compose.ui.unit.Dp = pad) {
     val ctx = LocalContext.current
     LazyVerticalGrid(GridCells.Fixed(cols), Modifier.fillMaxSize(), contentPadding = PaddingValues(start = start, end = pad, top = 8.dp, bottom = 30.dp), horizontalArrangement = Arrangement.spacedBy(gap()), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        itemsIndexed(list) { i, t -> PosterCard(t, "$tagp-$i", width = if (cols == 7) 146.dp else 132.dp, requester = if (i == 0) first else null, onLong = { toggleList(t) }) { Player.open(ctx, t) } }
+        itemsIndexed(list) { i, t -> BoxWithConstraints { PosterCard(t, "$tagp-$i", width = maxWidth, requester = if (i == 0) first else null, onLong = { toggleList(t) }) { Player.open(ctx, t) } } }
     }
 }
 

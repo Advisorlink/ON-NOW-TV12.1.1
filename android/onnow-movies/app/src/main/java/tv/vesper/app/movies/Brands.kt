@@ -7,7 +7,7 @@ import org.json.JSONObject
 class Hub(val kind: String, val slug: String, val name: String, val region: String = "US", val moviesOnly: Boolean = false)
 class Art(val backdrop: String, val logo: String, val treatment: String)
 class CastMember(val id: String, val name: String, val role: String, val photo: String)
-class PersonInfo(val name: String, val photo: String, val bio: String, val facts: String, val titles: List<Title>)
+class PersonInfo(val name: String, val photo: String, val bio: String, val facts: String, val titles: List<Title>, val age: String = "", val place: String = "")
 
 private fun n(slug: String, name: String, region: String = "US") = Hub("networks", slug, name, region)
 val NETWORKS = listOf(
@@ -230,9 +230,11 @@ object Tmdb {
         return body(Net.get("/api/tmdb/recommendations/${kind(t)}/$id")).optJSONArray("results").objs().mapNotNull { title(it, "media_type") }
     }
 
-    suspend fun person(id: String): PersonInfo {
+    private val people = java.util.concurrent.ConcurrentHashMap<String, PersonInfo>()
+    suspend fun person(id: String): PersonInfo = people[id] ?: loadPerson(id).also { people[id] = it }
+    private suspend fun loadPerson(id: String): PersonInfo {
         val d = body(Net.get("/api/tmdb/person/$id")).takeIf { it.has("name") } ?: error("no person")
         val facts = listOf(d.str("known_for_department"), d.str("age").takeIf { it.isNotEmpty() && d.str("deathday").isEmpty() }?.let { "Age $it" } ?: "", d.str("place_of_birth")).filter { it.isNotEmpty() }.joinToString("  ·  ")
-        return PersonInfo(d.str("name"), d.str("profile"), d.str("biography"), facts, d.optJSONArray("filmography").objs().mapNotNull { title(it, "media_type") }.distinctBy { it.id })
+        return PersonInfo(d.str("name"), d.str("profile"), d.str("biography"), facts, d.optJSONArray("filmography").objs().mapNotNull { title(it, "media_type") }.distinctBy { it.id }, d.str("age").takeIf { d.str("deathday").isEmpty() } ?: "", d.str("place_of_birth"))
     }
 }

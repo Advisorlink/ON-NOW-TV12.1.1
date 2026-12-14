@@ -244,7 +244,7 @@ private fun hint(): String = when (val r = Nav.top) {
         "phone" -> "SCAN THE CODE WITH YOUR PHONE CAMERA     BACK  HOME"
         else -> "←  →  ↑  ↓  BROWSE     OK  OPEN     HOLD OK  ADD TO MY LIST     BACK  HOME"
     }
-    is Route.DetailR -> "OK  PLAY     ←  →  CHOOSE STREAM  ·  TRAILER  ·  MY LIST     ↓  EPISODES  ·  CAST     BACK  RETURN"
+    is Route.DetailR -> "OK  PLAY     ←  →  SWAP STREAM  ·  TRAILER  ·  LIBRARY     ↓  CAST  ·  JUST LIKE THIS     BACK  RETURN"
     else -> "←  →  ↑  ↓  BROWSE     OK  OPEN     HOLD OK  ADD TO MY LIST     BACK  RETURN"
 }
 
