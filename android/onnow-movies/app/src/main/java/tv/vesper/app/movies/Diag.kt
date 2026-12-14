@@ -9,6 +9,9 @@ import java.net.URL
 object Diag {
     private val hosts = listOf("https://rebrand-app-5.preview.emergentagent.com", BASE)
     fun install() { tv.vesper.app.StartTrace.post = ::send }
+    private var trailers = 0
+    /** Where a trailer got to (found, playing, or which step failed). No addresses. */
+    fun trailer(m: Map<String, Any>) { if (trailers++ < 60) send(m + ("kind" to "trailer")) }
     fun send(m: Map<String, Any>) {
         Thread {
             val body = JSONObject(m).put("app", "movies").put("version", BuildConfig.VERSION_NAME + "-" + BuildConfig.VERSION_CODE)

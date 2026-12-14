@@ -141,6 +141,14 @@ object YouTubeTrailerExtractor {
      * One-time init.  Safe to call repeatedly — the AtomicBoolean
      * short-circuits after the first pass.
      */
+    /** YouTube's adaptive (HLS) address for a video, used when the plain files refuse to play. */
+    fun hls(videoId: String): String? = try {
+        ensureInit()
+        val x = ServiceList.YouTube.getStreamExtractor("https://www.youtube.com/watch?v=$videoId")
+        x.fetchPage()
+        x.hlsUrl?.takeIf { it.startsWith("http") }
+    } catch (t: Throwable) { Log.w(TAG, "hls failed: ${t.javaClass.simpleName}"); null }
+
     fun ensureInit() {
         if (initialised.compareAndSet(false, true)) {
             try {

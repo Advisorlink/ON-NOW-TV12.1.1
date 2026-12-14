@@ -76,6 +76,8 @@ object Nav {
     var paused by mutableStateOf(false)
     /** A trailer filling the screen. */
     var trailer by mutableStateOf<Trailer?>(null)
+    /** True while a trailer is being found for the whole screen. */
+    var trailerWait by mutableStateOf(false)
     val top: Route get() = stack.last()
     val tab: String get() = (stack.first() as Route.Tab).id
     fun go(r: Route) { forward = true; if (top.key != r.key) stack.add(r) }
@@ -171,7 +173,7 @@ object Player {
         val pick = list[index.coerceIn(0, list.lastIndex)]
         val located = tv.vesper.app.VodWarm.relayFor(pick.url) != null
         tv.vesper.app.VodWarm.warm(pick.url)
-        Diag.send(mapOf("kind" to "vod_launch", "wait_ms" to android.os.SystemClock.elapsedRealtime() - mine.pressedAt, "type" to m.t.type, "source" to pick.source.take(40), "located" to located, "choices" to list.size, "direct" to Sources.lastWhy, "title_id" to sid))
+        Diag.send(mapOf("kind" to "vod_launch", "wait_ms" to android.os.SystemClock.elapsedRealtime() - mine.pressedAt, "type" to m.t.type, "source" to pick.source.take(40), "located" to located, "choices" to list.size, "direct" to Sources.why(sid), "title_id" to sid))
         val cls = if (!pick.url.startsWith("magnet:", true) && ExoPlayerActivity.shouldUseExoPlayer(ctx)) ExoPlayerActivity::class.java else VlcPlayerActivity::class.java
         last = Playing(sid, m, label)
         EpisodeQueue.set(m, ep)
@@ -240,7 +242,7 @@ private fun Root() {
 @Composable
 fun App() {
     BackHandler { if (Nav.launch != null) Nav.launch = null else if (!Nav.back()) Nav.exitAsk = true }
-    LaunchedEffect(Nav.exitAsk, Nav.account, Nav.top.key, Nav.trailer) { if (!Nav.exitAsk && !Nav.account && Nav.trailer == null) { delay(160); runCatching { LastFocus.fr?.requestFocus() } } }
+    LaunchedEffect(Nav.exitAsk, Nav.account, Nav.top.key, Nav.trailer, Nav.trailerWait) { if (!Nav.exitAsk && !Nav.account && Nav.trailer == null && !Nav.trailerWait) { delay(160); runCatching { LastFocus.fr?.requestFocus() } } }
     Box(Modifier.fillMaxSize().background(Bg).background(Brush.verticalGradient(0f to Color(0xFF1A1440), 0.45f to Color.Transparent))) {
         Box(Modifier.fillMaxSize().padding(top = if (Nav.top is Route.DetailR) 0.dp else 96.dp, bottom = if (Nav.top is Route.DetailR) 0.dp else 30.dp)) { Screens() }
         if (Nav.top !is Route.DetailR) TopBar(big = Nav.top.key == "tab:home")
@@ -251,6 +253,7 @@ fun App() {
                 Mono("ON NOW MOVIES  v" + BuildConfig.VERSION_NAME, 8.sp, Brand, spacing = 1.6.sp, caps = false)
             }
         }
+        if (Nav.trailerWait) TrailerWait()
         Nav.trailer?.let { FullTrailer(it) }
         Nav.launch?.let { LaunchScreen(it) }
         if (Nav.account) AccountPanel()

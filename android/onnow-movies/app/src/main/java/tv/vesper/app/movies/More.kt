@@ -119,12 +119,26 @@ private fun PreviewActions(t: Title, trailer: Trailer?, card: FocusRequester, cl
         .focusProperties { exit = { FocusRequester.Cancel } }.focusGroup(),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)) {
         ActionButton("Open Trailer", Lucide.Maximize2, "preview-open-trailer", Modifier.width(208.dp), first) {
-            scope.launch { val u = trailer ?: Trailers.urlFor(t); if (u == null) Nav.message = "No trailer for ${t.name} yet" else { LastFocus.fr = card; close(); Nav.trailer = u } }
+            if (trailer != null) { LastFocus.fr = card; close(); Nav.trailer = trailer } else Trailers.open(t) { LastFocus.fr = card; close() }
         }
         ActionButton(if (t.type == "series") "Play Show" else "Play Movie", Lucide.Play, "preview-play", Modifier.width(208.dp)) { LastFocus.fr = card; close(); Player.open(ctx, t) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ActionButton(if (saved) "Saved" else "Library", if (saved) Lucide.Check else Lucide.Plus, "preview-library", Modifier.width(100.dp), onFocus = { onLib = it }) { toggleList(t) }
             ActionButton("Details", Lucide.Info, "preview-details", Modifier.width(100.dp), onFocus = { onDet = it }) { LastFocus.fr = card; close(); Nav.open(t) }
+        }
+    }
+}
+
+/** Shown from the moment Trailer is pressed until the trailer is found. Back cancels. */
+@Composable
+fun TrailerWait() {
+    val fr = remember { FocusRequester() }
+    LaunchedEffect(Unit) { delay(60); runCatching { fr.requestFocus() } }
+    BackHandler { Nav.trailerWait = false }
+    Box(Modifier.fillMaxSize().background(Color(0xE6030510)).focusRequester(fr).focusable().onPreviewKeyEvent { it.key != Key.Back && it.key != Key.Escape }.testTag("trailer-wait"), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            androidx.compose.material3.CircularProgressIndicator(Modifier.size(34.dp), color = Brand, strokeWidth = 3.dp)
+            T("Finding the trailer…", 18.sp, FontWeight.SemiBold, Txt, Modifier.padding(top = 18.dp))
         }
     }
 }
@@ -136,7 +150,7 @@ fun FullTrailer(tr: Trailer) {
     LaunchedEffect(Unit) { delay(60); runCatching { fr.requestFocus() } }
     BackHandler { Nav.trailer = null }
     Box(Modifier.fillMaxSize().background(Color.Black).focusRequester(fr).focusable().onPreviewKeyEvent { it.key != Key.Back && it.key != Key.Escape }.testTag("trailer-fullscreen")) {
-        key(tr) { TrailerView(tr, crop = false) { Nav.trailer = null } }
+        key(tr) { TrailerView(tr, crop = false, onFail = { Nav.trailer = null; Nav.message = "This trailer couldn't be played just now" }) { Nav.trailer = null } }
         Mono("Trailer  ·  Back to close", 9.sp, Txt2, Modifier.align(Alignment.TopStart).padding(start = pad, top = 28.dp), spacing = 2.sp)
     }
 }
@@ -295,7 +309,7 @@ fun StreamPicker(m: Meta, ep: Episode?, close: () -> Unit) {
             Loaded(l) { list ->
                 if (list.isEmpty()) T("No sources found for this yet — try again later.", 14.sp, FontWeight.Normal, Txt3)
                 else LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(4.dp)) {
-                    itemsIndexed(list.take(60)) { i, s ->
+                    itemsIndexed(list) { i, s ->
                         Press({ close(); Player.playFrom(ctx, m, ep, list, i) }, Modifier.fillMaxWidth(), "stream-$i", shape = RoundedCornerShape(12.dp), lift = 1.015f, requester = if (i == 0) first else null) { f ->
                             Column(Modifier.fillMaxWidth().background(if (f) Color(0xFF232A52) else Color.White.copy(alpha = 0.05f)).padding(horizontal = 16.dp, vertical = 10.dp)) {
                                 T(s.label.lineSequence().firstOrNull { it.isNotBlank() } ?: "Stream", 13.5.sp, FontWeight.Bold)

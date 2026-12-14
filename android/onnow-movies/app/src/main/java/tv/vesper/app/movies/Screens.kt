@@ -178,33 +178,54 @@ private fun Hero(t: Title?, modifier: Modifier) {
     }
 }
 
-/** Plays a trailer once, with sound: cropped to fill a card, or fitted to the whole screen. Falls back to YouTube's player. */
+/** Plays a trailer once, with sound: cropped to fill a card, or fitted to the whole screen. Tries YouTube's files, then its adaptive stream, then its own player. */
 @Composable
-fun TrailerView(tr: Trailer, crop: Boolean = true, onDone: () -> Unit) {
-    var embed by remember(tr) { mutableStateOf(tr.video.isEmpty()) }
-    if (embed) YouTubeEmbed(tr.keys, crop, onDone) else NativeTrailer(tr, crop, onDone) { embed = true }
+fun TrailerView(tr: Trailer, crop: Boolean = true, onFail: (() -> Unit)? = null, onDone: () -> Unit) {
+    var step by remember(tr) { mutableIntStateOf(if (tr.video.isEmpty()) 1 else 0) }
+    val where = if (crop) "card" else "full"
+    when (step) {
+        0 -> NativeTrailer(tr.video, tr.audio, false, crop, where, onDone) { step = 1 }
+        1 -> {
+            var hls by remember(tr) { mutableStateOf<String?>(null) }
+            LaunchedEffect(tr) { val u = Trailers.hls(tr); if (u.isEmpty()) step = 2 else hls = u }
+            hls?.let { u -> NativeTrailer(u, "", true, crop, where, onDone) { step = 2 } }
+        }
+        else -> YouTubeEmbed(tr.keys, crop, where, onDone, onFail ?: onDone)
+    }
 }
 
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
-private fun NativeTrailer(tr: Trailer, crop: Boolean, onDone: () -> Unit, onFail: () -> Unit) {
+private fun NativeTrailer(video: String, audio: String, hls: Boolean, crop: Boolean, where: String, onDone: () -> Unit, onFail: () -> Unit) {
     val ctx = LocalContext.current
     var shown by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    val how = if (hls) "hls" else "files"
+    val t0 = remember { android.os.SystemClock.elapsedRealtime() }
+    val fail: (String, Int) -> Unit = { why, http -> if (!failed) { failed = true; Diag.trailer(mapOf("stage" to "failed", "how" to how, "where" to where, "error" to why, "http" to http, "ms" to android.os.SystemClock.elapsedRealtime() - t0)); onFail() } }
     val player = remember {
         androidx.media3.exoplayer.ExoPlayer.Builder(ctx).build().apply {
             addListener(object : androidx.media3.common.Player.Listener {
-                override fun onRenderedFirstFrame() { shown = true }
+                override fun onRenderedFirstFrame() { if (!shown) { shown = true; Diag.trailer(mapOf("stage" to "playing", "how" to how, "where" to where, "ms" to android.os.SystemClock.elapsedRealtime() - t0)) } }
                 override fun onPlaybackStateChanged(state: Int) { if (state == androidx.media3.common.Player.STATE_ENDED) onDone() }
-                override fun onPlayerError(error: androidx.media3.common.PlaybackException) { onFail() }
+                override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                    val http = generateSequence(error as Throwable?) { it.cause }.filterIsInstance<androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException>().firstOrNull()?.responseCode ?: 0
+                    fail(error.errorCodeName, http)
+                }
             })
             val http = androidx.media3.datasource.DefaultHttpDataSource.Factory().setUserAgent("Mozilla/5.0 (Linux; Android 12) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36").setAllowCrossProtocolRedirects(true)
-            val f = androidx.media3.exoplayer.source.ProgressiveMediaSource.Factory(http)
-            val v = f.createMediaSource(androidx.media3.common.MediaItem.fromUri(tr.video))
-            setMediaSource(if (tr.audio.isEmpty()) v else androidx.media3.exoplayer.source.MergingMediaSource(v, f.createMediaSource(androidx.media3.common.MediaItem.fromUri(tr.audio))))
+            if (hls) {
+                trackSelectionParameters = trackSelectionParameters.buildUpon().setMaxVideoSize(1920, 1080).build()
+                setMediaSource(androidx.media3.exoplayer.hls.HlsMediaSource.Factory(http).createMediaSource(androidx.media3.common.MediaItem.fromUri(video)))
+            } else {
+                val f = androidx.media3.exoplayer.source.ProgressiveMediaSource.Factory(http)
+                val v = f.createMediaSource(androidx.media3.common.MediaItem.fromUri(video))
+                setMediaSource(if (audio.isEmpty()) v else androidx.media3.exoplayer.source.MergingMediaSource(v, f.createMediaSource(androidx.media3.common.MediaItem.fromUri(audio))))
+            }
             playWhenReady = true; prepare()
         }
     }
-    LaunchedEffect(Unit) { delay(9000); if (!shown) onFail() }
+    LaunchedEffect(Unit) { delay(10_000); if (!shown) fail("no picture in 10s", 0) }
     DisposableEffect(Unit) { onDispose { player.release() } }
     val a by animateFloatAsState(if (shown) 1f else 0f, tween(300), label = "trailer")
     BoxWithConstraints(Modifier.fillMaxSize().testTag("trailer-view"), contentAlignment = Alignment.Center) {
@@ -216,13 +237,18 @@ private fun NativeTrailer(tr: Trailer, crop: Boolean, onDone: () -> Unit, onFail
 /** YouTube's own player (as V2's fallback): plays each candidate in turn, never takes the remote's focus. */
 @android.annotation.SuppressLint("SetJavaScriptEnabled")
 @Composable
-private fun YouTubeEmbed(keys: List<String>, crop: Boolean, onDone: () -> Unit) {
+private fun YouTubeEmbed(keys: List<String>, crop: Boolean, where: String, onDone: () -> Unit, onFail: () -> Unit) {
     var shown by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
     val done by rememberUpdatedState(onDone)
+    val giveUp by rememberUpdatedState(onFail)
+    val t0 = remember { android.os.SystemClock.elapsedRealtime() }
+    val fail: (String) -> Unit = { why -> if (!failed && !shown) { failed = true; Diag.trailer(mapOf("stage" to "failed", "how" to "youtube player", "where" to where, "error" to why, "ms" to android.os.SystemClock.elapsedRealtime() - t0)); giveUp() } }
+    LaunchedEffect(Unit) { delay(15_000); if (!shown) fail("no picture in 15s") }
     val main = remember { android.os.Handler(android.os.Looper.getMainLooper()) }
     val list = keys.joinToString(",") { "'" + it.filter { c -> c.isLetterOrDigit() || c == '_' || c == '-' } + "'" }
     val html = """<!doctype html><html><head><meta name=viewport content="width=device-width,initial-scale=1"><style>html,body{margin:0;height:100%;background:#000;overflow:hidden}#p{position:absolute;inset:0;width:100%;height:100%}</style></head><body><div id=p></div>
-<script>var k=[$list],i=0,pl;function nx(){i++;if(i<k.length)pl.loadVideoById(k[i]);else A.done()}
+<script>var k=[$list],i=0,pl,er=[];function nx(e){er.push(e&&e.data);i++;if(i<k.length)pl.loadVideoById(k[i]);else A.fail(er.join(' '))}
 function onYouTubeIframeAPIReady(){pl=new YT.Player('p',{width:'100%',height:'100%',videoId:k[0],playerVars:{autoplay:1,controls:0,rel:0,modestbranding:1,playsinline:1,iv_load_policy:3,fs:0,disablekb:1,cc_load_policy:0},events:{onReady:function(e){e.target.unMute();e.target.setVolume(100);e.target.playVideo()},onStateChange:function(e){if(e.data==1)A.shown();if(e.data==0)A.done()},onError:nx}})}</script>
 <script src="https://www.youtube.com/iframe_api"></script></body></html>"""
     val a by animateFloatAsState(if (shown) 1f else 0f, tween(300), label = "embed")
@@ -235,7 +261,8 @@ function onYouTubeIframeAPIReady(){pl=new YT.Player('p',{width:'100%',height:'10
                 settings.javaScriptEnabled = true; settings.domStorageEnabled = true; settings.mediaPlaybackRequiresUserGesture = false
                 webChromeClient = android.webkit.WebChromeClient()
                 addJavascriptInterface(object {
-                    @android.webkit.JavascriptInterface fun shown() { main.post { shown = true } }
+                    @android.webkit.JavascriptInterface fun shown() { main.post { if (!shown) { shown = true; Diag.trailer(mapOf("stage" to "playing", "how" to "youtube player", "where" to where, "ms" to android.os.SystemClock.elapsedRealtime() - t0)) } } }
+                    @android.webkit.JavascriptInterface fun fail(codes: String) { main.post { fail("youtube error ${codes.take(40)}") } }
                     @android.webkit.JavascriptInterface fun done() { main.post { done() } }
                 }, "A")
                 loadDataWithBaseURL("https://onnowhub.com/", html, "text/html", "utf-8", null)

@@ -155,7 +155,7 @@ private fun OkHint(text: String, tag: String) {
 
 /** V2's pill buttons. style: 1 blue call to action, 2 blue-tinted (Trailer), 0 dark outlined. size: 0 main (51), 1 secondary (44), 2 compact (38). */
 @Composable
-private fun VPill(label: String, icon: ImageVector? = null, style: Int = 0, size: Int = 1, tag: String, requester: FocusRequester? = null, on: Boolean = false, onFocus: () -> Unit = {}, onClick: () -> Unit) {
+private fun VPill(label: String, icon: ImageVector? = null, style: Int = 0, size: Int = 1, tag: String, requester: FocusRequester? = null, on: Boolean = false, count: Int? = null, onFocus: () -> Unit = {}, onClick: () -> Unit) {
     Press(onClick, tag = tag, shape = CircleShape, lift = 1.04f, requester = requester, onFocus = { if (it) onFocus() }) { f ->
         val bg = when { style == 1 || on -> Cyan; style == 2 -> Cyan.copy(alpha = if (f) 0.3f else 0.16f); size == 2 -> Color.White.copy(alpha = if (f) 0.16f else 0.04f); else -> Color.White.copy(alpha = if (f) 0.2f else 0.10f) }
         val fg = when { style == 1 || on -> Ink0; style == 2 -> CyanHi; size == 2 -> Dim; else -> Txt }
@@ -166,6 +166,7 @@ private fun VPill(label: String, icon: ImageVector? = null, style: Int = 0, size
         Row(Modifier.height(h).background(bg).border(1.dp, line, CircleShape).padding(start = left, end = right), verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) { Icon(icon, null, Modifier.size(when (size) { 0 -> 18.dp; 1 -> 16.dp; else -> 14.dp }), tint = fg); Spacer(Modifier.width(if (size == 0) 10.dp else 8.dp)) }
             T(label, when { size == 0 && style == 1 -> 15.sp; size == 0 -> 14.sp; else -> 13.sp }, FontWeight.SemiBold, fg)
+            if (count != null) Mono("($count)", 11.sp, Dim, Modifier.padding(start = 8.dp).testTag("$tag-count"), spacing = 1.sp)
         }
     }
 }
@@ -173,8 +174,8 @@ private fun VPill(label: String, icon: ImageVector? = null, style: Int = 0, size
 @Composable
 private fun Actions(m: Meta, play: FocusRequester, seasons: List<Int>, season: Int, seasonReq: FocusRequester, epMode: (Boolean) -> Unit, pickSeason: (Int) -> Unit, choose: (Episode?) -> Unit) {
     val ctx = LocalContext.current
-    val scope = rememberCoroutineScope()
     val series = m.t.type == "series"
+    val count = if (series) null else rememberLoad("count", m.t.id) { Sources.find("movie", m.t.id, all = true).first.size }.value
     val resume = Store.resumeFor(m.t.id)
     val nextEp = if (series) resume?.let { r -> m.episodes.firstOrNull { it.id == r.id } } ?: m.episodes.firstOrNull() else null
     val label = when {
@@ -188,11 +189,21 @@ private fun Actions(m: Meta, play: FocusRequester, seasons: List<Int>, season: I
     val side = if (series) 2 else 1
     LazyRow(Modifier.padding(top = 22.dp), contentPadding = PaddingValues(start = EDGE, end = EDGE, top = 10.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         item { VPill(label, Lucide.Play, 1, 0, "detail-play-button", play, onFocus = { epMode(false) }) { Player.play(ctx, m, nextEp) } }
-        if (!series) item { VPill("Swap stream", null, 0, 0, "detail-choose-stream") { choose(null) } }
-        item { VPill("Trailer", Lucide.Film, 2, side, "detail-trailer", onFocus = { epMode(false) }) { Nav.message = "Finding the trailer…"; scope.launch { val u = Trailers.urlFor(m.t); if (u == null) Nav.message = "No trailer for ${m.t.name} yet" else Nav.trailer = u } } }
+        if (!series) item { VPill("Swap stream", null, 0, 0, "detail-choose-stream", count = count) { choose(null) } }
+        item { VPill("Trailer", Lucide.Film, 2, side, "detail-trailer", onFocus = { epMode(false) }) { Trailers.open(m.t) } }
         item { VPill(if (saved) "In Library" else "Add to Library", if (saved) Lucide.Check else Lucide.Bookmark, if (saved) 2 else 0, side, "detail-mylist-button", onFocus = { epMode(false) }) { Store.toggleList(m.t); Nav.message = if (saved) "Removed from My List" else "Added to My List" } }
         if (series) itemsIndexed(seasons) { i, s -> VPill(if (s == 0) "Specials" else "Season $s", null, 0, 2, "season-$i", if (s == season) seasonReq else null, on = s == season, onFocus = { pickSeason(s); epMode(true) }) { pickSeason(s) } }
+        if (!series) item { DirectNote(Sources.why(m.t.id)) }
         if (resume != null && !series && resume.durationMs > 0) item { Mono("${((resume.durationMs - resume.positionMs) / 60000).coerceAtLeast(1)} min left", 11.sp, CyanHi, spacing = 1.6.sp) }
+    }
+}
+
+/** Says plainly whether this film or episode is on the subscriber's own ON NOW line. */
+@Composable
+private fun DirectNote(why: String, modifier: Modifier = Modifier) {
+    when (why) {
+        "found" -> Mono("ON NOW Direct ready", 10.sp, Color(0xFF6EE7A8), modifier.testTag("direct-note"), spacing = 1.8.sp)
+        "not on the line" -> Mono("Not on your ON NOW line · other sources", 10.sp, Faint, modifier.testTag("direct-note"), spacing = 1.8.sp)
     }
 }
 
@@ -200,14 +211,15 @@ private fun Actions(m: Meta, play: FocusRequester, seasons: List<Int>, season: I
 private fun Episodes(m: Meta, season: Int, first: FocusRequester, up: FocusRequester, choose: (Episode) -> Unit) {
     val ctx = LocalContext.current
     val eps = m.episodes.filter { it.season == season }
+    var cur by remember(season) { mutableStateOf("") }
     Column(Modifier.testTag("detail-episodes").onPreviewKeyEvent { e -> if (e.type == KeyEventType.KeyDown && e.key == Key.DirectionUp) { runCatching { up.requestFocus() }; true } else false }) {
-        Row(Modifier.padding(start = EDGE, bottom = 10.dp), verticalAlignment = Alignment.Bottom) { T(if (season == 0) "Specials" else "Season $season", 18.sp, FontWeight.SemiBold, spacing = (-0.36).sp); Mono("${eps.size} episodes", 10.sp, Faint, Modifier.padding(start = 12.dp, bottom = 2.dp), spacing = 2.2.sp) }
+        Row(Modifier.padding(start = EDGE, bottom = 10.dp), verticalAlignment = Alignment.Bottom) { T(if (season == 0) "Specials" else "Season $season", 18.sp, FontWeight.SemiBold, spacing = (-0.36).sp); Mono("${eps.size} episodes", 10.sp, Faint, Modifier.padding(start = 12.dp, bottom = 2.dp), spacing = 2.2.sp); DirectNote(Sources.why(cur), Modifier.padding(start = 16.dp, bottom = 2.dp)) }
         key(season) {
             LazyRow(contentPadding = PaddingValues(start = EDGE, end = EDGE, top = 12.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 itemsIndexed(eps, key = { _, e -> e.id }) { i, e ->
                     val r = Store.cw.firstOrNull { it.id == e.id }
                     Column(Modifier.width(230.dp)) {
-                        WideCard("${e.number}. ${e.name}", "", e.thumb.ifEmpty { m.t.backdrop }, r?.progress ?: 0f, "episode-$i", width = 230.dp, requester = if (i == 0) first else null, onFocus = { f -> if (f) Sources.prepareSoon(m.t.type, e.id) }, onLong = { choose(e) }) { Player.play(ctx, m, e) }
+                        WideCard("${e.number}. ${e.name}", "", e.thumb.ifEmpty { m.t.backdrop }, r?.progress ?: 0f, "episode-$i", width = 230.dp, requester = if (i == 0) first else null, onFocus = { f -> if (f) { cur = e.id; Sources.prepareSoon(m.t.type, e.id) } }, onLong = { choose(e) }) { Player.play(ctx, m, e) }
                         T(e.overview, 12.sp, FontWeight.Normal, Dim, Modifier.padding(top = 4.dp), lines = 2, lh = 1.4f)
                     }
                 }

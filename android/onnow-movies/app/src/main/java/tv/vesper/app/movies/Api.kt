@@ -194,8 +194,9 @@ object Sources {
     private class Hit(val json: JSONObject?, val at: Long)
     private val hits = java.util.concurrent.ConcurrentHashMap<String, kotlinx.coroutines.Deferred<Hit>>()
 
-    /** Why the last Direct look-up ended the way it did (sent with the start report). */
-    @Volatile var lastWhy = ""
+    /** Why each title's Direct look-up ended the way it did. */
+    private val whys = androidx.compose.runtime.mutableStateMapOf<String, String>()
+    fun why(sid: String): String = whys[sid] ?: ""
     /** The ON NOW Direct answer for one film or episode, kept for three minutes so pressing Play doesn't ask again. */
     private suspend fun direct(type: String, sid: String): JSONObject? {
         if (!Account.signedIn) return null
@@ -212,7 +213,8 @@ object Sources {
                 if (j != null && why !in listOf("retry", "warming")) break
                 if (attempt < 2) kotlinx.coroutines.delay(1200)
             }
-            lastWhy = if ((j?.optJSONArray("streams")?.length() ?: 0) > 0) "found" else why.ifEmpty { "not on the line" }
+            if (whys.size > 200) whys.clear()
+            whys[sid] = if ((j?.optJSONArray("streams")?.length() ?: 0) > 0) "found" else why.ifEmpty { "not on the line" }
             Hit(j?.takeIf { (it.optJSONArray("streams")?.length() ?: 0) > 0 }, System.currentTimeMillis())
         }
         hits[key] = job
@@ -234,8 +236,15 @@ object Sources {
     val ready: (String, String) -> Boolean = { type, sid -> hits["${Account.token.hashCode()}:$type:$sid"]?.isCompleted == true }
 
     /** Returns the list and whether more are still coming (the player then fills its own picker). */
-    suspend fun find(type: String, sid: String, all: Boolean = false): Pair<List<Stream>, Boolean> = coroutineScope {
-        val imdb = sid.substringBefore(":")
+    private val full = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, List<Stream>>>()
+    suspend fun find(type: String, sid: String, all: Boolean = false): Pair<List<Stream>, Boolean> {
+        if (all) full[sid]?.takeIf { System.currentTimeMillis() - it.first < 180_000 }?.let { return it.second to false }
+        val r = search(type, sid, all)
+        if (all && r.first.isNotEmpty()) { if (full.size > 30) full.clear(); full[sid] = System.currentTimeMillis() to r.first }
+        return r
+    }
+
+    private suspend fun search(type: String, sid: String, all: Boolean): Pair<List<Stream>, Boolean> = coroutineScope {
         val addons = async { runCatching { Net.get("/api/streams/$type/$sid", timeoutS = 40) }.getOrNull() }
         val d = direct(type, sid)
         // ON NOW Direct is ready: start on it now instead of waiting for every other source.
@@ -281,7 +290,33 @@ object Trailers {
         val c = d.optJSONArray("candidates")
         val keys = (listOf(d.s("key")) + (0 until (c?.length() ?: 0)).mapNotNull { c?.optJSONObject(it)?.takeIf { o -> o.s("type") != "Featurette" }?.s("key") }).filter { it.isNotEmpty() }.distinct().take(4)
         if (keys.isEmpty()) return none
-        val s = withContext(Dispatchers.IO) { runCatching { tv.vesper.app.YouTubeTrailerExtractor.extract(keys[0], 1080) }.getOrNull() }
+        val t0 = android.os.SystemClock.elapsedRealtime()
+        val s = withTimeoutOrNull(15_000) { kotlinx.coroutines.runInterruptible(Dispatchers.IO) { tv.vesper.app.YouTubeTrailerExtractor.extract(keys[0], 1080) } }
+        Diag.trailer(mapOf("stage" to "lookup", "keys" to keys.size, "extract_ms" to android.os.SystemClock.elapsedRealtime() - t0, "files" to (s != null), "height" to (s?.heightPx ?: 0), "sound" to !s?.audioUrl.isNullOrEmpty()))
         return Trailer(s?.videoUrl.orEmpty(), s?.audioUrl.orEmpty(), keys)
+    }
+
+    private val hlsCache = java.util.concurrent.ConcurrentHashMap<String, String>()
+    /** Second way in: YouTube's adaptive stream. Empty when it can't be read. */
+    suspend fun hls(tr: Trailer): String {
+        val k = tr.keys.firstOrNull() ?: return ""
+        hlsCache[k]?.let { return it }
+        val t0 = android.os.SystemClock.elapsedRealtime()
+        val u = withTimeoutOrNull(15_000) { kotlinx.coroutines.runInterruptible(Dispatchers.IO) { tv.vesper.app.YouTubeTrailerExtractor.hls(k) } }.orEmpty()
+        Diag.trailer(mapOf("stage" to "hls_lookup", "found" to u.isNotEmpty(), "ms" to android.os.SystemClock.elapsedRealtime() - t0))
+        if (u.isNotEmpty()) hlsCache[k] = u
+        return u
+    }
+
+    /** Trailer button: a "finding" screen straight away, then the trailer on the whole screen (or a plain message). */
+    fun open(t: Title, before: () -> Unit = {}) {
+        if (Nav.trailerWait) return
+        Nav.trailerWait = true
+        MainScopeHolder.scope.launch {
+            val u = runCatching { urlFor(t) }.getOrNull()
+            if (!Nav.trailerWait) return@launch
+            Nav.trailerWait = false
+            if (u == null) Nav.message = "No trailer for ${t.name} yet" else { before(); Nav.trailer = u }
+        }
     }
 }
