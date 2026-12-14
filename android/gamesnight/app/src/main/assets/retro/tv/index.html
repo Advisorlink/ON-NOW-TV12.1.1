@@ -1,0 +1,55 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+html,body{margin:0;height:100%;background:#05061c;color:#fff;font-family:system-ui,Roboto,sans-serif;overflow:hidden}
+#menu{position:absolute;inset:0;padding:5vh 5vw;background:radial-gradient(120% 90% at 50% 0,#1a1f6e 0,#070824 60%,#03030f 100%)}
+h1{margin:0;font-size:5.2vh;letter-spacing:.02em}h1 b{color:#ffc21f}
+#sub{margin-top:1vh;font-size:2.4vh;color:#9fb0ff}
+#grid{display:grid;grid-template-columns:repeat(4,1fr);gap:2.4vh;margin-top:5vh}
+.g{border-radius:2.4vh;padding:2.6vh;background:rgba(255,255,255,.06);border:.4vh solid rgba(127,168,255,.25);min-height:19vh;display:flex;flex-direction:column;justify-content:space-between;transition:transform .12s,border-color .12s,background-color .12s}
+.g.on{transform:scale(1.05);border-color:#ffe27a;background:rgba(46,155,255,.28);box-shadow:0 0 4vh rgba(46,155,255,.6)}
+.g .sys{align-self:flex-start;font-size:1.9vh;font-weight:700;padding:.5vh 1.6vh;border-radius:9vh;background:#c8102e}.g .sys.snes{background:#6a4bd6}
+.g .t{font-size:3.3vh;font-weight:800;line-height:1.1;margin-top:1.6vh}.g .by{font-size:1.7vh;color:#9fb0ff;margin-top:.8vh}
+.g .sv{font-size:1.8vh;color:#7dffa6;margin-top:1vh;min-height:2.2vh}
+#hint{position:absolute;left:5vw;right:5vw;bottom:4vh;font-size:2.3vh;color:#c9d3ff}
+#game{position:fixed!important;left:0;top:0;width:100vw;height:100vh;display:none;background:#000}body.play #game{display:block!important}body.play #menu{display:none}
+#load{position:absolute;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;background:#03030f;font-size:3.4vh;z-index:5}
+#load i{width:7vh;height:7vh;border-radius:50%;border:.8vh solid rgba(255,255,255,.15);border-top-color:#ffc21f;animation:s 1s linear infinite;margin-bottom:3vh}@keyframes s{to{transform:rotate(360deg)}}
+#toast{position:absolute;left:50%;top:4vh;transform:translateX(-50%);background:rgba(8,10,36,.9);border:.3vh solid #7fa8ff;border-radius:9vh;padding:1.2vh 3vh;font-size:2.4vh;display:none;z-index:9}
+.ejs_menu_bar,.ejs_context_menu,.ejs_virtualGamepad_parent{display:none!important}
+</style></head><body>
+<div id="menu" data-testid="retro-menu"><h1><b>RETRO</b> ARCADE</h1><div id="sub" data-testid="retro-players">Scan the room code with your phone to use it as the controller</div><div id="grid" data-testid="retro-grid"></div><div id="hint" data-testid="retro-hint"></div></div>
+<div id="game"></div><div id="load"><i></i><span id="loadT">Loading…</span></div><div id="toast" data-testid="retro-toast"></div>
+<script>
+const $=id=>document.getElementById(id),N=window.A||null,q=new URLSearchParams(location.search);
+let games=[],sel=0,cur=null,running=false,busy=false,saveT=0;
+function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',2200)}
+window.onerror=function(m){if(!running){$('loadT').textContent='Retro Arcade could not start on this box ('+String(m).slice(0,80)+')'}};
+function draw(){
+ $('grid').innerHTML=games.map((g,i)=>'<div class="g'+(i==sel?' on':'')+'" data-testid="retro-game-'+g.id+'"><span class="sys '+g.sys+'">'+(g.sys=='snes'?'SUPER NINTENDO':'NES')+'</span><div><div class="t">'+g.title+'</div><div class="by">'+(g.by||'')+'</div><div class="sv">'+(g.saved?'● Saved game':'')+'</div></div></div>').join('');
+ const g=games[sel];$('hint').textContent=!g?'No games yet':g.saved?'A  Continue     ·     B  Start again     ·     Back  Leave':'A  Play     ·     Back  Leave'}
+function players(n){$('sub').textContent=n>0?n+(n==1?' controller':' controllers')+' connected':'Scan the room code with your phone to use it as the controller'}
+function move(d){if(!games.length)return;sel=Math.max(0,Math.min(games.length-1,sel+d));draw()}
+function start(fresh){const g=games[sel];if(!g||busy)return;location.href='index.html?play='+encodeURIComponent(g.id)+(fresh||!g.saved?'':'&resume=1')}
+/* Called by the app for every phone button. k follows the pad layout: 0 B, 1 Y, 2 Select, 3 Start, 4 Up, 5 Down, 6 Left, 7 Right, 8 A, 9 X, 10 L, 11 R. */
+function pad(p,k,v){
+ if(running){try{EJS_emulator.gameManager.simulateInput(p,k,v)}catch(e){}return}
+ if(cur||!v)return;
+ if(k==6||k==4)move(k==6?-1:-4);else if(k==7||k==5)move(k==7?1:4);else if(k==8||k==3)start(false);else if(k==0)start(true)}
+async function save(){if(!running||!cur)return false;try{const s=await Promise.resolve(EJS_emulator.gameManager.getState());if(!s||!s.length)return false;
+  const r=await fetch('/state/'+cur.id,{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:s});return r.ok}catch(e){return false}}
+async function leave(){if(!cur){if(N)N.close();return}if(busy)return;busy=true;$('loadT').textContent='Saving your game…';$('load').style.display='flex';await save();location.href='index.html?at='+encodeURIComponent(cur.id)}
+function back(){leave()}
+document.addEventListener('keydown',e=>{if(cur)return;const k=e.key;if(k=='ArrowLeft')move(-1);else if(k=='ArrowRight')move(1);else if(k=='ArrowUp')move(-4);else if(k=='ArrowDown')move(4);else if(k=='Enter'||k==' ')start(false);else return;e.preventDefault()});
+function play(g,resume){
+ cur=g;document.body.classList.add('play');$('loadT').textContent='Loading '+g.title+'…';$('load').style.display='flex';
+ window.EJS_player='#game';window.EJS_core=g.sys;window.EJS_gameUrl='/roms/'+encodeURIComponent(g.file);window.EJS_gameName=g.id;window.EJS_pathtodata='data/';
+ window.EJS_startOnLoaded=true;window.EJS_volume=1;window.EJS_color='#2e9bff';window.EJS_disableDatabases=true;window.EJS_threads=false;
+ if(resume)window.EJS_loadStateURL='/state/'+g.id+'?t='+Date.now();
+ window.EJS_onGameStart=()=>{running=true;$('load').style.display='none';if(N)N.now(g.sys,g.title);clearInterval(saveT);saveT=setInterval(save,60000)};
+ const s=document.createElement('script');s.src='data/loader.js';s.onerror=()=>{toast('The emulator could not be loaded');cur=null};document.body.appendChild(s);
+ setTimeout(()=>{if(!running){$('loadT').textContent='Still loading '+g.title+'…'}},15000)}
+fetch('/games.json?t='+Date.now()).then(r=>r.json()).then(list=>{games=list;
+ const p=q.get('play'),at=q.get('at');const i=games.findIndex(g=>g.id==(p||at));if(i>=0)sel=i;
+ if(p&&i>=0){play(games[i],!!q.get('resume'));return}
+ if(N)N.now('','');draw()}).catch(()=>{$('hint').textContent='Could not read the game list'});
+</script></body></html>

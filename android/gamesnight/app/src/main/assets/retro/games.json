@@ -1,0 +1,5 @@
+[
+ {"id":"nova","title":"Nova the Squirrel","sys":"nes","file":"nova.nes","players":1,"by":"NovaSquirrel · free, open source"},
+ {"id":"twin-dragons","title":"Twin Dragons","sys":"nes","file":"twin-dragons.nes","players":1,"by":"Garydos · free, open source"},
+ {"id":"pinkwall","title":"Pink Wall","sys":"snes","file":"pinkwall.sfc","players":1,"by":"BrunoRNS · free, open source"}
+]
