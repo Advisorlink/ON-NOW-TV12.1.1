@@ -237,28 +237,17 @@ private fun Root() {
     }
 }
 
-private fun hint(): String = when (val r = Nav.top) {
-    is Route.Tab -> when (r.id) {
-        "home" -> "↑  ↓  CHANGE ROW     ←  →  BROWSE     REST ON A COVER  TRAILER     OK  OPTIONS     HOLD OK  ADD TO MY LIST"
-        "search" -> "TYPE TO SEARCH     ↓  RESULTS     OK  OPEN     BACK  HOME"
-        "phone" -> "SCAN THE CODE WITH YOUR PHONE CAMERA     BACK  HOME"
-        else -> "←  →  ↑  ↓  BROWSE     OK  OPEN     HOLD OK  ADD TO MY LIST     BACK  HOME"
-    }
-    is Route.DetailR -> "OK  PLAY     ←  →  SWAP STREAM  ·  TRAILER  ·  LIBRARY     ↓  CAST  ·  JUST LIKE THIS     BACK  RETURN"
-    else -> "←  →  ↑  ↓  BROWSE     OK  OPEN     HOLD OK  ADD TO MY LIST     BACK  RETURN"
-}
-
 @Composable
 fun App() {
     BackHandler { if (Nav.launch != null) Nav.launch = null else if (!Nav.back()) Nav.exitAsk = true }
     LaunchedEffect(Nav.exitAsk, Nav.account, Nav.top.key, Nav.trailer) { if (!Nav.exitAsk && !Nav.account && Nav.trailer == null) { delay(160); runCatching { LastFocus.fr?.requestFocus() } } }
     Box(Modifier.fillMaxSize().background(Bg).background(Brush.verticalGradient(0f to Color(0xFF1A1440), 0.45f to Color.Transparent))) {
         Box(Modifier.fillMaxSize().padding(top = if (Nav.top is Route.DetailR) 0.dp else 96.dp, bottom = if (Nav.top is Route.DetailR) 0.dp else 30.dp)) { Screens() }
-        if (Nav.top !is Route.DetailR) TopBar(big = Nav.top.key == "tab:home") else Box(Modifier.padding(start = pad, top = 28.dp)) { BackChip() }
+        if (Nav.top !is Route.DetailR) TopBar(big = Nav.top.key == "tab:home")
         if (Nav.top !is Route.DetailR) Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = pad).height(30.dp)) {
             Box(Modifier.fillMaxWidth().height(1.dp).background(Hair))
             Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-                Mono(hint(), 8.sp, Txt2, Modifier.weight(1f), spacing = 1.6.sp, caps = false)
+                Spacer(Modifier.weight(1f))
                 Mono("ON NOW MOVIES  v" + BuildConfig.VERSION_NAME, 8.sp, Brand, spacing = 1.6.sp, caps = false)
             }
         }

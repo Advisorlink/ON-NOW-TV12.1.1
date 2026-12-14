@@ -89,8 +89,8 @@ fun Mono(text: String, size: TextUnit = 10.sp, color: Color = Txt3, modifier: Mo
     Text(if (caps) text.uppercase() else text, modifier, color = color, fontFamily = MonoF, fontWeight = FontWeight.Medium, fontSize = size, maxLines = 1, overflow = TextOverflow.Ellipsis, letterSpacing = spacing)
 
 @Composable
-fun T(text: String, size: TextUnit = 14.sp, weight: FontWeight = FontWeight.Medium, color: Color = Txt, modifier: Modifier = Modifier, lines: Int = 1, align: TextAlign? = null, spacing: TextUnit = 0.sp) =
-    Text(text, modifier, color = color, fontFamily = Pjs, fontWeight = weight, fontSize = size, maxLines = lines, overflow = TextOverflow.Ellipsis, textAlign = align, letterSpacing = spacing, lineHeight = size * 1.25f)
+fun T(text: String, size: TextUnit = 14.sp, weight: FontWeight = FontWeight.Medium, color: Color = Txt, modifier: Modifier = Modifier, lines: Int = 1, align: TextAlign? = null, spacing: TextUnit = 0.sp, lh: Float = 1.25f) =
+    Text(text, modifier, color = color, fontFamily = Pjs, fontWeight = weight, fontSize = size, maxLines = lines, overflow = TextOverflow.Ellipsis, textAlign = align, letterSpacing = spacing, lineHeight = size * lh)
 
 @Composable
 fun Kicker(text: String, modifier: Modifier = Modifier, color: Color = Brand) = Mono(text, 9.5.sp, color, modifier, spacing = 2.4.sp)

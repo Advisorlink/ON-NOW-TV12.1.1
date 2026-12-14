@@ -13,7 +13,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
@@ -26,6 +25,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
@@ -36,7 +36,14 @@ import kotlinx.coroutines.launch
 /** What the bottom lane has focused: the hero above swaps to it, exactly as V2's title page. */
 private sealed interface Sel { object None : Sel; class Actor(val c: CastMember) : Sel; class Film(val t: Title) : Sel }
 
-private val Cyan = Color(0xFF19B8FF)
+// V2's own colours and measurements (its page is drawn 1280 wide on a TV, the same canvas as this app).
+private val Cyan = Color(0xFF5DC8FF)
+private val CyanHi = Color(0xFF8DE0FF)
+private val Dim = Color(0xFF9BA8C2)
+private val Faint = Color(0xFF5B6580)
+private val Ink0 = Color(0xFF06080F)
+private val EDGE = 80.dp
+private val CARD_W = 120.dp
 private val GRAY = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
 
 /** Title page, V2 layout: full picture, hero top-left, Cast / their work / Just like this lane along the bottom. */
@@ -58,16 +65,32 @@ fun DetailScreen(seed: Title) {
     val pic = (sel as? Sel.Film)?.t?.backdrop?.takeIf { it.isNotEmpty() } ?: t.backdrop.ifEmpty { seed.backdrop }
     Box(Modifier.fillMaxSize().testTag("detail-screen")) {
         Crossfade(pic, animationSpec = tween(450), label = "backdrop") { u -> Img(u, Modifier.fillMaxSize(), RoundedCornerShape(0.dp), 1280) }
-        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Bg.copy(alpha = 0.9f), 0.4f to Bg.copy(alpha = 0.5f), 0.72f to Color.Transparent)))
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to Bg)))
-        if (m == null) Box(Modifier.fillMaxSize().padding(top = 200.dp)) { Loaded(l) { } }
-        else Column(Modifier.fillMaxSize().padding(top = 66.dp, bottom = 10.dp)) {
-            Hero(t, m, sel, play, seasons, season, seasonReq, { epMode = it }, { season = it }) { ep -> picking = ep; pickOpen = true }
-            Spacer(Modifier.weight(1f))
-            if (series && epMode) Episodes(m, season, epFirst, seasonReq) { ep -> picking = ep; pickOpen = true }
-            else Lane(t, play) { sel = it }
+        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Ink0.copy(alpha = 0.92f), 0.35f to Ink0.copy(alpha = 0.6f), 0.55f to Ink0.copy(alpha = 0.2f), 0.75f to Color.Transparent)))
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.55f to Color.Transparent, 0.85f to Ink0.copy(alpha = 0.7f), 1f to Ink0.copy(alpha = 0.92f))))
+        Column(Modifier.fillMaxSize().padding(top = 40.dp, bottom = 32.dp)) {
+            Row(Modifier.padding(start = EDGE, bottom = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                TopPill("Back", Lucide.ArrowLeft, "back-button") { Nav.back() }
+                TopPill("Home", Lucide.House, "home-button") { Nav.tab("home") }
+            }
+            if (m == null) Box(Modifier.fillMaxWidth().padding(top = 120.dp)) { Loaded(l) { } }
+            else {
+                Hero(t, m, sel, play, seasons, season, seasonReq, { epMode = it }, { season = it }) { ep -> picking = ep; pickOpen = true }
+                Spacer(Modifier.weight(1f))
+                if (series && epMode) Episodes(m, season, epFirst, seasonReq) { ep -> picking = ep; pickOpen = true }
+                else Lane(t, play) { sel = it }
+            }
         }
         if (pickOpen && m != null) StreamPicker(m, picking) { pickOpen = false }
+    }
+}
+
+@Composable
+private fun TopPill(label: String, icon: ImageVector, tag: String, onClick: () -> Unit) {
+    Press(onClick, tag = tag, shape = CircleShape, lift = 1.04f) { f ->
+        Row(Modifier.height(44.dp).background(Color(0xFF111827).copy(alpha = if (f) 0.95f else 0.6f)).border(1.dp, Color.White.copy(alpha = 0.12f), CircleShape).padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, Modifier.size(16.dp), tint = Dim); Spacer(Modifier.width(8.dp))
+            Mono(label, 13.sp, Dim, spacing = 2.3.sp)
+        }
     }
 }
 
@@ -75,70 +98,74 @@ fun DetailScreen(seed: Title) {
 private fun Hero(t: Title, m: Meta, sel: Sel, play: FocusRequester, seasons: List<Int>, season: Int, seasonReq: FocusRequester, epMode: (Boolean) -> Unit, pickSeason: (Int) -> Unit, choose: (Episode?) -> Unit) {
     val film = (sel as? Sel.Film)?.t
     val actor = (sel as? Sel.Actor)?.c
-    Column(Modifier.padding(horizontal = pad).testTag("detail-hero")) {
-        val kind = when { film != null -> if (film.type == "series") "TV" else "MOVIE"; t.type == "series" -> "SERIES"; else -> "MOVIE" }
-        Mono("$kind  ·  ${t.id.uppercase()}", 8.5.sp, Cyan, spacing = 3.2.sp)
-        T(film?.name ?: actor?.name ?: t.name, 40.sp, FontWeight.Bold, modifier = Modifier.padding(top = 6.dp).widthIn(max = 620.dp).testTag("detail-title"), spacing = (-1.6).sp)
-        when {
-            film != null -> {
-                MetaLine(film.year, "", film.rating, "")
-                Blurb(film.synopsis)
-                OkHint("Open ${film.name}", "detail-ok-open")
+    Column(Modifier.testTag("detail-hero")) {
+        Column(Modifier.padding(horizontal = EDGE)) {
+            val kind = when { film != null -> if (film.type == "series") "TV" else "MOVIE"; t.type == "series" -> "SERIES"; else -> "MOVIE" }
+            Mono("$kind · ${t.id.uppercase()}", 13.sp, Cyan, Modifier.padding(bottom = 12.dp), spacing = 4.2.sp)
+            val name = film?.name ?: actor?.name ?: t.name
+            val big = name.length <= 24
+            T(name, if (big) 59.sp else 44.sp, FontWeight.SemiBold, modifier = Modifier.widthIn(max = 870.dp).testTag("detail-title"), lines = if (big) 1 else 2, spacing = if (big) (-2.06).sp else (-1.5).sp, lh = 1.05f)
+            when {
+                film != null -> { MetaLine(film.year, "", film.rating, ""); Blurb(film.synopsis, 16.sp) }
+                actor != null -> ActorHero(actor)
+                else -> { MetaLine(t.year, m.runtime, t.rating, m.genres.take(3).joinToString(" · ")); Blurb(t.synopsis, 17.sp) }
             }
-            actor != null -> ActorHero(actor)
-            else -> {
-                MetaLine(t.year, m.runtime, t.rating, m.genres.take(3).joinToString(" · "))
-                Blurb(t.synopsis)
-                Actions(m, play, seasons, season, seasonReq, epMode, pickSeason, choose)
-            }
+            if (film != null) OkHint("Open ${film.name}", "detail-ok-open")
+            if (actor != null) OkHint("See ${actor.name.substringBefore(' ')}'s filmography", "detail-ok-filmography")
         }
+        if (film == null && actor == null) Actions(m, play, seasons, season, seasonReq, epMode, pickSeason, choose)
     }
 }
 
 @Composable
 private fun ActorHero(c: CastMember) {
     val p = rememberLoad("person", c.id) { Tmdb.person(c.id) }.value
-    if (c.role.isNotEmpty()) Mono("AS ${c.role}", 8.5.sp, Cyan, Modifier.padding(top = 4.dp), spacing = 2.4.sp)
+    Mono(if (c.role.isNotEmpty()) "AS ${c.role}" else "CAST", 14.sp, Cyan, Modifier.padding(top = 8.dp), spacing = 2.5.sp)
     val facts = listOfNotNull(p?.age?.takeIf { it.isNotEmpty() }?.let { "$it years old" }, p?.place?.takeIf { it.isNotEmpty() })
-    Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        facts.forEachIndexed { i, f -> if (i > 0) T("  •  ", 12.sp, FontWeight.Normal, Txt3); T(f, 12.5.sp, FontWeight.Normal, Txt2) }
+    if (facts.isNotEmpty()) Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        facts.forEachIndexed { i, f -> if (i > 0) Dot(); T(f, 16.sp, FontWeight.Normal, Dim) }
     }
-    Blurb(p?.bio ?: "", top = 8.dp)
-    OkHint("See ${c.name.substringBefore(' ')}'s filmography", "detail-ok-filmography")
+    Blurb(p?.bio?.ifEmpty { null } ?: "Loading biography…", 16.sp, 16.dp)
 }
+
+@Composable
+private fun Dot() = Box(Modifier.padding(horizontal = 12.dp).size(4.dp).background(Faint, CircleShape))
 
 @Composable
 private fun MetaLine(year: String, runtime: String, rating: String, genres: String) {
-    val parts = listOf(year to Cyan, runtime to Txt2, (if (rating.isNotEmpty()) "★ $rating" else "") to Txt2, genres to Txt2).filter { it.first.isNotEmpty() }
-    Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        parts.forEachIndexed { i, (text, color) -> if (i > 0) T("  •  ", 12.sp, FontWeight.Normal, Txt3); T(text, 14.sp, FontWeight.Normal, color) }
+    val parts = listOf(year to Cyan, runtime to Dim, (if (rating.isNotEmpty()) "★ $rating" else "") to Dim, genres to Dim).filter { it.first.isNotEmpty() }
+    Row(Modifier.padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        parts.forEachIndexed { i, (text, color) -> if (i > 0) Dot(); T(text, 18.sp, FontWeight.Normal, color) }
     }
 }
 
 @Composable
-private fun Blurb(text: String, top: androidx.compose.ui.unit.Dp = 14.dp) =
-    T(text, 12.5.sp, FontWeight.Normal, Txt2, Modifier.padding(top = top).widthIn(max = 340.dp).heightIn(min = 34.dp), lines = 2)
+private fun Blurb(text: String, size: androidx.compose.ui.unit.TextUnit, top: Dp = 24.dp) {
+    if (text.isNotEmpty()) T(text, size, FontWeight.Normal, Dim, Modifier.padding(top = top).widthIn(max = 590.dp), lines = 2, lh = 1.55f)
+}
 
 @Composable
 private fun OkHint(text: String, tag: String) {
-    Row(Modifier.padding(top = 18.dp).testTag(tag).clip(CircleShape).background(Color(0xB30B1120)).border(1.dp, Color.White.copy(alpha = 0.12f), CircleShape).padding(start = 8.dp, end = 16.dp, top = 7.dp, bottom = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(24.dp).background(Cyan.copy(alpha = 0.16f), CircleShape), contentAlignment = Alignment.Center) { T("OK", 8.sp, FontWeight.Bold, Cyan) }
-        Spacer(Modifier.width(10.dp))
-        Column { Mono("PRESS OK", 6.sp, Txt3, spacing = 1.8.sp); T(text, 12.sp, FontWeight.Bold, Txt) }
+    Row(Modifier.padding(top = 32.dp).testTag(tag).background(Color(0x990D121C), CircleShape).border(1.dp, Cyan.copy(alpha = 0.22f), CircleShape).padding(start = 14.dp, end = 18.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(32.dp).background(Cyan.copy(alpha = 0.16f), CircleShape), contentAlignment = Alignment.Center) { T("OK", 13.sp, FontWeight.Bold, CyanHi) }
+        Spacer(Modifier.width(12.dp))
+        Column { Mono("PRESS OK", 10.sp, CyanHi, spacing = 2.2.sp); T(text, 15.sp, FontWeight.SemiBold, Txt) }
     }
 }
 
-/** V2's pill buttons: blue Autoplay, dark outlined, blue-tinted Trailer, season chips. */
+/** V2's pill buttons. style: 1 blue call to action, 2 blue-tinted (Trailer), 0 dark outlined. size: 0 main (51), 1 secondary (44), 2 compact (38). */
 @Composable
-private fun VPill(label: String, icon: ImageVector? = null, style: Int = 0, tag: String, requester: FocusRequester? = null, extra: String = "", onFocus: () -> Unit = {}, onClick: () -> Unit) {
-    Press(onClick, tag = tag, shape = CircleShape, lift = 1.05f, requester = requester, onFocus = { if (it) onFocus() }) { f ->
-        val bg = when (style) { 1 -> Cyan; 2 -> Cyan.copy(alpha = if (f) 0.32f else 0.16f); 3 -> Color(0xFF1C3B2A).copy(alpha = 0.9f); else -> Color(0xFF0F1424).copy(alpha = if (f) 0.95f else 0.6f) }
-        val fg = when (style) { 1 -> Color(0xFF04121F); 2 -> Color(0xFF8FDBFF); 3 -> Color(0xFF7BF0A8); else -> Txt }
-        val line = when (style) { 1 -> Color.Transparent; 2 -> Cyan.copy(alpha = 0.35f); 3 -> Color(0xFF34D27B).copy(alpha = 0.4f); else -> Color.White.copy(alpha = 0.16f) }
-        Row(Modifier.height(36.dp).background(bg).border(1.dp, line, CircleShape).padding(horizontal = if (style == 1) 20.dp else 15.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (icon != null) { Icon(icon, null, Modifier.size(13.dp), tint = fg); Spacer(Modifier.width(8.dp)) }
-            T(label, 12.5.sp, FontWeight.Bold, fg)
-            if (extra.isNotEmpty()) Mono(extra, 7.5.sp, Txt3, Modifier.padding(start = 8.dp), spacing = 1.sp)
+private fun VPill(label: String, icon: ImageVector? = null, style: Int = 0, size: Int = 1, tag: String, requester: FocusRequester? = null, on: Boolean = false, onFocus: () -> Unit = {}, onClick: () -> Unit) {
+    Press(onClick, tag = tag, shape = CircleShape, lift = 1.04f, requester = requester, onFocus = { if (it) onFocus() }) { f ->
+        val bg = when { style == 1 || on -> Cyan; style == 2 -> Cyan.copy(alpha = if (f) 0.3f else 0.16f); size == 2 -> Color.White.copy(alpha = if (f) 0.16f else 0.04f); else -> Color.White.copy(alpha = if (f) 0.2f else 0.10f) }
+        val fg = when { style == 1 || on -> Ink0; style == 2 -> CyanHi; size == 2 -> Dim; else -> Txt }
+        val line = when { style == 1 || on -> Color.Transparent; style == 2 -> Cyan.copy(alpha = 0.32f); size == 2 -> Color.White.copy(alpha = 0.08f); else -> Color.White.copy(alpha = 0.18f) }
+        val h = when (size) { 0 -> 51.dp; 1 -> 44.dp; else -> 38.dp }
+        val left = when { size == 0 && style == 1 -> 24.dp; size == 0 -> 22.dp; else -> 18.dp }
+        val right = when { size == 0 && style == 1 -> 28.dp; size == 2 -> 18.dp; else -> 22.dp }
+        Row(Modifier.height(h).background(bg).border(1.dp, line, CircleShape).padding(start = left, end = right), verticalAlignment = Alignment.CenterVertically) {
+            if (icon != null) { Icon(icon, null, Modifier.size(when (size) { 0 -> 18.dp; 1 -> 16.dp; else -> 14.dp }), tint = fg); Spacer(Modifier.width(if (size == 0) 10.dp else 8.dp)) }
+            T(label, when { size == 0 && style == 1 -> 15.sp; size == 0 -> 14.sp; else -> 13.sp }, FontWeight.SemiBold, fg)
         }
     }
 }
@@ -158,22 +185,14 @@ private fun Actions(m: Meta, play: FocusRequester, seasons: List<Int>, season: I
     }
     LaunchedEffect(m.t.id, nextEp?.id) { Sources.prepare(m.t.type, nextEp?.id ?: m.t.id) }
     val saved = Store.inList(m.t.id)
-    LazyRow(Modifier.padding(top = 20.dp), contentPadding = PaddingValues(end = pad, top = 6.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-        item { VPill(label, Lucide.Play, 1, "detail-play-button", play, onFocus = { epMode(false) }) { Player.play(ctx, m, nextEp) } }
-        if (!series) item { VPill("Swap stream", null, 0, "detail-choose-stream") { choose(null) } }
-        item { VPill("Trailer", Lucide.Clapperboard, 2, "detail-trailer", onFocus = { epMode(false) }) { Nav.message = "Finding the trailer…"; scope.launch { val u = Trailers.urlFor(m.t); if (u == null) Nav.message = "No trailer for ${m.t.name} yet" else Nav.trailer = u } } }
-        item { VPill(if (saved) "In Library" else "Add to Library", if (saved) Lucide.Check else Lucide.Bookmark, 0, "detail-mylist-button", onFocus = { epMode(false) }) { Store.toggleList(m.t); Nav.message = if (saved) "Removed from My List" else "Added to My List" } }
-        if (series) itemsIndexed(seasons) { i, s -> SeasonPill(s, s == season, "season-$i", if (s == season) seasonReq else null, { pickSeason(s); epMode(true) }) { pickSeason(s) } }
-        if (resume != null && !series && resume.durationMs > 0) item { Mono("${((resume.durationMs - resume.positionMs) / 60000).coerceAtLeast(1)} min left", 9.sp, Brand, spacing = 1.6.sp) }
-    }
-}
-
-@Composable
-private fun SeasonPill(s: Int, on: Boolean, tag: String, requester: FocusRequester?, focus: () -> Unit, onClick: () -> Unit) {
-    Press(onClick, tag = tag, shape = CircleShape, lift = 1.05f, requester = requester, onFocus = { if (it) focus() }) { f ->
-        Box(Modifier.height(36.dp).background(if (on) Cyan.copy(alpha = 0.22f) else Color(0xFF0F1424).copy(alpha = if (f) 0.95f else 0.55f)).border(1.dp, if (on) Cyan else Color.White.copy(alpha = 0.14f), CircleShape).padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
-            T("Season $s", 12.5.sp, FontWeight.SemiBold, if (on) Txt else Txt2)
-        }
+    val side = if (series) 2 else 1
+    LazyRow(Modifier.padding(top = 22.dp), contentPadding = PaddingValues(start = EDGE, end = EDGE, top = 10.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        item { VPill(label, Lucide.Play, 1, 0, "detail-play-button", play, onFocus = { epMode(false) }) { Player.play(ctx, m, nextEp) } }
+        if (!series) item { VPill("Swap stream", null, 0, 0, "detail-choose-stream") { choose(null) } }
+        item { VPill("Trailer", Lucide.Film, 2, side, "detail-trailer", onFocus = { epMode(false) }) { Nav.message = "Finding the trailer…"; scope.launch { val u = Trailers.urlFor(m.t); if (u == null) Nav.message = "No trailer for ${m.t.name} yet" else Nav.trailer = u } } }
+        item { VPill(if (saved) "In Library" else "Add to Library", if (saved) Lucide.Check else Lucide.Bookmark, if (saved) 2 else 0, side, "detail-mylist-button", onFocus = { epMode(false) }) { Store.toggleList(m.t); Nav.message = if (saved) "Removed from My List" else "Added to My List" } }
+        if (series) itemsIndexed(seasons) { i, s -> VPill(if (s == 0) "Specials" else "Season $s", null, 0, 2, "season-$i", if (s == season) seasonReq else null, on = s == season, onFocus = { pickSeason(s); epMode(true) }) { pickSeason(s) } }
+        if (resume != null && !series && resume.durationMs > 0) item { Mono("${((resume.durationMs - resume.positionMs) / 60000).coerceAtLeast(1)} min left", 11.sp, CyanHi, spacing = 1.6.sp) }
     }
 }
 
@@ -181,15 +200,15 @@ private fun SeasonPill(s: Int, on: Boolean, tag: String, requester: FocusRequest
 private fun Episodes(m: Meta, season: Int, first: FocusRequester, up: FocusRequester, choose: (Episode) -> Unit) {
     val ctx = LocalContext.current
     val eps = m.episodes.filter { it.season == season }
-    Column(Modifier.padding(top = 8.dp).testTag("detail-episodes").onPreviewKeyEvent { e -> if (e.type == KeyEventType.KeyDown && e.key == Key.DirectionUp) { runCatching { up.requestFocus() }; true } else false }) {
-        Row(Modifier.padding(start = pad, bottom = 10.dp), verticalAlignment = Alignment.Bottom) { T("Season $season", 15.sp, FontWeight.Bold); Mono("${eps.size} episodes  ·  hold OK for streams", 7.sp, Txt3, Modifier.padding(start = 10.dp, bottom = 2.dp), spacing = 2.sp) }
+    Column(Modifier.testTag("detail-episodes").onPreviewKeyEvent { e -> if (e.type == KeyEventType.KeyDown && e.key == Key.DirectionUp) { runCatching { up.requestFocus() }; true } else false }) {
+        Row(Modifier.padding(start = EDGE, bottom = 10.dp), verticalAlignment = Alignment.Bottom) { T(if (season == 0) "Specials" else "Season $season", 18.sp, FontWeight.SemiBold, spacing = (-0.36).sp); Mono("${eps.size} episodes", 10.sp, Faint, Modifier.padding(start = 12.dp, bottom = 2.dp), spacing = 2.2.sp) }
         key(season) {
-            LazyRow(contentPadding = PaddingValues(horizontal = pad, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            LazyRow(contentPadding = PaddingValues(start = EDGE, end = EDGE, top = 12.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 itemsIndexed(eps, key = { _, e -> e.id }) { i, e ->
                     val r = Store.cw.firstOrNull { it.id == e.id }
-                    Column(Modifier.width(210.dp)) {
-                        WideCard("${e.number}. ${e.name}", "", e.thumb.ifEmpty { m.t.backdrop }, r?.progress ?: 0f, "episode-$i", width = 210.dp, requester = if (i == 0) first else null, onFocus = { f -> if (f) Sources.prepareSoon(m.t.type, e.id) }, onLong = { choose(e) }) { Player.play(ctx, m, e) }
-                        T(e.overview, 10.5.sp, FontWeight.Normal, Txt3, Modifier.padding(top = 3.dp), lines = 2)
+                    Column(Modifier.width(230.dp)) {
+                        WideCard("${e.number}. ${e.name}", "", e.thumb.ifEmpty { m.t.backdrop }, r?.progress ?: 0f, "episode-$i", width = 230.dp, requester = if (i == 0) first else null, onFocus = { f -> if (f) Sources.prepareSoon(m.t.type, e.id) }, onLong = { choose(e) }) { Player.play(ctx, m, e) }
+                        T(e.overview, 12.sp, FontWeight.Normal, Dim, Modifier.padding(top = 4.dp), lines = 2, lh = 1.4f)
                     }
                 }
             }
@@ -214,7 +233,7 @@ private fun Lane(t: Title, up: FocusRequester, onSel: (Sel) -> Unit) {
     LaunchedEffect(want, view, items) { if (want > 0 && items > 0) { delay(40); runCatching { if (want == 2) actorReq.requestFocus() else first.requestFocus() }; want = 0 } }
     if (cast.isEmpty() && similar.isEmpty()) return
     Column(
-        Modifier.fillMaxWidth().padding(top = 8.dp).testTag("cast-row")
+        Modifier.fillMaxWidth().testTag("cast-row")
             .onFocusChanged { if (!it.hasFocus) onSel(Sel.None) }
             .onPreviewKeyEvent { e ->
                 if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
@@ -229,14 +248,14 @@ private fun Lane(t: Title, up: FocusRequester, onSel: (Sel) -> Unit) {
                 }
             },
     ) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = pad), verticalAlignment = Alignment.CenterVertically) {
-            T(when (view) { "films" -> "${actor?.name}'s work"; "similar" -> "Just like this"; else -> "Cast" }, 15.sp, FontWeight.Bold, modifier = Modifier.testTag("cast-row-title"))
-            Mono(when (view) { "films" -> if (films == null) "loading…" else "${films.size} titles"; "similar" -> "${similar.size} titles"; else -> "${cast.size} actors" }, 7.sp, Txt3, Modifier.padding(start = 10.dp, top = 3.dp), spacing = 2.2.sp)
+        Row(Modifier.fillMaxWidth().padding(start = EDGE, end = EDGE, bottom = 10.dp), verticalAlignment = Alignment.Bottom) {
+            T(when (view) { "films" -> "${actor?.name}'s work"; "similar" -> "Just like this"; else -> "Cast" }, 18.sp, FontWeight.SemiBold, modifier = Modifier.testTag("cast-row-title"), spacing = (-0.36).sp)
+            Mono(when (view) { "films" -> if (films == null) "loading…" else "${films.size} titles"; "similar" -> "${similar.size} titles"; else -> "${cast.size} actors" }, 10.sp, Faint, Modifier.padding(start = 12.dp, bottom = 2.dp), spacing = 2.2.sp)
             Spacer(Modifier.weight(1f))
-            if (similar.isNotEmpty() && cast.isNotEmpty()) Level(view == "similar")
+            if (similar.isNotEmpty() && cast.isNotEmpty() && view != "films") Level(view == "similar")
         }
         key(view, actor?.id) {
-            LazyRow(contentPadding = PaddingValues(horizontal = pad, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            LazyRow(contentPadding = PaddingValues(start = EDGE, end = EDGE, top = 12.dp, bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 when (view) {
                     "films" -> itemsIndexed(films.orEmpty(), key = { _, f -> "f-" + f.id }) { i, f -> LaneTitle(f, "cast-film-$i", if (i == 0) first else null, { onSel(Sel.Film(f)) }) { Nav.open(f) } }
                     "similar" -> itemsIndexed(similar, key = { _, f -> "s-" + f.id }) { i, f -> LaneTitle(f, "cast-similar-$i", if (i == 0) first else null, { onSel(Sel.Film(f)) }) { Nav.open(f) } }
@@ -253,24 +272,22 @@ private fun Lane(t: Title, up: FocusRequester, onSel: (Sel) -> Unit) {
 @Composable
 private fun Level(similar: Boolean) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.testTag("cast-level-indicator")) {
-        Box(Modifier.size(18.dp).background(Cyan.copy(alpha = 0.18f), RoundedCornerShape(5.dp)).border(1.dp, Cyan.copy(alpha = 0.35f), RoundedCornerShape(5.dp)), contentAlignment = Alignment.Center) {
-            Icon(if (similar) Lucide.ArrowUp else Lucide.ArrowDown, null, Modifier.size(11.dp), tint = Color(0xFF8FDBFF))
+        Box(Modifier.size(26.dp).background(Cyan.copy(alpha = 0.18f), RoundedCornerShape(6.dp)).border(1.dp, Cyan.copy(alpha = 0.35f), RoundedCornerShape(6.dp)), contentAlignment = Alignment.Center) {
+            Icon(if (similar) Lucide.ArrowUp else Lucide.ArrowDown, null, Modifier.size(16.dp), tint = CyanHi)
         }
-        T(if (similar) "Back to Cast" else "Just like this", 11.5.sp, FontWeight.SemiBold, Txt, Modifier.padding(start = 8.dp, end = 14.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            listOf(!similar, similar).forEach { on -> Box(Modifier.size(if (on) 7.dp else 5.dp).background(if (on) Cyan else Color.White.copy(alpha = 0.32f), CircleShape)) }
+        T(if (similar) "Back to Cast" else "Just like this", 15.sp, FontWeight.SemiBold, Txt, Modifier.padding(start = 8.dp, end = 18.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            listOf(!similar, similar).forEach { on -> Box(Modifier.size(if (on) 11.dp else 7.dp).background(if (on) Cyan else Color.White.copy(alpha = 0.32f), CircleShape)) }
         }
     }
 }
 
-private val CARD_W = 116.dp
-
 @Composable
 private fun LaneActor(c: CastMember, tag: String, requester: FocusRequester?, focus: () -> Unit, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(10.dp)
+    val shape = RoundedCornerShape(12.dp)
     Press(onClick, Modifier.width(CARD_W), tag = tag, shape = shape, lift = 1.05f, requester = requester, onFocus = { if (it) focus() }) { f ->
         Box(Modifier.size(CARD_W, CARD_W * 1.5f).background(Elev), contentAlignment = Alignment.Center) {
-            T(c.name.take(1).uppercase(), 40.sp, FontWeight.Bold, Brand.copy(alpha = 0.18f))
+            T(c.name.take(1).uppercase(), 64.sp, FontWeight.SemiBold, Cyan.copy(alpha = 0.18f))
             if (c.photo.isNotEmpty()) AsyncImage(c.photo, c.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, colorFilter = if (f) null else GRAY)
         }
         CardFoot(c.name, if (c.role.isNotEmpty()) "AS ${c.role}" else "", f, shape)
@@ -279,7 +296,7 @@ private fun LaneActor(c: CastMember, tag: String, requester: FocusRequester?, fo
 
 @Composable
 private fun LaneTitle(t: Title, tag: String, requester: FocusRequester?, focus: () -> Unit, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(10.dp)
+    val shape = RoundedCornerShape(12.dp)
     Press(onClick, Modifier.width(CARD_W), tag = tag, shape = shape, lift = 1.05f, requester = requester, onFocus = { if (it) focus() }, onLong = { toggleList(t) }) { f ->
         Img(t.poster, Modifier.size(CARD_W, CARD_W * 1.5f), RoundedCornerShape(0.dp), 300)
         CardFoot(t.name, listOf(if (t.type == "series") "TV" else "MOVIE", t.year).filter { it.isNotEmpty() }.joinToString(" · "), f, shape)
@@ -288,10 +305,10 @@ private fun LaneTitle(t: Title, tag: String, requester: FocusRequester?, focus: 
 
 @Composable
 private fun BoxScope.CardFoot(name: String, sub: String, f: Boolean, shape: RoundedCornerShape) {
-    Box(Modifier.align(Alignment.BottomStart).width(CARD_W).height(CARD_W * 0.6f).background(Brush.verticalGradient(0f to Color.Transparent, 0.78f to Color(0xED06080F), 1f to Color(0xFF06080F))))
+    Box(Modifier.align(Alignment.BottomStart).width(CARD_W).height(CARD_W * 0.6f).background(Brush.verticalGradient(0f to Color.Transparent, 0.78f to Color(0xED06080F), 1f to Ink0)))
     if (!f) Box(Modifier.size(CARD_W, CARD_W * 1.5f).border(1.dp, Color.White.copy(alpha = 0.05f), shape))
-    Column(Modifier.align(Alignment.BottomStart).width(CARD_W).padding(horizontal = 9.dp, vertical = 9.dp)) {
-        T(name, 12.sp, FontWeight.SemiBold, Txt, spacing = (-0.15).sp)
-        if (sub.isNotEmpty()) Mono(sub, 7.sp, Txt2, Modifier.padding(top = 2.dp), spacing = 1.2.sp)
+    Column(Modifier.align(Alignment.BottomStart).width(CARD_W).padding(12.dp)) {
+        T(name, 12.sp, FontWeight.SemiBold, Txt, spacing = (-0.18).sp, lh = 1.15f)
+        if (sub.isNotEmpty()) Mono(sub, 9.sp, Dim, Modifier.padding(top = 4.dp), spacing = 1.4.sp)
     }
 }

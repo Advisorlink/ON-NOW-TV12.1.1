@@ -147,16 +147,22 @@ private val INVERT = androidx.compose.ui.graphics.ColorFilter.colorMatrix(androi
 /** A network, studio or box-set tile for the home rows. */
 @Composable
 fun BrandTile(b: Hub, art: Art?, tag: String, requester: FocusRequester? = null, width: androidx.compose.ui.unit.Dp = 232.dp) {
-    val shape = RoundedCornerShape(20.dp)
-    Press({ Nav.go(Route.BrandR(b)) }, tag = tag, shape = shape, lift = 1.05f, requester = requester) { _ ->
-        Box(Modifier.size(width, width * 0.5625f).background(Brush.linearGradient(listOf(Color(0xFF14123A), Color(0xFF0B1022)))), contentAlignment = Alignment.Center) {
-            if (b.kind == "networks") AsyncImage("$BASE/networks/${b.slug}.webp", b.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+    val net = b.kind == "networks"
+    val shape = RoundedCornerShape(if (net) 20.dp else 14.dp)
+    val h = width * 0.5625f
+    Press({ Nav.go(Route.BrandR(b)) }, tag = tag, shape = shape, lift = 1.05f, requester = requester) { f ->
+        Box(Modifier.size(width, h).background(Brush.linearGradient(listOf(Color(0xFF0B0F1A), Color(0xFF111A2C)))), contentAlignment = Alignment.Center) {
+            if (net) AsyncImage("$BASE/networks/${b.slug}.webp", b.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             else {
-                if (!art?.backdrop.isNullOrEmpty()) AsyncImage(art?.backdrop, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                Box(Modifier.fillMaxSize().background(Color(0x8C05070D)))
-                if (art?.treatment == "plate") Box(Modifier.fillMaxWidth(0.8f).fillMaxHeight(0.7f).background(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.55f), Color.Transparent))))
-                if (!art?.logo.isNullOrEmpty()) AsyncImage(art?.logo, b.name, Modifier.fillMaxWidth(0.72f).fillMaxHeight(0.6f), contentScale = ContentScale.Fit, colorFilter = if (art?.treatment == "invert") INVERT else null)
-                else T(b.name, 20.sp, FontWeight.ExtraBold, Txt, Modifier.padding(horizontal = 14.dp), lines = 2, align = androidx.compose.ui.text.style.TextAlign.Center)
+                if (!art?.backdrop.isNullOrEmpty()) AsyncImage(art?.backdrop, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alpha = 0.55f)
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x2605080F), 0.6f to Color(0x7305080F), 1f to Color(0xD905080F))))
+                if (!art?.logo.isNullOrEmpty()) Box(Modifier.align(Alignment.TopStart).padding(start = width * 0.14f, top = h * 0.18f).size(width * 0.72f, h * 0.58f), contentAlignment = Alignment.Center) {
+                    if (art?.treatment == "plate") Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.55f), Color.Transparent))))
+                    AsyncImage(art?.logo, b.name, Modifier.fillMaxSize(), contentScale = ContentScale.Fit, colorFilter = if (art?.treatment == "invert") INVERT else null)
+                }
+                else T(b.name, 17.sp, FontWeight.ExtraBold, Txt, Modifier.padding(horizontal = 16.dp), lines = 2, align = androidx.compose.ui.text.style.TextAlign.Center)
+                Mono(b.name, 9.sp, Color.White.copy(alpha = 0.75f), Modifier.align(Alignment.BottomStart).padding(start = 12.dp, end = 12.dp, bottom = 10.dp), spacing = 1.8.sp)
+                if (!f) Box(Modifier.fillMaxSize().border(1.dp, Color.White.copy(alpha = 0.08f), shape))
             }
         }
     }
@@ -169,7 +175,7 @@ fun BoxSetsScreen() {
     val art = HomeData.art
     val first = rememberEntryFocus()
     val sets = if (art == null) BOX_SETS else BOX_SETS.filter { !art[it.slug]?.logo.isNullOrEmpty() || !art[it.slug]?.backdrop.isNullOrEmpty() }
-    LazyVerticalGrid(GridCells.Adaptive(200.dp), Modifier.fillMaxSize().testTag("boxsets-screen"), contentPadding = PaddingValues(start = pad, end = pad, top = 8.dp, bottom = 30.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    LazyVerticalGrid(GridCells.Fixed(5), Modifier.fillMaxSize().testTag("boxsets-screen"), contentPadding = PaddingValues(start = pad, end = pad, top = 8.dp, bottom = 30.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { Column(Modifier.padding(top = 10.dp)) { Kicker("Browse  /  ${sets.size} collections"); T("Box Sets", 34.sp, FontWeight.ExtraBold, modifier = Modifier.padding(top = 4.dp), spacing = (-1).sp) } }
         itemsIndexed(sets, key = { _, b -> "set-" + b.slug }) { i, b -> BoxWithConstraints { BrandTile(b, art?.get(b.slug), "boxset-tile-${b.slug}", if (i == 0) first else null, maxWidth) } }
         item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { Column(Modifier.padding(top = 18.dp)) { Kicker("Browse  /  ${STUDIOS.size} studios"); T("Studios", 28.sp, FontWeight.ExtraBold, modifier = Modifier.padding(top = 4.dp), spacing = (-1).sp) } }
@@ -215,7 +221,7 @@ fun BrandScreen(b: Hub) {
             else -> LazyVerticalGrid(GridCells.Fixed(7), Modifier.fillMaxSize(), contentPadding = PaddingValues(start = pad, end = pad, top = 8.dp, bottom = 30.dp), horizontalArrangement = Arrangement.spacedBy(gap()), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 itemsIndexed(items, key = { _, t -> t.id }) { i, t ->
                     if (i >= items.size - 8) LaunchedEffect(items.size) { more() }
-                    PosterCard(t, "brand-$i", width = 146.dp, onLong = { toggleList(t) }) { Nav.open(t) }
+                    BoxWithConstraints { PosterCard(t, "brand-$i", width = maxWidth, onLong = { toggleList(t) }) { Nav.open(t) } }
                 }
             }
         }
@@ -236,7 +242,7 @@ fun PersonScreen(id: String, name: String) {
                 T(p.bio, 12.sp, FontWeight.Normal, Txt3, Modifier.padding(top = 10.dp), lines = 7)
             }
             LazyVerticalGrid(GridCells.Fixed(5), Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 34.dp, end = pad, top = 18.dp, bottom = 30.dp), horizontalArrangement = Arrangement.spacedBy(gap()), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                itemsIndexed(p.titles) { i, t -> PosterCard(t, "person-title-$i", width = 146.dp, requester = if (i == 0) first else null, onLong = { toggleList(t) }) { Nav.open(t) } }
+                itemsIndexed(p.titles) { i, t -> BoxWithConstraints { PosterCard(t, "person-title-$i", width = maxWidth, requester = if (i == 0) first else null, onLong = { toggleList(t) }) { Nav.open(t) } } }
             }
         }
     }
