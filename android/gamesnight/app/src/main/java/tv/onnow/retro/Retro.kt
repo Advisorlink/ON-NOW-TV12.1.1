@@ -108,7 +108,8 @@ class RetroHub(port: Int, private val asset: (String) -> InputStream?, private v
     private fun games(): String {
         if (remote.length() > 0 && SystemClock.elapsedRealtime() - remoteAt > 30000) { remoteAt = SystemClock.elapsedRealtime(); Thread { remoteAt = 0L; refresh() }.start() } else refresh()
         val list = list()
-        for (i in 0 until list.length()) list.getJSONObject(i).let { val web = webState(it.optString("id")).length() > 0; it.put("websaved", web); it.put("saved", web || nativeState(it.optString("id")).length() > 0) }
+        for (i in 0 until list.length()) list.getJSONObject(i).let { val web = webState(it.optString("id")).length() > 0; it.put("websaved", web); it.put("saved", web || nativeState(it.optString("id")).length() > 0)
+            for (k in arrayOf("cover", "snap")) it.optString(k).let { u -> if (u.startsWith("https://")) it.put(k, "/img?u=" + java.net.URLEncoder.encode(u, "UTF-8")) } }
         return list.toString()
     }
     fun game(id: String): JSONObject? = list().let { l -> (0 until l.length()).map { l.getJSONObject(it) }.firstOrNull { it.optString("id") == id } }
@@ -129,6 +130,19 @@ class RetroHub(port: Int, private val asset: (String) -> InputStream?, private v
             val tmp = File(f.path + ".tmp"); tmp.writeBytes(bytes); tmp.renameTo(f); f.takeIf { it.length() > 0 }
         }.getOrNull()
     }
+    /** Box art and gameplay stills are fetched once and kept on the box, so the list never waits on the internet twice. */
+    private fun picture(url: String): File? {
+        if (!url.startsWith("https://") || library.none { url.startsWith(it.substringBeforeLast("retro/games")) }) return null
+        val name = java.security.MessageDigest.getInstance("SHA-1").digest(url.toByteArray()).joinToString("") { "%02x".format(it) }
+        val f = File(File(dir, "img").apply { mkdirs() }, name); if (f.length() > 0) return f
+        return runCatching {
+            val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection; c.connectTimeout = 8000; c.readTimeout = 15000
+            if (c.responseCode != 200) return null
+            val tmp = File(f.path + "." + Thread.currentThread().id); tmp.writeBytes(c.inputStream.use { it.readBytes() }); tmp.renameTo(f); f.takeIf { it.length() > 0 }
+        }.getOrNull()
+    }
+    /** Fetches a game ahead of time while it is highlighted, so OK starts it straight away. */
+    fun warm(id: String) { val g = game(id) ?: return; rom(g.optString("file")) }
     private fun safe(s: String) = s.replace(Regex("[^A-Za-z0-9_-]"), "").take(60).ifEmpty { "x" }
     private fun text(code: NanoHTTPD.Response.Status, s: String, type: String = "text/plain") = NanoHTTPD.newFixedLengthResponse(code, type, s).also { it.addHeader("Cache-Control", "no-store") }
     private fun mime(p: String) = when (p.substringAfterLast('.')) { "html" -> "text/html; charset=utf-8"; "js" -> "application/javascript; charset=utf-8"; "css" -> "text/css"; "json" -> "application/json"; "wasm" -> "application/wasm"; "png" -> "image/png"; "jpg" -> "image/jpeg"; "webp" -> "image/webp"; else -> "application/octet-stream" }
@@ -143,6 +157,8 @@ class RetroHub(port: Int, private val asset: (String) -> InputStream?, private v
             return NanoHTTPD.newChunkedResponse(NanoHTTPD.Response.Status.OK, "image/png", f.inputStream()).also { it.addHeader("Cache-Control", "max-age=86400") } }
         if (uri == "/qr.png") { val b = qr() ?: return text(NanoHTTPD.Response.Status.NOT_FOUND, "")
             return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.OK, "image/png", java.io.ByteArrayInputStream(b), b.size.toLong()).also { it.addHeader("Cache-Control", "no-store") } }
+        if (uri == "/img") { val f = picture(session.parameters["u"]?.firstOrNull().orEmpty()) ?: return text(NanoHTTPD.Response.Status.NOT_FOUND, "")
+            return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.OK, "image/jpeg", f.inputStream(), f.length()).also { it.addHeader("Cache-Control", "max-age=2592000") } }
         if (uri == "/games.json") return text(NanoHTTPD.Response.Status.OK, games(), "application/json")
         if (uri.startsWith("/state/")) {
             val f = File(states, safe(uri.removePrefix("/state/")))
@@ -287,6 +303,7 @@ class MainActivity : Activity() {
         w.webViewClient = WebViewClient(); w.webChromeClient = WebChromeClient()
         w.addJavascriptInterface(object {
             @JavascriptInterface fun close() { ui.post { finish() } }
+            @JavascriptInterface fun warm(id: String) { Thread { runCatching { h.warm(id) } }.start() }
             @JavascriptInterface fun ready() { ui.post { f.removeView(wait) } }
             @JavascriptInterface fun now(sys: String, title: String) { h.now(sys.take(8), title.take(60)); if (sys.isNotEmpty()) { ui.postDelayed({ tap() }, 300); ui.postDelayed({ tap() }, 2500) } }
             /** True when the built-in emulator takes the game; false sends the page to the web one. */
@@ -310,7 +327,7 @@ class MainActivity : Activity() {
             KeyEvent.KEYCODE_BACK -> { if (e.action == KeyEvent.ACTION_UP) leave(); return true }
             else -> return super.dispatchKeyEvent(e)
         }
-        if (e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0) press(0, k, 1) else if (e.action == KeyEvent.ACTION_UP) press(0, k, 0)
+        if (e.action == KeyEvent.ACTION_DOWN && (e.repeatCount == 0 || game == null && k in 4..7 && e.repeatCount % 2 == 0)) press(0, k, 1) else if (e.action == KeyEvent.ACTION_UP) press(0, k, 0)
         return true
     }
     override fun onPause() { val n = game; if (n != null) { save(n); n.reg.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE) } else js("save()"); web?.onPause(); super.onPause() }

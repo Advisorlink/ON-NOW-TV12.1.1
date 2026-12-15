@@ -12440,3 +12440,8 @@ User picked the final setup after testing; Settings → Performance section, HUD
 - Live check: onnowhub admin requests still take ~6 s each = the heartbeat fix is NOT deployed yet; that is why a zip sat at 2% (every 4 MB piece waited in the queue).
 - Chunked upload now sends 4 pieces side by side, 8 MB each, with 3 tries per piece (`admin/static/app.js`); server places each piece at its own offset when the client declares `chunk_bytes` (`main.py` chunk init/append). Old clients still work (sequential append).
 - Tested in preview: 30 MB zip, 3 files, md5 of served ROMs identical to source.
+
+## 2026-12-15 — Games Night 3.20.0-38 (Retro speed)
+- Cause: every move in the Retro game list rebuilt all 325 rows and re-downloaded every cover (server sends no-store), plus a full-screen blurred background swap per move; holding a direction did nothing.
+- Fix (`assets/retro/tv/index.html`, `Retro.kt`): only the 7 visible rows exist; big cover/background/still update 220 ms after the highlight rests; covers and stills are fetched once and kept on the box (`/img?u=` via RetroHub.picture, filesDir/retro/img); holding Up/Down repeats; Left/Right jump 7 games; "n of total" shown; highlighted game's ROM is pre-fetched (`A.warm`).
+- Browser check with the 325-game list: 120 moves in 16 ms, 7 rows in page. 35 tests pass, download hash match. NOT tested on a real box.
