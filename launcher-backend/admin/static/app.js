@@ -140,7 +140,8 @@ function uploadWithProgress(path, formData, onProgress) {
  * Returns: { ok, apk?, home_update?, auto_detected? }.  Throws on
  * any chunk failure or finalize failure.
  */
-const CHUNK_BYTES = 4 * 1024 * 1024;  // 4 MB — well under any proxy cap
+const CHUNK_BYTES = 8 * 1024 * 1024;  // 8 MB — well under any proxy cap
+const CHUNK_LANES = 4;  // pieces sent side by side when the server supports it
 
 function _putChunk(uploadId, idx, blob, onProgress) {
     return new Promise((resolve, reject) => {
@@ -178,6 +179,7 @@ async function uploadInChunks({ file, kind, finalizeBody = {}, onProgress }) {
     const initForm = new FormData();
     initForm.append('filename', file.name);
     initForm.append('total', String(total));
+    initForm.append('chunk_bytes', String(CHUNK_BYTES));
     const initRes = await fetch(_abs('/api/admin/uploads/chunk/init'), {
         method: 'POST',
         body: initForm,
@@ -188,36 +190,34 @@ async function uploadInChunks({ file, kind, finalizeBody = {}, onProgress }) {
         const t = await initRes.text();
         throw new Error(t || `init failed (${initRes.status})`);
     }
-    const { upload_id } = await initRes.json();
+    const { upload_id, parallel } = await initRes.json();
 
-    // 2) append, chunk by chunk, in sequence
-    let cumulative = 0;
-    let inflight = 0;
-    for (let i = 0; i < total; i++) {
-        const from = i * CHUNK_BYTES;
-        const to = Math.min(from + CHUNK_BYTES, file.size);
-        const blob = file.slice(from, to);
-        inflight = 0;
-        // eslint-disable-next-line no-await-in-loop
-        await _putChunk(upload_id, i, blob, (loaded) => {
-            inflight = loaded;
-            const sent = cumulative + inflight;
-            const pct = Math.min(99, Math.round((sent / file.size) * 100));
-            onProgress && onProgress({
-                stage: 'upload',
-                pct,
-                loaded: sent,
-                total: file.size,
-            });
-        });
-        cumulative += (to - from);
-        onProgress && onProgress({
-            stage: 'upload',
-            pct: Math.min(99, Math.round((cumulative / file.size) * 100)),
-            loaded: cumulative,
-            total: file.size,
-        });
-    }
+    // 2) send the pieces, several at a time when the server can place each one itself
+    const sentBy = new Array(total).fill(0);
+    const report = () => {
+        const sent = sentBy.reduce((x, y) => x + y, 0);
+        onProgress && onProgress({ stage: 'upload', pct: Math.min(99, Math.round((sent / file.size) * 100)), loaded: sent, total: file.size });
+    };
+    let next = 0;
+    const lane = async () => {
+        while (next < total) {
+            const i = next++;
+            const from = i * CHUNK_BYTES;
+            const blob = file.slice(from, Math.min(from + CHUNK_BYTES, file.size));
+            for (let attempt = 0; ; attempt++) {
+                try {
+                    // eslint-disable-next-line no-await-in-loop
+                    await _putChunk(upload_id, i, blob, (loaded) => { sentBy[i] = Math.min(loaded, blob.size); report(); });
+                    break;
+                } catch (e) {
+                    sentBy[i] = 0;
+                    if (!parallel || attempt >= 2 || e.message === 'Unauthorized') throw e;
+                }
+            }
+            sentBy[i] = blob.size; report();
+        }
+    };
+    await Promise.all(Array.from({ length: parallel ? Math.min(CHUNK_LANES, total) : 1 }, lane));
 
     // 3) finalize — server stitches + introspects the assembled file
     onProgress && onProgress({ stage: 'processing', pct: 99, loaded: file.size, total: file.size });

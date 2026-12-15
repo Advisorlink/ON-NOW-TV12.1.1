@@ -12435,3 +12435,8 @@ User picked the final setup after testing; Settings → Performance section, HUD
 - Retro opens with a native "Loading your game consoles…" screen straight away (WebView/server start deferred; page calls `A.ready()`); game list no longer blocks on the network when a saved list exists.
 - Library: an EMPTY answer from a library URL now falls through to the next one. Finding: live `onnowhub.com/launcher/api/launcher/retro/games` returns `{"games":[]}`; the 325 games exist only on the preview launcher-backend. Box now shows them via the preview fallback, but they must be uploaded to (or copied onto) onnowhub for permanence.
 - 35 tests pass; download hash match. Not tested on a real box.
+
+## 2026-12-15 — Faster admin uploads (preview only, needs deploy)
+- Live check: onnowhub admin requests still take ~6 s each = the heartbeat fix is NOT deployed yet; that is why a zip sat at 2% (every 4 MB piece waited in the queue).
+- Chunked upload now sends 4 pieces side by side, 8 MB each, with 3 tries per piece (`admin/static/app.js`); server places each piece at its own offset when the client declares `chunk_bytes` (`main.py` chunk init/append). Old clients still work (sequential append).
+- Tested in preview: 30 MB zip, 3 files, md5 of served ROMs identical to source.

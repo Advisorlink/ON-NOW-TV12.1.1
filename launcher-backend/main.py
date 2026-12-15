@@ -3548,6 +3548,7 @@ def _chunk_sweep() -> None:
 async def upload_chunk_init(
     filename: str = Form(...),
     total: int = Form(...),
+    chunk_bytes: int = Form(0),
 ) -> dict:
     """Begin a chunked upload.  Returns an upload_id the client uses
     for every subsequent append + the eventual finalize call.
@@ -3566,10 +3567,11 @@ async def upload_chunk_init(
         "total":      int(total),
         "received":   set(),
         "started_at": time.time(),
+        "chunk_bytes": max(0, int(chunk_bytes)),
     }
     # Pre-create the staging file (empty) so append can use append-binary.
     _chunk_path(upload_id).touch()
-    return {"upload_id": upload_id, "filename": safe, "total": total}
+    return {"upload_id": upload_id, "filename": safe, "total": total, "parallel": chunk_bytes > 0}
 
 
 @app.post(
@@ -3608,8 +3610,16 @@ async def upload_chunk_append(
     # Append-binary; this naturally accumulates the bytes in order
     # as the client sends chunks sequentially.
     target = _chunk_path(upload_id)
-    async with aiofiles.open(target, "ab") as f:
-        await f.write(body)
+    if state.get("chunk_bytes"):
+        # The client said how big each piece is, so pieces may arrive side by side: each goes to its own place.
+        if len(body) > state["chunk_bytes"]:
+            raise HTTPException(400, "chunk larger than declared")
+        async with aiofiles.open(target, "r+b") as f:
+            await f.seek(idx * state["chunk_bytes"])
+            await f.write(body)
+    else:
+        async with aiofiles.open(target, "ab") as f:
+            await f.write(body)
 
     state["received"].add(idx)
     state["last_activity"] = time.time()
