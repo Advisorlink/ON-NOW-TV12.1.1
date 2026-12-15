@@ -69,6 +69,19 @@ class RetroHub(port: Int, private val asset: (String) -> InputStream?, private v
         for (i in 0 until list.length()) list.getJSONObject(i).let { it.put("saved", File(states, safe(it.optString("id"))).length() > 0) }
         return list.toString()
     }
+    /** A game that is not packed in the app is fetched once from its address in the game list, then kept on the box. */
+    private fun fetched(name: String): File? {
+        val f = File(File(dir, "roms").apply { mkdirs() }, name.replace(Regex("[^A-Za-z0-9._-]"), "").ifEmpty { "x" }); if (f.length() > 0) return f
+        val list = JSONArray(asset("retro/games.json")?.use { it.readBytes().toString(Charsets.UTF_8) } ?: "[]")
+        val url = (0 until list.length()).map { list.getJSONObject(it) }.firstOrNull { it.optString("file") == name }?.optString("url").orEmpty()
+        if (!url.startsWith("https://")) return null
+        return runCatching {
+            val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection; c.connectTimeout = 15000; c.readTimeout = 30000
+            val raw = c.inputStream.use { it.readBytes() }
+            val bytes = if (url.substringBefore('?').endsWith(".zip")) java.util.zip.ZipInputStream(raw.inputStream()).use { z -> z.nextEntry; z.readBytes() } else raw
+            val tmp = File(f.path + ".tmp"); tmp.writeBytes(bytes); tmp.renameTo(f); f.takeIf { it.length() > 0 }
+        }.getOrNull()
+    }
     private fun safe(s: String) = s.replace(Regex("[^A-Za-z0-9_-]"), "").take(60).ifEmpty { "x" }
     private fun text(code: NanoHTTPD.Response.Status, s: String, type: String = "text/plain") = NanoHTTPD.newFixedLengthResponse(code, type, s).also { it.addHeader("Cache-Control", "no-store") }
     private fun mime(p: String) = when (p.substringAfterLast('.')) { "html" -> "text/html; charset=utf-8"; "js" -> "application/javascript; charset=utf-8"; "css" -> "text/css"; "json" -> "application/json"; "wasm" -> "application/wasm"; "png" -> "image/png"; else -> "application/octet-stream" }
@@ -98,7 +111,7 @@ class RetroHub(port: Int, private val asset: (String) -> InputStream?, private v
             return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.OK, "application/octet-stream", f.inputStream(), f.length()).also { it.addHeader("Cache-Control", "no-store") }
         }
         val path = when { uri == "/" || uri == "/index.html" -> "retro/pad.html"; uri.startsWith("/tv/") || uri.startsWith("/roms/") -> "retro" + uri; else -> null }
-        val bytes = path?.let { p -> asset(p)?.use { it.readBytes() } } ?: return text(NanoHTTPD.Response.Status.NOT_FOUND, "Not found")
+        val bytes = path?.let { p -> asset(p)?.use { it.readBytes() } ?: if (uri.startsWith("/roms/")) fetched(uri.removePrefix("/roms/"))?.readBytes() else null } ?: return text(NanoHTTPD.Response.Status.NOT_FOUND, "Not found")
         return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.OK, mime(path), java.io.ByteArrayInputStream(bytes), bytes.size.toLong()).also { it.addHeader("Cache-Control", if (path.contains("/data/")) "max-age=86400" else "no-store") }
     }
 

@@ -41,7 +41,7 @@ class GameTest {
             assertEquals(404, open("/state/nova").first)
             val state = ByteArray(700_000) { (it * 31 + it / 7).toByte() }
             assertEquals(200, open("/state/nova", state).first); assertArrayEquals(state, open("/state/nova").second)
-            assertTrue(org.json.JSONArray(String(open("/games.json").second)).getJSONObject(0).getBoolean("saved"))
+            assertTrue(org.json.JSONArray(String(open("/games.json").second)).getJSONObject(1).getBoolean("saved"))
         } finally { h.shutdown(); dir.deleteRecursively() }
     }
     private fun seat(h: GameHub, n: Int) { repeat(n) { h.known["player$it"] = P("player$it", "P$it") } }

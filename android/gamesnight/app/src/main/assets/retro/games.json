@@ -1,4 +1,5 @@
 [
+ {"id":"smw","title":"Super Mario World","sys":"snes","file":"smw.smc","players":2,"by":"Your own game file · loads from the internet the first time","url":"https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/artifacts/79baf4da36c34095_Super%20Mario%20World%20%28U%29%20%5B%21%5D.zip"},
  {"id":"nova","title":"Nova the Squirrel","sys":"nes","file":"nova.nes","players":1,"by":"NovaSquirrel · free, open source"},
  {"id":"twin-dragons","title":"Twin Dragons","sys":"nes","file":"twin-dragons.nes","players":1,"by":"Garydos · free, open source"},
  {"id":"pinkwall","title":"Pink Wall","sys":"snes","file":"pinkwall.sfc","players":1,"by":"BrunoRNS · free, open source"}

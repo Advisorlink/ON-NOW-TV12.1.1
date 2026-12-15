@@ -1,50 +1,74 @@
-<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>Retro controller</title>
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#0b0b12"><title>Retro controller</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-html,body{margin:0;height:100%;overflow:hidden;background:#05061c;color:#fff;font-family:system-ui,Roboto,sans-serif;touch-action:none;overscroll-behavior:none}
-#pad{position:fixed;left:0;top:0;width:100vw;height:100vh;background:radial-gradient(120% 120% at 50% 0,#1b2075 0,#090a2c 55%,#03030f 100%);display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:3vmin 4vmin}
+html,body{margin:0;height:100%;overflow:hidden;background:#0b0b12;color:#fff;font-family:system-ui,Roboto,sans-serif;touch-action:none;overscroll-behavior:none}
+#pad{position:fixed;left:0;top:0;width:100vw;height:100vh;background:radial-gradient(90% 120% at 50% 100%,#23232e 0,#0b0b12 70%)}
 @media (orientation:portrait){#pad{width:100vh;height:100vw;transform-origin:0 0;transform:rotate(90deg) translateY(-100%)}}
-#dp{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);width:46vmin;height:46vmin;justify-self:start}
-#dp i{display:block}#dp i.a{background:linear-gradient(180deg,#2a2f55,#14173a);border:.5vmin solid #5a66c8;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:7vmin;color:#aab4ff}
-#dp i.u{border-radius:3vmin 3vmin 0 0;border-bottom:0}#dp i.d{border-radius:0 0 3vmin 3vmin;border-top:0}#dp i.l{border-radius:3vmin 0 0 3vmin;border-right:0}#dp i.r{border-radius:0 3vmin 3vmin 0;border-left:0}#dp i.c{background:#14173a}
-#dp i.on{background:#2e9bff;color:#fff}
-#mid{display:flex;flex-direction:column;align-items:center;gap:2.4vmin;padding:0 2vmin;min-width:34vmin}
-#who{font-size:4.6vmin;font-weight:800;padding:1.2vmin 4vmin;border-radius:9vmin;background:#2e9bff;box-shadow:0 0 3vmin rgba(46,155,255,.7)}
-#what{font-size:3.2vmin;color:#c9d3ff;text-align:center;max-width:40vmin;min-height:8vmin}
-.row{display:flex;gap:3vmin}
-.sm{font-size:2.8vmin;font-weight:700;letter-spacing:.08em;padding:2vmin 3.6vmin;border-radius:9vmin;background:#1b1f4a;border:.4vmin solid #5a66c8;color:#dfe5ff}.sm.on{background:#2e9bff}
-#menu{background:#3a0f1c;border-color:#ff5a78;color:#ffd0d8;display:none}
-#bt{justify-self:end;position:relative;width:52vmin;height:52vmin}
-.b{position:absolute;width:19vmin;height:19vmin;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:8vmin;font-weight:900;border:.7vmin solid rgba(255,255,255,.35);box-shadow:0 1vmin 0 rgba(0,0,0,.45)}
-.b.on{transform:translateY(.8vmin) scale(.95);box-shadow:none;filter:brightness(1.4)}
-#bA{background:#e0263c;right:0;top:16.5vmin}#bB{background:#f5b301;right:16.5vmin;bottom:0}#bX{background:#2d6cf0;right:16.5vmin;top:0}#bY{background:#23b560;left:0;top:16.5vmin}
-body.nes #bX,body.nes #bY,body.nes .sh{display:none}body.nes #bA{right:2vmin;top:10vmin;width:23vmin;height:23vmin}body.nes #bB{right:27vmin;bottom:4vmin;top:auto;width:23vmin;height:23vmin;background:#e0263c}
-.sh{position:absolute;top:2vmin;font-size:3.4vmin;font-weight:800;padding:2.2vmin 7vmin;border-radius:3vmin;background:#30345e;border:.4vmin solid #8a93d8}.sh.on{background:#2e9bff}#bL{left:4vmin}#bR{right:4vmin}
+.sh{position:absolute;top:2vmin;width:30%;height:18vmin;border-radius:8vmin 8vmin 0 0;background:linear-gradient(180deg,#a9a9b6,#777784);box-shadow:inset 0 .8vmin 0 #c9c9d4;display:flex;justify-content:center;padding-top:1.8vmin;font-size:5.4vmin;font-weight:900;color:#f4f4f8;text-shadow:0 .3vmin 0 rgba(0,0,0,.35)}
+#bL{left:7%}#bR{right:7%}.sh.on{background:#5d5d6a;box-shadow:none;transform:translateY(1vmin)}
+#shell{position:absolute;left:1.5%;right:1.5%;top:12vmin;bottom:3vmin;border-radius:44vmin;background:linear-gradient(180deg,#e6e6ec 0,#cdcdd6 55%,#b4b4bf 100%);box-shadow:inset 0 1vmin 0 #f8f8fb,inset 0 -1.6vmin 0 #8f8f9c,0 2vmin 4vmin rgba(0,0,0,.65)}
+#shell:after{content:"";position:absolute;left:37%;width:26%;bottom:-.3vmin;height:13vmin;background:#15151c;border-radius:50% 50% 0 0/100% 100% 0 0;box-shadow:inset 0 1.6vmin 0 #8f8f9c}
+.well{position:absolute;top:50%;border-radius:50%}
+#dw{left:43vmin;width:52vmin;height:52vmin;transform:translate(-50%,-50%);background:radial-gradient(circle,#d9d9e0 0,#bfbfca 100%);box-shadow:inset 0 .8vmin 1.8vmin rgba(0,0,0,.28),0 .5vmin 0 #f6f6fa;display:flex;align-items:center;justify-content:center}
+#dp{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);width:46vmin;height:46vmin}
+#dp i{display:block}#dp i.a,#dp i.c{background:#2a2a31}
+#dp i.a{display:flex;align-items:center;justify-content:center;font-style:normal;font-size:6vmin;color:#4c4c58;text-shadow:0 -.3vmin 0 #111}
+#dp i.u{border-radius:2.4vmin 2.4vmin 0 0;box-shadow:inset 0 .7vmin 0 #45454f}#dp i.d{border-radius:0 0 2.4vmin 2.4vmin;box-shadow:inset 0 -.9vmin 0 #17171c}#dp i.l{border-radius:2.4vmin 0 0 2.4vmin;box-shadow:inset .7vmin 0 0 #3a3a44}#dp i.r{border-radius:0 2.4vmin 2.4vmin 0;box-shadow:inset -.7vmin 0 0 #1c1c22}
+#dp i.c{background:radial-gradient(circle,#1b1b20 0,#1b1b20 34%,#2a2a31 37%)}
+#dp i.a.on{background:#111116;color:#8fd0ff}
+#bt{right:43vmin;width:58vmin;height:58vmin;transform:translate(50%,-50%);background:radial-gradient(circle,#a9a9b5 0,#9797a4 100%);box-shadow:inset 0 .8vmin 1.8vmin rgba(0,0,0,.3),0 .5vmin 0 #f6f6fa}
+.lz{position:absolute;width:45.3vmin;height:22.6vmin;border-radius:12vmin;background:linear-gradient(180deg,#d3d3dc,#bcbcc8);box-shadow:inset 0 -.6vmin 0 rgba(0,0,0,.14);transform:rotate(-45deg)}
+#lz1{left:-1.9vmin;top:9.45vmin}#lz2{left:14.6vmin;top:25.95vmin}
+.b{position:absolute;width:19vmin;height:19vmin;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:7.4vmin;font-weight:900;color:rgba(255,255,255,.88);text-shadow:0 .3vmin 0 rgba(0,0,0,.3);box-shadow:inset 0 1.2vmin 1.4vmin rgba(255,255,255,.38),inset 0 -1.4vmin 1.4vmin rgba(0,0,0,.3),0 1vmin 0 rgba(0,0,0,.38)}
+.b.on{transform:translateY(.9vmin) scale(.96);box-shadow:inset 0 -.6vmin 1vmin rgba(0,0,0,.4);filter:brightness(.82)}
+#bX{background:#2450d8;left:19.5vmin;top:3vmin}#bA{background:#d9202f;left:36vmin;top:19.5vmin}#bB{background:#f4c400;color:rgba(60,40,0,.8);text-shadow:none;left:19.5vmin;top:36vmin}#bY{background:#1fa04c;left:3vmin;top:19.5vmin}
+#mid{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);width:calc(100% - 152vmin);min-width:30vmin;display:flex;flex-direction:column;align-items:center;gap:1.6vmin}
+#brand{font-size:3.4vmin;font-weight:900;font-style:italic;letter-spacing:.12em;color:#6a6a78;white-space:nowrap}#brand b{color:#5b3fc4}
+#who{font-size:3.6vmin;font-weight:800;padding:.9vmin 3.2vmin;border-radius:9vmin;background:#2e9bff;color:#fff;white-space:nowrap;box-shadow:inset 0 -.5vmin 0 rgba(0,0,0,.22)}
+#what{font-size:2.5vmin;line-height:1.2;color:#4a4a57;text-align:center;max-height:6.2vmin;overflow:hidden}
+.row{display:flex;gap:1vmin}
+.sm{display:flex;flex-direction:column;align-items:center;gap:2.4vmin;padding:3vmin 1.4vmin 1vmin;font-size:2.1vmin;font-weight:800;letter-spacing:.08em;color:#6a6a78}
+.sm u{display:block;width:11.5vmin;height:4.6vmin;border-radius:3vmin;background:linear-gradient(180deg,#5e5e6a,#40404a);box-shadow:0 .6vmin 0 rgba(0,0,0,.3);transform:rotate(-28deg)}
+.sm.on u{background:#24242b;box-shadow:none;transform:rotate(-28deg) translateY(.5vmin)}
+#menu{display:none;font-size:2.3vmin;font-weight:800;letter-spacing:.06em;padding:1.2vmin 3vmin;border-radius:9vmin;background:#40404a;color:#fff}
+body.nes #bX,body.nes #bY,body.nes .sh,body.nes #lz1{display:none}
 #lost{position:fixed;left:0;right:0;top:0;padding:8px;text-align:center;background:#b3261e;font-size:14px;display:none;z-index:9}
-#join{position:fixed;inset:0;background:#05061c;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;z-index:8;padding:24px}
-#join img{height:90px;object-fit:contain}#join h2{margin:0;font-size:26px}#join input{font-size:20px;padding:14px 18px;border-radius:14px;border:2px solid #5a66c8;background:#14173a;color:#fff;width:min(80vw,320px);text-align:center;-webkit-user-select:text;user-select:text}
-#join button{font-size:20px;font-weight:800;padding:14px 40px;border-radius:40px;border:0;background:#2e9bff;color:#fff}
-</style></head><body class="nes">
+#join,#fs{position:fixed;inset:0;background:#0b0b12;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center}
+#join{z-index:8}#fs{z-index:7;display:none;background:rgba(11,11,18,.94)}#fs b{font-size:26px}#fs span{font-size:16px;color:#b9b9c8}
+#fs i{width:76px;height:76px;border-radius:50%;background:#d9202f;box-shadow:inset 0 6px 8px rgba(255,255,255,.35),inset 0 -8px 8px rgba(0,0,0,.3),0 5px 0 rgba(0,0,0,.4);animation:p 1.2s ease-in-out infinite}@keyframes p{50%{transform:scale(.9)}}
+#join img{height:90px;object-fit:contain}#join h2{margin:0;font-size:26px}#join input{font-size:20px;padding:14px 18px;border-radius:14px;border:2px solid #6a6a78;background:#1b1b24;color:#fff;width:min(80vw,320px);text-align:center;-webkit-user-select:text;user-select:text}
+#join button{font-size:20px;font-weight:800;padding:14px 40px;border-radius:40px;border:0;background:#d9202f;color:#fff}
+</style></head><body class="snes">
 <div id="lost">Reconnecting to the TV…</div>
 <div id="join"><img src="gn.png" alt="" onerror="this.style.display='none'"><h2>Retro Arcade</h2><input id="name" maxlength="12" placeholder="Your name" autocomplete="off" data-testid="name-input"><button id="go" data-testid="join-button">Join</button></div>
+<div id="fs" data-testid="fullscreen-prompt"><i></i><b>Tap to start</b><span>The controller opens full screen</span></div>
 <div id="pad" data-testid="retro-pad">
- <div id="dp" data-testid="pad-dpad"><i data-k="4,6"></i><i class="a u" data-k="4">&#9650;</i><i data-k="4,7"></i><i class="a l" data-k="6">&#9664;</i><i class="c"></i><i class="a r" data-k="7">&#9654;</i><i data-k="5,6"></i><i class="a d" data-k="5">&#9660;</i><i data-k="5,7"></i></div>
- <div id="mid"><div id="who" data-testid="pad-player">…</div><div id="what" data-testid="pad-status"></div>
-  <div class="row"><div class="sm" data-k="2" data-testid="pad-select">SELECT</div><div class="sm" data-k="3" data-testid="pad-start">START</div></div>
-  <div class="sm" id="menu" data-testid="pad-menu">GAME LIST</div></div>
- <div id="bt"><div class="sh" id="bL" data-k="10">L</div><div class="sh" id="bR" data-k="11">R</div>
-  <div class="b" id="bX" data-k="9">X</div><div class="b" id="bY" data-k="1">Y</div><div class="b" id="bA" data-k="8" data-testid="pad-a">A</div><div class="b" id="bB" data-k="0" data-testid="pad-b">B</div></div>
+ <div class="sh" id="bL" data-k="10" data-testid="pad-l">L</div><div class="sh" id="bR" data-k="11" data-testid="pad-r">R</div>
+ <div id="shell">
+  <div class="well" id="dw"><div id="dp" data-testid="pad-dpad"><i data-k="4,6"></i><i class="a u" data-k="4">&#9650;</i><i data-k="4,7"></i><i class="a l" data-k="6">&#9664;</i><i class="c"></i><i class="a r" data-k="7">&#9654;</i><i data-k="5,6"></i><i class="a d" data-k="5">&#9660;</i><i data-k="5,7"></i></div></div>
+  <div id="mid"><div id="brand"><b>SUPER</b> RETRO</div><div id="who" data-testid="pad-player">…</div>
+   <div class="row"><div class="sm" data-k="2" data-testid="pad-select"><u></u>SELECT</div><div class="sm" data-k="3" data-testid="pad-start"><u></u>START</div></div>
+   <div id="what" data-testid="pad-status"></div><div id="menu" data-testid="pad-menu">GAME LIST</div></div>
+  <div class="well" id="bt"><div class="lz" id="lz1"></div><div class="lz" id="lz2"></div>
+   <div class="b" id="bX" data-k="9" data-testid="pad-x">X</div><div class="b" id="bY" data-k="1" data-testid="pad-y">Y</div><div class="b" id="bA" data-k="8" data-testid="pad-a">A</div><div class="b" id="bB" data-k="0" data-testid="pad-b">B</div></div>
+ </div>
 </div>
 <script>
 (function(){const q=new URLSearchParams(location.search);if(!q.get('gn'))return;sessionStorage.gn=q.get('gn');if(q.get('name'))localStorage.kName=q.get('name');try{history.replaceState(null,'','/')}catch(e){}})();
-const $=id=>document.getElementById(id),COL=['#2e9bff','#ff3ea5','#ffc21f','#3cd26e'];
+const $=id=>document.getElementById(id),COL=['#2e9bff','#ff3ea5','#e09a00','#1fa04c'];
 let ws,me=-1,joined=false,sock=0,retry=0,lastRx=0,gnT=0,down=new Set();
 let id=localStorage.kId;if(!id){id=Math.random().toString(36).slice(2)+Date.now().toString(36);localStorage.kId=id}
+/* Full screen needs a tap from the player; phones that cannot do it (iPhone) keep the page as it is. */
+const root=document.documentElement,fsOn=root.requestFullscreen&&document.fullscreenEnabled;
+function full(){if(!fsOn||document.fullscreenElement)return;root.requestFullscreen({navigationUI:'hide'}).then(()=>{try{screen.orientation.lock('landscape').catch(()=>{})}catch(e){}}).catch(()=>{})}
+function fsPrompt(){$('fs').style.display=fsOn&&!document.fullscreenElement&&$('join').style.display=='none'?'flex':'none'}
+document.addEventListener('fullscreenchange',fsPrompt);
+['touchend','click'].forEach(ev=>$('fs').addEventListener(ev,e=>{e.preventDefault();full()},{passive:false}));
 function send(o){if(ws&&ws.readyState==1)ws.send(JSON.stringify(o))}
-function join(){send({t:'join',id,name:localStorage.kName||'Player'});joined=true;$('join').style.display='none'}
-function state(m){me=m.p;document.body.className=m.sys=='snes'?'snes':'nes';
- $('who').textContent=me<0?'Watching':'Player '+(me+1);$('who').style.background=me<0?'#555a7a':COL[me];
- $('what').textContent=me<0?'Four controllers are already connected':m.game?m.game:'Choose a game with the arrows, then press A';
+function join(){send({t:'join',id,name:localStorage.kName||'Player'});joined=true;$('join').style.display='none';fsPrompt()}
+function state(m){me=m.p;document.body.className=m.sys=='nes'?'nes':'snes';
+ $('who').textContent=me<0?'Watching':'Player '+(me+1);$('who').style.background=me<0?'#777784':COL[me];
+ $('what').textContent=me<0?'Four controllers are already connected':m.game?m.game:'Pick a game with the arrows, then press A';
  $('menu').style.display=me==0&&m.game?'block':'none'}
 function lost(on){$('lost').style.display=on?'block':'none';if(!sessionStorage.gn)return;
  if(!on){clearTimeout(gnT);gnT=0}else if(!gnT)gnT=setTimeout(()=>{gnT=0;const u='http://'+location.hostname+':'+sessionStorage.gn+'/';
@@ -60,7 +84,7 @@ function check(wake){if(document.hidden)return;const st=ws?ws.readyState:3,quiet
 setInterval(()=>check(false),3000);document.addEventListener('visibilitychange',()=>check(true));
 ['pageshow','focus','online'].forEach(ev=>window.addEventListener(ev,()=>check(true)));
 $('name').value=localStorage.kName||'';
-$('go').onclick=()=>{localStorage.kName=$('name').value.trim()||'Player';join()};
+$('go').onclick=()=>{localStorage.kName=$('name').value.trim()||'Player';full();join()};
 $('menu').addEventListener('touchstart',e=>{e.preventDefault();e.stopPropagation();send({t:'menu'})},{passive:false});$('menu').onclick=()=>send({t:'menu'});
 /* Every finger is looked up under its own position, so thumbs can slide between arrows and hold two buttons at once. */
 function scan(touches){const now=new Set();for(const t of touches){let el=document.elementFromPoint(t.clientX,t.clientY);while(el&&el!=document.body&&!el.dataset.k)el=el.parentElement;if(el&&el.dataset&&el.dataset.k)el.dataset.k.split(',').forEach(k=>now.add(+k))}
@@ -70,6 +94,6 @@ function scan(touches){const now=new Set();for(const t of touches){let el=docume
 const pad=$('pad');['touchstart','touchmove','touchend','touchcancel'].forEach(ev=>pad.addEventListener(ev,e=>{e.preventDefault();scan(e.touches)},{passive:false}));
 let mouse=false;pad.addEventListener('mousedown',e=>{mouse=true;scan([e])});window.addEventListener('mousemove',e=>{if(mouse)scan([e])});window.addEventListener('mouseup',()=>{mouse=false;scan([])});
 document.addEventListener('contextmenu',e=>e.preventDefault());
-if(localStorage.kName)$('join').style.display='none';
+if(localStorage.kName){$('join').style.display='none';fsPrompt()}
 connect();
 </script></body></html>
