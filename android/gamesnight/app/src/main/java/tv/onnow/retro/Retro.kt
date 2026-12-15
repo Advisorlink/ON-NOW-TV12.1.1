@@ -101,7 +101,7 @@ class RetroHub(port: Int, private val asset: (String) -> InputStream?, private v
     }
     private fun safe(s: String) = s.replace(Regex("[^A-Za-z0-9_-]"), "").take(60).ifEmpty { "x" }
     private fun text(code: NanoHTTPD.Response.Status, s: String, type: String = "text/plain") = NanoHTTPD.newFixedLengthResponse(code, type, s).also { it.addHeader("Cache-Control", "no-store") }
-    private fun mime(p: String) = when (p.substringAfterLast('.')) { "html" -> "text/html; charset=utf-8"; "js" -> "application/javascript; charset=utf-8"; "css" -> "text/css"; "json" -> "application/json"; "wasm" -> "application/wasm"; "png" -> "image/png"; else -> "application/octet-stream" }
+    private fun mime(p: String) = when (p.substringAfterLast('.')) { "html" -> "text/html; charset=utf-8"; "js" -> "application/javascript; charset=utf-8"; "css" -> "text/css"; "json" -> "application/json"; "wasm" -> "application/wasm"; "png" -> "image/png"; "jpg" -> "image/jpeg"; else -> "application/octet-stream" }
 
     override fun openWebSocket(handshake: NanoHTTPD.IHTTPSession): NanoWSD.WebSocket = Conn(handshake)
     override fun serveHttp(session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response {
@@ -129,7 +129,7 @@ class RetroHub(port: Int, private val asset: (String) -> InputStream?, private v
         }
         val path = when { uri == "/" || uri == "/index.html" -> "retro/pad.html"; uri.startsWith("/tv/") || uri.startsWith("/roms/") -> "retro" + uri; else -> null }
         val bytes = path?.let { p -> asset(p)?.use { it.readBytes() } ?: if (uri.startsWith("/roms/")) fetched(uri.removePrefix("/roms/"))?.readBytes() else null } ?: return text(NanoHTTPD.Response.Status.NOT_FOUND, "Not found")
-        return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.OK, mime(path), java.io.ByteArrayInputStream(bytes), bytes.size.toLong()).also { it.addHeader("Cache-Control", if (path.contains("/data/")) "max-age=86400" else "no-store") }
+        return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.OK, mime(path), java.io.ByteArrayInputStream(bytes), bytes.size.toLong()).also { it.addHeader("Cache-Control", if (path.contains("/data/") || path.contains("/art/")) "max-age=86400" else "no-store") }
     }
 
     inner class Conn(h: NanoHTTPD.IHTTPSession) : NanoWSD.WebSocket(h) {

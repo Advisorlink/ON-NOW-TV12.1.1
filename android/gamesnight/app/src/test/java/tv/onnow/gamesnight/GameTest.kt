@@ -34,7 +34,7 @@ class GameTest {
             fun open(path: String, body: ByteArray? = null): Pair<Int, ByteArray> { val c = java.net.URL("http://127.0.0.1:18422$path").openConnection() as java.net.HttpURLConnection
                 if (body != null) { c.requestMethod = "POST"; c.doOutput = true; c.setFixedLengthStreamingMode(body.size); c.outputStream.use { it.write(body) } }
                 val code = c.responseCode; return code to (if (code < 400) c.inputStream.use { it.readBytes() } else ByteArray(0)) }
-            assertEquals(200, open("/").first); assertEquals(200, open("/tv/index.html").first); assertEquals(200, open("/tv/data/loader.js").first); assertEquals(404, open("/tv/../../x").first)
+            assertEquals(200, open("/").first); assertEquals(200, open("/tv/index.html").first); assertEquals(200, open("/tv/data/loader.js").first); assertEquals(200, open("/tv/art/hero.jpg").first); assertEquals(404, open("/tv/../../x").first)
             val list = org.json.JSONArray(String(open("/games.json").second)); assertTrue(list.length() >= 3)
             for (i in 0 until list.length()) { val g = list.getJSONObject(i); assertFalse(g.getBoolean("saved")); assertTrue(g.getString("sys") in listOf("nes", "snes"))
                 val rom = open("/roms/" + g.getString("file")); assertEquals(200, rom.first); assertTrue(rom.second.size > 20000) }
