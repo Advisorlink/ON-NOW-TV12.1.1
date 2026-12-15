@@ -158,6 +158,7 @@ jobs:
             --exclude="data/apks/" \
             --exclude="data/apk_icons/" \
             --exclude="data/tile_apks/" \
+            --exclude="data/retro/" \
             --exclude="data/store.json" \
             --exclude="data/store.json.bak" \
             -e "ssh -o StrictHostKeyChecking=no -o ConnectTimeout=15" \

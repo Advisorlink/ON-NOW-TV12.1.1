@@ -632,6 +632,9 @@ phone_remote.configure(
 phone_remote.register_admin(Depends(require_admin))
 app.include_router(phone_remote.router)
 
+import retro  # noqa: E402
+app.include_router(retro.make_router(DATA_DIR, require_admin))
+
 _REMOTE_PAGE_PATH = Path(__file__).parent / "remote_page.html"
 # v2.18.0 — The Companion app supersedes the classic remote at /remote;
 # the old page stays reachable at /remote-classic.
@@ -3608,6 +3611,14 @@ async def upload_chunk_finalize(
         )
 
     kind = str(payload.get("kind") or "").lower().strip()
+    if kind == "retro":
+        import retro
+        try:
+            out = await retro.add_file(_chunk_path(upload_id), str(payload.get("name") or state["filename"]))
+        finally:
+            _chunk_path(upload_id).unlink(missing_ok=True)
+            _chunk_uploads.pop(upload_id, None)
+        return {"ok": True, **out}
     if kind not in {"apk", "home-update", "dock-apk"}:
         raise HTTPException(400, "kind must be 'apk', 'home-update', or 'dock-apk'")
 

@@ -27,6 +27,21 @@ class GameTest {
     private val root = File("src/main/assets")
     private val asset: (String) -> java.io.InputStream? = { p -> File(root, p).takeIf { it.isFile }?.inputStream() }
 
+    /** Retro library on the server (only run by hand: RETRO_LIB=<list address>): its games join the packed ones and download through the box. */
+    @Test fun retroLibrary() {
+        val lib = System.getenv("RETRO_LIB") ?: return
+        val dir = File(System.getProperty("java.io.tmpdir"), "retro-lib-" + System.nanoTime()); val h = tv.onnow.retro.RetroHub(18432, asset, dir); h.library = listOf("https://127.0.0.1:1/retro/games", lib); h.start(30000, true)
+        try {
+            fun open(path: String): Pair<Int, ByteArray> { val c = java.net.URL("http://127.0.0.1:18432$path").openConnection() as java.net.HttpURLConnection; val code = c.responseCode; return code to (if (code < 400) c.inputStream.use { it.readBytes() } else ByteArray(0)) }
+            val list = org.json.JSONArray(String(open("/games.json").second)); val far = (0 until list.length()).map { list.getJSONObject(it) }.filter { it.has("url") }
+            assertTrue(list.length() > far.size); assertTrue(far.isNotEmpty())
+            for (g in far) { assertTrue(g.getString("url").startsWith("https://")); assertTrue(g.getString("cover").startsWith("https://")); val rom = open("/roms/" + g.getString("file")); assertEquals(200, rom.first); assertEquals(g.getInt("size"), rom.second.size); assertNotNull(h.rom(g.getString("file"))) }
+            println("RETRO LIBRARY OK " + far.map { it.getString("id") })
+            h.library = listOf("https://127.0.0.1:1/retro/games"); Thread.sleep(100)
+            assertEquals(list.length(), tv.onnow.retro.RetroHub(18433, asset, dir).let { o -> o.start(30000, true); try { org.json.JSONArray(String(java.net.URL("http://127.0.0.1:18433/games.json").readBytes())).length() } finally { o.shutdown() } })
+        } finally { h.shutdown(); dir.deleteRecursively() }
+    }
+
     /** Retro Arcade: the box serves the emulator and games, keeps a saved game exactly as sent, and seats phones as controllers 1-4. */
     @Test fun retroServer() {
         val dir = File(System.getProperty("java.io.tmpdir"), "retro-test-" + System.nanoTime()); val h = tv.onnow.retro.RetroHub(18422, asset, dir); h.start(30000, true)
@@ -41,7 +56,7 @@ class GameTest {
             assertEquals(404, open("/state/nova").first)
             val state = ByteArray(700_000) { (it * 31 + it / 7).toByte() }
             assertEquals(200, open("/state/nova", state).first); assertArrayEquals(state, open("/state/nova").second)
-            assertTrue(org.json.JSONArray(String(open("/games.json").second)).getJSONObject(3).getBoolean("saved"))
+            assertTrue(org.json.JSONArray(String(open("/games.json").second)).getJSONObject(0).getBoolean("saved"))
         } finally { h.shutdown(); dir.deleteRecursively() }
     }
     private fun seat(h: GameHub, n: Int) { repeat(n) { h.known["player$it"] = P("player$it", "P$it") } }

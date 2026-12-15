@@ -3045,3 +3045,86 @@ if (_restoreBtn) _restoreBtn.addEventListener('click', async () => {
     input.addEventListener('change', () => { const f = input.files?.[0]; input.value = ''; if (f) upload(f); });
     document.addEventListener('click', (e) => { if (e.target.closest('.tab[data-tab="gamesnight"]')) show(); });
 })();
+
+
+/* ───────────── Retro games library tab ───────────── */
+(function setupRetro() {
+    const zone = $('#rgDropZone'), input = $('#rgFile'), prog = $('#rgProgress'), list = $('#rgList'), coverInput = $('#rgCoverFile');
+    if (!zone || !input) return;
+    const SYS = { snes: 'Super Nintendo', nes: 'NES' };
+    const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    let coverFor = null;
+    async function show() {
+        try {
+            const r = await api('/api/admin/retro/games');
+            $('#rgSummary').textContent = r.games.length
+                ? `${r.games.length} ${r.games.length === 1 ? 'game' : 'games'} · ${fmtBytes(r.total_bytes)} on this server`
+                : 'No games yet. Drop some above.';
+            if (r.finding_art) { $('#rgSummary').textContent += ` · finding box art for ${r.finding_art} more…`; clearTimeout(show.t); show.t = setTimeout(show, 4000); }
+            list.innerHTML = r.games.map((g) => `
+                <div class="appstore-colors-section" data-testid="retro-game-${esc(g.id)}" style="display:flex;gap:12px;align-items:center;margin:0;">
+                    <div style="flex:0 0 96px;height:96px;display:flex;align-items:center;justify-content:center;background:#0b0f1e;border-radius:8px;overflow:hidden;">
+                        ${g.cover_at ? `<img src="${_abs('/api/launcher/retro/cover/' + g.id)}?v=${g.cover_at}" alt="" style="max-width:100%;max-height:100%;">` : `<span style="font-size:11px;opacity:.6;text-align:center;">${g.cover_tried ? 'No box art' : 'Finding box art…'}</span>`}
+                    </div>
+                    <div style="flex:1;min-width:0;">
+                        <input data-rg-title="${esc(g.id)}" data-testid="retro-title-${esc(g.id)}" value="${esc(g.title)}" style="width:100%;font-weight:700;">
+                        <div style="font-size:12px;opacity:.7;margin:6px 0;">${SYS[g.sys] || g.sys} · ${fmtBytes(g.size)}</div>
+                        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                            <select data-rg-players="${esc(g.id)}" data-testid="retro-players-${esc(g.id)}">${[1, 2, 3, 4].map((n) => `<option value="${n}" ${(g.players || 1) === n ? 'selected' : ''}>${n} player${n > 1 ? 's' : ''}</option>`).join('')}</select>
+                            <button type="button" class="apk-drop-link" data-rg-cover="${esc(g.id)}" data-testid="retro-cover-${esc(g.id)}">Change picture</button>
+                            ${g.cover_at || !g.cover_tried ? '' : `<button type="button" class="apk-drop-link" data-rg-find="${esc(g.id)}" data-testid="retro-find-${esc(g.id)}">Find box art</button>`}
+                            <button type="button" class="apk-drop-link" data-rg-del="${esc(g.id)}" data-testid="retro-delete-${esc(g.id)}" style="color:#ff6b6b;">Remove</button>
+                        </div>
+                    </div>
+                </div>`).join('');
+        } catch (e) { $('#rgSummary').textContent = 'Could not load the library: ' + e.message; }
+    }
+    async function upload(files) {
+        prog.hidden = false; const done = []; const failed = []; let ignored = 0;
+        for (let i = 0; i < files.length; i++) {
+            const f = files[i];
+            const head = `File ${i + 1} of ${files.length}: ${f.name}`;
+            try {
+                const r = await uploadInChunks({
+                    file: f, kind: 'retro', finalizeBody: { name: f.name },
+                    onProgress: ({ stage, pct }) => { prog.textContent = stage === 'upload' ? `${head} · uploading ${pct}%` : `${head} · adding the games…`; },
+                });
+                done.push(...r.games.map((g) => g.title)); ignored += r.ignored || 0;
+            } catch (e) {
+                let m = e.message; try { m = JSON.parse(m).detail || m; } catch { /* plain text */ }
+                failed.push(m);
+            }
+            show();
+        }
+        prog.textContent = [done.length ? `Added ${done.length} ${done.length === 1 ? 'game' : 'games'}${done.length <= 12 ? ': ' + done.join(', ') : ''}. Box art is being looked up now.` : '', ignored ? `${ignored} other ${ignored === 1 ? 'file was' : 'files were'} skipped (not Super Nintendo or NES games, or the same game twice).` : '', failed.length ? `Not added:\n${failed.join('\n')}` : ''].filter(Boolean).join('\n');
+        toast(failed.length ? `${done.length} added, ${failed.length} not added` : `${done.length} added`, !!failed.length);
+        show();
+    }
+    zone.addEventListener('click', (e) => { if (e.target !== input) input.click(); });
+    ['dragenter', 'dragover', 'dragleave', 'drop'].forEach((ev) => zone.addEventListener(ev, (e) => e.preventDefault()));
+    zone.addEventListener('drop', (e) => { const f = [...(e.dataTransfer?.files || [])]; if (f.length) upload(f); });
+    input.addEventListener('change', () => { const f = [...(input.files || [])]; input.value = ''; if (f.length) upload(f); });
+    const post = (id, body) => api('/api/admin/retro/games/' + id, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    list.addEventListener('change', async (e) => {
+        const t = e.target;
+        try {
+            if (t.dataset.rgTitle) { await post(t.dataset.rgTitle, { title: t.value }); toast('Name saved'); }
+            if (t.dataset.rgPlayers) { await post(t.dataset.rgPlayers, { players: Number(t.value) }); toast('Players saved'); }
+        } catch (err) { toast('Could not save: ' + err.message, true); }
+    });
+    list.addEventListener('click', async (e) => {
+        const b = e.target.closest('button'); if (!b) return;
+        try {
+            if (b.dataset.rgCover) { coverFor = b.dataset.rgCover; coverInput.click(); }
+            if (b.dataset.rgFind) { b.textContent = 'Looking…'; await api('/api/admin/retro/games/' + b.dataset.rgFind + '/find-cover', { method: 'POST' }); toast('Box art added'); show(); }
+            if (b.dataset.rgDel && confirm('Remove this game from every box?')) { await api('/api/admin/retro/games/' + b.dataset.rgDel, { method: 'DELETE' }); toast('Game removed'); show(); }
+        } catch (err) { toast(err.message, true); show(); }
+    });
+    coverInput.addEventListener('change', async () => {
+        const f = coverInput.files?.[0]; coverInput.value = ''; if (!f || !coverFor) return;
+        const fd = new FormData(); fd.append('file', f);
+        try { await api('/api/admin/retro/games/' + coverFor + '/cover', { method: 'POST', body: fd }); toast('Picture saved'); } catch (err) { toast('Could not save the picture: ' + err.message, true); }
+        show();
+    });
+    document.addEventListener('click', (e) => { if (e.target.closest('.tab[data-tab="retro"]')) show(); });
+})();

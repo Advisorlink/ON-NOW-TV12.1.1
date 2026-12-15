@@ -76,8 +76,35 @@ class RetroHub(port: Int, private val asset: (String) -> InputStream?, private v
         val id = c.pid ?: return@synchronized
         if (conns[id] === c) { conns.remove(id); for (k in 0..11) if (c.seat in 0..3) onButton(c.seat, k, 0); publish() }
     }
-    private fun list() = JSONArray(asset("retro/games.json")?.use { it.readBytes().toString(Charsets.UTF_8) } ?: "[]")
+    /** Where the games library lives, first that answers wins. Empty: only the games packed in the app. */
+    @Volatile var library: List<String> = emptyList()
+    private val libFile = File(dir, "library.json")
+    @Volatile private var remote: JSONArray = runCatching { JSONArray(libFile.readText()) }.getOrDefault(JSONArray())
+    @Volatile private var remoteAt = 0L
+    /** Reads the library from the server; with no answer the last list this box saw stays. */
+    private fun refresh() {
+        if (library.isEmpty() || SystemClock.elapsedRealtime() - remoteAt < 30000 && remoteAt != 0L) return
+        for (u in library) {
+            val got = runCatching {
+                val c = java.net.URL(u).openConnection() as java.net.HttpURLConnection; c.connectTimeout = 6000; c.readTimeout = 10000
+                if (c.responseCode != 200) return@runCatching null
+                val base = u.substringBeforeLast("retro/games"); val src = JSONObject(c.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }).getJSONArray("games"); val out = JSONArray()
+                for (i in 0 until src.length()) { val g = src.getJSONObject(i); if (g.optString("sys") !in setOf("nes", "snes")) continue
+                    g.put("url", base + g.optString("rom")); if (g.optString("cover").let { it.isNotEmpty() && it != "null" }) g.put("cover", base + g.optString("cover")) else g.remove("cover"); out.put(g) }
+                out
+            }.getOrNull() ?: continue
+            remote = got; remoteAt = SystemClock.elapsedRealtime(); runCatching { libFile.writeText(got.toString()) }; return
+        }
+        remoteAt = SystemClock.elapsedRealtime()
+    }
+    private fun list(): JSONArray {
+        val l = JSONArray(asset("retro/games.json")?.use { it.readBytes().toString(Charsets.UTF_8) } ?: "[]"); val r = remote
+        val have = (0 until l.length()).map { l.getJSONObject(it).optString("id") }.toSet()
+        for (i in 0 until r.length()) r.getJSONObject(i).let { if (it.optString("id") !in have) l.put(JSONObject(it.toString())) }
+        return l
+    }
     private fun games(): String {
+        refresh()
         val list = list()
         for (i in 0 until list.length()) list.getJSONObject(i).let { val web = webState(it.optString("id")).length() > 0; it.put("websaved", web); it.put("saved", web || nativeState(it.optString("id")).length() > 0) }
         return list.toString()
@@ -94,6 +121,7 @@ class RetroHub(port: Int, private val asset: (String) -> InputStream?, private v
         if (!url.startsWith("https://")) return null
         return runCatching {
             val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection; c.connectTimeout = 15000; c.readTimeout = 30000
+            if (c.responseCode != 200) return null
             val raw = c.inputStream.use { it.readBytes() }
             val bytes = if (url.substringBefore('?').endsWith(".zip")) java.util.zip.ZipInputStream(raw.inputStream()).use { z -> z.nextEntry; z.readBytes() } else raw
             val tmp = File(f.path + ".tmp"); tmp.writeBytes(bytes); tmp.renameTo(f); f.takeIf { it.length() > 0 }
@@ -225,6 +253,7 @@ class MainActivity : Activity() {
         for (p in intArrayOf(8422, 8423, 8424)) { val t = RetroHub(p, { path -> runCatching { assets.open(path) }.getOrNull() }, File(filesDir, "retro")); if (runCatching { t.start(30000, true) }.isSuccess) { h = t; port = p; break } else t.shutdown() }
         if (h == null) { Toast.makeText(this, "Could not start Retro Arcade on this box", Toast.LENGTH_LONG).show(); finish(); return }
         hub = h; h.logoFile = File(cacheDir, "games-night.png")
+        h.library = listOf("https://onnowhub.com/launcher/api/launcher/retro/games", "https://rebrand-app-5.preview.emergentagent.com/api/launcher-admin/api/launcher/retro/games")
         val w = try { WebView(this) } catch (_: Throwable) { Toast.makeText(this, "This box has no web engine for Retro Arcade", Toast.LENGTH_LONG).show(); finish(); return }
         web = w
         w.setBackgroundColor(0xFF05061C.toInt())

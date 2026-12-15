@@ -56,7 +56,7 @@ function drawCons(){const c=CONS[ci],n=count(c.sys);
  $('hint').textContent=c.on?'◀ ▶  Choose a console     ·     A  Open     ·     Back  Leave':'◀ ▶  Choose a console     ·     Back  Leave'}
 function drawGames(){const c=CONS[ci],g=list[gi];
  $('bgg').style.backgroundImage='url(art/bg-'+c.sys+'.jpg)';$('gh').textContent=c.name;$('gc').textContent=c.tag+'   ·   '+list.length+(list.length==1?' game':' games');
- $('list').innerHTML=list.map((x,i)=>'<div class="g'+(i==gi?' on':'')+'" data-testid="retro-game-'+x.id+'"><div class="th"><img src="'+esc(cover(x))+'" onerror="alt(this,\''+x.sys+'\')"></div><div><div class="t">'+esc(x.title)+'</div><div class="by">'+(x.players>1?'1–'+x.players+' players':'1 player')+(x.by?'  ·  '+esc(x.by):'')+'</div></div><div class="sv">'+(x.saved?'● Saved game':'')+'</div></div>').join('');
+ $('list').innerHTML=list.map((x,i)=>'<div class="g'+(i==gi?' on':'')+'" data-testid="retro-game-'+x.id+'"><div class="th"><img src="'+esc(cover(x))+'" onerror="alt(this,\''+x.sys+'\')"></div><div><div class="t">'+esc(x.title)+'</div><div class="by">'+[x.players>1?'1–'+x.players+' players':x.players?'1 player':'',esc(x.by)].filter(Boolean).join('  ·  ')+'</div></div><div class="sv">'+(x.saved?'● Saved game':'')+'</div></div>').join('');
  const step=16.6,room=innerHeight*.63/innerHeight*100,off=Math.max(0,Math.min(list.length*step-room+2,(gi-1)*step));$('list').style.transform='translateY(-'+off+'vh)';
  $('none').style.display=g?'none':'block';$('big').style.display=g?'flex':'none';$('bt').style.display=g?'block':'none';
  if(g){const b=$('bi');b.onerror=()=>alt(b,g.sys);if(b.dataset.s!=cover(g)){b.dataset.s=cover(g);b.src=cover(g)}$('bt').innerHTML=esc(g.title)+'<small>'+(g.saved?'Saved game ready':c.name)+'</small>'}
