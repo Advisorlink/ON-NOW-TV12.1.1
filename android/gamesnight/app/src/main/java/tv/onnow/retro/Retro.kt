@@ -94,7 +94,7 @@ class RetroHub(port: Int, private val asset: (String) -> InputStream?, private v
                 for (i in 0 until src.length()) { val g = src.getJSONObject(i); if (g.optString("sys") !in setOf("nes", "snes")) continue
                     g.put("url", base + g.optString("rom")); for (k in arrayOf("cover", "snap")) if (g.optString(k).let { it.isNotEmpty() && it != "null" }) g.put(k, base + g.optString(k)) else g.remove(k); out.put(g) }
                 out
-            }.getOrNull() ?: continue
+            }.getOrNull()?.takeIf { it.length() > 0 } ?: continue
             remote = got; remoteAt = SystemClock.elapsedRealtime(); runCatching { libFile.writeText(got.toString()) }; return
         }
         remoteAt = SystemClock.elapsedRealtime()
@@ -106,7 +106,7 @@ class RetroHub(port: Int, private val asset: (String) -> InputStream?, private v
         return l
     }
     private fun games(): String {
-        refresh()
+        if (remote.length() > 0 && SystemClock.elapsedRealtime() - remoteAt > 30000) { remoteAt = SystemClock.elapsedRealtime(); Thread { remoteAt = 0L; refresh() }.start() } else refresh()
         val list = list()
         for (i in 0 until list.length()) list.getJSONObject(i).let { val web = webState(it.optString("id")).length() > 0; it.put("websaved", web); it.put("saved", web || nativeState(it.optString("id")).length() > 0) }
         return list.toString()
@@ -266,6 +266,15 @@ class MainActivity : Activity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         @Suppress("DEPRECATION")
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+        val f = FrameLayout(this); f.setBackgroundColor(0xFF05061C.toInt()); root = f
+        val wait = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.VERTICAL; gravity = android.view.Gravity.CENTER; setBackgroundColor(0xFF05061C.toInt())
+            addView(android.widget.ProgressBar(context))
+            addView(android.widget.TextView(context).apply { text = "Loading your game consoles…"; textSize = 30f; setTextColor(0xFFFFD34D.toInt()); typeface = android.graphics.Typeface.DEFAULT_BOLD; gravity = android.view.Gravity.CENTER; setPadding(0, 36, 0, 0) }) }
+        f.addView(wait, FrameLayout.LayoutParams(-1, -1)); setContentView(f)
+        ui.postDelayed({ if (!isFinishing && !isDestroyed) boot(f, wait) }, 60)
+    }
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun boot(f: FrameLayout, wait: View) {
         var h: RetroHub? = null; var port = 0
         for (p in intArrayOf(8422, 8423, 8424)) { val t = RetroHub(p, { path -> runCatching { assets.open(path) }.getOrNull() }, File(filesDir, "retro")); if (runCatching { t.start(30000, true) }.isSuccess) { h = t; port = p; break } else t.shutdown() }
         if (h == null) { Toast.makeText(this, "Could not start Retro Arcade on this box", Toast.LENGTH_LONG).show(); finish(); return }
@@ -278,6 +287,7 @@ class MainActivity : Activity() {
         w.webViewClient = WebViewClient(); w.webChromeClient = WebChromeClient()
         w.addJavascriptInterface(object {
             @JavascriptInterface fun close() { ui.post { finish() } }
+            @JavascriptInterface fun ready() { ui.post { f.removeView(wait) } }
             @JavascriptInterface fun now(sys: String, title: String) { h.now(sys.take(8), title.take(60)); if (sys.isNotEmpty()) { ui.postDelayed({ tap() }, 300); ui.postDelayed({ tap() }, 2500) } }
             /** True when the built-in emulator takes the game; false sends the page to the web one. */
             @JavascriptInterface fun play(id: String, resume: Boolean): Boolean { if (!nativeOk) return false; ui.post { startNative(id, resume) }; return true }
@@ -286,8 +296,7 @@ class MainActivity : Activity() {
         h.onButton = { p, k, v -> press(p, k, v) }
         h.onMenu = { ui.post { leave() } }
         h.onPlayers = { n -> js("players($n)") }
-        val f = FrameLayout(this); f.setBackgroundColor(0xFF000000.toInt()); f.addView(w); root = f
-        setContentView(f)
+        f.addView(w, 0); ui.postDelayed({ f.removeView(wait) }, 25000)
         w.loadUrl("http://127.0.0.1:$port/tv/index.html")
     }
 

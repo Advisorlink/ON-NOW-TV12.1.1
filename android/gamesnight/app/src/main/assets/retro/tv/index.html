@@ -129,6 +129,6 @@ function play(g,resume){
 fetch('/games.json?t='+Date.now()).then(r=>r.json()).then(all=>{games=all;
  const p=q.get('play'),at=q.get('at');const i=games.findIndex(g=>g.id==(p||at));
  if(i>=0){const c=CONS.findIndex(k=>k.sys==games[i].sys);if(c>=0){ci=c;list=games.filter(g=>g.sys==games[i].sys);gi=list.indexOf(games[i]);view='games'}}
- if(p&&i>=0){play(games[i],!!q.get('resume'));return}
- if(N)N.now('','');draw()}).catch(()=>{$('hint').textContent='Could not read the game list'});
+ if(N&&N.ready)N.ready();if(p&&i>=0){play(games[i],!!q.get('resume'));return}
+ if(N)N.now('','');draw()}).catch(()=>{if(N&&N.ready)N.ready();$('hint').textContent='Could not read the game list'});
 </script></body></html>

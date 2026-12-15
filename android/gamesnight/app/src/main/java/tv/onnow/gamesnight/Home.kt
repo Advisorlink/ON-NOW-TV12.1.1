@@ -152,8 +152,8 @@ class Home(ctx: Context, private val hub: Hub) : View(ctx) {
     /** A tap at (x, y) on the 1920-wide layout. */
     fun tap(x: Float, y: Float) {
         if (overlay) { overlay = false; invalidate(); return }
-        if (y in 30f..104f && x in 1173f..1371f) { retroHot = false; invalidate(); onLaunch(RETRO); return }
-        if (y in 30f..104f && x in 579f..1173f) { val i = ((x - 579f) / 198f).toInt().coerceIn(0, 2); setTab(i); col = minOf(i, 1); row = if (i == 2 && !open) 1 else 2; invalidate(); return }
+        if (y in 30f..104f && x in 975f..1173f) { retroHot = false; invalidate(); onLaunch(RETRO); return }
+        if (y in 30f..104f && x in 579f..1371f) { val i = ((x - 579f) / 198f).toInt().coerceIn(0, 3).let { if (it == 3) 2 else it }; setTab(i); col = minOf(i, 1); row = if (i == 2 && !open) 1 else 2; invalidate(); return }
         if (tab == 2 && !open) {
             for (rr in 0..3) for (c in 0..2) { val l = 960f + (c - 1) * 196f - 90f; val t = 456f + rr * 100f; if (x in l..l + 180f && y in t..t + 86f) { row = 1; kr = rr; kc = c; pinKey(KeyEvent.KEYCODE_DPAD_CENTER); return } }
             return
@@ -170,10 +170,12 @@ class Home(ctx: Context, private val hub: Hub) : View(ctx) {
 
     fun key(code: Int): Boolean {
         if (row == 0 && retroHot) {
-            when (code) { KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_BACK -> retroHot = false
+            when (code) { KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_BACK -> retroHot = false
+                KeyEvent.KEYCODE_DPAD_LEFT -> { retroHot = false; setTab(1); col = 1 }
+                KeyEvent.KEYCODE_DPAD_RIGHT -> { retroHot = false; setTab(2); col = 1 }
                 KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_BUTTON_A -> onLaunch(RETRO); else -> {} }
             invalidate(); return true }
-        if (row == 0 && tab == 2 && code == KeyEvent.KEYCODE_DPAD_RIGHT) { retroHot = true; invalidate(); return true }
+        if (row == 0 && !overlay && (tab == 1 && code == KeyEvent.KEYCODE_DPAD_RIGHT || tab == 2 && code == KeyEvent.KEYCODE_DPAD_LEFT)) { retroHot = true; invalidate(); return true }
         retroHot = false
         if (tab == 2 && !open) return pinKey(code)
         val before = tab * 1000 + row * 100 + col * 10 + sel
@@ -287,9 +289,9 @@ class Home(ctx: Context, private val hub: Hub) : View(ctx) {
 
         neon(cv, 575f, 34f, 1371f, 100f, 33f, 0x66080A24, if (tab == 2) red else 0xFF3A56C8.toInt(), 3f)
         val hot = row == 0 && retroHot
-        if (hot) neon(cv, 1173f, 38f, 1367f, 96f, 29f, 0xFF10308A.toInt(), Color.WHITE, 5f)
-        text(cv, "Retro Gaming", 1270f, 67f, 25f, if (hot) Color.WHITE else 0xFFFFD34D.toInt(), Paint.Align.CENTER)
-        for (i in 0..2) { val l = 579f + i * 198f
+        if (hot) neon(cv, 975f, 38f, 1169f, 96f, 29f, 0xFF10308A.toInt(), Color.WHITE, 5f)
+        text(cv, "Retro Gaming", 1072f, 67f, 25f, if (hot) Color.WHITE else 0xFFFFD34D.toInt(), Paint.Align.CENTER)
+        for (i in 0..2) { val l = 579f + (if (i == 2) 3 else i) * 198f
             if (tab == i) neon(cv, l, 38f, l + 194f, 96f, 29f, if (i == 2) 0xFF8A1020.toInt() else 0xFF10308A.toInt(), if (row == 0 && !retroHot) Color.WHITE else if (i == 2) red else blue, if (row == 0 && !retroHot) 5f else 4f)
             text(cv, arrayOf("Home", "Games", "Adults 18+")[i], l + 97f, 67f, if (i == 2) 27f else 30f, if (i == 2 && tab != 2) rose else Color.WHITE, Paint.Align.CENTER) }
         val count = "${minOf(8, s.names.size)}/8"; val addr = url.orEmpty().removePrefix("http://"); val who = if (s.names.isNotEmpty()) s.names.joinToString(", ") else if (addr.isEmpty()) "Use your phone camera" else "or type $addr"

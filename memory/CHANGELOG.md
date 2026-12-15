@@ -12429,3 +12429,9 @@ User picked the final setup after testing; Settings → Performance section, HUD
 - Retro Gaming moved off the game tiles to the top bar (beside the adult section); console screen with console photos/logos + QR on the right; "phone must be on the same Wi-Fi network as this box" on Games Night and Retro.
 - Build fix: test shim `android/graphics/Shim.kt` RectF gained `setEmpty`/`contains` (ShotTest was failing).
 - 35 tests pass (incl. "the top bar opens Retro Gaming" and Retro not in tiles). Link `/api/dl/gamesnight/<code>` serves 3.19.0-36, hash match. NOT tested on a real box; console screen not compared again against the user's reference pictures.
+
+## 2026-12-15 — Games Night 3.19.1-37
+- Top bar order: Home, Games, Retro Gaming, Adults 18+ (D-pad and touch; tests updated).
+- Retro opens with a native "Loading your game consoles…" screen straight away (WebView/server start deferred; page calls `A.ready()`); game list no longer blocks on the network when a saved list exists.
+- Library: an EMPTY answer from a library URL now falls through to the next one. Finding: live `onnowhub.com/launcher/api/launcher/retro/games` returns `{"games":[]}`; the 325 games exist only on the preview launcher-backend. Box now shows them via the preview fallback, but they must be uploaded to (or copied onto) onnowhub for permanence.
+- 35 tests pass; download hash match. Not tested on a real box.
