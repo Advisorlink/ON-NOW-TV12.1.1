@@ -12,7 +12,8 @@ import asyncio
 import logging
 import re
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 from typing import Any, Dict, List, Optional, Tuple
 
 import httpx
@@ -149,6 +150,7 @@ def _cput(key: str, data: Any):
 
 
 _inflight: Dict[str, asyncio.Future] = {}
+_looked: set = set()
 _saved_at: Dict[str, float] = {}
 _store = None
 STALE_OK = 36 * 3600
@@ -192,6 +194,11 @@ async def _get(url: str, params: Optional[Dict[str, Any]] = None, ttl: Any = 20)
     """ttl is seconds, or a function of the last answer (so quiet leagues are asked for far less often)."""
     key = url + "?" + "&".join(f"{k}={v}" for k, v in sorted((params or {}).items()))
     v = _cache.get(key)
+    if v is None and key not in _looked:
+        # First ask since this server started: pick up what it had saved before the restart.
+        _looked.add(key)
+        await _recall(key)
+        v = _cache.get(key)
     if v and time.time() - v[0] < (ttl(v[1]) if callable(ttl) else ttl):
         return v[1]
     running = _inflight.get(key)
@@ -226,7 +233,10 @@ def _board_ttl(data: Dict[str, Any]) -> float:
             return 20
         if state == "pre" and -3600_000 <= _ms(ev.get("date") or "") - now <= 1800_000:
             soon = True
-    return 60 if soon else 600
+    if soon:
+        return 60
+    waiting = any(((ev.get("status") or {}).get("type") or {}).get("state") == "pre" for ev in data.get("events") or [])
+    return 600 if waiting else 3600
 
 
 def _ms(iso: str) -> int:
@@ -367,6 +377,84 @@ async def _scoreboard(sport: str, league: str, date: Optional[str]) -> List[Dict
     return out
 
 
+_ET = ZoneInfo("America/New_York")
+_RANK = {"in": 0, "pre": 1, "post": 2}
+
+
+def _order(g: Dict[str, Any]):
+    """Live first, then what's next (soonest first), then results (latest first)."""
+    return (_RANK.get(g["state"], 3), -g["startMs"] if g["state"] == "post" else g["startMs"])
+
+
+_PT = ZoneInfo("America/Los_Angeles")
+
+
+def _days(from_ms: int, to_ms: int) -> List[str]:
+    """The score service files games under a US day; list every such day the window touches."""
+    out = set()
+    for tz in (_ET, _PT):
+        d = datetime.fromtimestamp(from_ms / 1000, tz).date()
+        end = datetime.fromtimestamp(to_ms / 1000, tz).date()
+        while d <= end:
+            out.add(d.strftime("%Y%m%d"))
+            d += timedelta(days=1)
+    return sorted(out)
+
+
+def _local_day(date: str, tz: int) -> Tuple[int, int]:
+    start = datetime.strptime(date, "%Y%m%d").replace(tzinfo=timezone(timedelta(minutes=tz)))
+    ms = int(start.timestamp() * 1000)
+    return ms, ms + 24 * 3600_000
+
+
+def _check_date(date: Optional[str], tz: Optional[int] = None):
+    if tz is not None and not -840 <= tz <= 840:
+        raise HTTPException(422, "tz is minutes east of UTC, between -840 and 840")
+    if not date:
+        return
+    try:
+        if len(date) != 8 or not date.isdigit():
+            raise ValueError()
+        datetime.strptime(date, "%Y%m%d")
+    except ValueError:
+        raise HTTPException(422, "Date must be a valid YYYYMMDD calendar date")
+
+
+async def _calendar(sport: str, league: str) -> Tuple[str, Optional[set]]:
+    """The day the league's own board is showing, and the days it has games on (None when it isn't organised by day)."""
+    data = await _get(f"{ESPN}/{sport}/{league}/scoreboard", None, ttl=_board_ttl)
+    cal = ((data.get("leagues") or [{}])[0]).get("calendar") or []
+    days = {datetime.fromtimestamp(_ms(c) / 1000, _PT).strftime("%Y%m%d") for c in cal if isinstance(c, str) and _ms(c)}
+    return ((data.get("day") or {}).get("date") or "").replace("-", ""), (days or None)
+
+
+async def _window(sport: str, league: str, from_ms: int, to_ms: int) -> List[Dict[str, Any]]:
+    """Every game of one league that starts inside a time window (or is in play), whatever day it is filed under."""
+    games = await _scoreboard(sport, league, None)
+    try:
+        shown, has = await _calendar(sport, league)
+    except Exception:  # noqa: BLE001
+        shown, has = "", None
+    extra = [d for d in _days(from_ms, to_ms) if has and d in has and d != shown]
+    res = await asyncio.gather(*[_scoreboard(sport, league, d) for d in extra], return_exceptions=True)
+    seen = {g["id"]: g for g in games}
+    for r in res:
+        if isinstance(r, BaseException):
+            raise r
+        for g in r:
+            seen[g["id"]] = g
+    return [g for g in seen.values() if g["state"] == "in" or from_ms <= g["startMs"] < to_ms]
+
+
+async def _next_day(sport: str, league: str, after: str) -> Optional[str]:
+    """The next day this league has games on, from the league's own calendar."""
+    try:
+        _shown, has = await _calendar(sport, league)
+    except Exception:  # noqa: BLE001
+        return None
+    return next((d for d in sorted(has or ()) if d > after), None)
+
+
 @router.get("/health")
 async def health():
     """Whether this server can reach the score service, and by which route."""
@@ -374,65 +462,82 @@ async def health():
 
 
 @router.get("/scoreboard")
-async def scoreboard(sport: str, league: str, date: Optional[str] = None):
-    games = await _scoreboard(sport, league, date)
-    games.sort(key=lambda g: ({"in": 0, "pre": 1, "post": 2}.get(g["state"], 3), g["startMs"]))
+async def scoreboard(sport: str, league: str, date: Optional[str] = None, tz: Optional[int] = None):
+    """One league. With no date: the latest results, anything in play, and the next games coming up."""
+    _check_date(date, tz)
+    if (sport, league) not in LEAGUE_BY_KEY:
+        raise HTTPException(404, "unknown league")
+    if date and tz is not None:
+        games = await _window(sport, league, *_local_day(date, tz))
+    elif date:
+        games = await _scoreboard(sport, league, date)
+    else:
+        now = int(time.time() * 1000)
+        both = await asyncio.gather(_scoreboard(sport, league, None), _window(sport, league, now - 16 * 3600_000, now + 36 * 3600_000), return_exceptions=True)
+        ok = [r for r in both if not isinstance(r, BaseException)]
+        if not ok:
+            raise both[0]
+        games = list({g["id"]: g for r in ok for g in r}.values())
+        if not any(g["state"] in ("in", "pre") for g in games):
+            nxt = await _next_day(sport, league, _days(now, now + 24 * 3600_000)[-1])
+            if nxt:
+                try:
+                    games += [g for g in await _scoreboard(sport, league, nxt) if g["id"] not in {x["id"] for x in games}]
+                except HTTPException:
+                    pass
+    games.sort(key=_order)
     return {"games": games, "league": LEAGUE_BY_KEY[(sport, league)]["name"], "status": "ok" if games else "empty"}
 
 
+def _quiet(task: asyncio.Task):
+    if not task.cancelled():
+        task.exception()
+
+
 @router.get("/live")
-async def live(tier: int = Query(3, ge=1, le=3), date: Optional[str] = None):
-    """Every game in play now (plus today's upcoming) across all leagues — fuels the hub's Live Now row and the world map."""
-    if date:
-        try:
-            if len(date) != 8 or not date.isdigit():
-                raise ValueError()
-            datetime.strptime(date, "%Y%m%d")
-        except ValueError:
-            raise HTTPException(422, "Date must be a valid YYYYMMDD calendar date")
-    cache_key = f"live:{tier}" + (f":{date}" if date else "")
+async def live(tier: int = Query(3, ge=1, le=3), date: Optional[str] = None, tz: Optional[int] = None):
+    """Every league at once. No date: in play now, the last few hours' results and the next 24 hours.
+    date + tz (minutes east of UTC): that whole day on the viewer's own clock."""
+    _check_date(date, tz)
+    cache_key = f"live:{tier}:{date or ''}:{tz if date and tz is not None else ''}"
     hit = _cget(cache_key, 25)
     if hit is not None:
         return hit
-    metas = [l for l in LEAGUES if l.get("tier", 3) <= tier]
+    now = int(time.time() * 1000)
+    span = _local_day(date, tz) if date and tz is not None else (None if date else (now - 16 * 3600_000, now + 36 * 3600_000))
+    metas = [l for l in LEAGUES if l.get("tier", 3) <= tier and l["league"]]
     sem = asyncio.Semaphore(6)
 
     async def one(m):
         async with sem:
+            if span:
+                return await _window(m["sport"], m["league"], *span)
             return await _scoreboard(m["sport"], m["league"], date)
 
     tasks = {asyncio.create_task(one(m)): m for m in metas}
-    try:
-        # A few unavailable leagues must not hold the whole TV hub for a minute.
-        done, pending = await asyncio.wait(tasks, timeout=14)
-        games = []
-        failed = []
-        for task in done:
-            meta = tasks[task]
-            try:
-                games.extend(task.result())
-            except Exception:
-                failed.append({"sport": meta["sport"], "league": meta["league"]})
-        for task in pending:
-            meta = tasks[task]
+    # A few slow leagues must not hold the whole TV hub; they carry on in the background and are there on the next ask.
+    done, pending = await asyncio.wait(tasks, timeout=14)
+    games = []
+    failed = []
+    for task in done:
+        meta = tasks[task]
+        try:
+            games.extend(task.result())
+        except Exception:
             failed.append({"sport": meta["sport"], "league": meta["league"]})
-    finally:
-        for task in tasks:
-            if not task.done():
-                task.cancel()
-        await asyncio.gather(*tasks, return_exceptions=True)
-    now = int(time.time() * 1000)
-    if not date:
-        games = [g for g in games if g["state"] == "in" or (g["state"] == "pre" and 0 <= g["startMs"] - now <= 36 * 3600_000)
-                 or (g["state"] == "post" and now - g["startMs"] <= 6 * 3600_000)]
-    games.sort(key=lambda g: ({"in": 0, "pre": 1, "post": 2}.get(g["state"], 3), g["startMs"]))
+    for task in pending:
+        task.add_done_callback(_quiet)
+        meta = tasks[task]
+        failed.append({"sport": meta["sport"], "league": meta["league"]})
+    games.sort(key=_order)
     status = "unavailable" if len(failed) == len(metas) else ("partial" if failed else ("ok" if games else "empty"))
     out = {"games": games, "liveCount": sum(1 for g in games if g["state"] == "in"), "generatedMs": now,
            "status": status, "failedLeagues": failed}
     if status == "unavailable":
         out["reason"] = espn_fetch.last_error or "timeout"
         out["retryInSeconds"] = espn_fetch.blocked_for()
-    _cput(cache_key, out)
+    if not pending:
+        _cput(cache_key, out)
     return out
 
 

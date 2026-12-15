@@ -35,8 +35,11 @@ _checked = 0.0
 last_error = ""
 # The score service blocks an address that asks too fast, so every request queues here.
 _gate = asyncio.Semaphore(3)
-_GAP = 0.12
-_next_at = 0.0
+# A short burst is fine; after that about 90 requests a minute.
+_BURST = 40.0
+_RATE = 1.5
+_tokens = _BURST
+_stamp = time.time()
 _blocked_until = 0.0
 _backoff = 60.0
 
@@ -75,14 +78,18 @@ def blocked_for() -> int:
 
 async def fetch_json(url: str, params: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """One score-service request, paced. While the service is refusing this server, nothing is sent at all."""
-    global _next_at, _blocked_until, _backoff
+    global _tokens, _stamp, _blocked_until, _backoff
     if time.time() < _blocked_until:
         raise Refused(403)
     async with _gate:
-        wait = _next_at - time.time()
-        _next_at = max(_next_at, time.time()) + _GAP
-        if wait > 0:
-            await asyncio.sleep(wait)
+        while True:
+            now = time.time()
+            _tokens = min(_BURST, _tokens + (now - _stamp) * _RATE)
+            _stamp = now
+            if _tokens >= 1:
+                _tokens -= 1
+                break
+            await asyncio.sleep((1 - _tokens) / _RATE)
         if time.time() < _blocked_until:
             raise Refused(403)
         try:

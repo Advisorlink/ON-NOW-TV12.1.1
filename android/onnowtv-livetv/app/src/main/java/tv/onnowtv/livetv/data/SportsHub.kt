@@ -24,8 +24,10 @@ object SportsHubApi {
     /** Last good answer per path, so screens can paint instantly and refresh quietly behind it. */
     private val last = java.util.concurrent.ConcurrentHashMap<String, JSONObject>()
     fun peek(path: String): JSONObject? = last[path]
-    fun livePath(date: String? = null, tier: Int = 3) = "/api/sportshub/live?tier=$tier" + (date?.let { "&date=${enc(it)}" } ?: "")
-    fun scoreboardPath(sport: String, league: String, date: String? = null) = "/api/sportshub/scoreboard?sport=${enc(sport)}&league=${enc(league)}" + (date?.let { "&date=${enc(it)}" } ?: "")
+    /** A picked day means that day on this box's own clock, so the box's offset from UTC goes with it. */
+    private fun day(date: String?) = date?.let { "&date=${enc(it)}&tz=${java.util.TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 60000}" } ?: ""
+    fun livePath(date: String? = null, tier: Int = 3) = "/api/sportshub/live?tier=$tier" + day(date)
+    fun scoreboardPath(sport: String, league: String, date: String? = null) = "/api/sportshub/scoreboard?sport=${enc(sport)}&league=${enc(league)}" + day(date)
     fun teamPath(sport: String, league: String, id: String) = "/api/sportshub/team?sport=${enc(sport)}&league=${enc(league)}&id=${enc(id)}"
     fun myTeamsPath(keys: List<String>) = "/api/sportshub/myteams?teams=${enc(keys.joinToString(","))}"
 
