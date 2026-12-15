@@ -3064,15 +3064,15 @@ if (_restoreBtn) _restoreBtn.addEventListener('click', async () => {
             list.innerHTML = r.games.map((g) => `
                 <div class="appstore-colors-section" data-testid="retro-game-${esc(g.id)}" style="display:flex;gap:12px;align-items:center;margin:0;">
                     <div style="flex:0 0 96px;height:96px;display:flex;align-items:center;justify-content:center;background:#0b0f1e;border-radius:8px;overflow:hidden;">
-                        ${g.cover_at ? `<img src="${_abs('/api/launcher/retro/cover/' + g.id)}?v=${g.cover_at}" alt="" style="max-width:100%;max-height:100%;">` : `<span style="font-size:11px;opacity:.6;text-align:center;">${g.cover_tried ? 'No box art' : 'Finding box art…'}</span>`}
+                        ${g.cover_at ? `<img src="${_abs('/api/launcher/retro/cover/' + g.id)}?v=${g.cover_at}" alt="" style="max-width:100%;max-height:100%;">` : `<span style="font-size:11px;opacity:.6;text-align:center;">${g.art_v === 2 ? 'No box art' : 'Finding box art…'}</span>`}
                     </div>
                     <div style="flex:1;min-width:0;">
                         <input data-rg-title="${esc(g.id)}" data-testid="retro-title-${esc(g.id)}" value="${esc(g.title)}" style="width:100%;font-weight:700;">
-                        <div style="font-size:12px;opacity:.7;margin:6px 0;">${SYS[g.sys] || g.sys} · ${fmtBytes(g.size)}</div>
+                        <div style="font-size:12px;opacity:.7;margin:6px 0;">${[SYS[g.sys] || g.sys, fmtBytes(g.size), g.genre, g.year].filter(Boolean).join(' · ')}</div>
                         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
                             <select data-rg-players="${esc(g.id)}" data-testid="retro-players-${esc(g.id)}">${[1, 2, 3, 4].map((n) => `<option value="${n}" ${(g.players || 1) === n ? 'selected' : ''}>${n} player${n > 1 ? 's' : ''}</option>`).join('')}</select>
                             <button type="button" class="apk-drop-link" data-rg-cover="${esc(g.id)}" data-testid="retro-cover-${esc(g.id)}">Change picture</button>
-                            ${g.cover_at || !g.cover_tried ? '' : `<button type="button" class="apk-drop-link" data-rg-find="${esc(g.id)}" data-testid="retro-find-${esc(g.id)}">Find box art</button>`}
+                            ${g.cover_at || g.art_v !== 2 ? '' : `<button type="button" class="apk-drop-link" data-rg-find="${esc(g.id)}" data-testid="retro-find-${esc(g.id)}">Find box art</button>`}
                             <button type="button" class="apk-drop-link" data-rg-del="${esc(g.id)}" data-testid="retro-delete-${esc(g.id)}" style="color:#ff6b6b;">Remove</button>
                         </div>
                     </div>

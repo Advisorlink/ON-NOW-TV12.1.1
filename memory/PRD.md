@@ -2215,3 +2215,9 @@ Recording: https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/
 - Preview library holds SMW, DKC, Zelda. LIVE onnowhub.com returns 404 for the endpoint until Save to GitHub -> deploy-launcher; then the user must upload games there (admin: https://onnowhub.com/launcher/admin -> Retro Games).
 - KNOWN: launcher admin has auth disabled (require_admin returns) -> the upload page is not actually private; ROM links are public.
 - PENDING: user will send a design for the game-picker screen (do not redesign before it arrives).
+
+## Retro 3.18.0 (34) - 2026-12-15: game picker rebuilt to the user's mock-up
+- User mock-up (artifact 4a990f24-2e26-4877-be67-e022ea46c255): left = brand header, console name, "16-BIT / N GAMES", 7-row list (landscape cover thumb, title, HOMEBREW tag, tick on the selected saved game, scrollbar); right = FEATURED GAME, big box art, overlapping GAMEPLAY STILL, serif title, "GENRE . YEAR", SAVED GAME pill; wallpaper = the game's cover blurred (mock-up showed a scenic painting; no per-game source for that).
+- `retro.py`: `find_art` now also saves a gameplay picture (libretro Named_Snaps -> `snaps/<id>.jpg`, GET /api/launcher/retro/snap/{id}) and genre/year (libretro-database metadat, cached a month). `ART_V` flag: games re-look-up art at startup when it is raised. Public list adds `snap`, `genre`, `year`.
+- `index.html` games view rewritten (ids gh, gc, list, sb, ft, big/bi, snap, bt, bm, bs); hint line and controller count hidden on this screen (not in the mock-up). No cover -> initials tile. Checked in Chromium at 1280x720 with the preview library + fake extra rows; not on the box.
+- Tools: /root/shots/gshot.py (not persisted) mocked /games.json; preview proxy returns 403 to python-urllib's default User-Agent (Java's default is fine).

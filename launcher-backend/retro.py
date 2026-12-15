@@ -20,6 +20,7 @@ SYSTEMS = {".sfc": "snes", ".smc": "snes", ".nes": "nes"}
 THUMBS = {"snes": "Nintendo_-_Super_Nintendo_Entertainment_System", "nes": "Nintendo_-_Nintendo_Entertainment_System"}
 REGIONS = {"u": "USA", "usa": "USA", "e": "Europe", "europe": "Europe", "j": "Japan", "japan": "Japan", "ue": "USA, Europe", "w": "World", "world": "World"}
 MAX_ROM = 64 * 1024 * 1024
+ART_V = 2  # raise to make every game look its pictures up again
 _lock = RLock()
 _dir: Path = Path(".")
 
@@ -47,6 +48,10 @@ def _public(g: dict) -> dict:
         out["players"] = g["players"]
     out["rom"] = f"retro/rom/{g['id']}"
     out["cover"] = f"retro/cover/{g['id']}?v={g['cover_at']}" if g.get("cover_at") else None
+    out["snap"] = f"retro/snap/{g['id']}?v={g['snap_at']}" if g.get("snap_at") else None
+    for k in ("genre", "year"):
+        if g.get(k):
+            out[k] = g[k]
     return out
 
 
@@ -88,42 +93,94 @@ def _art_index(sys: str) -> list[str]:
     return names
 
 
-def find_cover(sys: str, stem: str) -> bytes | None:
-    """Original box art for a game, as JPEG bytes, or None."""
+def _meta(sys: str, kind: str) -> dict:
+    """Genre or release year for every game of a console (libretro database), kept for a month."""
+    f = _dir / f"meta-{kind}-{sys}.json"
+    if f.is_file() and time.time() - f.stat().st_mtime < 30 * 86400:
+        return json.loads(f.read_text())
+    raw = _get(f"https://raw.githubusercontent.com/libretro/libretro-database/master/metadat/{kind}/{urllib.parse.quote(THUMBS[sys].replace('_', ' '))}.dat", 40).decode("utf-8", "replace")
+    out = dict(re.findall(r'(?:comment|name) "([^"]+)"\s+' + kind + r' "([^"]+)"', raw))
+    if out:
+        f.write_text(json.dumps(out))
+    return out
+
+
+def _picture(sys: str, folder: str, name: str, size: int) -> bytes | None:
     from PIL import Image
+    base = f"https://raw.githubusercontent.com/libretro-thumbnails/{THUMBS[sys]}/master/{folder}/"
+    try:
+        raw = _get(base + urllib.parse.quote(re.sub(r'[&*/:`<>?\\|"]', "_", name)) + ".png")
+        if len(raw) < 400 and raw.endswith(b".png"):  # an alias: the file only holds the name of the real picture
+            raw = _get(base + urllib.parse.quote(Path(raw.decode()).name))
+        im = Image.open(io.BytesIO(raw)).convert("RGB")
+        if im.width < size // 2:
+            im = im.resize((im.width * 2, im.height * 2), Image.NEAREST)
+        im.thumbnail((size, size))
+        out = io.BytesIO()
+        im.save(out, "JPEG", quality=88)
+        return out.getvalue()
+    except Exception:  # noqa: BLE001
+        return None
 
-    def grab(name: str) -> bytes | None:
-        try:
-            raw = _get(f"https://raw.githubusercontent.com/libretro-thumbnails/{THUMBS[sys]}/master/Named_Boxarts/{urllib.parse.quote(name)}.png")
-            if len(raw) < 400 and raw.endswith(b".png"):  # an alias: the file only holds the name of the real picture
-                raw = _get(f"https://raw.githubusercontent.com/libretro-thumbnails/{THUMBS[sys]}/master/Named_Boxarts/{urllib.parse.quote(Path(raw.decode()).name)}")
-            im = Image.open(io.BytesIO(raw)).convert("RGB")
-            im.thumbnail((640, 640))
-            out = io.BytesIO()
-            im.save(out, "JPEG", quality=88)
-            return out.getvalue()
-        except Exception:  # noqa: BLE001
-            return None
 
+def find_art(sys: str, stem: str) -> dict:
+    """Original box art, a gameplay picture, genre and year for a game; whatever can be found."""
     names = _cover_names(stem)
     try:
         index = _art_index(sys)
     except Exception:  # noqa: BLE001
         index = []
-    if not index:
-        return next((got for got in (grab(n) for n in names[:3]) if got), None)
     known = set(index)
-    hit = next((n for n in names if n in known), None)
-    if not hit:
+    tries = [n for n in names if n in known] if index else names[:3]
+    if index and not tries:
         norm = lambda s: re.sub(r"[^a-z0-9]+", " ", re.sub(r"\s*\([^\)]*\)", "", s).lower()).strip()  # noqa: E731
         want = norm(names[0])
         by: dict[str, list[str]] = {}
         for n in index:
             by.setdefault(norm(n), []).append(n)
-        same = by.get(want) or next((by[c] for c in difflib.get_close_matches(want, list(by), n=1, cutoff=0.88)), [])
-        same.sort(key=lambda n: (0 if "(USA" in n else 1 if "(Europe" in n or "(World" in n else 2, len(n)))
-        return next((got for got in (grab(n) for n in same[:3]) if got), None)
-    return grab(hit)
+        tries = by.get(want) or next((by[c] for c in difflib.get_close_matches(want, list(by), n=1, cutoff=0.88)), [])
+        tries.sort(key=lambda n: (0 if "(USA" in n else 1 if "(Europe" in n or "(World" in n else 2, len(n)))
+    out: dict = {}
+    for n in tries[:3]:
+        cover = _picture(sys, "Named_Boxarts", n, 640)
+        if cover:
+            out = {"cover": cover, "name": n}
+            break
+    for n in ([out["name"]] if out else []) + tries[:3] + names[:2]:
+        if "snap" not in out:
+            snap = _picture(sys, "Named_Snaps", n, 512)
+            if snap:
+                out["snap"] = snap
+        for kind, key in (("genre", "genre"), ("releaseyear", "year")):
+            if key not in out:
+                try:
+                    v = _meta(sys, kind).get(n)
+                except Exception:  # noqa: BLE001
+                    v = None
+                if v:
+                    out[key] = v.split("/")[0].strip() if key == "genre" else v[:4]
+    return out
+
+
+def _apply_art(gid: str, art: dict) -> None:
+    for folder, key in (("covers", "cover"), ("snaps", "snap")):
+        if art.get(key):
+            (_dir / folder).mkdir(parents=True, exist_ok=True)
+            (_dir / folder / f"{gid}.jpg").write_bytes(art[key])
+    with _lock:
+        games = _load()
+        for g in games:
+            if g["id"] == gid:
+                now = int(time.time())
+                if art.get("cover"):
+                    g["cover_at"] = now
+                if art.get("snap"):
+                    g["snap_at"] = now
+                for k in ("genre", "year"):
+                    if art.get(k):
+                        g[k] = art[k]
+                g["art_v"] = ART_V
+        _save(games)
 
 
 def _roms_in(z: zipfile.ZipFile, depth: int = 0):
@@ -199,19 +256,10 @@ async def fill_covers() -> None:
     _filling = True
     try:
         while True:
-            g = next((g for g in _load() if not g.get("cover_at") and not g.get("cover_tried")), None)
+            g = next((g for g in _load() if g.get("art_v") != ART_V), None)
             if not g:
                 return
-            art = await asyncio.to_thread(find_cover, g["sys"], g.get("source") or g["title"])
-            if art:
-                _set_cover(g["id"], art)
-            else:
-                with _lock:
-                    games = _load()
-                    for x in games:
-                        if x["id"] == g["id"]:
-                            x["cover_tried"] = int(time.time())
-                    _save(games)
+            _apply_art(g["id"], await asyncio.to_thread(find_art, g["sys"], g.get("source") or g["title"]))
     finally:
         _filling = False
 
@@ -266,10 +314,21 @@ def make_router(data_dir: Path, require_admin) -> APIRouter:
             raise HTTPException(404, "No cover")
         return FileResponse(f, media_type="image/jpeg", headers={"Cache-Control": "public, max-age=86400"})
 
+    @r.get("/api/launcher/retro/snap/{gid}")
+    def snap(gid: str):
+        f = _dir / "snaps" / f"{find(gid)['id']}.jpg"
+        if not f.is_file():
+            raise HTTPException(404, "No picture")
+        return FileResponse(f, media_type="image/jpeg", headers={"Cache-Control": "public, max-age=86400"})
+
+    @r.on_event("startup")
+    async def _catch_up() -> None:
+        asyncio.get_running_loop().create_task(fill_covers())
+
     @r.get("/api/admin/retro/games", dependencies=admin)
     def admin_games() -> dict:
         games = sorted(_load(), key=lambda g: (g["sys"], g["title"].lower()))
-        waiting = sum(1 for g in games if not g.get("cover_at") and not g.get("cover_tried"))
+        waiting = sum(1 for g in games if g.get("art_v") != ART_V)
         return {"games": games, "total_bytes": sum(g.get("size", 0) for g in games), "finding_art": waiting}
 
     @r.post("/api/admin/retro/games/{gid}", dependencies=admin)
@@ -306,10 +365,10 @@ def make_router(data_dir: Path, require_admin) -> APIRouter:
     @r.post("/api/admin/retro/games/{gid}/find-cover", dependencies=admin)
     async def refind(gid: str) -> dict:
         g = find(gid)
-        art = await asyncio.to_thread(find_cover, g["sys"], g.get("source") or g["title"])
-        if not art:
+        art = await asyncio.to_thread(find_art, g["sys"], g["title"])
+        _apply_art(gid, art)
+        if not art.get("cover"):
             raise HTTPException(404, "No box art found for this game. Upload a picture instead.")
-        _set_cover(gid, art)
         return find(gid)
 
     @r.delete("/api/admin/retro/games/{gid}", dependencies=admin)
@@ -319,6 +378,7 @@ def make_router(data_dir: Path, require_admin) -> APIRouter:
             _save([x for x in _load() if x["id"] != gid])
         (_dir / "roms" / g["file"]).unlink(missing_ok=True)
         (_dir / "covers" / f"{gid}.jpg").unlink(missing_ok=True)
+        (_dir / "snaps" / f"{gid}.jpg").unlink(missing_ok=True)
         return {"ok": True}
 
     return r

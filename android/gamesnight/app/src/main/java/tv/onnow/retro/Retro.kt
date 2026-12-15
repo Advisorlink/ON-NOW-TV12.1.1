@@ -90,7 +90,7 @@ class RetroHub(port: Int, private val asset: (String) -> InputStream?, private v
                 if (c.responseCode != 200) return@runCatching null
                 val base = u.substringBeforeLast("retro/games"); val src = JSONObject(c.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }).getJSONArray("games"); val out = JSONArray()
                 for (i in 0 until src.length()) { val g = src.getJSONObject(i); if (g.optString("sys") !in setOf("nes", "snes")) continue
-                    g.put("url", base + g.optString("rom")); if (g.optString("cover").let { it.isNotEmpty() && it != "null" }) g.put("cover", base + g.optString("cover")) else g.remove("cover"); out.put(g) }
+                    g.put("url", base + g.optString("rom")); for (k in arrayOf("cover", "snap")) if (g.optString(k).let { it.isNotEmpty() && it != "null" }) g.put(k, base + g.optString(k)) else g.remove(k); out.put(g) }
                 out
             }.getOrNull() ?: continue
             remote = got; remoteAt = SystemClock.elapsedRealtime(); runCatching { libFile.writeText(got.toString()) }; return

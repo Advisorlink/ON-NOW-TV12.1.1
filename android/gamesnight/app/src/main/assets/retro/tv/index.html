@@ -3,11 +3,15 @@
 html,body{margin:0;height:100%;background:#05061c;color:#fff;font-family:system-ui,Roboto,sans-serif;overflow:hidden}
 #menu{position:absolute;inset:0;background:#03030f}
 .bg{position:absolute;inset:0;background-size:cover;background-position:center;transition:opacity .35s;opacity:0}
-body[data-v=cons] #bgc{opacity:1}body[data-v=games] #bgg{opacity:.55;filter:blur(1.6vh);transform:scale(1.08)}
+body[data-v=cons] #bgc{opacity:1}body[data-v=games] #bgg{opacity:.85;filter:blur(2.2vh) saturate(1.25);transform:scale(1.25)}
 #shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(3,3,15,.55) 0,rgba(3,3,15,0) 20%,rgba(3,3,15,0) 52%,rgba(3,3,15,.82) 72%,#03030f 100%)}
-body[data-v=games] #shade{background:linear-gradient(90deg,rgba(3,3,15,.94) 0,rgba(3,3,15,.8) 52%,rgba(3,3,15,.45) 100%)}
+body[data-v=games] #shade{background:radial-gradient(85% 80% at 72% 42%,rgba(8,9,30,.15) 0,rgba(6,7,24,.62) 65%,rgba(5,6,26,.94) 100%),linear-gradient(90deg,rgba(6,7,26,.88) 0,rgba(6,7,26,.5) 46%,rgba(6,7,26,0) 100%)}
 .v{position:absolute;inset:0;display:none}body[data-v=cons] #cons,body[data-v=games] #gms{display:block}
-h1{margin:0;position:absolute;left:5vw;top:5vh;font-size:4.4vh;letter-spacing:.3em;font-weight:900}h1 b{color:#ffc21f}
+h1{margin:0;position:absolute;left:4vw;top:4.4vh;display:flex;align-items:center;gap:1.6vh;font-size:3.3vh;font-weight:900;letter-spacing:.04em;line-height:1}
+h1 i{width:5.4vh;height:5.4vh;border-radius:1.1vh;background:#1d3f8f;border:.25vh solid #5b8cff;display:flex;align-items:center;justify-content:center;box-shadow:0 0 2vh rgba(46,110,255,.5)}
+h1 i:before{content:"";width:2.2vh;height:3vh;border-radius:.4vh;background:linear-gradient(180deg,#bcd3ff 0 38%,#1d3f8f 38% 46%,#bcd3ff 46%)}
+h1 small{display:block;font-size:1.5vh;letter-spacing:.08em;color:#e6ecff;margin-bottom:.5vh}h1 b{color:#8fb8ff}h1 u{text-decoration:none;color:#ffc21f}
+body[data-v=games] #sub,body[data-v=games] #hint{display:none}
 #sub{position:absolute;right:5vw;top:5.6vh;font-size:2.2vh;color:#c9d3ff;background:rgba(8,10,36,.7);border:.25vh solid rgba(127,168,255,.4);border-radius:9vh;padding:.9vh 2.4vh}
 #cn{display:none}
 #ct{position:absolute;left:5vw;bottom:41vh;text-shadow:0 .3vh 1.2vh rgba(0,0,0,.8);font-size:2.7vh;color:#ffe27a;font-weight:700;letter-spacing:.06em}
@@ -17,17 +21,31 @@ h1{margin:0;position:absolute;left:5vw;top:5vh;font-size:4.4vh;letter-spacing:.3
 .c.off{filter:grayscale(.55) brightness(.62)}.c.off.on{filter:brightness(.9)}
 .c .nm{position:absolute;left:0;right:0;bottom:0;padding:5vh 1.4vh 1.4vh;font-size:2.2vh;font-weight:800;text-align:center;background:linear-gradient(180deg,rgba(3,3,15,0),rgba(3,3,15,.92))}
 .c .tg{position:absolute;right:1.2vh;bottom:1.2vh;font-size:1.5vh;font-weight:800;padding:.4vh 1.2vh;border-radius:9vh;background:#ffc21f;color:#1b1400}.c.off .tg{background:rgba(255,255,255,.85);color:#111}
-#gh{position:absolute;left:5vw;top:13vh;font-size:5.4vh;font-weight:900}#gc{position:absolute;left:5vw;top:20.5vh;font-size:2.2vh;color:#ffe27a;font-weight:700;letter-spacing:.06em}
-#lw{position:absolute;left:5vw;top:27vh;width:46vw;bottom:10vh;overflow:hidden}#list{transition:transform .18s;padding:1vh}
-.g{display:flex;align-items:center;gap:2.4vh;height:14.6vh;margin-bottom:2vh;padding:0 2vh 0 1.2vh;border-radius:2.2vh;background:rgba(255,255,255,.06);border:.35vh solid rgba(127,168,255,.2);transition:transform .12s,border-color .12s,background-color .12s}
-.g.on{transform:scale(1.025);border-color:#ffe27a;background:rgba(46,155,255,.3);box-shadow:0 0 3.5vh rgba(46,155,255,.55)}
-.g .th{flex:0 0 12.4vh;height:12.4vh;display:flex;align-items:center;justify-content:center}.g .th img{max-width:100%;max-height:100%;border-radius:.8vh;box-shadow:0 .4vh 1.4vh rgba(0,0,0,.6)}
-.g .t{font-size:3.1vh;font-weight:800;line-height:1.1}.g .by{font-size:1.75vh;color:#9fb0ff;margin-top:.7vh}.g .sv{margin-left:auto;font-size:1.8vh;color:#7dffa6;white-space:nowrap;font-weight:700}
-#big{position:absolute;right:5vw;top:14vh;width:66vh;height:56vh;display:flex;align-items:center;justify-content:center;transform:perspective(120vh) rotateY(-9deg)}
-#bi{max-width:100%;max-height:100%;border-radius:1.6vh;border:.5vh solid rgba(255,255,255,.9);box-shadow:0 2vh 7vh rgba(0,0,0,.8),0 0 8vh rgba(46,155,255,.5)}
-#bt{position:absolute;right:5vw;top:73vh;width:66vh;text-align:center;font-size:4vh;font-weight:900;line-height:1.05}
-#bt small{display:block;margin-top:.9vh;font-size:2vh;font-weight:700;color:#ffe27a}
-#none{position:absolute;left:5vw;top:30vh;font-size:3vh;color:#c9d3ff;display:none}
+#gh{position:absolute;left:4vw;top:11vh;font-size:6vh;font-weight:900;letter-spacing:.01em}
+#gc{position:absolute;left:4vw;top:19.2vh;font:2.3vh ui-monospace,Menlo,Consolas,monospace;color:#e8c26a;letter-spacing:.06em;text-transform:uppercase}
+#gl{position:absolute;left:4vw;top:22.4vh;width:40.8vw;height:.12vh;background:rgba(255,255,255,.28)}
+#lw{position:absolute;left:4vw;top:23.8vh;width:40.8vw;height:69vh;overflow:hidden}#list{transition:transform .18s}
+#sb{position:absolute;left:45.3vw;top:24vh;width:.4vh;height:68.4vh;border-radius:1vh;background:rgba(255,255,255,.1)}#sbt{width:100%;border-radius:1vh;background:rgba(255,255,255,.4);transition:transform .18s}
+.g{position:relative;box-sizing:border-box;display:flex;align-items:center;height:8.6vh;margin-bottom:1.23vh;padding:0 2vw 0 .8vw;border:.25vh solid transparent;border-radius:1vh}
+.g:after{content:"";position:absolute;left:calc(.8vw + 12vh);right:.6vw;bottom:-.75vh;height:.12vh;background:rgba(255,255,255,.2)}
+.g.on{background:#26267a;border-color:#e8c26a;box-shadow:0 0 3vh rgba(60,60,200,.45)}.g.on:after{display:none}
+.g .th{flex:0 0 12vh;height:8.2vh;border-radius:.6vh;overflow:hidden;background:#0a0b1c;display:flex;align-items:center;justify-content:center;border:.12vh solid rgba(255,255,255,.25)}
+.g .th img{width:100%;height:100%;object-fit:cover}.g .th.no{background:#3a1d5c;font:2vh ui-monospace,Menlo,Consolas,monospace;color:#e9dcff}
+.g .t{flex:1;min-width:0;margin-left:2vh;font-size:3vh;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.g.on .t{font-size:2.5vh}
+.g .tag{margin-left:1.4vh;font:1.35vh ui-monospace,Menlo,Consolas,monospace;color:#c9cbe0;letter-spacing:.06em}.g .ok{margin-left:1vh;font-size:2.6vh;color:#e8c26a;font-weight:900}
+#ft{position:absolute;left:55.4vw;width:35.9vw;top:11vh;display:flex;align-items:center;gap:1.3vw;font-size:2.1vh;font-weight:800;letter-spacing:.5em;color:#e8c26a;white-space:nowrap}
+#ft:before,#ft:after{content:"";flex:1;height:.12vh;background:rgba(232,194,106,.45)}
+#big{position:absolute;left:51.5vw;top:16.8vh;width:37vw;height:45.8vh;display:flex;align-items:flex-start;justify-content:flex-start}
+body.nosnap #big{left:55.4vw;width:35.9vw;height:58vh;justify-content:center}
+#bi{max-width:100%;max-height:100%;border-radius:.9vh;border:.2vh solid rgba(255,255,255,.85);box-shadow:0 2vh 6vh rgba(0,0,0,.75)}
+#snap{position:absolute;left:70.5vw;top:44.8vh;width:23.7vw;height:31.8vh;border-radius:1vh;border:.4vh solid #1b2550;outline:.15vh solid rgba(160,180,255,.55);background:#000 center/cover;box-shadow:0 2vh 6vh rgba(0,0,0,.8);image-rendering:pixelated}
+#snap span{position:absolute;left:1.6vh;bottom:1.4vh;padding:.5vh 2.4vh;border-radius:.8vh;background:rgba(10,14,40,.88);font:1.3vh ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em}
+body.nosnap #snap{display:none}
+#bt{position:absolute;left:53.4vw;width:39.9vw;top:78.6vh;height:12.2vh;display:flex;align-items:center;justify-content:center;text-align:center;font:700 5.3vh/1.13 Georgia,"Noto Serif","Times New Roman",serif}
+#bt span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#bm{position:absolute;left:53.4vw;width:39.9vw;top:91.2vh;text-align:center;font:1.9vh ui-monospace,Menlo,Consolas,monospace;letter-spacing:.55em;color:#e8c26a;text-transform:uppercase}
+#bs{position:absolute;left:68.4vw;width:9.4vw;top:94.5vh;height:3.1vh;border-radius:9vh;border:.12vh solid rgba(232,194,106,.5);background:rgba(20,16,30,.8);display:flex;align-items:center;justify-content:center;font:1.3vh ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em;color:#e8c26a}
+#none{position:absolute;left:4vw;top:27vh;font-size:3vh;color:#c9d3ff;display:none}
 #hint{position:absolute;left:5vw;right:5vw;bottom:3.4vh;font-size:2.2vh;color:#c9d3ff}
 #game{position:fixed!important;left:0;top:0;width:100vw;height:100vh;display:none;background:#000}body.play #game{display:block!important}body.play #menu{display:none}
 #load{position:absolute;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;background:#03030f;font-size:3.4vh;z-index:5}
@@ -36,9 +54,10 @@ h1{margin:0;position:absolute;left:5vw;top:5vh;font-size:4.4vh;letter-spacing:.3
 .ejs_menu_bar,.ejs_context_menu,.ejs_virtualGamepad_parent{display:none!important}
 </style></head><body>
 <div id="menu" data-testid="retro-menu"><div class="bg" id="bgc"></div><div class="bg" id="bgg"></div><div id="shade"></div>
-<h1><b>RETRO</b> ARCADE</h1><div id="sub" data-testid="retro-players">Scan the room code to use your phone as the controller</div>
+<h1><i></i><span><small>ON NOW</small><b>RETRO</b> ARCADE<u>.</u></span></h1><div id="sub" data-testid="retro-players">Scan the room code to use your phone as the controller</div>
 <div class="v" id="cons" data-testid="retro-consoles"><div id="cn" data-testid="retro-console-name"></div><div id="ct" data-testid="retro-console-info"></div><div id="row" data-testid="retro-console-row"></div></div>
-<div class="v" id="gms" data-testid="retro-games"><div id="gh" data-testid="retro-games-title"></div><div id="gc"></div><div id="lw"><div id="list" data-testid="retro-grid"></div></div><div id="none" data-testid="retro-empty">No games here yet</div><div id="big"><img id="bi" data-testid="retro-cover" alt=""></div><div id="bt" data-testid="retro-cover-title"></div></div>
+<div class="v" id="gms" data-testid="retro-games"><div id="gh" data-testid="retro-games-title"></div><div id="gc" data-testid="retro-games-info"></div><div id="gl"></div><div id="lw"><div id="list" data-testid="retro-grid"></div></div><div id="sb"><div id="sbt"></div></div><div id="none" data-testid="retro-empty">No games here yet</div>
+<div id="ft">FEATURED GAME</div><div id="big"><img id="bi" data-testid="retro-cover" alt=""></div><div id="snap" data-testid="retro-snap"><span>GAMEPLAY STILL</span></div><div id="bt" data-testid="retro-cover-title"></div><div id="bm" data-testid="retro-cover-info"></div><div id="bs" data-testid="retro-saved">SAVED GAME</div></div>
 <div id="hint" data-testid="retro-hint"></div></div>
 <div id="game"></div><div id="load"><i></i><span id="loadT">Loading…</span></div><div id="toast" data-testid="retro-toast"></div>
 <script>
@@ -54,13 +73,18 @@ function drawCons(){const c=CONS[ci],n=count(c.sys);
  const step=42.5,room=innerWidth/innerHeight*100*.9,off=Math.max(0,Math.min(CONS.length*step-2.5-room,(ci-1)*step));$('bgc').style.backgroundImage='url(art/bg-'+c.sys+'.jpg)';$('row').style.transform='translateX(-'+off+'vh)';
  $('cn').textContent=c.name;$('ct').textContent=c.tag+'   ·   '+(c.on?n+(n==1?' game':' games'):'Coming soon');
  $('hint').textContent=c.on?'◀ ▶  Choose a console     ·     A  Open     ·     Back  Leave':'◀ ▶  Choose a console     ·     Back  Leave'}
-function drawGames(){const c=CONS[ci],g=list[gi];
- $('bgg').style.backgroundImage='url(art/bg-'+c.sys+'.jpg)';$('gh').textContent=c.name;$('gc').textContent=c.tag+'   ·   '+list.length+(list.length==1?' game':' games');
- $('list').innerHTML=list.map((x,i)=>'<div class="g'+(i==gi?' on':'')+'" data-testid="retro-game-'+x.id+'"><div class="th"><img src="'+esc(cover(x))+'" onerror="alt(this,\''+x.sys+'\')"></div><div><div class="t">'+esc(x.title)+'</div><div class="by">'+[x.players>1?'1–'+x.players+' players':x.players?'1 player':'',esc(x.by)].filter(Boolean).join('  ·  ')+'</div></div><div class="sv">'+(x.saved?'● Saved game':'')+'</div></div>').join('');
- const step=16.6,room=innerHeight*.63/innerHeight*100,off=Math.max(0,Math.min(list.length*step-room+2,(gi-1)*step));$('list').style.transform='translateY(-'+off+'vh)';
- $('none').style.display=g?'none':'block';$('big').style.display=g?'flex':'none';$('bt').style.display=g?'block':'none';
- if(g){const b=$('bi');b.onerror=()=>alt(b,g.sys);if(b.dataset.s!=cover(g)){b.dataset.s=cover(g);b.src=cover(g)}$('bt').innerHTML=esc(g.title)+'<small>'+(g.saved?'Saved game ready':c.name)+'</small>'}
- $('hint').textContent=!g?'Back  Consoles':g.saved?'▲ ▼  Choose a game     ·     A  Continue     ·     B  Start again     ·     Back  Consoles':'▲ ▼  Choose a game     ·     A  Play     ·     Back  Consoles'}
+function drawGames(){const c=CONS[ci],g=list[gi],ROWS=7,step=9.83;
+ $('gh').textContent=c.name;$('gc').textContent=c.tag.split(' · ')[0]+'   /   '+list.length+(list.length==1?' game':' games');
+ $('list').innerHTML=list.map((x,i)=>'<div class="g'+(i==gi?' on':'')+'" data-testid="retro-game-'+x.id+'"><div class="th"><img src="'+esc(cover(x))+'" onerror="noart(this,\''+esc(x.title).replace(/'/g,'')+'\')"></div><div class="t">'+esc(x.title)+'</div>'+(x.by?'<span class="tag">HOMEBREW</span>':'')+(x.saved&&i==gi?'<span class="ok">✓</span>':'')+'</div>').join('');
+ const top=Math.max(0,Math.min(list.length-ROWS,gi-3));$('list').style.transform='translateY(-'+top*step+'vh)';
+ $('sb').style.display=list.length>ROWS?'block':'none';$('sbt').style.height=Math.min(100,ROWS/Math.max(1,list.length)*100)+'%';$('sbt').style.transform='translateY('+(list.length>ROWS?top/list.length*68.4:0)+'vh)';
+ for(const id of ['ft','big','snap','bt','bm','bs'])$(id).style.display=g?'':'none';$('none').style.display=g?'none':'block';
+ if(!g){$('bgg').style.backgroundImage='url(art/bg-'+c.sys+'.jpg)';return}
+ document.body.classList.toggle('nosnap',!g.snap);$('bgg').style.backgroundImage='url('+cover(g)+'),url(art/bg-'+c.sys+'.jpg)';
+ const b=$('bi');b.onerror=()=>alt(b,g.sys);if(b.dataset.s!=cover(g)){b.dataset.s=cover(g);b.src=cover(g)}
+ if(g.snap)$('snap').style.backgroundImage='url('+g.snap+')';
+ $('bt').innerHTML='<span>'+esc(g.title).replace(': ',':<br>')+'</span>';$('bm').textContent=[g.genre,g.year].filter(Boolean).join(' • ')||(g.by?'Homebrew':c.name);$('bs').style.display=g.saved?'flex':'none'}
+function noart(i,t){const p=i.parentNode;p.classList.add('no');p.textContent=t.split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase()}
 function alt(i,sys){i.onerror=null;i.src='art/con-'+sys+'.jpg'}
 function draw(){document.body.dataset.v=view;if(view=='cons')drawCons();else drawGames()}
 function players(n){$('sub').textContent=n>0?n+(n==1?' controller':' controllers')+' connected':'Scan the room code to use your phone as the controller'}
