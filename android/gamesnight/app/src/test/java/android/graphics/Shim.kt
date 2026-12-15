@@ -12,6 +12,7 @@ fun awt(c: Int) = java.awt.Color(c, true)
 class RectF(@JvmField var left: Float, @JvmField var top: Float, @JvmField var right: Float, @JvmField var bottom: Float) {
     constructor() : this(0f, 0f, 0f, 0f)
     fun set(l: Float, t: Float, r: Float, b: Float) { left = l; top = t; right = r; bottom = b }
+    fun setEmpty() = set(0f, 0f, 0f, 0f); fun contains(x: Float, y: Float) = left < right && top < bottom && x >= left && x < right && y >= top && y < bottom
     fun width() = right - left; fun height() = bottom - top; fun centerX() = (left + right) / 2; fun centerY() = (top + bottom) / 2
 }
 open class Shader { enum class TileMode { CLAMP, REPEAT, MIRROR }; var paint: java.awt.Paint? = null }

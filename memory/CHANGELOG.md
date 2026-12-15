@@ -12424,3 +12424,8 @@ User picked the final setup after testing; Settings → Performance section, HUD
 - Retro Games file picker: removed the `accept` filter so phones/tablets no longer grey out game files.
 - Needs Save to GitHub → deploy-backend to reach onnowhub.com.
 - Still pending: Games Night 3.18.x build with Retro in top bar + reference-matched console screen + same-Wi-Fi text (last build failed in ShotTest; not rebuilt). Admin auth (`require_admin`) is still disabled.
+
+## 2026-12-15 — Games Night 3.19.0-36
+- Retro Gaming moved off the game tiles to the top bar (beside the adult section); console screen with console photos/logos + QR on the right; "phone must be on the same Wi-Fi network as this box" on Games Night and Retro.
+- Build fix: test shim `android/graphics/Shim.kt` RectF gained `setEmpty`/`contains` (ShotTest was failing).
+- 35 tests pass (incl. "the top bar opens Retro Gaming" and Retro not in tiles). Link `/api/dl/gamesnight/<code>` serves 3.19.0-36, hash match. NOT tested on a real box; console screen not compared again against the user's reference pictures.
