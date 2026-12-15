@@ -12445,3 +12445,9 @@ User picked the final setup after testing; Settings → Performance section, HUD
 - Cause: every move in the Retro game list rebuilt all 325 rows and re-downloaded every cover (server sends no-store), plus a full-screen blurred background swap per move; holding a direction did nothing.
 - Fix (`assets/retro/tv/index.html`, `Retro.kt`): only the 7 visible rows exist; big cover/background/still update 220 ms after the highlight rests; covers and stills are fetched once and kept on the box (`/img?u=` via RetroHub.picture, filesDir/retro/img); holding Up/Down repeats; Left/Right jump 7 games; "n of total" shown; highlighted game's ROM is pre-fetched (`A.warm`).
 - Browser check with the 325-game list: 120 moves in 16 ms, 7 rows in page. 35 tests pass, download hash match. NOT tested on a real box.
+
+## 2026-12-15 — Games Night 3.21.0-39 (Retro loading screen + preloaded art)
+- New animated `Loading` view (Retro.kt): gradient glow, three spinning rings, RETRO ARCADE title, progress bar "Getting box art N of M". In-game "Loading <title>" overlay restyled to match.
+- `RetroHub.preload`: all covers downloaded to the box (8 at a time) before the list shows (max 80 s, first visit only; later visits are instant); stills follow in the background. Page also pre-decodes covers 21 above / 28 below.
+- Held Up/Down now repeats every tick and speeds up (x2 after ~12 repeats, x3 after ~40).
+- 36 tests pass (new retroLoading shot at /root/shots/gn/retro_loading_*.jpg via GRADLE_OPTS=-Dshots=...). Download hash match. NOT tested on a real box.

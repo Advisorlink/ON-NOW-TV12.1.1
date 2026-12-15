@@ -61,8 +61,8 @@ body.nosnap #snap{display:none}
 #none{position:absolute;left:4vw;top:27vh;font-size:3vh;color:#c9d3ff;display:none}
 #hint{position:absolute;left:3.5vw;right:5vw;bottom:4.4vh;white-space:pre;font-size:2.2vh;color:#c9d3ff}
 #game{position:fixed!important;left:0;top:0;width:100vw;height:100vh;display:none;background:#000}body.play #game{display:block!important}body.play #menu{display:none}
-#load{position:absolute;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;background:#03030f;font-size:3.4vh;z-index:5}
-#load i{width:7vh;height:7vh;border-radius:50%;border:.8vh solid rgba(255,255,255,.15);border-top-color:#ffc21f;animation:s 1s linear infinite;margin-bottom:3vh}@keyframes s{to{transform:rotate(360deg)}}
+#load{position:absolute;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;background:radial-gradient(50% 55% at 80% 20%,rgba(200,70,255,.3),transparent 70%),radial-gradient(55% 60% at 20% 80%,rgba(58,91,255,.3),transparent 70%),linear-gradient(135deg,#070a26,#120a3c 55%,#05061c);font-size:3.4vh;font-weight:800;z-index:5}
+#load i{width:13vh;height:13vh;border-radius:50%;border:1vh solid rgba(255,255,255,.12);border-top-color:#45e0ff;border-bottom-color:#ff5ad1;box-shadow:0 0 5vh rgba(69,224,255,.45);animation:s 1s linear infinite;margin-bottom:3vh}@keyframes s{to{transform:rotate(360deg)}}
 #toast{position:absolute;left:50%;top:12vh;transform:translateX(-50%);background:rgba(8,10,36,.9);border:.3vh solid #7fa8ff;border-radius:9vh;padding:1.2vh 3vh;font-size:2.4vh;display:none;z-index:9}
 .ejs_menu_bar,.ejs_context_menu,.ejs_virtualGamepad_parent{display:none!important}
 </style></head><body>
@@ -98,6 +98,7 @@ function drawGames(){const c=CONS[ci],g=list[gi],ROWS=7;
  const top=Math.max(0,Math.min(list.length-ROWS,gi-3));
  if(top!=rowTop||rowSys!=c.sys+list.length){rowTop=top;rowSys=c.sys+list.length;$('list').innerHTML=list.slice(top,top+ROWS).map((x,k)=>row(x,top+k)).join('')}
  for(const e of $('list').children)e.classList.toggle('on',+e.dataset.i==gi);
+ for(let i=top-21;i<top+28;i++){const x=list[i];if(x&&!pre[x.id]){pre[x.id]=new Image();pre[x.id].src=cover(x)}}
  $('sb').style.display=list.length>ROWS?'block':'none';$('sbt').style.height=Math.min(100,ROWS/Math.max(1,list.length)*100)+'%';$('sbt').style.transform='translateY('+(list.length>ROWS?top/list.length*68.4:0)+'vh)';
  for(const id of ['ft','big','snap','bt','bm','bs'])$(id).style.display=g?'':'none';$('none').style.display=g?'none':'block';
  if(!g){$('bgg').style.backgroundImage='url(art/bg-'+c.sys+'.jpg)';return}
@@ -107,7 +108,7 @@ function drawGames(){const c=CONS[ci],g=list[gi],ROWS=7;
   const b=$('bi');b.onerror=()=>alt(b,g.sys);if(b.dataset.s!=cover(g)){b.dataset.s=cover(g);b.src=cover(g)}
   if(g.snap)$('snap').style.backgroundImage='url('+g.snap+')';
   if(N&&N.warm)N.warm(g.id)},b0?220:0);b0=1}
-let b0=0;
+let b0=0;const pre={};
 function noart(i,t){const p=i.parentNode;p.classList.add('no');p.textContent=t.split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase()}
 function alt(i,sys){i.onerror=null;i.src='art/con-'+sys+'.jpg'}
 function draw(){document.body.dataset.v=view;if(view=='cons')drawCons();else drawGames()}

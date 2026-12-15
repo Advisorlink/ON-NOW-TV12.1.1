@@ -141,6 +141,16 @@ class RetroHub(port: Int, private val asset: (String) -> InputStream?, private v
             val tmp = File(f.path + "." + Thread.currentThread().id); tmp.writeBytes(c.inputStream.use { it.readBytes() }); tmp.renameTo(f); f.takeIf { it.length() > 0 }
         }.getOrNull()
     }
+    /** Brings every game's box art onto the box before the list shows; the gameplay stills follow quietly afterwards. */
+    fun preload(progress: (Int, Int) -> Unit) {
+        refresh(); val l = list(); val all = (0 until l.length()).map { l.getJSONObject(it) }
+        fun urls(k: String) = all.map { it.optString(k) }.filter { it.startsWith("https://") }
+        val covers = urls("cover"); val n = java.util.concurrent.atomic.AtomicInteger(0); progress(0, covers.size)
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(8)
+        for (u in covers) pool.execute { runCatching { picture(u) }; progress(n.incrementAndGet(), covers.size) }
+        pool.shutdown(); pool.awaitTermination(80, java.util.concurrent.TimeUnit.SECONDS)
+        val later = java.util.concurrent.Executors.newFixedThreadPool(3); for (u in urls("snap")) later.execute { runCatching { picture(u) } }; later.shutdown()
+    }
     /** Fetches a game ahead of time while it is highlighted, so OK starts it straight away. */
     fun warm(id: String) { val g = game(id) ?: return; rom(g.optString("file")) }
     private fun safe(s: String) = s.replace(Regex("[^A-Za-z0-9_-]"), "").take(60).ifEmpty { "x" }
@@ -283,14 +293,13 @@ class MainActivity : Activity() {
         @Suppress("DEPRECATION")
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
         val f = FrameLayout(this); f.setBackgroundColor(0xFF05061C.toInt()); root = f
-        val wait = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.VERTICAL; gravity = android.view.Gravity.CENTER; setBackgroundColor(0xFF05061C.toInt())
-            addView(android.widget.ProgressBar(context))
-            addView(android.widget.TextView(context).apply { text = "Loading your game consoles…"; textSize = 30f; setTextColor(0xFFFFD34D.toInt()); typeface = android.graphics.Typeface.DEFAULT_BOLD; gravity = android.view.Gravity.CENTER; setPadding(0, 36, 0, 0) }) }
+        val wait = Loading(this)
         f.addView(wait, FrameLayout.LayoutParams(-1, -1)); setContentView(f)
         ui.postDelayed({ if (!isFinishing && !isDestroyed) boot(f, wait) }, 60)
     }
     @SuppressLint("SetJavaScriptEnabled")
-    private fun boot(f: FrameLayout, wait: View) {
+    private var pageReady = false; private var artReady = false
+    private fun boot(f: FrameLayout, wait: Loading) {
         var h: RetroHub? = null; var port = 0
         for (p in intArrayOf(8422, 8423, 8424)) { val t = RetroHub(p, { path -> runCatching { assets.open(path) }.getOrNull() }, File(filesDir, "retro")); if (runCatching { t.start(30000, true) }.isSuccess) { h = t; port = p; break } else t.shutdown() }
         if (h == null) { Toast.makeText(this, "Could not start Retro Arcade on this box", Toast.LENGTH_LONG).show(); finish(); return }
@@ -304,7 +313,7 @@ class MainActivity : Activity() {
         w.addJavascriptInterface(object {
             @JavascriptInterface fun close() { ui.post { finish() } }
             @JavascriptInterface fun warm(id: String) { Thread { runCatching { h.warm(id) } }.start() }
-            @JavascriptInterface fun ready() { ui.post { f.removeView(wait) } }
+            @JavascriptInterface fun ready() { ui.post { pageReady = true; if (artReady) f.removeView(wait) } }
             @JavascriptInterface fun now(sys: String, title: String) { h.now(sys.take(8), title.take(60)); if (sys.isNotEmpty()) { ui.postDelayed({ tap() }, 300); ui.postDelayed({ tap() }, 2500) } }
             /** True when the built-in emulator takes the game; false sends the page to the web one. */
             @JavascriptInterface fun play(id: String, resume: Boolean): Boolean { if (!nativeOk) return false; ui.post { startNative(id, resume) }; return true }
@@ -313,7 +322,11 @@ class MainActivity : Activity() {
         h.onButton = { p, k, v -> press(p, k, v) }
         h.onMenu = { ui.post { leave() } }
         h.onPlayers = { n -> js("players($n)") }
-        f.addView(w, 0); ui.postDelayed({ f.removeView(wait) }, 25000)
+        f.addView(w, 0); ui.postDelayed({ f.removeView(wait) }, 90000)
+        Thread {
+            runCatching { h.preload { done, total -> wait.done = done; wait.total = total } }
+            ui.post { artReady = true; if (pageReady) f.removeView(wait) }
+        }.start()
         w.loadUrl("http://127.0.0.1:$port/tv/index.html")
     }
 
@@ -327,10 +340,51 @@ class MainActivity : Activity() {
             KeyEvent.KEYCODE_BACK -> { if (e.action == KeyEvent.ACTION_UP) leave(); return true }
             else -> return super.dispatchKeyEvent(e)
         }
-        if (e.action == KeyEvent.ACTION_DOWN && (e.repeatCount == 0 || game == null && k in 4..7 && e.repeatCount % 2 == 0)) press(0, k, 1) else if (e.action == KeyEvent.ACTION_UP) press(0, k, 0)
+        if (e.action == KeyEvent.ACTION_DOWN && (e.repeatCount == 0 || game == null && k in 4..7)) { press(0, k, 1); if (game == null && e.repeatCount > 12) press(0, k, 1); if (game == null && e.repeatCount > 40) press(0, k, 1) } else if (e.action == KeyEvent.ACTION_UP) press(0, k, 0)
         return true
     }
     override fun onPause() { val n = game; if (n != null) { save(n); n.reg.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE) } else js("save()"); web?.onPause(); super.onPause() }
     override fun onResume() { super.onResume(); web?.onResume(); game?.reg?.handleLifecycleEvent(Lifecycle.Event.ON_RESUME) }
     override fun onDestroy() { game?.let { close(it) }; hub?.shutdown(); web?.let { it.loadUrl("about:blank"); it.destroy() }; web = null; super.onDestroy() }
+}
+
+/** The opening screen: shown the moment Retro is chosen, while the consoles and box art are made ready. */
+class Loading(c: android.content.Context) : View(c) {
+    @Volatile var done = 0; @Volatile var total = 0
+    private val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG); private val box = android.graphics.RectF(); private val t0 = SystemClock.uptimeMillis(); private var shown = 0f
+    private val bold = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT_BOLD, android.graphics.Typeface.BOLD_ITALIC)
+    private fun glow(cv: android.graphics.Canvas, x: Float, y: Float, r: Float, color: Int) {
+        p.style = android.graphics.Paint.Style.FILL; p.shader = android.graphics.RadialGradient(x, y, r, color, color and 0x00FFFFFF, android.graphics.Shader.TileMode.CLAMP); cv.drawCircle(x, y, r, p); p.shader = null }
+    override fun onDraw(cv: android.graphics.Canvas) { paint(cv, width.toFloat(), height.toFloat(), (SystemClock.uptimeMillis() - t0) / 1000f); postInvalidateOnAnimation() }
+    fun paint(cv: android.graphics.Canvas, w: Float, h: Float, t: Float) {
+        val u = h / 100f; val cx = w / 2; val cy = h * 0.40f
+        p.style = android.graphics.Paint.Style.FILL
+        p.shader = android.graphics.LinearGradient(0f, 0f, w, h, intArrayOf(0xFF070A26.toInt(), 0xFF120A3C.toInt(), 0xFF05061C.toInt()), null, android.graphics.Shader.TileMode.CLAMP); cv.drawRect(0f, 0f, w, h, p); p.shader = null
+        val sway = Math.sin(t * 0.7).toFloat()
+        glow(cv, w * (0.22f + 0.03f * sway), h * 0.78f, h * 0.55f, 0x553A5BFF); glow(cv, w * (0.80f - 0.03f * sway), h * 0.20f, h * 0.50f, 0x55C846FF); glow(cv, cx, cy, 30 * u, 0x4445E0FF)
+        // Three rings turning at their own pace around a small cartridge.
+        p.style = android.graphics.Paint.Style.STROKE; p.strokeCap = android.graphics.Paint.Cap.ROUND
+        val rings = arrayOf(Triple(15f, 0xFF45E0FF.toInt(), 150f), Triple(11.6f, 0xFFFF5AD1.toInt(), -220f), Triple(8.2f, 0xFFFFD34D.toInt(), 300f))
+        for ((r, color, speed) in rings) { val rad = r * u; box.set(cx - rad, cy - rad, cx + rad, cy + rad)
+            p.strokeWidth = 0.5f * u; p.color = 0x22FFFFFF; cv.drawCircle(cx, cy, rad, p)
+            p.strokeWidth = 1.1f * u; p.color = color; p.setShadowLayer(2.2f * u, 0f, 0f, color); cv.drawArc(box, t * speed, 95f, false, p); cv.drawArc(box, t * speed + 180f, 40f, false, p); p.clearShadowLayer() }
+        p.style = android.graphics.Paint.Style.FILL; val beat = 1f + 0.06f * Math.sin(t * 3.2).toFloat(); val cw = 4.6f * u * beat; val ch = 5.6f * u * beat
+        p.color = 0xFF12305F.toInt(); box.set(cx - cw / 2, cy - ch / 2, cx + cw / 2, cy + ch / 2); cv.drawRoundRect(box, 0.9f * u, 0.9f * u, p)
+        p.color = 0xFF45E0FF.toInt(); box.set(cx - cw * 0.32f, cy - ch * 0.26f, cx + cw * 0.32f, cy - ch * 0.02f); cv.drawRoundRect(box, 0.3f * u, 0.3f * u, p)
+        // Title in two colours, centred as one line.
+        p.typeface = bold; p.textSize = 7.4f * u; p.textAlign = android.graphics.Paint.Align.LEFT; p.letterSpacing = 0.04f
+        val a = "RETRO"; val b = " ARCADE"; val wa = p.measureText(a); val x0 = cx - (wa + p.measureText(b)) / 2; val ty = h * 0.685f
+        p.shader = android.graphics.LinearGradient(x0, 0f, x0 + wa, 0f, 0xFFFF5AD1.toInt(), 0xFFC86BFF.toInt(), android.graphics.Shader.TileMode.CLAMP); cv.drawText(a, x0, ty, p); p.shader = null
+        p.color = 0xFF45E0FF.toInt(); cv.drawText(b, x0 + wa, ty, p); p.letterSpacing = 0f
+        // The bar fills as box art arrives; before the count is known a light sweeps along it.
+        val bw = w * 0.34f; val bx = cx - bw / 2; val by = h * 0.755f; val bh = 1.1f * u; val want = if (total > 0) done.toFloat() / total else 0f; shown += (want - shown) * 0.12f
+        p.color = 0x33FFFFFF; box.set(bx, by, bx + bw, by + bh); cv.drawRoundRect(box, bh, bh, p)
+        p.shader = android.graphics.LinearGradient(bx, 0f, bx + bw, 0f, 0xFF45E0FF.toInt(), 0xFFFF5AD1.toInt(), android.graphics.Shader.TileMode.CLAMP)
+        if (total > 0) box.set(bx, by, bx + bw * shown.coerceIn(0.02f, 1f), by + bh) else { val s = (t * 0.8f) % 1.3f - 0.3f; box.set(bx + bw * s.coerceIn(0f, 1f), by, bx + bw * (s + 0.3f).coerceIn(0f, 1f), by + bh) }
+        p.setShadowLayer(1.6f * u, 0f, 0f, 0xFF45E0FF.toInt()); cv.drawRoundRect(box, bh, bh, p); p.clearShadowLayer(); p.shader = null
+        p.typeface = android.graphics.Typeface.DEFAULT_BOLD; p.textAlign = android.graphics.Paint.Align.CENTER; p.textSize = 3f * u; p.color = 0xFFFFFFFF.toInt()
+        cv.drawText("Loading your game consoles" + ".".repeat(1 + (t * 2).toInt() % 3), cx, h * 0.835f, p)
+        p.typeface = android.graphics.Typeface.DEFAULT; p.textSize = 2.1f * u; p.color = 0xFFB9B4FF.toInt()
+        cv.drawText(if (total > 0 && done < total) "Getting box art  $done of $total" else if (total > 0) "Box art ready" else "Opening the games library", cx, h * 0.885f, p)
+    }
 }

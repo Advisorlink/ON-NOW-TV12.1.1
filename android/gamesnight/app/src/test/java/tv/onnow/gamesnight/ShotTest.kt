@@ -148,6 +148,13 @@ class ShotTest {
         home.lock(); repeat(5) { type("0000") }; type("4321"); org.junit.Assert.assertFalse("five misses pause the keypad", open())
         hub.runCatching { stop() }
     }
+    @Test fun retroLoading() {
+        val dir = System.getProperty("shots").orEmpty().takeIf { it.isNotEmpty() } ?: return
+        val v = tv.onnow.retro.Loading(object : android.content.ContextWrapper(null) {})
+        for ((name, d) in listOf("retro_loading_a" to 0, "retro_loading_b" to 120)) { v.done = d; v.total = if (d > 0) 325 else 0
+            val out = Bitmap.createBitmap(1280, 720, Bitmap.Config.ARGB_8888); val cv = Canvas(out); repeat(40) { v.paint(cv, 1280f, 720f, 1.3f) }
+            val im = java.awt.image.BufferedImage(1280, 720, java.awt.image.BufferedImage.TYPE_INT_RGB); im.createGraphics().drawImage(out.img, 0, 0, null); javax.imageio.ImageIO.write(im, "jpg", File(dir, "$name.jpg")) }
+    }
     /** Touchscreen: tabs, the PIN pad, tiles in the row and the grid, and Play Now all answer to a tap. */
     @Test fun touchHome() {
         Skin.loader = { p -> File(root, p).takeIf { it.isFile }?.inputStream() }

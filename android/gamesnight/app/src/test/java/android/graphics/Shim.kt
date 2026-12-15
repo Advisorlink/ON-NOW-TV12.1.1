@@ -35,6 +35,7 @@ class Paint(flags: Int) {
     fun getTextAlign() = al; fun setTextAlign(a: Align) { al = a }; fun getShader() = sh; fun setShader(s: Shader?): Shader? { sh = s; return s }
     fun setStrokeJoin(j: Join) { jn = j }; fun setStrokeCap(c: Cap) { cp = c }; fun setAlpha(a: Int) { col = (col and 0xFFFFFF) or (a shl 24) }; fun getAlpha() = col ushr 24; private var fb = true; fun setFilterBitmap(b: Boolean) { fb = b }; fun isFilterBitmap() = fb; fun setAntiAlias(b: Boolean) {}
     fun setShadowLayer(r: Float, dx: Float, dy: Float, c: Int) {}; fun clearShadowLayer() {}
+    var letterSpacing = 0f
     fun font(): Font = Font("SansSerif", (if ((tf?.style ?: 0) and 1 != 0) Font.BOLD else 0) or (if ((tf?.style ?: 0) and 2 != 0) Font.ITALIC else 0), 10).deriveFont(ts * 0.96f)
     private val frc = java.awt.font.FontRenderContext(null, true, true)
     fun measureText(s: String) = font().getStringBounds(s, frc).width.toFloat()
