@@ -3,7 +3,7 @@
  * the app opens.  Bump APP_VERSION and prepend a new entry to
  * WHATS_NEW whenever a release ships user-facing changes.
  */
-export const APP_VERSION = '1.5.6';
+export const APP_VERSION = '1.5.7';
 // The boot "What's new" tour covers every release from this version up
 // to APP_VERSION (user: start at 1.4.0 this time).  Bump the floor to the
 // current version when shipping the next update so only new work shows.
@@ -27,6 +27,18 @@ export function releasesForTour() {
 // Most-recent version first.  Only the entry matching APP_VERSION is
 // shown in the "What's New" popup.  `icon` = lucide icon name.
 export const WHATS_NEW = {
+    '1.5.7': {
+        date: 'December 2026',
+        headline: 'Trailers are back',
+        items: [
+            {
+                icon: 'play', accent: '#5DC8FF',
+                title: 'Trailers play again on Home and on title pages',
+                detail: 'YouTube changed how it hands out trailers, which stopped them starting. The app now fetches the picture and sound separately and plays them together.',
+                how: 'Rest on a cover on Home, or press Trailer on a title page.',
+            },
+        ],
+    },
     '1.5.6': {
         date: 'October 2026',
         headline: 'Speed test in the top bar',

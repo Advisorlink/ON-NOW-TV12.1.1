@@ -20,7 +20,7 @@ import { isBox, resolveMuxedTrailer, resolveHdFromCandidates } from '@/lib/trail
 import { useNativeBackTrap, triggerTrapBack } from '@/hooks/useNativeBackTrap';
 import HdTrailerVideo from '@/components/HdTrailerVideo';
 
-const HD_WAIT_MS = 5000;
+const HD_WAIT_MS = 12000;
 
 export default function TrailerModal({
     youtubeKey,
@@ -123,6 +123,24 @@ export default function TrailerModal({
         return () => clearTimeout(t);
     }, [nativeState, framesFlowing, hd]);
 
+    /* Step down from HD: the card's own source — a lower picture + sound
+     * pair (tried once) or one combined file — else the iframe. */
+    const lowerTried = useRef(false);
+    useEffect(() => { lowerTried.current = false; }, [youtubeKey]);
+    const showLower = (r) => {
+        if (r?.url && r.audioUrl && !lowerTried.current) {
+            lowerTried.current = true;
+            setHd({ videoUrl: r.url, audioUrl: r.audioUrl, rawVideoUrl: r.rawUrl || '', rawAudioUrl: r.rawAudioUrl || '', title: r.title || '' });
+            setNativeState('hd');
+        } else if (r?.url && !r.audioUrl) {
+            setNativeUrl(r.url);
+            setNativeTitle(r.title || '');
+            setNativeState('muxed');
+        } else {
+            setNativeState('failed');
+        }
+    };
+
     /* Native path — everything plays INSIDE the WebView (no player
      * hand-off).  Order on the box: HD DASH pair (1080p/720p, two synced
      * elements via <HdTrailerVideo/>) → muxed ≤720p <video> → iframe.
@@ -162,13 +180,7 @@ export default function TrailerModal({
                 ? nativeSource
                 : await resolveMuxedTrailer(candidates, () => cancelled);
             if (cancelled) return;
-            if (r?.url) {
-                setNativeUrl(r.url);
-                setNativeTitle(r.title || '');
-                setNativeState('muxed');
-            } else {
-                setNativeState('failed');
-            }
+            showLower(r);
         })();
         return () => {
             cancelled = true;
@@ -180,15 +192,10 @@ export default function TrailerModal({
     const onHdError = async () => {
         const t = nativeVideoRef.current?.currentTime;
         if (Number.isFinite(t) && t > 0) startAtRef.current = t;
+        const failedUrl = hd?.videoUrl;
         setHd(null);
         const r = nativeSource?.url ? nativeSource : await resolveMuxedTrailer(candidates);
-        if (r?.url) {
-            setNativeUrl(r.url);
-            setNativeTitle(r.title || '');
-            setNativeState('muxed');
-        } else {
-            setNativeState('failed');
-        }
+        showLower(r?.url === failedUrl ? null : r);
     };
 
     // Reset ready state whenever we swap candidate — the new
@@ -450,10 +457,12 @@ export default function TrailerModal({
                             />
                         )}
                         <HdTrailerVideo
-                            key={`hd-${currentKey}`}
+                            key={`hd-${hd.videoUrl}`}
                             videoRef={nativeVideoRef}
                             videoUrl={hd.videoUrl}
                             audioUrl={hd.audioUrl || ''}
+                            fallbackVideoUrl={hd.rawVideoUrl || ''}
+                            fallbackAudioUrl={hd.rawAudioUrl || ''}
                             startAt={startAtRef.current}
                             controls
                             onPlaying={() => setFramesFlowing(true)}

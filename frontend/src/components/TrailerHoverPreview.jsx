@@ -25,6 +25,7 @@ import TrailerModal from '@/components/TrailerModal';
 import { useNativeBackTrap, triggerTrapBack } from '@/hooks/useNativeBackTrap';
 import { peekHd, prefetchHd } from '@/lib/trailerEngine';
 import PreviewStreamCheck from '@/components/PreviewStreamCheck';
+import HdTrailerVideo from '@/components/HdTrailerVideo';
 
 
 /* Keep the widened tile fully visible inside its horizontal shelf. */
@@ -134,7 +135,7 @@ export default function TrailerHoverPreview() {
                     if (isBox()) {
                         const r = await resolveMuxedTrailer(candidates, stale);
                         if (stale()) return;
-                        if (r?.url) media = { kind: 'video', url: r.url, candidates };
+                        if (r?.url) media = { ...r, kind: 'video', candidates };
                     } else if (!isBox()) {
                         media = { kind: 'yt', candidates };
                     }
@@ -313,7 +314,7 @@ export default function TrailerHoverPreview() {
         // while the card was playing — and falls back to the muxed file.
         setFullscreen({
             candidates: media?.candidates || [],
-            source: media?.kind === 'video' ? { url: media.url } : null,
+            source: media?.kind === 'video' ? media : null,
             hdSource: isBox() ? peekHd(media?.candidates) : null,
             startAt,
             title,
@@ -371,8 +372,7 @@ export default function TrailerHoverPreview() {
                     )}
                     {media?.kind === 'video' && (
                         <VideoPreview
-                            url={media.url}
-                            startAt={media.startAt || 0}
+                            media={media}
                             fit={expanded ? 'contain' : 'cover'}
                             onPlaying={() => patch((p) => ({ ...p, playing: true }))}
                             onEnded={onEnded}
@@ -696,37 +696,21 @@ function ExpandedControls({ onShrink }) {
     );
 }
 
-/* Native (TV box) path — muxed googlevideo URL in a plain <video>,
- * unmuted, plays ONCE.  Fades in over the backdrop once frames flow. */
-function VideoPreview({ url, startAt = 0, fit = 'cover', onPlaying, onEnded, onFail }) {
-    const [playing, setPlaying] = useState(false);
+/* Native (TV box) path — one combined file, or a picture + sound pair,
+ * played once with sound.  Fades in over the backdrop once frames flow. */
+function VideoPreview({ media, fit = 'cover', onPlaying, onEnded, onFail }) {
     return (
-        <video
-            key={url}
-            data-testid="trailer-hover-video"
-            src={url}
-            autoPlay
-            playsInline
-            onLoadedMetadata={(e) => {
-                if (startAt > 0) {
-                    try { e.currentTarget.currentTime = startAt; } catch { /* ignore */ }
-                }
-            }}
-            onPlaying={() => {
-                setPlaying(true);
-                onPlaying?.();
-            }}
+        <HdTrailerVideo
+            testId="trailer-hover-video"
+            videoUrl={media.url}
+            audioUrl={media.audioUrl || ''}
+            fallbackVideoUrl={media.rawUrl || ''}
+            fallbackAudioUrl={media.rawAudioUrl || ''}
+            startAt={media.startAt || 0}
+            onPlaying={onPlaying}
             onEnded={onEnded}
             onError={onFail}
-            style={{
-                position: 'absolute',
-                inset: 0,
-                width: '100%',
-                height: '100%',
-                objectFit: fit,
-                opacity: playing ? 1 : 0,
-                transition: 'opacity 150ms ease-in',
-            }}
+            style={{ background: 'transparent', objectFit: fit, transition: 'opacity 150ms ease-in' }}
         />
     );
 }

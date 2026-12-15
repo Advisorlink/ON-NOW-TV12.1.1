@@ -13,6 +13,8 @@ import { API } from '@/lib/api';
 
 const CAND_TTL = 30 * 60_000;
 const NATIVE_TTL = 20 * 60_000;
+const FAIL_TTL = 60_000;
+const fresh = (hit) => hit && Date.now() - hit.ts < (hit.fail ? FAIL_TTL : NATIVE_TTL);
 const NATIVE_TIMEOUT = 12_000;
 export const MAX_NATIVE_TRIES = 3;
 
@@ -70,18 +72,28 @@ function callBridge(videoId, method = 'previewTrailer') {
     });
 }
 
-/** Resolve ONE YouTube id → {url,title} muxed stream (cached). */
+/** Resolve ONE YouTube id → {url,audioUrl,title} for the small card (cached).
+ *  `audioUrl` is set when the picture and sound come as two files. */
 export function resolveNativeTrailer(videoId) {
-    if (!videoId || !hasNativePreview()) return Promise.resolve(null);
+    if (!videoId || !isBox()) return Promise.resolve(null);
     const hit = nativeCache.get(videoId);
-    if (hit && Date.now() - hit.ts < NATIVE_TTL) {
-        return Promise.resolve(hit.fail ? null : { url: hit.url, title: hit.title });
-    }
+    if (fresh(hit)) return Promise.resolve(hit.fail ? null : hit);
     return dedupe(`n:${videoId}`, async () => {
-        const r = await callBridge(videoId);
+        let r = hasNativePreview() ? await callBridge(videoId) : null;
+        // YouTube stopped offering one combined file, so an older app answers
+        // "nothing" above: ask it for the picture + sound pair instead.
+        if (!r?.videoUrl && typeof bridge()?.playTrailer === 'function') r = await callBridge(videoId, 'playTrailer');
         if (r?.videoUrl) {
-            nativeCache.set(videoId, { ts: Date.now(), url: r.videoUrl, title: r.title || '' });
-            return { url: r.videoUrl, title: r.title || '' };
+            const v = {
+                ts: Date.now(),
+                url: r.videoUrl,
+                audioUrl: r.audioUrl || '',
+                rawUrl: r.rawVideoUrl || '',
+                rawAudioUrl: r.rawAudioUrl || '',
+                title: r.title || '',
+            };
+            nativeCache.set(videoId, v);
+            return v;
         }
         nativeCache.set(videoId, { ts: Date.now(), fail: true });
         return null;
@@ -94,7 +106,7 @@ export async function resolveMuxedTrailer(candidates, isStale) {
         .map((c) => (typeof c === 'string' ? c : c?.key))
         .filter(Boolean)
         .slice(0, MAX_NATIVE_TRIES);
-    if (hasNativePreview()) {
+    if (isBox()) {
         for (const key of keys) {
             const r = await resolveNativeTrailer(key);
             if (isStale?.()) return null;
@@ -117,7 +129,7 @@ export async function resolveMuxedTrailer(candidates, isStale) {
 const serverCache = new Map(); // videoId -> {ts, url, title} | {ts, fail}
 function resolveServerTrailer(videoId) {
     const hit = serverCache.get(videoId);
-    if (hit && Date.now() - hit.ts < NATIVE_TTL) return Promise.resolve(hit.fail ? null : hit);
+    if (fresh(hit)) return Promise.resolve(hit.fail ? null : hit);
     return dedupe(`s:${videoId}`, async () => {
         try {
             const ctl = new AbortController();
@@ -198,7 +210,7 @@ const hdCache = new Map(); // videoId -> {ts, videoUrl, audioUrl, title, height}
  *  muxed progressive files stop at 360p/720p. */
 export function resolveHdTrailer(videoId) {
     const hit = hdCache.get(videoId);
-    if (hit && Date.now() - hit.ts < NATIVE_TTL) return Promise.resolve(hit.fail ? null : hit);
+    if (fresh(hit)) return Promise.resolve(hit.fail ? null : hit);
     if (typeof bridge()?.playTrailer !== 'function') return Promise.resolve(null);
     return dedupe(`hd:${videoId}`, async () => {
         const r = await callBridge(videoId, 'playTrailer');
@@ -207,6 +219,8 @@ export function resolveHdTrailer(videoId) {
                 ts: Date.now(),
                 videoUrl: r.videoUrl,
                 audioUrl: r.audioUrl || '',
+                rawVideoUrl: r.rawVideoUrl || '',
+                rawAudioUrl: r.rawAudioUrl || '',
                 title: r.title || '',
                 height: Number(r.height) || 0,
             };

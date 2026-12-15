@@ -194,6 +194,29 @@ fun TrailerView(tr: Trailer, crop: Boolean = true, onFail: (() -> Unit)? = null,
     }
 }
 
+/** One trailer player shared by the open cover and the whole-screen view, so "Open Trailer" carries on from the same moment. */
+private object TrailerStage {
+    private class Slot(val key: String, val player: androidx.media3.exoplayer.ExoPlayer, var users: Int)
+    private var slot: Slot? = null
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+    fun take(key: String, make: () -> androidx.media3.exoplayer.ExoPlayer): androidx.media3.exoplayer.ExoPlayer {
+        val s = slot
+        if (s != null && s.key == key) {
+            s.users++
+            if (s.player.playbackState == androidx.media3.common.Player.STATE_ENDED) s.player.seekTo(0)
+            s.player.playWhenReady = true
+            return s.player
+        }
+        s?.player?.release()
+        return make().also { slot = Slot(key, it, 1) }
+    }
+    fun drop(p: androidx.media3.exoplayer.ExoPlayer) {
+        val s = slot?.takeIf { it.player === p } ?: return
+        s.users--
+        main.postDelayed({ if (slot === s && s.users <= 0) { p.release(); slot = null } }, 700)
+    }
+}
+
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
 private fun NativeTrailer(video: String, audio: String, hls: Boolean, crop: Boolean, where: String, onDone: () -> Unit, onFail: () -> Unit) {
@@ -204,34 +227,79 @@ private fun NativeTrailer(video: String, audio: String, hls: Boolean, crop: Bool
     val t0 = remember { android.os.SystemClock.elapsedRealtime() }
     val fail: (String, Int) -> Unit = { why, http -> if (!failed) { failed = true; Diag.trailer(mapOf("stage" to "failed", "how" to how, "where" to where, "error" to why, "http" to http, "ms" to android.os.SystemClock.elapsedRealtime() - t0)); onFail() } }
     val player = remember {
-        androidx.media3.exoplayer.ExoPlayer.Builder(ctx).build().apply {
-            addListener(object : androidx.media3.common.Player.Listener {
-                override fun onRenderedFirstFrame() { if (!shown) { shown = true; Diag.trailer(mapOf("stage" to "playing", "how" to how, "where" to where, "ms" to android.os.SystemClock.elapsedRealtime() - t0)) } }
-                override fun onPlaybackStateChanged(state: Int) { if (state == androidx.media3.common.Player.STATE_ENDED) onDone() }
-                override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
-                    val http = generateSequence(error as Throwable?) { it.cause }.filterIsInstance<androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException>().firstOrNull()?.responseCode ?: 0
-                    fail(error.errorCodeName, http)
+        TrailerStage.take(video) {
+            androidx.media3.exoplayer.ExoPlayer.Builder(ctx.applicationContext).build().apply {
+                val http = androidx.media3.datasource.DefaultHttpDataSource.Factory().setUserAgent("Mozilla/5.0 (Linux; Android 12) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36").setAllowCrossProtocolRedirects(true)
+                if (hls) {
+                    trackSelectionParameters = trackSelectionParameters.buildUpon().setMaxVideoSize(1920, 1080).build()
+                    setMediaSource(androidx.media3.exoplayer.hls.HlsMediaSource.Factory(http).createMediaSource(androidx.media3.common.MediaItem.fromUri(video)))
+                } else {
+                    // One open-ended download is slowed to a crawl by the video host after a few seconds; small pieces keep full speed.
+                    val f = androidx.media3.exoplayer.source.ProgressiveMediaSource.Factory { ChunkedDataSource(http.createDataSource()) }
+                    val v = f.createMediaSource(androidx.media3.common.MediaItem.fromUri(video))
+                    setMediaSource(if (audio.isEmpty()) v else androidx.media3.exoplayer.source.MergingMediaSource(v, f.createMediaSource(androidx.media3.common.MediaItem.fromUri(audio))))
                 }
-            })
-            val http = androidx.media3.datasource.DefaultHttpDataSource.Factory().setUserAgent("Mozilla/5.0 (Linux; Android 12) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36").setAllowCrossProtocolRedirects(true)
-            if (hls) {
-                trackSelectionParameters = trackSelectionParameters.buildUpon().setMaxVideoSize(1920, 1080).build()
-                setMediaSource(androidx.media3.exoplayer.hls.HlsMediaSource.Factory(http).createMediaSource(androidx.media3.common.MediaItem.fromUri(video)))
-            } else {
-                val f = androidx.media3.exoplayer.source.ProgressiveMediaSource.Factory(http)
-                val v = f.createMediaSource(androidx.media3.common.MediaItem.fromUri(video))
-                setMediaSource(if (audio.isEmpty()) v else androidx.media3.exoplayer.source.MergingMediaSource(v, f.createMediaSource(androidx.media3.common.MediaItem.fromUri(audio))))
+                playWhenReady = true; prepare()
             }
-            playWhenReady = true; prepare()
+        }
+    }
+    val listener = remember {
+        var waits = 0
+        object : androidx.media3.common.Player.Listener {
+            override fun onRenderedFirstFrame() { if (!shown) { shown = true; Diag.trailer(mapOf("stage" to "playing", "how" to how, "where" to where, "at_s" to player.currentPosition / 1000, "ms" to android.os.SystemClock.elapsedRealtime() - t0)) } }
+            override fun onPlaybackStateChanged(state: Int) {
+                if (state == androidx.media3.common.Player.STATE_ENDED) onDone()
+                if (state == androidx.media3.common.Player.STATE_BUFFERING && shown && waits++ < 3) Diag.trailer(mapOf("stage" to "rebuffer", "how" to how, "where" to where, "at_s" to player.currentPosition / 1000))
+            }
+            override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                val http = generateSequence(error as Throwable?) { it.cause }.filterIsInstance<androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException>().firstOrNull()?.responseCode ?: 0
+                fail(error.errorCodeName, http)
+            }
         }
     }
     LaunchedEffect(Unit) { delay(10_000); if (!shown) fail("no picture in 10s", 0) }
-    DisposableEffect(Unit) { onDispose { player.release() } }
+    DisposableEffect(Unit) { player.addListener(listener); onDispose { player.removeListener(listener); TrailerStage.drop(player) } }
     val a by animateFloatAsState(if (shown) 1f else 0f, tween(300), label = "trailer")
     BoxWithConstraints(Modifier.fillMaxSize().testTag("trailer-view"), contentAlignment = Alignment.Center) {
         val h = if (crop) maxOf(maxHeight, maxWidth * 9f / 16f) else minOf(maxHeight, maxWidth * 9f / 16f)
         AndroidView({ c -> android.view.TextureView(c).also { player.setVideoTextureView(it) } }, Modifier.requiredSize(h * 16f / 9f, h).graphicsLayer { alpha = a })
     }
+}
+
+/** Reads a remote file as a series of small ranged requests instead of one open-ended download. */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+private class ChunkedDataSource(private val up: androidx.media3.datasource.HttpDataSource, private val chunk: Long = 2L * 1024 * 1024) : androidx.media3.datasource.DataSource {
+    private var spec: androidx.media3.datasource.DataSpec? = null
+    private var pos = 0L; private var end = -1L; private var left = 0L; private var got = 0L; private var done = false
+    override fun addTransferListener(l: androidx.media3.datasource.TransferListener) = up.addTransferListener(l)
+    override fun open(dataSpec: androidx.media3.datasource.DataSpec): Long {
+        spec = dataSpec; pos = dataSpec.position; done = false
+        val total = dataSpec.uri.getQueryParameter("clen")?.toLongOrNull()
+        end = if (dataSpec.length != androidx.media3.common.C.LENGTH_UNSET.toLong()) pos + dataSpec.length else total ?: -1L
+        if (!next()) done = true
+        return if (end >= 0) (end - pos).coerceAtLeast(0) else androidx.media3.common.C.LENGTH_UNSET.toLong()
+    }
+    private fun next(): Boolean {
+        if (end in 0..pos) return false
+        val len = if (end >= 0) minOf(chunk, end - pos) else chunk
+        runCatching { up.close() }
+        try { up.open(spec!!.buildUpon().setPosition(pos).setLength(len).build()) }
+        catch (e: androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException) { if (e.responseCode == 416) return false; throw e }
+        left = len; got = 0; return true
+    }
+    override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+        if (length == 0) return 0
+        while (true) {
+            if (done) return androidx.media3.common.C.RESULT_END_OF_INPUT
+            if (left == 0L && !next()) { done = true; continue }
+            val n = up.read(buffer, offset, minOf(length.toLong(), left).toInt())
+            if (n == androidx.media3.common.C.RESULT_END_OF_INPUT) { if (end < 0 || got == 0L) done = true; left = 0; continue }
+            pos += n; left -= n; got += n; return n
+        }
+    }
+    override fun getUri() = spec?.uri
+    override fun getResponseHeaders() = up.responseHeaders
+    override fun close() { runCatching { up.close() } }
 }
 
 /** YouTube's own player (as V2's fallback): plays each candidate in turn, never takes the remote's focus. */

@@ -209,44 +209,7 @@ object YouTubeTrailerExtractor {
             // <video>/<audio> elements), so prefer H.264 MP4 video + M4A
             // audio: universally hardware-decoded on Android TV panels.
             // WebM/VP9/Opus only when no MP4 rendition exists.
-            val videoPool = extractor.videoOnlyStreams
-                ?.filter {
-                    !it.url.isNullOrBlank() &&
-                        it.height in 1..maxHeight
-                }
-            val bestVideo = videoPool
-                ?.filter { it.format == MediaFormat.MPEG_4 }
-                ?.maxByOrNull { it.height }
-                ?: videoPool?.maxByOrNull { it.height }
-            val audioPool = extractor.audioStreams
-                ?.filter { !it.url.isNullOrBlank() }
-            val bestAudio = audioPool
-                ?.filter { it.format == MediaFormat.M4A }
-                // v2.12.5 — Cap audio bitrate too so the aggregate
-                // stream fits comfortably in the throttle envelope.
-                // 128 kbps AAC is transparent for trailer dialogue +
-                // score; a 256 kbps opus stream adds ~150 KB/s that
-                // buys nothing but stall risk.
-                ?.filter { it.averageBitrate in 1..192 }
-                ?.maxByOrNull { it.averageBitrate }
-                ?: audioPool
-                    ?.filter { it.format == MediaFormat.M4A }
-                    ?.minByOrNull { it.averageBitrate.takeIf { b -> b > 0 } ?: Int.MAX_VALUE }
-                ?: audioPool
-                    ?.filter { it.averageBitrate in 1..192 }
-                    ?.maxByOrNull { it.averageBitrate }
-                ?: audioPool
-                    ?.minByOrNull { it.averageBitrate.takeIf { b -> b > 0 } ?: Int.MAX_VALUE }
-            if (bestVideo != null && bestAudio != null) {
-                Log.i(TAG, "DASH pair chosen: ${bestVideo.height}p video + " +
-                    "${bestAudio.averageBitrate}kbps audio (cap=${maxHeight}p)")
-                return TrailerStreams(
-                    videoUrl = bestVideo.url ?: "",
-                    audioUrl = bestAudio.url ?: "",
-                    title = extractor.name ?: "Trailer",
-                    heightPx = bestVideo.height.takeIf { it > 0 } ?: 0,
-                )
-            }
+            pair(extractor, maxHeight)?.let { return it }
 
             // Fallback: muxed progressive stream — plain HTTP MP4 that
             // an HTML5 <video> can play with zero DASH plumbing.  YT
@@ -274,6 +237,48 @@ object YouTubeTrailerExtractor {
         }
     }
 
+    /** Best H.264 picture (up to [maxHeight]) with its matching sound file, or null when either is missing. */
+    private fun pair(extractor: org.schabi.newpipe.extractor.stream.StreamExtractor, maxHeight: Int): TrailerStreams? {
+        val videoPool = extractor.videoOnlyStreams
+            ?.filter {
+                !it.url.isNullOrBlank() &&
+                    it.height in 1..maxHeight
+            }
+        val bestVideo = videoPool
+            ?.filter { it.format == MediaFormat.MPEG_4 }
+            ?.maxByOrNull { it.height }
+            ?: videoPool?.maxByOrNull { it.height }
+        val audioPool = extractor.audioStreams
+            ?.filter { !it.url.isNullOrBlank() }
+        val bestAudio = audioPool
+            ?.filter { it.format == MediaFormat.M4A }
+            // v2.12.5 — Cap audio bitrate too so the aggregate
+            // stream fits comfortably in the throttle envelope.
+            // 128 kbps AAC is transparent for trailer dialogue +
+            // score; a 256 kbps opus stream adds ~150 KB/s that
+            // buys nothing but stall risk.
+            ?.filter { it.averageBitrate in 1..192 }
+            ?.maxByOrNull { it.averageBitrate }
+            ?: audioPool
+                ?.filter { it.format == MediaFormat.M4A }
+                ?.minByOrNull { it.averageBitrate.takeIf { b -> b > 0 } ?: Int.MAX_VALUE }
+            ?: audioPool
+                ?.filter { it.averageBitrate in 1..192 }
+                ?.maxByOrNull { it.averageBitrate }
+            ?: audioPool
+                ?.minByOrNull { it.averageBitrate.takeIf { b -> b > 0 } ?: Int.MAX_VALUE }
+        if (bestVideo != null && bestAudio != null) {
+            Log.i(TAG, "DASH pair chosen: ${bestVideo.height}p video + ${bestAudio.averageBitrate}kbps audio (cap=${maxHeight}p)")
+            return TrailerStreams(
+                videoUrl = bestVideo.url ?: "",
+                audioUrl = bestAudio.url ?: "",
+                title = extractor.name ?: "Trailer",
+                heightPx = bestVideo.height.takeIf { it > 0 } ?: 0,
+            )
+        }
+        return null
+    }
+
     /**
      * Inline hover-preview variant — MUXED (video+audio in one file)
      * progressive MP4 only, capped at 720p, so a plain HTML5 <video>
@@ -291,7 +296,8 @@ object YouTubeTrailerExtractor {
                 ?.filter { !it.url.isNullOrBlank() && it.height in 1..720 }
                 ?.maxByOrNull { it.height }
                 ?: extractor.videoStreams?.firstOrNull { !it.url.isNullOrBlank() }
-                ?: return null
+                // YouTube no longer offers one combined file for most videos: hand back a 720p picture + sound pair.
+                ?: return pair(extractor, 720)
             Log.i(TAG, "preview muxed chosen: ${muxed.height}p")
             return TrailerStreams(
                 videoUrl = muxed.url ?: return null,

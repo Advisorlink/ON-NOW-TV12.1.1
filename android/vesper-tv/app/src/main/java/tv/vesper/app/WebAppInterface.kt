@@ -1231,13 +1231,15 @@ class WebAppInterface(private val activity: Activity) {
     private fun postTrailerResult(callbackId: String, streams: YouTubeTrailerExtractor.TrailerStreams?) {
         val mainAct = activity as? MainActivity ?: return
         val js = if (streams != null) {
-            val vUrl = escapeJsString(streams.videoUrl)
-            val aUrl = escapeJsString(streams.audioUrl ?: "")
+            val vUrl = escapeJsString(TrailerRelay.wrap(streams.videoUrl))
+            val aUrl = escapeJsString(TrailerRelay.wrap(streams.audioUrl))
+            val rawV = escapeJsString(streams.videoUrl)
+            val rawA = escapeJsString(streams.audioUrl ?: "")
             val title = escapeJsString(streams.title)
             val height = streams.heightPx
             "window.__trailerReady && window.__trailerReady(" +
                 "'${escapeJsString(callbackId)}', " +
-                "{videoUrl:'$vUrl', audioUrl:'$aUrl', title:'$title', height:$height})"
+                "{videoUrl:'$vUrl', audioUrl:'$aUrl', rawVideoUrl:'$rawV', rawAudioUrl:'$rawA', title:'$title', height:$height})"
         } else {
             "window.__trailerReady && window.__trailerReady(" +
                 "'${escapeJsString(callbackId)}', null)"

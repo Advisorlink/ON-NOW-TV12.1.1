@@ -11,8 +11,11 @@ const HARD_RESYNC = 0.25;
 const NUDGE = 0.06;
 
 export default function HdTrailerVideo({
-    videoUrl,
-    audioUrl = '',
+    videoUrl: mainVideoUrl,
+    audioUrl: mainAudioUrl = '',
+    fallbackVideoUrl = '',
+    fallbackAudioUrl = '',
+    testId = 'trailer-video-hd',
     startAt = 0,
     controls = false,
     videoRef,
@@ -24,7 +27,16 @@ export default function HdTrailerVideo({
     const vRef = useRef(null);
     const aRef = useRef(null);
     const [visible, setVisible] = useState(false);
+    // The app's on-device relay is tried first; if it fails, the direct links.
+    const [direct, setDirect] = useState(false);
+    const canDirect = !!fallbackVideoUrl && fallbackVideoUrl !== mainVideoUrl;
+    const videoUrl = direct ? fallbackVideoUrl : mainVideoUrl;
+    const audioUrl = direct ? fallbackAudioUrl : mainAudioUrl;
     const dual = !!audioUrl;
+    const fail = (e) => {
+        if (!direct && canDirect) setDirect(true);
+        else onError?.(e);
+    };
 
     useEffect(() => {
         if (videoRef) videoRef.current = vRef.current;
@@ -109,7 +121,7 @@ export default function HdTrailerVideo({
             <video
                 ref={vRef}
                 key={videoUrl}
-                data-testid="trailer-video-hd"
+                data-testid={testId}
                 data-dual={dual ? 'true' : 'false'}
                 src={videoUrl}
                 muted={dual}
@@ -126,7 +138,7 @@ export default function HdTrailerVideo({
                     onPlaying?.();
                 }}
                 onEnded={onEnded}
-                onError={onError}
+                onError={fail}
                 style={{
                     position: 'absolute',
                     inset: 0,
@@ -146,7 +158,7 @@ export default function HdTrailerVideo({
                     data-testid="trailer-audio-hd"
                     src={audioUrl}
                     preload="auto"
-                    onError={onError}
+                    onError={fail}
                     style={{ display: 'none' }}
                 />
             )}

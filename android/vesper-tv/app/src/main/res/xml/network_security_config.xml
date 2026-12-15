@@ -49,6 +49,11 @@
         </trust-anchors>
     </domain-config>
 
+    <!-- The app's own trailer relay on this device (TrailerRelay.kt). -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">127.0.0.1</domain>
+    </domain-config>
+
     <!-- Default policy for every other host:  HTTPS-only, system
          CAs, no cleartext. -->
     <base-config cleartextTrafficPermitted="false">
