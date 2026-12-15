@@ -111,7 +111,10 @@ def home():
 
 if __name__ == '__main__':
     fetch()
-    for k, c in CONS.items(): tile(k, c); scene(k, c)
+    for k, c in CONS.items():
+        tile(k, c); scene(k, c)
+        fit(logo(k, c[5]), 760, 300).save(f'{ART}/logo-{k}.webp', quality=90)
+        fit(photo(k), 900, 620).save(f'{ART}/photo-{k}.webp', quality=86)
     home()
     sheet = Image.new('RGB', (1300, 1000), 'black')
     for i, k in enumerate(CONS): sheet.paste(Image.open(f'{ART}/con-{k}.jpg').resize((320, 200)), (i % 4 * 325, i // 4 * 205))

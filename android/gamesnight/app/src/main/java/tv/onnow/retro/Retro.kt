@@ -131,7 +131,7 @@ class RetroHub(port: Int, private val asset: (String) -> InputStream?, private v
     }
     private fun safe(s: String) = s.replace(Regex("[^A-Za-z0-9_-]"), "").take(60).ifEmpty { "x" }
     private fun text(code: NanoHTTPD.Response.Status, s: String, type: String = "text/plain") = NanoHTTPD.newFixedLengthResponse(code, type, s).also { it.addHeader("Cache-Control", "no-store") }
-    private fun mime(p: String) = when (p.substringAfterLast('.')) { "html" -> "text/html; charset=utf-8"; "js" -> "application/javascript; charset=utf-8"; "css" -> "text/css"; "json" -> "application/json"; "wasm" -> "application/wasm"; "png" -> "image/png"; "jpg" -> "image/jpeg"; else -> "application/octet-stream" }
+    private fun mime(p: String) = when (p.substringAfterLast('.')) { "html" -> "text/html; charset=utf-8"; "js" -> "application/javascript; charset=utf-8"; "css" -> "text/css"; "json" -> "application/json"; "wasm" -> "application/wasm"; "png" -> "image/png"; "jpg" -> "image/jpeg"; "webp" -> "image/webp"; else -> "application/octet-stream" }
 
     override fun openWebSocket(handshake: NanoHTTPD.IHTTPSession): NanoWSD.WebSocket = Conn(handshake)
     override fun serveHttp(session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response {

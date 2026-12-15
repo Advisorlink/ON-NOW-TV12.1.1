@@ -7,22 +7,33 @@ body[data-v=cons] #bgc{opacity:1}body[data-v=games] #bgg{opacity:.85;filter:blur
 #shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(3,3,15,.55) 0,rgba(3,3,15,0) 20%,rgba(3,3,15,0) 52%,rgba(3,3,15,.82) 72%,#03030f 100%)}
 body[data-v=games] #shade{background:radial-gradient(85% 80% at 72% 42%,rgba(8,9,30,.15) 0,rgba(6,7,24,.62) 65%,rgba(5,6,26,.94) 100%),linear-gradient(90deg,rgba(6,7,26,.88) 0,rgba(6,7,26,.5) 46%,rgba(6,7,26,0) 100%)}
 .v{position:absolute;inset:0;display:none}body[data-v=cons] #cons,body[data-v=games] #gms{display:block}
-h1{margin:0;position:absolute;left:4vw;top:4.4vh;display:flex;align-items:center;gap:1.6vh;font-size:3.3vh;font-weight:900;letter-spacing:.04em;line-height:1}
-h1 i{width:5.4vh;height:5.4vh;border-radius:1.1vh;background:#1d3f8f;border:.25vh solid #5b8cff;display:flex;align-items:center;justify-content:center;box-shadow:0 0 2vh rgba(46,110,255,.5)}
-h1 i:before{content:"";width:2.2vh;height:3vh;border-radius:.4vh;background:linear-gradient(180deg,#bcd3ff 0 38%,#1d3f8f 38% 46%,#bcd3ff 46%)}
-h1 small{display:block;font-size:1.5vh;letter-spacing:.08em;color:#e6ecff;margin-bottom:.5vh}h1 b{color:#8fb8ff}h1 u{text-decoration:none;color:#ffc21f}
-body[data-v=games] #join,body[data-v=games] #hint{display:none}
-#join{position:absolute;right:4vw;top:4vh;display:flex;align-items:center;gap:2vh;padding:1.6vh 1.6vh 1.6vh 2.6vh;border-radius:2.4vh;background:rgba(6,8,30,.78);border:.25vh solid rgba(127,168,255,.45);box-shadow:0 1vh 4vh rgba(0,0,0,.5)}
-#join div{max-width:26vh;text-align:right}#join b{display:block;font-size:2.5vh;font-weight:900;line-height:1.1}#sub{margin-top:.8vh;font-size:1.9vh;color:#ffe27a;font-weight:700}
-#qr{width:15vh;height:15vh;border-radius:1.2vh;background:#fff;image-rendering:pixelated}
-#cn{display:none}
-#ct{position:absolute;left:5vw;bottom:41vh;text-shadow:0 .3vh 1.2vh rgba(0,0,0,.8);font-size:2.7vh;color:#ffe27a;font-weight:700;letter-spacing:.06em}
-#row{position:absolute;left:5vw;bottom:9vh;display:flex;gap:2.5vh;transition:transform .2s}
-.c{position:relative;flex:0 0 40vh;height:25vh;border-radius:2.6vh;overflow:hidden;background:#0c0e2e center/cover;border:.4vh solid rgba(127,168,255,.25);transition:transform .14s,border-color .14s,box-shadow .14s;transform-origin:50% 100%}
-.c.on{transform:scale(1.1);border-color:#fff;box-shadow:0 0 5vh rgba(46,155,255,.8)}.c:nth-child(odd){border-color:#2e9bff}.c:nth-child(even){border-color:#ff4fa3}.c.on{border-color:#fff}
-.c.off{filter:grayscale(.55) brightness(.62)}.c.off.on{filter:brightness(.9)}
-.c .nm{position:absolute;left:0;right:0;bottom:0;padding:5vh 1.4vh 1.4vh;font-size:2.2vh;font-weight:800;text-align:center;background:linear-gradient(180deg,rgba(3,3,15,0),rgba(3,3,15,.92))}
-.c .tg{position:absolute;right:1.2vh;bottom:1.2vh;font-size:1.5vh;font-weight:800;padding:.4vh 1.2vh;border-radius:9vh;background:#ffc21f;color:#1b1400}.c.off .tg{background:rgba(255,255,255,.85);color:#111}
+h1{margin:0;position:absolute;left:3.5vw;top:4vh;display:flex;align-items:center;gap:1.4vh;font-size:3.4vh;font-weight:900;font-style:italic;letter-spacing:.03em;line-height:1}
+h1 i{width:5.8vh;height:5.8vh;border-radius:1.2vh;background:#12305f;border:.2vh solid #45e0ff;display:flex;align-items:center;justify-content:center;box-shadow:0 0 2vh rgba(69,224,255,.35)}
+h1 i:before{content:"";width:2.4vh;height:3.2vh;border-radius:.5vh;border:.3vh solid #45e0ff;box-sizing:border-box;background:linear-gradient(180deg,transparent 0 30%,#45e0ff 30% 45%,transparent 45%)}
+h1 small{display:block;font-size:1.6vh;letter-spacing:.06em;color:#fff;margin-bottom:.5vh}h1 b{background:linear-gradient(90deg,#ff5ad1,#c86bff);-webkit-background-clip:text;color:transparent}h1 em{color:#45e0ff;margin-left:.6vh}
+body[data-v=cons] #menu{background:radial-gradient(70% 60% at 50% 100%,rgba(70,40,170,.35),transparent 70%),linear-gradient(180deg,#0a0d2a,#070920 60%,#0a0a2c)}
+body[data-v=cons] #shade,body[data-v=cons] #bgc{display:none}body[data-v=games] #hint{display:none}
+#hero{position:absolute;left:3.5vw;top:12vh;width:93vw;height:46.5vh;box-sizing:border-box;border-radius:2.6vh;border:.2vh solid #5a4bd6;overflow:hidden;box-shadow:0 0 4vh rgba(90,75,214,.35);
+ background:radial-gradient(34% 60% at 58% 78%,rgba(70,110,255,.75),transparent 72%),radial-gradient(30% 70% at 86% 20%,rgba(190,70,255,.5),transparent 70%),radial-gradient(40% 50% at 20% 100%,rgba(120,60,255,.35),transparent 70%),linear-gradient(120deg,#0a0f30,#120a3c 55%,#0a1440)}
+#hero:before{content:"";position:absolute;left:30%;top:58%;width:48%;height:30%;border-radius:50%;border:.5vh solid rgba(120,190,255,.55);box-shadow:0 0 4vh rgba(120,160,255,.8),inset 0 0 4vh rgba(170,90,255,.6);transform:rotate(-4deg)}
+#hl{position:absolute;left:2.7vw;top:5.4vh;font-size:1.8vh;font-weight:800;letter-spacing:.28em;color:#b9b4ff}
+#hlogo{position:absolute;left:2.9vw;top:10.4vh;width:33vw;height:17.5vh;object-fit:contain;object-position:left center;filter:drop-shadow(0 .6vh 1.4vh rgba(0,0,0,.6))}
+#ct{position:absolute;left:2.8vw;top:29vh;font-size:2.5vh;font-weight:800}
+#hb{position:absolute;left:2.7vw;top:34.4vh;height:6.4vh;padding:0 2.8vh;display:flex;align-items:center;gap:1.4vh;border-radius:1.3vh;background:#1f63e0;border:.25vh solid #8fd8ff;font-size:2.5vh;font-weight:800;box-shadow:0 0 3vh rgba(46,120,255,.7)}
+#hb.off{background:#2a2f4d;border-color:#6a7096;box-shadow:none;color:#c9cde6}
+#hphoto{position:absolute;left:36.5vw;top:3.5vh;width:33vw;height:39.5vh;object-fit:contain;filter:drop-shadow(0 2vh 2.4vh rgba(0,0,0,.6))}
+#join{position:absolute;right:2.3vw;top:4.2vh;width:20.6vw;height:38vh;box-sizing:border-box;padding:2.4vh 1.2vw 0;border-radius:2vh;background:rgba(8,12,40,.86);border:.15vh solid rgba(140,160,255,.55);text-align:center}
+#join small{display:block;font-size:1.6vh;font-weight:800;letter-spacing:.06em;color:#45e0ff}#join b{display:block;font-size:3.4vh;font-weight:900;margin-top:1.1vh}
+#sub{font-size:1.9vh;color:#d6dcff;margin-top:1vh}#qr{width:15.5vh;height:15.5vh;margin-top:1.4vh;border-radius:1.4vh;background:#fff;image-rendering:pixelated}
+#wifi{margin-top:1.1vh;padding-top:1.2vh;border-top:.12vh solid rgba(140,160,255,.35);font-size:2vh;font-weight:800;line-height:1.25}#wifi span{display:block;font-weight:500;font-size:1.7vh;color:#c9d3ff}
+#lib{position:absolute;left:3.5vw;right:3.6vw;top:60.6vh;display:flex;align-items:baseline;font-size:3.3vh;font-weight:800}#lib span{margin-left:2vw;font-size:1.9vh;letter-spacing:.06em;color:#8ea0d8}#lib u{margin-left:auto;text-decoration:none;font-size:1.9vh;color:#8ea0d8;letter-spacing:.06em}
+#rw{position:absolute;left:3vw;right:3vw;top:65vh;height:27vh;overflow:hidden}#row{position:absolute;left:.5vw;top:1.8vh;display:flex;gap:1vw;transition:transform .2s}
+.c{position:relative;flex:0 0 22.5vw;height:22.4vh;box-sizing:border-box;border-radius:1.6vh;overflow:hidden;border:.2vh solid rgba(140,150,255,.55);background:radial-gradient(60% 80% at 80% 70%,rgba(150,60,255,.45),transparent 70%),radial-gradient(60% 80% at 15% 80%,rgba(50,90,255,.4),transparent 70%),linear-gradient(160deg,#0c1136,#170b40)}
+.c.on{border:.35vh solid #45e0ff;box-shadow:0 0 2.6vh rgba(69,224,255,.75)}
+.c .lg{position:absolute;left:8%;right:8%;top:5%;height:27%;width:84%;object-fit:contain}.c .ph{position:absolute;left:12%;top:30%;width:76%;height:64%;object-fit:contain;filter:drop-shadow(0 1vh 1.2vh rgba(0,0,0,.6))}
+.c.off .ph{filter:brightness(.8) drop-shadow(0 1vh 1.2vh rgba(0,0,0,.6))}
+.c .nm{position:absolute;left:1.6vh;bottom:1.4vh;font-size:1.8vh;font-weight:800;text-shadow:0 .2vh .8vh #000}
+.c .tg{position:absolute;right:1.3vh;bottom:1.2vh;font-size:1.5vh;font-weight:800;padding:.5vh 1.3vh;border-radius:.9vh;background:#45e0ff;color:#06203a}.c.off .tg{background:rgba(30,34,70,.9);color:#d6dcff;border:.12vh solid rgba(160,170,230,.5)}
 #gh{position:absolute;left:4vw;top:11vh;font-size:6vh;font-weight:900;letter-spacing:.01em}
 #gc{position:absolute;left:4vw;top:19.2vh;font:2.3vh ui-monospace,Menlo,Consolas,monospace;color:#e8c26a;letter-spacing:.06em;text-transform:uppercase}
 #gl{position:absolute;left:4vw;top:22.4vh;width:40.8vw;height:.12vh;background:rgba(255,255,255,.28)}
@@ -48,7 +59,7 @@ body.nosnap #snap{display:none}
 #bm{position:absolute;left:53.4vw;width:39.9vw;top:91.2vh;text-align:center;font:1.9vh ui-monospace,Menlo,Consolas,monospace;letter-spacing:.55em;color:#e8c26a;text-transform:uppercase}
 #bs{position:absolute;left:68.4vw;width:9.4vw;top:94.5vh;height:3.1vh;border-radius:9vh;border:.12vh solid rgba(232,194,106,.5);background:rgba(20,16,30,.8);display:flex;align-items:center;justify-content:center;font:1.3vh ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em;color:#e8c26a}
 #none{position:absolute;left:4vw;top:27vh;font-size:3vh;color:#c9d3ff;display:none}
-#hint{position:absolute;left:5vw;right:5vw;bottom:3.4vh;font-size:2.2vh;color:#c9d3ff}
+#hint{position:absolute;left:3.5vw;right:5vw;bottom:4.4vh;white-space:pre;font-size:2.2vh;color:#c9d3ff}
 #game{position:fixed!important;left:0;top:0;width:100vw;height:100vh;display:none;background:#000}body.play #game{display:block!important}body.play #menu{display:none}
 #load{position:absolute;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;background:#03030f;font-size:3.4vh;z-index:5}
 #load i{width:7vh;height:7vh;border-radius:50%;border:.8vh solid rgba(255,255,255,.15);border-top-color:#ffc21f;animation:s 1s linear infinite;margin-bottom:3vh}@keyframes s{to{transform:rotate(360deg)}}
@@ -56,8 +67,9 @@ body.nosnap #snap{display:none}
 .ejs_menu_bar,.ejs_context_menu,.ejs_virtualGamepad_parent{display:none!important}
 </style></head><body>
 <div id="menu" data-testid="retro-menu"><div class="bg" id="bgc"></div><div class="bg" id="bgg"></div><div id="shade"></div>
-<h1><i></i><span><small>ON NOW</small><b>RETRO</b> ARCADE<u>.</u></span></h1><div id="join" data-testid="retro-join"><div><b>Scan to play with your phone</b><div id="sub" data-testid="retro-players">No controllers yet</div></div><img id="qr" data-testid="retro-qr" alt="" src="/qr.png" onerror="this.style.display='none'"></div>
-<div class="v" id="cons" data-testid="retro-consoles"><div id="cn" data-testid="retro-console-name"></div><div id="ct" data-testid="retro-console-info"></div><div id="row" data-testid="retro-console-row"></div></div>
+<h1><i></i><span><small>ON NOW</small><b>RETRO</b><em>ARCADE</em></span></h1><div class="v" id="cons" data-testid="retro-consoles"><div id="hero"><div id="hl">CONSOLE COLLECTION</div><img id="hlogo" data-testid="retro-console-logo" alt=""><div id="cn" data-testid="retro-console-name" hidden></div><div id="ct" data-testid="retro-console-info"></div><div id="hb" data-testid="retro-browse">▶ Browse games</div><img id="hphoto" alt="">
+<div id="join" data-testid="retro-join"><small>PHONE CONTROLLER</small><b>Scan to play</b><div id="sub" data-testid="retro-players">Use your phone as a controller</div><img id="qr" data-testid="retro-qr" alt="" src="/qr.png" onerror="this.style.visibility='hidden'"><div id="wifi" data-testid="retro-wifi">Must be on the same Wi-Fi<span>network as the TV box</span></div></div></div>
+<div id="lib">Console Library<span id="ln"></span><u id="lp" data-testid="retro-console-position"></u></div><div id="rw"><div id="row" data-testid="retro-console-row"></div></div></div>
 <div class="v" id="gms" data-testid="retro-games"><div id="gh" data-testid="retro-games-title"></div><div id="gc" data-testid="retro-games-info"></div><div id="gl"></div><div id="lw"><div id="list" data-testid="retro-grid"></div></div><div id="sb"><div id="sbt"></div></div><div id="none" data-testid="retro-empty">No games here yet</div>
 <div id="ft">FEATURED GAME</div><div id="big"><img id="bi" data-testid="retro-cover" alt=""></div><div id="snap" data-testid="retro-snap"><span>GAMEPLAY STILL</span></div><div id="bt" data-testid="retro-cover-title"></div><div id="bm" data-testid="retro-cover-info"></div><div id="bs" data-testid="retro-saved">SAVED GAME</div></div>
 <div id="hint" data-testid="retro-hint"></div></div>
@@ -70,11 +82,14 @@ function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';cle
 window.onerror=function(m){if(!running){$('loadT').textContent='Retro Arcade could not start on this box ('+String(m).slice(0,80)+')'}};
 const esc=t=>String(t||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const cover=g=>g.cover||('art/cov-'+g.id+'.jpg'),count=s=>games.filter(g=>g.sys==s).length;
+const two=n=>(n<10?'0':'')+n;
 function drawCons(){const c=CONS[ci],n=count(c.sys);
- $('row').innerHTML=CONS.map((k,i)=>'<div class="c'+(i==ci?' on':'')+(k.on?'':' off')+'" data-testid="retro-console-'+k.sys+'" style="background-image:url(art/con-'+k.sys+'.jpg)"><span class="tg">'+(k.on?count(k.sys)+(count(k.sys)==1?' game':' games'):'Coming soon')+'</span></div>').join('');
- const step=42.5,room=innerWidth/innerHeight*100*.9,off=Math.max(0,Math.min(CONS.length*step-2.5-room,(ci-1)*step));$('bgc').style.backgroundImage='url(art/bg-'+c.sys+'.jpg)';$('row').style.transform='translateX(-'+off+'vh)';
- $('cn').textContent=c.name;$('ct').textContent=c.tag+'   ·   '+(c.on?n+(n==1?' game':' games'):'Coming soon');
- $('hint').textContent=c.on?'◀ ▶  Choose a console     ·     A  Open     ·     Back  Leave':'◀ ▶  Choose a console     ·     Back  Leave'}
+ $('row').innerHTML=CONS.map((k,i)=>'<div class="c'+(i==ci?' on':'')+(k.on?'':' off')+'" data-testid="retro-console-'+k.sys+'"><img class="lg" src="art/logo-'+k.sys+'.webp"><img class="ph" src="art/photo-'+k.sys+'.webp"><div class="nm">'+k.name+'</div><span class="tg">'+(k.on?count(k.sys)+(count(k.sys)==1?' game':' games'):'Coming soon')+'</span></div>').join('');
+ $('row').style.transform='translateX(-'+Math.max(0,Math.min(CONS.length-4,ci-1))*23.5+'vw)';
+ $('hlogo').src='art/logo-'+c.sys+'.webp';$('hphoto').src='art/photo-'+c.sys+'.webp';$('cn').textContent=c.name;
+ $('ct').textContent=c.tag.split(' · ')[0]+'   /   '+(c.on?n+(n==1?' game':' games'):'Coming soon');$('hb').className=c.on?'':'off';$('hb').textContent=c.on?'▶  Browse games':'Coming soon';
+ $('ln').textContent=two(CONS.length)+' SYSTEMS';$('lp').textContent=two(ci+1)+' / '+two(CONS.length);
+ $('hint').textContent='◀ ▶   Browse consoles          OK   Open          Back   Games Night'}
 function drawGames(){const c=CONS[ci],g=list[gi],ROWS=7,step=9.83;
  $('gh').textContent=c.name;$('gc').textContent=c.tag.split(' · ')[0]+'   /   '+list.length+(list.length==1?' game':' games');
  $('list').innerHTML=list.map((x,i)=>'<div class="g'+(i==gi?' on':'')+'" data-testid="retro-game-'+x.id+'"><div class="th"><img src="'+esc(cover(x))+'" onerror="noart(this,\''+esc(x.title).replace(/'/g,'')+'\')"></div><div class="t">'+esc(x.title)+'</div>'+(x.by?'<span class="tag">HOMEBREW</span>':'')+(x.saved&&i==gi?'<span class="ok">✓</span>':'')+'</div>').join('');
@@ -89,7 +104,7 @@ function drawGames(){const c=CONS[ci],g=list[gi],ROWS=7,step=9.83;
 function noart(i,t){const p=i.parentNode;p.classList.add('no');p.textContent=t.split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase()}
 function alt(i,sys){i.onerror=null;i.src='art/con-'+sys+'.jpg'}
 function draw(){document.body.dataset.v=view;if(view=='cons')drawCons();else drawGames()}
-function players(n){$('sub').textContent=n>0?n+(n==1?' controller':' controllers')+' connected':'No controllers yet'}
+function players(n){$('sub').textContent=n>0?n+(n==1?' controller':' controllers')+' connected':'Use your phone as a controller'}
 function openCon(){const c=CONS[ci];if(!c.on){toast(c.name+' is coming soon');return}list=games.filter(g=>g.sys==c.sys);gi=0;view='games';draw()}
 function move(dx,dy){if(view=='cons'){if(dx){ci=Math.max(0,Math.min(CONS.length-1,ci+dx));draw()}}else if(dy&&list.length){gi=Math.max(0,Math.min(list.length-1,gi+dy));draw()}}
 function start(fresh){if(view=="cons"){openCon();return}const g=list[gi];if(!g||busy)return;const r=!(fresh||!g.saved);if(N&&N.play&&N.play(g.id,r)){busy=true;$('loadT').textContent='Loading '+g.title+'…';$('load').style.display='flex';return}location.href='index.html?play='+encodeURIComponent(g.id)+(fresh||!g.websaved?'':'&resume=1')}

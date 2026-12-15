@@ -512,7 +512,52 @@ def _load_store() -> dict:
             tmp = STORE_FILE.with_suffix(".tmp")
             tmp.write_text(json.dumps(store, indent=2))
             tmp.replace(STORE_FILE)
+        _apply_touches(store)
         return store
+
+
+# Box heartbeats.  Hundreds of boxes poll every few seconds; rewriting the
+# whole store on each poll queued every other request for seconds and could
+# overwrite an admin change saved in between.  Heartbeats are kept in memory,
+# shown through _load_store, and written to disk once a minute.
+_touches: dict = {"devices": {}, "registered": {}}
+_touch_saved_at = 0.0
+_ro_cache: dict = {"mtime": None, "store": None}
+_cfg_cache: dict = {"store": None, "cfg": None, "at": 0.0}
+
+
+def _apply_touches(store: dict) -> None:
+    if _touches["devices"]:
+        store.setdefault("devices", {}).update(_touches["devices"])
+    reg = store.get("registered_devices") or {}
+    for did, v in _touches["registered"].items():
+        if did in reg:
+            reg[did].update(v)
+
+
+def _store_ro() -> dict:
+    """The store for READ-ONLY use by the box polls: parsed once per change on disk.  Never modify the result."""
+    with _lock:
+        try:
+            m = STORE_FILE.stat().st_mtime_ns
+        except OSError:
+            m = None
+        if m is None or _ro_cache["mtime"] != m:
+            _ro_cache["store"] = _load_store()
+            try:
+                _ro_cache["mtime"] = STORE_FILE.stat().st_mtime_ns
+            except OSError:
+                _ro_cache["mtime"] = None
+        return _ro_cache["store"]
+
+
+def _touch(kind: str, device_id: str, data: dict) -> None:
+    global _touch_saved_at
+    with _lock:
+        _touches[kind][device_id] = data
+        if time.time() - _touch_saved_at > 60:
+            _touch_saved_at = time.time()
+            _save_store_silent(_load_store())
 
 
 def _save_store(store: dict) -> None:
@@ -1609,7 +1654,7 @@ async def get_kids_lock(device_id: str) -> dict:
     """Returns the current Kids-sandbox lock state for a device.
     Stale entries (>24h old) auto-treated as unlocked so a crashed
     Vesper can never permanently trap the launcher."""
-    s = _load_store()
+    s = _store_ro()
     entry = (s.get("kids_locks") or {}).get(device_id)
     if not entry:
         return {"locked": False, "ts": 0}
@@ -2267,22 +2312,23 @@ def get_launcher_config(device_id: Optional[str] = None) -> LauncherConfig:
     v0.4 — When the client sends `device_id`, we record the device's
     `last_seen` timestamp + the generation it just pulled.  Powers
     the admin UI's "Connected devices" panel."""
-    store = _load_store()
+    store = _store_ro()
     if device_id:
-        devices = store.setdefault("devices", {})
-        devices[device_id] = {
+        _touch("devices", device_id, {
             "device_id": device_id,
             "last_seen": now_ts(),
             "last_generation": int(store.get("generation", 0)),
-        }
-        _save_store_silent(store)
-    return _build_config(store)
+        })
+    c = _cfg_cache
+    if c["store"] is not store or time.time() - c["at"] > 2:
+        c["cfg"], c["store"], c["at"] = _build_config(store), store, time.time()
+    return c["cfg"]
 
 
 @app.get("/api/launcher/notifications/pending")
 def pending_notifications(device_id: str) -> dict:
     """Returns un-expired notifications this device hasn't seen yet."""
-    store = _load_store()
+    store = _store_ro()
     nt = now_ts()
     pending = []
     for n in store.get("notifications", []):
@@ -2373,18 +2419,17 @@ def activation_status(device_id: str, request: Request) -> dict:
     that's the launcher's cue to show the registration form."""
     if not device_id:
         raise HTTPException(400, "device_id required")
-    store = _load_store()
+    store = _store_ro()
     devices = store.get("registered_devices", {}) or {}
     d = devices.get(device_id)
     if not d:
         return {"status": "unregistered"}
     # Touch last_seen_at + ip so admin can see live activity even on
     # blocked devices.
-    now = now_ts()
-    d["last_seen_at"] = now
+    seen = {"last_seen_at": now_ts()}
     if request.client:
-        d["last_ip"] = request.client.host
-    _save_store_silent(store)
+        seen["last_ip"] = request.client.host
+    _touch("registered", device_id, seen)
     return {
         "status": d.get("status", "pending"),
         "name":   d.get("name"),

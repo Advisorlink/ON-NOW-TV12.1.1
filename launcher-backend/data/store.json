@@ -1,5 +1,5 @@
 {
-  "generation": 1023,
+  "generation": 1067,
   "dock_tiles": [
     {
       "key": "movies",
@@ -394,6 +394,11 @@
       "device_id": "t",
       "last_seen": 1796478796,
       "last_generation": 1021
+    },
+    "keepme": {
+      "device_id": "keepme",
+      "last_seen": 1797319954,
+      "last_generation": 1023
     }
   },
   "layout": {

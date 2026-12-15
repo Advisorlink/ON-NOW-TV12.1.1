@@ -141,7 +141,8 @@ class ShotTest {
         type("1234"); type("1235"); org.junit.Assert.assertNull("a mistyped confirmation saves nothing", saved); org.junit.Assert.assertFalse(open())
         type("1234"); type("1234"); org.junit.Assert.assertEquals(Home.sha("onnow-gn-pin:1234"), saved); org.junit.Assert.assertTrue(open()); k(R); snap("adult_open"); k(OK); org.junit.Assert.assertEquals("tod", launched?.slug)
         home.lock(); org.junit.Assert.assertFalse("locks when left", open()); type("0000"); org.junit.Assert.assertFalse(open()); snap("adult_wrong"); type("1234"); org.junit.Assert.assertTrue(open())
-        k(B); org.junit.Assert.assertFalse("Back locks it", open()); launched = null; k(OK); org.junit.Assert.assertEquals("retro", launched?.slug); k(U, U, R, R); org.junit.Assert.assertFalse(open())
+        k(B); org.junit.Assert.assertFalse("Back locks it", open()); launched = null; k(OK); org.junit.Assert.assertEquals("monopoly", launched?.slug); k(U, U, R, R); org.junit.Assert.assertFalse(open())
+        launched = null; k(R, OK); org.junit.Assert.assertEquals("the top bar opens Retro Gaming", "retro", launched?.slug); org.junit.Assert.assertTrue(Home.GAMES.none { it.slug == "retro" }); snap("home_retro_tab"); k(android.view.KeyEvent.KEYCODE_DPAD_LEFT); launched = null
         k(D, D, D, D, R, OK); snap("adult_reset"); type("00000000"); org.junit.Assert.assertNotNull(saved); type(File("/app/memory/gn_reset_code.txt").readText().trim()); org.junit.Assert.assertNull("the owner's code clears the PIN", saved); org.junit.Assert.assertFalse(open())
         type("4321"); type("4321"); org.junit.Assert.assertEquals(Home.sha("onnow-gn-pin:4321"), saved); org.junit.Assert.assertTrue(open())
         home.lock(); repeat(5) { type("0000") }; type("4321"); org.junit.Assert.assertFalse("five misses pause the keypad", open())
