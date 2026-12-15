@@ -2221,3 +2221,7 @@ Recording: https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/
 - `retro.py`: `find_art` now also saves a gameplay picture (libretro Named_Snaps -> `snaps/<id>.jpg`, GET /api/launcher/retro/snap/{id}) and genre/year (libretro-database metadat, cached a month). `ART_V` flag: games re-look-up art at startup when it is raised. Public list adds `snap`, `genre`, `year`.
 - `index.html` games view rewritten (ids gh, gc, list, sb, ft, big/bi, snap, bt, bm, bs); hint line and controller count hidden on this screen (not in the mock-up). No cover -> initials tile. Checked in Chromium at 1280x720 with the preview library + fake extra rows; not on the box.
 - Tools: /root/shots/gshot.py (not persisted) mocked /games.json; preview proxy returns 403 to python-urllib's default User-Agent (Java's default is fine).
+
+## Retro 3.18.1 (35) - 2026-12-15: QR on the console screen
+- Console screen has a "Scan to play with your phone" panel (top right) with a QR served by RetroHub `/qr.png` (zxing, made in Retro MainActivity.qrPng): encodes `Skin.roomUrl` (Games Night room; phones there follow into Retro) or, without it, this box's `http://<ip>:<retro port>`. Controller count shown under it. Hidden on the game-picker screen (user's mock-up has none).
+- Console backdrops regenerated with the console photo lower/left so the panel does not cover it. Logos were already on this screen since 3.16.1. QR rendering itself NOT run here (Android-only code); page checked in Chromium with a stand-in picture.

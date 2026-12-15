@@ -85,8 +85,8 @@ def tile(k, c):
     b.convert('RGB').save(f'{ART}/con-{k}.jpg', quality=88)
 
 def scene(k, c):
-    W, Hh = 1280, 720; b = backdrop(W, Hh, c[2], c[3], c[4], .68, .36, len(k) * 13)
-    p = fit(photo(k), W * .5, Hh * .46); put(b, p, W * .69, Hh * .34, c[4], 40)
+    W, Hh = 1280, 720; b = backdrop(W, Hh, c[2], c[3], c[4], .64, .42, len(k) * 13)
+    p = fit(photo(k), W * .46, Hh * .4); put(b, p, W * .64, Hh * .42, c[4], 40)
     l = fit(logo(k, c[5]), W * .32, Hh * .2); put(b, l, W * .05 + l.width / 2, Hh * .31, (0, 0, 0), 12, .0)
     b.convert('RGB').save(f'{ART}/bg-{k}.jpg', quality=82)
 

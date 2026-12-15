@@ -45,6 +45,8 @@ class RetroHub(port: Int, private val asset: (String) -> InputStream?, private v
     @Volatile var onMenu: () -> Unit = {}
     @Volatile var onPlayers: (Int) -> Unit = {}
     var logoFile: File? = null
+    /** The scan-to-join picture for the TV screen. */
+    @Volatile var qr: () -> ByteArray? = { null }
     private val states = File(dir, "states").apply { mkdirs() }
 
     fun shutdown() { runCatching { stop() } }
@@ -139,6 +141,8 @@ class RetroHub(port: Int, private val asset: (String) -> InputStream?, private v
         if (uri == "/ping") return text(NanoHTTPD.Response.Status.OK, "ok").also { it.addHeader("Access-Control-Allow-Origin", "*") }
         if (uri == "/gn.png") { val f = logoFile?.takeIf { it.isFile } ?: return text(NanoHTTPD.Response.Status.NOT_FOUND, "")
             return NanoHTTPD.newChunkedResponse(NanoHTTPD.Response.Status.OK, "image/png", f.inputStream()).also { it.addHeader("Cache-Control", "max-age=86400") } }
+        if (uri == "/qr.png") { val b = qr() ?: return text(NanoHTTPD.Response.Status.NOT_FOUND, "")
+            return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.OK, "image/png", java.io.ByteArrayInputStream(b), b.size.toLong()).also { it.addHeader("Cache-Control", "no-store") } }
         if (uri == "/games.json") return text(NanoHTTPD.Response.Status.OK, games(), "application/json")
         if (uri.startsWith("/state/")) {
             val f = File(states, safe(uri.removePrefix("/state/")))
@@ -191,6 +195,19 @@ class MainActivity : Activity() {
         KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_X, KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_R1)
 
     private fun js(code: String) { ui.post { web?.evaluateJavascript(code, null) } }
+    private var qrFor = ""; private var qrBytes: ByteArray? = null
+    /** A QR code for the Games Night room (phones there follow into Retro), or straight to this controller page. */
+    private fun qrPng(port: Int): ByteArray? {
+        val url = tv.onnow.kit.Skin.roomUrl ?: runCatching { java.net.NetworkInterface.getNetworkInterfaces().toList().filter { it.isUp && !it.isLoopback }
+            .flatMap { it.inetAddresses.toList() }.firstOrNull { it is java.net.Inet4Address && it.isSiteLocalAddress }?.hostAddress }.getOrNull()?.let { "http://$it:$port" } ?: return null
+        if (url == qrFor) return qrBytes
+        val m = com.google.zxing.qrcode.QRCodeWriter().encode(url, com.google.zxing.BarcodeFormat.QR_CODE, 0, 0, mapOf(com.google.zxing.EncodeHintType.MARGIN to 2)); val k = 8
+        val b = android.graphics.Bitmap.createBitmap(m.width * k, m.height * k, android.graphics.Bitmap.Config.RGB_565); b.eraseColor(android.graphics.Color.WHITE)
+        val px = IntArray(k * k) { android.graphics.Color.BLACK }
+        for (y in 0 until m.height) for (x in 0 until m.width) if (m.get(x, y)) b.setPixels(px, 0, k, x * k, y * k, k, k)
+        val o = java.io.ByteArrayOutputStream(); b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, o); b.recycle()
+        qrFor = url; qrBytes = o.toByteArray(); return qrBytes
+    }
     /** Sound in a web page needs one touch before it may start; the game waits for its sound, so give it that touch. */
     private fun tap() { val w = web ?: return; val t = SystemClock.uptimeMillis()
         for (a in intArrayOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) { val e = MotionEvent.obtain(t, t + 20, a, w.width / 2f, w.height / 2f, 0); w.dispatchTouchEvent(e); e.recycle() } }
@@ -265,6 +282,7 @@ class MainActivity : Activity() {
             /** True when the built-in emulator takes the game; false sends the page to the web one. */
             @JavascriptInterface fun play(id: String, resume: Boolean): Boolean { if (!nativeOk) return false; ui.post { startNative(id, resume) }; return true }
         }, "A")
+        h.qr = { qrPng(port) }
         h.onButton = { p, k, v -> press(p, k, v) }
         h.onMenu = { ui.post { leave() } }
         h.onPlayers = { n -> js("players($n)") }
