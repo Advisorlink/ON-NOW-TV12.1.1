@@ -8,6 +8,7 @@ VC=${VC:-1}; VN=${VN:-1.0.0}
 ls /tmp/vesper-gradle-cache/gradle.properties || bash /app/scripts/setup-vesper-build-env.sh
 export GRADLE_USER_HOME=/tmp/vesper-gradle-cache
 cd /app/android/gamesnight
+rm -rf /tmp/gamesnight-build  # an incremental build after a good one fails to compile the tests
 [ -f local.properties ] || cp /app/android/onnow-one/local.properties . 2>/dev/null
 # The TV preview pictures (ShotTest) draw with Java2D, which the Android test classpath lacks: lend it the JDK's own desktop classes.
 [ -f /tmp/java-desktop.jar ] || { JH=$(dirname "$(dirname "$(readlink -f "$(which java)")")"); rm -rf /tmp/jdkdesk; "$JH/bin/jimage" extract --dir /tmp/jdkdesk --include 'regex:/java.desktop/(java/awt|javax/imageio)/.*' "$JH/lib/modules" && (cd /tmp/jdkdesk/java.desktop && "$JH/bin/jar" cf /tmp/java-desktop.jar java javax); }

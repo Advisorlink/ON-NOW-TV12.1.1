@@ -2200,3 +2200,9 @@ Recording: https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/
 - Retro.kt: jpg mime, /art/ cached. Tested in Chromium only (navigation, toast, return-to-list); not on the box.
 - Build note: never `pkill gradle` mid-build; it left a broken test classpath until `rm -rf /tmp/gamesnight-build`. Parallel view_file of a screenshot being written in the same batch shows the stale file.
 - Next: backend games library (upload ROMs, auto cover lookup by name from libretro-thumbnails), more console cores (genesis_plus_gx for md/sms, mgba for gba, gambatte for gb, stella for atari), cloud saves.
+
+## Retro 3.16.1 (32) - 2026-12-15: real console tiles/logos + DKC + Zelda
+- Console tiles (`art/con-<sys>.jpg`, landscape like Games Night tiles), per-console backdrops (`art/bg-<sys>.jpg`) and Games Night `tiles/retro.jpg` are now composed by `tools/retro_art.py` from real console photos (Evan-Amos, Wikimedia Commons) + official logos (Commons; Mega Drive logo from en.wikipedia). Sources cached in /root/art (re-downloaded if missing; Wikimedia rate-limits).
+- Added Donkey Kong Country (artifact 717081aa..., public) and Zelda: A Link to the Past (artifact c84f8abe..., public) to games.json with libretro box art; both verified headless on snes9x core (load, frames, audio, state).
+- IMPORTANT current behaviour: ROMs are NOT on the user's server. They sit on Emergent asset links listed in games.json inside the APK; the box downloads a game on first play and keeps it in app storage (0.5-4 MB each). Adding a game needs a new app build. User asked where to add ROMs on the backend -> not built yet; proposed backend Games Library (upload page + catalogue API + auto box art). User's own backend is the Contabo VPS.
+- build.sh now wipes /tmp/gamesnight-build first (incremental builds failed with "Cannot access class android.graphics.Bitmap" in GameTest).
