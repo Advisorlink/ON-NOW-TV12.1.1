@@ -12467,3 +12467,4 @@ User picked the final setup after testing; Settings → Performance section, HUD
 - Results in preview: 101 games (56 upcoming, 45 results with scores), 0 failed; warm 0.01-2 s; cold (cache wiped) first call partial at 14 s, second complete, no block. tests/test_sportshub_upcoming_days.py + 3 existing sportshub test files: 34 pass. No game was in play during the test.
 - App source only (NOT built): android/onnowtv-livetv/.../data/SportsHub.kt sends `&tz=` with a picked date (used by Live TV, Reborn Play/onnow-one, onnow-v2).
 - Not fixed: backend/espn.py `fetch_all_events` (old `/api/sportsdb/fixtures`) still fires ~150 unpaced direct ESPN calls and returns 0 ESPN events on onnowhub (403).
+- Built Live TV 2.12.7-197 (sports-days: sends tz with picked day), /root/lt_build197.sh, link /api/dl/live/<code> 200 + sha match. Not on device; onnowhub backend still not deployed.
