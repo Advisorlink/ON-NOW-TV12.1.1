@@ -22,6 +22,18 @@ import org.json.JSONObject
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
+import android.widget.FrameLayout
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.lifecycleScope
+import com.swordfish.libretrodroid.GLRetroView
+import com.swordfish.libretrodroid.GLRetroViewData
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Serves the emulator page to the TV and the controller page to phones, and passes every phone button to the TV. Up to four controllers. */
 class RetroHub(port: Int, private val asset: (String) -> InputStream?, private val dir: File) : NanoWSD(port) {
@@ -64,16 +76,21 @@ class RetroHub(port: Int, private val asset: (String) -> InputStream?, private v
         val id = c.pid ?: return@synchronized
         if (conns[id] === c) { conns.remove(id); for (k in 0..11) if (c.seat in 0..3) onButton(c.seat, k, 0); publish() }
     }
+    private fun list() = JSONArray(asset("retro/games.json")?.use { it.readBytes().toString(Charsets.UTF_8) } ?: "[]")
     private fun games(): String {
-        val list = JSONArray(asset("retro/games.json")?.use { it.readBytes().toString(Charsets.UTF_8) } ?: "[]")
-        for (i in 0 until list.length()) list.getJSONObject(i).let { it.put("saved", File(states, safe(it.optString("id"))).length() > 0) }
+        val list = list()
+        for (i in 0 until list.length()) list.getJSONObject(i).let { val web = webState(it.optString("id")).length() > 0; it.put("websaved", web); it.put("saved", web || nativeState(it.optString("id")).length() > 0) }
         return list.toString()
     }
+    fun game(id: String): JSONObject? = list().let { l -> (0 until l.length()).map { l.getJSONObject(it) }.firstOrNull { it.optString("id") == id } }
+    fun rom(name: String): ByteArray? = if (name.contains("..") || name.contains('/')) null else asset("retro/roms/$name")?.use { it.readBytes() } ?: fetched(name)?.readBytes()
+    fun webState(id: String) = File(states, safe(id))
+    /** The built-in emulator keeps its own saved game ("n") and the cartridge's battery save ("srm"). */
+    fun nativeState(id: String, ext: String = "n") = File(states, safe(id) + "." + ext)
     /** A game that is not packed in the app is fetched once from its address in the game list, then kept on the box. */
     private fun fetched(name: String): File? {
         val f = File(File(dir, "roms").apply { mkdirs() }, name.replace(Regex("[^A-Za-z0-9._-]"), "").ifEmpty { "x" }); if (f.length() > 0) return f
-        val list = JSONArray(asset("retro/games.json")?.use { it.readBytes().toString(Charsets.UTF_8) } ?: "[]")
-        val url = (0 until list.length()).map { list.getJSONObject(it) }.firstOrNull { it.optString("file") == name }?.optString("url").orEmpty()
+        val url = list().let { l -> (0 until l.length()).map { l.getJSONObject(it) }.firstOrNull { it.optString("file") == name }?.optString("url").orEmpty() }
         if (!url.startsWith("https://")) return null
         return runCatching {
             val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection; c.connectTimeout = 15000; c.readTimeout = 30000
@@ -127,16 +144,76 @@ class RetroHub(port: Int, private val asset: (String) -> InputStream?, private v
     }
 }
 
-/** Retro Arcade: classic consoles on the TV, phones as the controllers. */
+/** Retro Arcade: classic consoles on the TV, phones as the controllers. Games run on an emulator built into the app; the web one is only the fallback. */
 class MainActivity : Activity() {
     private var hub: RetroHub? = null
     private var web: WebView? = null
+    private var root: FrameLayout? = null
     private val ui = Handler(Looper.getMainLooper())
+    @Volatile private var game: Native? = null
+    @Volatile private var nativeOk = true
+
+    /** One running game on the built-in emulator. */
+    private inner class Native(val id: String, val view: GLRetroView) : LifecycleOwner {
+        val reg = LifecycleRegistry(this)
+        @Volatile var ready = false
+        override fun getLifecycle(): Lifecycle = reg
+    }
+    private val keys = intArrayOf(KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_Y, KeyEvent.KEYCODE_BUTTON_SELECT, KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
+        KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_X, KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_R1)
 
     private fun js(code: String) { ui.post { web?.evaluateJavascript(code, null) } }
     /** Sound in a web page needs one touch before it may start; the game waits for its sound, so give it that touch. */
     private fun tap() { val w = web ?: return; val t = SystemClock.uptimeMillis()
         for (a in intArrayOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) { val e = MotionEvent.obtain(t, t + 20, a, w.width / 2f, w.height / 2f, 0); w.dispatchTouchEvent(e); e.recycle() } }
+    /** Every button, from a phone or the remote: to the running game, otherwise to the game list. */
+    private fun press(p: Int, k: Int, v: Int) { val n = game
+        if (n != null) n.view.sendKeyEvent(if (v != 0) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP, keys[k], p) else js("pad($p,$k,$v)") }
+
+    private fun startNative(id: String, resume: Boolean) {
+        val h = hub ?: return; if (game != null) return
+        val g = h.game(id) ?: return
+        Thread {
+            val rom = h.rom(g.optString("file"))
+            ui.post { if (rom == null) { Toast.makeText(this, "That game could not be loaded. Check the internet connection.", Toast.LENGTH_LONG).show(); js("location.replace('index.html?at=$id')") } else launch(h, g, rom, resume) }
+        }.start()
+    }
+    private fun launch(h: RetroHub, g: JSONObject, rom: ByteArray, resume: Boolean) {
+        val id = g.optString("id"); val sys = g.optString("sys"); var n: Native? = null
+        try {
+            val data = GLRetroViewData(this).apply {
+                val lib = if (sys == "snes") "libsnes9x_libretro_android.so" else "libfceumm_libretro_android.so"
+                coreFilePath = File(applicationInfo.nativeLibraryDir, lib).takeIf { it.isFile }?.absolutePath ?: lib
+                gameFileBytes = rom
+                val d = File(filesDir, "retro/sys").apply { mkdirs() }.absolutePath; systemDirectory = d; savesDirectory = d
+                saveRAMState = h.nativeState(id, "srm").takeIf { it.length() > 0 }?.readBytes()
+                rumbleEventsEnabled = false; preferLowLatencyAudio = false
+            }
+            val v = GLRetroView(this, data); val made = Native(id, v); n = made
+            made.reg.addObserver(v); made.reg.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
+            root?.addView(v, 0, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+            made.reg.handleLifecycleEvent(Lifecycle.Event.ON_START); made.reg.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
+            game = made
+            val state = h.nativeState(id).takeIf { resume && it.length() > 0 }?.readBytes()
+            made.lifecycleScope.launch { v.getGLRetroErrors().first(); fallback(made, id) }
+            made.lifecycleScope.launch {
+                v.getGLRetroEvents().first { it is GLRetroView.GLRetroEvents.FrameRendered }
+                if (state != null) withContext(Dispatchers.IO) { runCatching { v.unserializeState(state) } }
+                made.ready = true; web?.visibility = View.INVISIBLE; h.now(sys.take(8), g.optString("title").take(60))
+                while (true) { delay(60000); withContext(Dispatchers.IO) { save(made) } }
+            }
+        } catch (t: Throwable) { fallback(n, id) }
+    }
+    /** The built-in emulator cannot run on this box: play this game, and the rest of this visit, on the web one. */
+    private fun fallback(n: Native?, id: String) { nativeOk = false; if (n != null) close(n); js("location.replace('index.html?play=$id')") }
+    private fun save(n: Native) { if (!n.ready) return; val h = hub ?: return
+        runCatching { val s = n.view.serializeState(); if (s.isNotEmpty()) File(h.nativeState(n.id).path + ".tmp").let { it.writeBytes(s); it.renameTo(h.nativeState(n.id)) } }
+        runCatching { val s = n.view.serializeSRAM(); if (s.isNotEmpty()) h.nativeState(n.id, "srm").writeBytes(s) } }
+    private fun close(n: Native) { if (game === n) game = null; web?.visibility = View.VISIBLE
+        runCatching { if (n.reg.currentState.isAtLeast(Lifecycle.State.CREATED)) n.reg.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY) }
+        root?.removeView(n.view); hub?.now("", "") }
+    /** Back, or Game list on controller 1: keep the game where it is and return to the list. */
+    private fun leave() { val n = game; if (n == null) { js("back()"); return }; save(n); close(n); js("location.replace('index.html?at=${n.id}')") }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -156,11 +233,14 @@ class MainActivity : Activity() {
         w.addJavascriptInterface(object {
             @JavascriptInterface fun close() { ui.post { finish() } }
             @JavascriptInterface fun now(sys: String, title: String) { h.now(sys.take(8), title.take(60)); if (sys.isNotEmpty()) { ui.postDelayed({ tap() }, 300); ui.postDelayed({ tap() }, 2500) } }
+            /** True when the built-in emulator takes the game; false sends the page to the web one. */
+            @JavascriptInterface fun play(id: String, resume: Boolean): Boolean { if (!nativeOk) return false; ui.post { startNative(id, resume) }; return true }
         }, "A")
-        h.onButton = { p, k, v -> js("pad($p,$k,$v)") }
-        h.onMenu = { js("leave()") }
+        h.onButton = { p, k, v -> press(p, k, v) }
+        h.onMenu = { ui.post { leave() } }
         h.onPlayers = { n -> js("players($n)") }
-        setContentView(w)
+        val f = FrameLayout(this); f.setBackgroundColor(0xFF000000.toInt()); f.addView(w); root = f
+        setContentView(f)
         w.loadUrl("http://127.0.0.1:$port/tv/index.html")
     }
 
@@ -171,13 +251,13 @@ class MainActivity : Activity() {
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_BUTTON_A -> 8
             KeyEvent.KEYCODE_BUTTON_B -> 0; KeyEvent.KEYCODE_BUTTON_X -> 9; KeyEvent.KEYCODE_BUTTON_Y -> 1; KeyEvent.KEYCODE_BUTTON_L1 -> 10; KeyEvent.KEYCODE_BUTTON_R1 -> 11
             KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> 3; KeyEvent.KEYCODE_BUTTON_SELECT -> 2
-            KeyEvent.KEYCODE_BACK -> { if (e.action == KeyEvent.ACTION_UP) js("back()"); return true }
+            KeyEvent.KEYCODE_BACK -> { if (e.action == KeyEvent.ACTION_UP) leave(); return true }
             else -> return super.dispatchKeyEvent(e)
         }
-        if (e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0) js("pad(0,$k,1)") else if (e.action == KeyEvent.ACTION_UP) js("pad(0,$k,0)")
+        if (e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0) press(0, k, 1) else if (e.action == KeyEvent.ACTION_UP) press(0, k, 0)
         return true
     }
-    override fun onPause() { js("save()"); web?.onPause(); super.onPause() }
-    override fun onResume() { super.onResume(); web?.onResume() }
-    override fun onDestroy() { hub?.shutdown(); web?.let { it.loadUrl("about:blank"); it.destroy() }; web = null; super.onDestroy() }
+    override fun onPause() { val n = game; if (n != null) { save(n); n.reg.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE) } else js("save()"); web?.onPause(); super.onPause() }
+    override fun onResume() { super.onResume(); web?.onResume(); game?.reg?.handleLifecycleEvent(Lifecycle.Event.ON_RESUME) }
+    override fun onDestroy() { game?.let { close(it) }; hub?.shutdown(); web?.let { it.loadUrl("about:blank"); it.destroy() }; web = null; super.onDestroy() }
 }

@@ -29,7 +29,7 @@ function draw(){
  const g=games[sel];$('hint').textContent=!g?'No games yet':g.saved?'A  Continue     ·     B  Start again     ·     Back  Leave':'A  Play     ·     Back  Leave'}
 function players(n){$('sub').textContent=n>0?n+(n==1?' controller':' controllers')+' connected':'Scan the room code with your phone to use it as the controller'}
 function move(d){if(!games.length)return;sel=Math.max(0,Math.min(games.length-1,sel+d));draw()}
-function start(fresh){const g=games[sel];if(!g||busy)return;location.href='index.html?play='+encodeURIComponent(g.id)+(fresh||!g.saved?'':'&resume=1')}
+function start(fresh){const g=games[sel];if(!g||busy)return;const r=!(fresh||!g.saved);if(N&&N.play&&N.play(g.id,r)){busy=true;$('loadT').textContent='Loading '+g.title+'…';$('load').style.display='flex';return}location.href='index.html?play='+encodeURIComponent(g.id)+(fresh||!g.websaved?'':'&resume=1')}
 /* Called by the app for every phone button. k follows the pad layout: 0 B, 1 Y, 2 Select, 3 Start, 4 Up, 5 Down, 6 Left, 7 Right, 8 A, 9 X, 10 L, 11 R. */
 function pad(p,k,v){
  if(running){try{EJS_emulator.gameManager.simulateInput(p,k,v)}catch(e){}return}
