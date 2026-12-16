@@ -217,9 +217,10 @@ object Tmdb {
             while (page <= pages && page <= max) { val (list, total) = brand(b, type, page); out += list; pages = total; page++ }
             return out.distinctBy { it.id }
         }
-        val films = all("movie", 6)
-        val shows = if (b.moviesOnly) emptyList() else runCatching { all("tv", 2) }.getOrDefault(emptyList())
-        return listOfNotNull(Rail("${b.name} · Films in order", "${films.size} films", films).takeIf { films.isNotEmpty() }, Rail("${b.name} · TV Shows", "${shows.size} shows", shows).takeIf { shows.isNotEmpty() })
+        val set = BOX_SETS.any { it.slug == b.slug }
+        val films = all("movie", if (set) 6 else 5)
+        val shows = if (b.moviesOnly) emptyList() else runCatching { all("tv", 3) }.getOrDefault(emptyList())
+        return listOfNotNull(Rail(if (set) "${b.name} · Films in order" else "${b.name} · Movies", "${films.size} films", films).takeIf { films.isNotEmpty() }, Rail("${b.name} · TV Shows", "${shows.size} shows", shows).takeIf { shows.isNotEmpty() })
     }
 
     /** slug -> wide picture, logo and how V2 treats the logo ("invert" turns a black mark white) for studios and box sets. */

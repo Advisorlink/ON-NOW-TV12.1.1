@@ -277,7 +277,7 @@ private fun Screens() {
                     "mylist" -> MyListScreen(); "phone" -> PhoneScreen(); "boxsets" -> BoxSetsScreen(); "anime" -> AnimeScreen(); else -> HomeScreen()
                 }
                 is Route.DetailR -> DetailScreen(r.t)
-                is Route.BrandR -> if (BOX_SETS.any { it.slug == r.b.slug }) BoxSetScreen(r.b) else BrandScreen(r.b)
+                is Route.BrandR -> if (r.b.kind == "collections") BoxSetScreen(r.b) else BrandScreen(r.b)
                 is Route.PersonR -> PersonScreen(r.id, r.name)
             }
         }

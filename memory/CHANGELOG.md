@@ -12488,3 +12488,9 @@ User picked the final setup after testing; Settings → Performance section, HUD
 - Season pills: solid dark bg, white text, visible border; white when focused.
 - Trailer quality badge ("HD 1080p" / "SD 360p") from the player's real video height (files + HLS paths; not the YouTube embed fallback).
 - Build OK, link /api/dl/movies/xxw3HvYeAR 200 + sha match. NO UI test harness for this app: nothing here was seen running. Watched marks are per box (local), not synced across boxes.
+
+## 2026-12-16 — ON NOW Movies 1.11.0-19
+- Watched marks sync: Store.watched <-> cloud key `onnowtv-watched-v1:<profile>` (JSON array, V2 id form `tt123:s1e2`; movies app episode ids `tt123:1:2` are converted by v2Id). Added on recordProgress when >=92% or <=60 s left; push() unions with the cloud copy. Episodes list + upNext() use Store.isWatched first, local fraction second.
+- Studios: every Route.BrandR of kind "collections" now uses BoxSetScreen/RailsScreen (movies 5 pages, TV 3 pages); networks keep the grid.
+- Up-next countdown: ExoPlayerActivity.maybePersistProgress sets PlayerNextUp.countdown for the last 15 s and calls jumpToPrimedNextEpisode at <=1.2 s left (autoNextFired guard); NextUpCard shows "NEXT EPISODE IN n", "Play Now", "Back to keep watching". Back on the card (dismissed) cancels. Exo path only (VLC is magnets only).
+- Build OK, link 200 + sha match. Nothing run on a device; no UI harness.

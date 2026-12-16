@@ -1923,9 +1923,19 @@ class ExoPlayerActivity : ComponentActivity(),
      *  path also keeps Continue Watching in sync — without this, the
      *  CW shelf only updates when the user closes the player, which
      *  means resume always jumps to a stale position. */
+    private var autoNextFired = false
     private fun maybePersistProgress(timeMs: Long, lengthMs: Long) {
         val id = cwId
         if (id.isBlank() || timeMs <= 0L) return
+        // The last 15 seconds count down on the Up Next card and then roll into the next episode; Back on the card cancels.
+        val left = lengthMs - timeMs
+        val upNext = if (lengthMs > 0L && left in 0..15_000 && !PlayerNextUp.dismissed && !autoNextFired) PlayerNextUp.after?.invoke(id) else null
+        PlayerNextUp.countdown = if (upNext != null) ((left + 999) / 1000).toInt().coerceAtLeast(1) else 0
+        if (upNext != null && left <= 1_200) {
+            PlayerNextUp.countdown = 0
+            nextEpisodePrimedUrl = upNext.url; nextEpisodePrimedSubUrl = ""; nextEpisodePrimedTitle = upNext.label; nextEpisodePrimedCwId = upNext.cwId
+            runOnUiThread { try { if (!autoNextFired) jumpToPrimedNextEpisode() } catch (_: Exception) {} }
+        }
         val now = System.currentTimeMillis()
         if (now - lastProgressSaveAt < 5_000L) return
         lastProgressSaveAt = now
@@ -2282,6 +2292,7 @@ class ExoPlayerActivity : ComponentActivity(),
      * user clicked the pill.
      */
     private fun jumpToPrimedNextEpisode() {
+        autoNextFired = true; PlayerNextUp.countdown = 0
         val primedUrl = nextEpisodePrimedUrl
         val primedCw  = nextEpisodePrimedCwId
         val primedTitle = nextEpisodePrimedTitle

@@ -145,6 +145,8 @@ object PlayerNextUp {
     /** Back was pressed on the corner card: it stays away for this episode (the button in the controls remains). */
     var dismissed by androidx.compose.runtime.mutableStateOf(false)
     @Volatile var cardShowing = false
+    /** Seconds until the next episode starts by itself; 0 when no countdown is running. */
+    var countdown by androidx.compose.runtime.mutableStateOf(0)
 }
 
 /** What a phone remote needs from the open player: where it is, how much is buffered, the stream choices. */
@@ -1278,12 +1280,14 @@ private fun NextUpCard(thumb: String, label: String) {
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.widthIn(max = 250.dp).padding(end = 8.dp)) {
-            Text("UP NEXT", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+            val secs = PlayerNextUp.countdown
+            Text(if (secs > 0) "NEXT EPISODE IN $secs" else "UP NEXT", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
             if (label.isNotBlank()) Text(label, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp))
             Row(Modifier.padding(top = 9.dp).clip(CircleShape).background(accent).padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.SkipNext, null, tint = Color(0xFF06202B), modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
-                Text("Play Next Episode", color = Color(0xFF06202B), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text(if (secs > 0) "Play Now" else "Play Next Episode", color = Color(0xFF06202B), fontSize = 13.sp, fontWeight = FontWeight.Bold)
             }
+            if (secs > 0) Text("Back to keep watching", color = Color(0xFF9BA8C2), fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp))
         }
     }
 }

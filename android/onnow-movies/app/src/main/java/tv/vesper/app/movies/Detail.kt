@@ -203,7 +203,7 @@ private fun Actions(m: Meta, play: FocusRequester, seasons: List<Int>, season: I
 /** The episode Play goes to: the one being watched, otherwise the one after the last finished, otherwise the first. */
 private fun upNext(ctx: android.content.Context, m: Meta): Episode? {
     Store.resumeFor(m.t.id)?.let { r -> m.episodes.firstOrNull { it.id == r.id } }?.let { return it }
-    val last = m.episodes.indexOfLast { EpisodeQueue.fraction(ctx, it.id) >= 0.92f }
+    val last = m.episodes.indexOfLast { Store.isWatched(it.id) || EpisodeQueue.fraction(ctx, it.id) >= 0.92f }
     return m.episodes.getOrNull(last + 1) ?: m.episodes.firstOrNull()
 }
 
@@ -229,7 +229,7 @@ private fun Episodes(m: Meta, season: Int, first: FocusRequester, up: FocusReque
             LazyRow(contentPadding = PaddingValues(start = EDGE, end = EDGE, top = 12.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 itemsIndexed(eps, key = { _, e -> e.id }) { i, e ->
                     val r = Store.cw.firstOrNull { it.id == e.id }
-                    val frac = maxOf(seen[e.id] ?: 0f, r?.progress ?: 0f)
+                    val frac = if (Store.isWatched(e.id)) 1f else maxOf(seen[e.id] ?: 0f, r?.progress ?: 0f)
                     val badge = when { frac >= 0.92f -> "WATCHED" to Color(0xFF22C55E); frac > 0.02f -> "CONTINUE" to Color(0xFFFFB74A); else -> null }
                     Column(Modifier.width(230.dp)) {
                         WideCard("${e.number}. ${e.name}", "", e.thumb.ifEmpty { m.t.backdrop }, if (frac >= 0.92f) 0f else frac, "episode-$i", width = 230.dp, badge = badge, requester = if (i == 0) first else null, onFocus = { f -> if (f) { cur = e.id; Sources.prepareSoon(m.t.type, e.id) } }, onLong = { choose(e) }) { Player.play(ctx, m, e) }

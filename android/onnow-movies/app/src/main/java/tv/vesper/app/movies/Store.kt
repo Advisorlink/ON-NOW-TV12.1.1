@@ -28,6 +28,13 @@ object Store {
     var profile by mutableStateOf<Profile?>(null)
     val cw = mutableStateListOf<CwEntry>()
     val myList = mutableStateListOf<Title>()
+    /** Films and episodes watched to the end, kept with the profile in the same place and form V2 keeps them. */
+    val watched = mutableStateListOf<String>()
+    private const val WATCHED = "onnowtv-watched-v1"
+    private val EP = Regex("^(tt\\d+):(\\d+):(\\d+)$")
+    private fun v2Id(id: String) = EP.find(id)?.let { "${it.groupValues[1]}:s${it.groupValues[2]}e${it.groupValues[3]}" } ?: id
+    fun isWatched(id: String) = v2Id(id) in watched
+    private fun ids(raw: String): List<String> = runCatching { JSONArray(raw) }.getOrDefault(JSONArray()).let { a -> (0 until a.length()).mapNotNull { a.optString(it).takeIf { s -> s.isNotEmpty() } } }
     private var data = JSONObject()
     private val dirty = mutableSetOf<String>()
     private var pushJob: Job? = null
@@ -61,7 +68,8 @@ object Store {
     }
 
     private fun readProfile() {
-        cw.clear(); myList.clear()
+        cw.clear(); myList.clear(); watched.clear()
+        watched += ids(data.optString(k(WATCHED), "[]")).distinct()
         val c = runCatching { JSONArray(data.optString(k("onnowtv-continue-watching-v1"), "[]")) }.getOrDefault(JSONArray())
         val rows = (0 until c.length()).mapNotNull { c.optJSONObject(it) }.map(::cwOf)
         cw += rows.sortedByDescending { it.updatedAt }.distinctBy { it.imdb }.take(30)
@@ -103,6 +111,7 @@ object Store {
         val keep = JSONArray()
         for (i in 0 until arr.length()) arr.optJSONObject(i)?.let { if (it.optString("id") != cwId) keep.put(it) }
         val done = dur > 0 && pos > dur * 0.92
+        if (dur > 0 && (done || dur - pos <= 60_000) && !isWatched(cwId)) { watched += v2Id(cwId); data.put(k(WATCHED), JSONArray(watched.toList()).toString()); dirty += k(WATCHED) }
         if (!done) keep.put(JSONObject().put("id", cwId).put("type", m.t.type).put("title", m.t.name).put("episodeLabel", label).put("backdrop", m.t.backdrop.ifEmpty { m.t.poster }).put("poster", m.t.poster)
             .put("synopsis", m.t.synopsis).put("year", m.t.year).put("rating", m.t.rating).put("runtime", m.runtime).put("genres", JSONArray(m.genres))
             .put("positionMs", pos).put("durationMs", dur).put("updatedAt", System.currentTimeMillis()).put("route", "/title/${m.t.type}/${m.t.id}"))
@@ -127,9 +136,10 @@ object Store {
             delay(2000)
             val keys = dirty.toList()
             val fresh = runCatching { Net.get("/api/vesper/sync/pull", auth = true).optJSONObject("data") }.getOrNull() ?: JSONObject()
-            for (kk in keys) fresh.put(kk, data.optString(kk))
+            // Watched marks only ever add up: keep what another box marked meanwhile.
+            for (kk in keys) fresh.put(kk, if (kk.startsWith(WATCHED)) JSONArray((ids(fresh.optString(kk, "[]")) + ids(data.optString(kk, "[]"))).distinct()).toString() else data.optString(kk))
             val (code, _) = runCatching { Net.post("/api/vesper/sync/push", JSONObject().put("data", fresh).put("client_updated_at", System.currentTimeMillis()), auth = true) }.getOrDefault(0 to JSONObject())
-            if (code == 200) { dirty.removeAll(keys.toSet()); data = fresh }
+            if (code == 200) { dirty.removeAll(keys.toSet()); data = fresh; val all = ids(data.optString(k(WATCHED), "[]")); watched += all.filter { it !in watched } }
         }
     }
 }
