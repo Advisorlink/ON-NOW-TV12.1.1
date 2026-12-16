@@ -163,6 +163,57 @@ object Store {
 
     fun resumeFor(id: String): CwEntry? = cw.firstOrNull { it.id == id || it.imdb == id }
 
+    /**
+     * Where to pick this film or episode up from. The Continue Watching row keeps one entry per show, so an earlier episode
+     * is looked up in the full saved list and in what the player last wrote on this box; the newer of the two wins.
+     */
+    fun positionFor(ctx: Context, id: String): Long {
+        val c = runCatching { JSONArray(data.optString(k("onnowtv-continue-watching-v1"), "[]")) }.getOrDefault(JSONArray())
+        val cloud = (0 until c.length()).mapNotNull { c.optJSONObject(it) }.filter { it.optString("id") == id }.maxByOrNull { it.optLong("updatedAt") }
+        val local = runCatching { JSONObject(ctx.getSharedPreferences("onnowtv_progress", Context.MODE_PRIVATE).getString(id, null) ?: "") }.getOrNull()
+        val o = listOfNotNull(cloud, local).maxByOrNull { it.optLong("updatedAt") } ?: return 0L
+        val pos = o.optLong("positionMs"); val dur = o.optLong("durationMs")
+        return if (dur > 0 && pos > dur * 0.92) 0L else pos
+    }
+
+    private fun listKey() = "onnowtv-profiles-v1$suffix"
+    private fun rawProfiles(): JSONArray = runCatching { JSONArray(data.optString(listKey(), "").ifEmpty { data.optString("onnowtv-profiles-v1", "[]") }) }.getOrDefault(JSONArray())
+
+    /** Change a profile's name, picture or PIN (an empty PIN removes it), in V2's own list. */
+    fun updateProfile(id: String, name: String? = null, avatarId: String? = null, pin: String? = null) {
+        val arr = rawProfiles()
+        for (i in 0 until arr.length()) arr.optJSONObject(i)?.takeIf { it.optString("id") == id }?.let { o -> name?.let { o.put("name", it.ifBlank { "Profile" }) }; avatarId?.let { o.put("avatarId", it) }; pin?.let { o.put("pin", it) } }
+        data.put(listKey(), arr.toString()); dirty += listKey()
+        val i = profiles.indexOfFirst { it.id == id }
+        if (i >= 0) { val o = profiles[i]; val n = o.copy(name = name?.ifBlank { "Profile" } ?: o.name, avatarId = avatarId ?: o.avatarId, pin = pin ?: o.pin); profiles[i] = n; if (profile?.id == id) profile = n }
+        push()
+    }
+
+    /** Remove a profile from the account, as V2 does. */
+    fun deleteProfile(id: String) {
+        val arr = rawProfiles(); val keep = JSONArray()
+        for (i in 0 until arr.length()) arr.optJSONObject(i)?.let { if (it.optString("id") != id) keep.put(it) }
+        data.put(listKey(), keep.toString()); dirty += listKey()
+        profiles.removeAll { it.id == id }
+        if (profile?.id == id) { profile = null; cw.clear(); myList.clear(); watched.clear() }
+        if (profiles.isEmpty()) profiles += Profile("global", Account.user.ifEmpty { "Me" }, false)
+        push()
+    }
+
+    fun genresOf(id: String): Pair<List<Int>, List<Int>> {
+        val o = runCatching { JSONObject(data.optString("onnowtv-viewing-style-v1:$id", "{}")) }.getOrDefault(JSONObject())
+        fun l(key: String): List<Int> = o.optJSONArray(key)?.let { a -> (0 until a.length()).map { a.optInt(it) } } ?: emptyList()
+        return l("movieGenres") to l("tvGenres")
+    }
+    fun setGenres(id: String, movie: List<Int>, tv: List<Int>) {
+        val key = "onnowtv-viewing-style-v1:$id"
+        val o = runCatching { JSONObject(data.optString(key, "{}")) }.getOrDefault(JSONObject())
+        o.put("movieGenres", JSONArray(movie)).put("tvGenres", JSONArray(tv)); if (!o.has("items")) o.put("items", JSONArray())
+        data.put(key, o.toString()); dirty += key; push()
+    }
+    fun autoplayOf(id: String) = data.optString("onnowtv-autoplay-1080p:$id", "1") != "0"
+    fun setAutoplay(id: String, on: Boolean) { val key = "onnowtv-autoplay-1080p:$id"; data.put(key, if (on) "1" else "0"); dirty += key; push() }
+
     /** Merge into the newest cloud copy so changes made in V2 meanwhile are kept. */
     private fun push() {
         pushJob?.cancel()

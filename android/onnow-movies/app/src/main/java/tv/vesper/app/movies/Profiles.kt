@@ -55,41 +55,119 @@ fun Avatar(id: String, name: String, size: Dp, kids: Boolean = false) {
 }
 
 @Composable
+private fun MessageToast() {
+    Box(Modifier.fillMaxSize()) { Nav.message?.let { T(it, 13.sp, FontWeight.SemiBold, Txt, Modifier.align(Alignment.BottomCenter).padding(bottom = 30.dp).background(Color(0xFF232A52), CircleShape).padding(horizontal = 18.dp, vertical = 9.dp).testTag("profile-message")) } }
+    LaunchedEffect(Nav.message) { if (Nav.message != null) { kotlinx.coroutines.delay(3000); Nav.message = null } }
+}
+
+@Composable
 fun ProfilesScreen() {
     var adding by remember { mutableStateOf(false) }
+    var manage by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf<String?>(null) }
     var locked by remember { mutableStateOf<Profile?>(null) }
     var wrong by remember { mutableStateOf(false) }
     val page = Modifier.fillMaxSize().background(Bg).background(Brush.verticalGradient(0f to Color(0xFF1A1440), 0.6f to Color.Transparent))
     if (adding) { ProfileSetup { adding = false }; return }
+    editing?.let { id -> ProfileEditor(id) { editing = null }; return }
     locked?.let { p ->
         BackHandler { locked = null; wrong = false }
         Column(page.testTag("profile-pin-gate"), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             Avatar(p.avatarId, p.name, 96.dp, p.kids); Spacer(Modifier.height(16.dp))
-            PinPad("Enter the PIN for ${p.name}", if (wrong) "Wrong PIN. Try again" else "") { if (it == p.pin) Store.choose(p) else wrong = true }
+            PinPad("Enter the PIN for ${p.name}", if (wrong) "Wrong PIN. Try again" else "") { if (it != p.pin) wrong = true else { locked = null; if (manage) editing = p.id else Store.choose(p) } }
         }
         return
     }
     val first = rememberEntryFocus()
-    BackHandler { }
+    BackHandler { manage = false }
+    val real = Store.profiles.any { it.id != "global" }
     Column(page.testTag("profiles-screen"), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         Logo(false); Spacer(Modifier.height(30.dp))
-        T("Who's watching?", 38.sp, FontWeight.ExtraBold); Spacer(Modifier.height(36.dp))
+        T(if (manage) "Manage profiles" else "Who's watching?", 38.sp, FontWeight.ExtraBold, modifier = Modifier.testTag("profiles-title"))
+        T(if (manage) "Choose a profile to change or delete it" else "", 14.sp, FontWeight.Normal, Txt2, Modifier.padding(top = 6.dp).height(22.dp)); Spacer(Modifier.height(20.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(30.dp)) {
             Store.profiles.take(6).forEachIndexed { i, p ->
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Press({ if (p.pin.length == 4) { wrong = false; locked = p } else Store.choose(p) }, tag = "profile-$i", shape = CircleShape, lift = 1.1f, requester = if (i == 0) first else null) { _ -> Avatar(p.avatarId, p.name, 118.dp, p.kids) }
+                    Press({
+                        wrong = false
+                        when {
+                            manage && (p.kids || p.id == "global") -> Nav.message = "The ${p.name} profile can't be changed"
+                            p.pin.length == 4 -> locked = p
+                            manage -> editing = p.id
+                            else -> Store.choose(p)
+                        }
+                    }, tag = "profile-$i", shape = CircleShape, lift = 1.1f, requester = if (i == 0) first else null) { _ ->
+                        Avatar(p.avatarId, p.name, 118.dp, p.kids)
+                        if (manage && !p.kids && p.id != "global") Box(Modifier.fillMaxSize().background(Color(0x8805070D)), contentAlignment = Alignment.Center) { Icon(Lucide.Pencil, null, Modifier.size(34.dp), tint = Txt) }
+                    }
                     T(p.name, 16.sp, FontWeight.Bold, modifier = Modifier.padding(top = 12.dp))
                     if (p.kids) Mono("Kids", 8.sp, Brand, Modifier.padding(top = 3.dp)) else if (p.pin.length == 4) Mono("PIN", 8.sp, Txt2, Modifier.padding(top = 3.dp))
                 }
             }
-            if (Store.profiles.size < 6) Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            if (!manage && Store.profiles.size < 6) Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Press({ adding = true }, tag = "profile-add", shape = CircleShape, lift = 1.1f) { f ->
                     Box(Modifier.size(118.dp).background(Color.White.copy(alpha = if (f) 0.16f else 0.06f)).border(2.dp, Color.White.copy(alpha = 0.25f), CircleShape), contentAlignment = Alignment.Center) { Icon(Lucide.Plus, null, Modifier.size(40.dp), tint = Txt) }
                 }
                 T("Add profile", 16.sp, FontWeight.Bold, Txt2, Modifier.padding(top = 12.dp))
             }
         }
+        Spacer(Modifier.height(34.dp))
+        if (real) PillButton(if (manage) "Done" else "Manage profiles", if (manage) Lucide.Check else Lucide.Pencil, tag = "manage-profiles") { manage = !manage }
     }
+    MessageToast()
+}
+
+/** Everything that can be changed about a profile, and deleting it. */
+@Composable
+fun ProfileEditor(id: String, close: () -> Unit) {
+    val p = Store.profiles.firstOrNull { it.id == id }
+    if (p == null) { LaunchedEffect(Unit) { close() }; return }
+    var step by remember { mutableStateOf("menu") }
+    var name by remember { mutableStateOf(p.name) }
+    val movie = remember { mutableStateListOf<Int>().apply { addAll(Store.genresOf(id).first) } }
+    val tv = remember { mutableStateListOf<Int>().apply { addAll(Store.genresOf(id).second) } }
+    var autoplay by remember { mutableStateOf(Store.autoplayOf(id)) }
+    val saved: (String) -> Unit = { Nav.message = it; step = "menu" }
+    BackHandler { when (step) { "menu" -> close(); "photo" -> step = "avatar"; "shows" -> step = "movies"; else -> step = "menu" } }
+    Column(Modifier.fillMaxSize().background(Bg).background(Brush.verticalGradient(0f to Color(0xFF1A1440), 0.6f to Color.Transparent)).padding(horizontal = pad, vertical = 34.dp).testTag("profile-edit")) {
+        Kicker("Edit profile  /  ${p.name}")
+        T(when (step) { "name" -> "Change name"; "avatar" -> "Change picture"; "photo" -> "Add your own photo"; "movies" -> "Which movies do you like?"; "shows" -> "Which TV shows do you like?"; "pin" -> "Choose a new PIN"; "delete" -> "Delete ${p.name}?"; else -> p.name },
+            32.sp, FontWeight.ExtraBold, modifier = Modifier.padding(top = 4.dp, bottom = 18.dp).testTag("profile-step-title"), spacing = (-1).sp)
+        when (step) {
+            "menu" -> Row {
+                Column(Modifier.width(220.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Avatar(p.avatarId, p.name, 150.dp)
+                    Mono(if (p.pin.length == 4) "PIN on" else "No PIN", 9.sp, Txt2, Modifier.padding(top = 14.dp), spacing = 1.6.sp)
+                    Mono("Autoplay " + if (autoplay) "on" else "off", 9.sp, Txt2, Modifier.padding(top = 6.dp), spacing = 1.6.sp)
+                }
+                val fr = rememberEntryFocus()
+                Column(Modifier.padding(start = 30.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    PillButton("Change name", Lucide.Pencil, tag = "edit-name", requester = fr) { name = p.name; step = "name" }
+                    PillButton("Change picture", Lucide.Image, tag = "edit-picture") { step = "avatar" }
+                    PillButton("Movie and TV genres", Lucide.Film, tag = "edit-genres") { step = "movies" }
+                    PillButton(if (autoplay) "Turn autoplay off" else "Turn autoplay on", Lucide.Play, tag = "edit-autoplay") { autoplay = !autoplay; Store.setAutoplay(id, autoplay); Nav.message = "Autoplay is " + if (autoplay) "on" else "off" }
+                    PillButton(if (p.pin.length == 4) "Change PIN" else "Select a PIN", Lucide.Lock, tag = "edit-pin") { step = "pin" }
+                    if (p.pin.length == 4) PillButton("Remove PIN", Lucide.LockOpen, tag = "edit-pin-remove") { Store.updateProfile(id, pin = ""); Nav.message = "PIN removed" }
+                    PillButton("Delete profile", Lucide.Trash2, tag = "profile-delete") { step = "delete" }
+                    PillButton("Done", Lucide.Check, primary = true, tag = "profile-edit-done", onClick = close)
+                }
+            }
+            "name" -> {
+                val fr = rememberEntryFocus()
+                Column(Modifier.width(420.dp)) {
+                    Field(name, { name = it.take(20) }, "Profile name", "profile-name", fr, onDone = { if (name.isNotBlank()) { Store.updateProfile(id, name = name.trim()); saved("Name saved") } })
+                    Spacer(Modifier.height(16.dp))
+                    PillButton("Save", Lucide.Check, primary = true, tag = "profile-name-save") { if (name.isBlank()) Nav.message = "Type a name first" else { Store.updateProfile(id, name = name.trim()); saved("Name saved") } }
+                }
+            }
+            "avatar" -> AvatarStep(p.avatarId, p.name, { step = "photo" }) { Store.updateProfile(id, avatarId = it); saved("Picture saved") }
+            "photo" -> PhotoStep({ step = "avatar" }) { Store.updateProfile(id, avatarId = it); saved("Photo saved") }
+            "movies", "shows" -> GenreStep(step == "movies", if (step == "movies") movie else tv, { if (step == "movies") step = "shows" else { Store.setGenres(id, movie.toList(), tv.toList()); saved("Genres saved") } }) { movie.clear(); tv.clear(); Store.setGenres(id, emptyList(), emptyList()); saved("Genres cleared") }
+            "pin" -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) { PinPad("Choose a 4-digit PIN") { Store.updateProfile(id, pin = it); saved("PIN saved") } }
+            else -> Choice("This removes the profile from every box on this account. Its watch history and library go with it.", "Keep it", "profile-delete-cancel", "Delete profile", "profile-delete-confirm", { step = "menu" }) { Store.deleteProfile(id); Nav.message = "Profile deleted"; close() }
+        }
+    }
+    MessageToast()
 }
 
 /** Four digits from the on-screen pad or a remote's number keys. */
@@ -159,7 +237,7 @@ fun ProfileSetup(close: () -> Unit) {
             else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) { PinPad("Choose a 4-digit PIN") { finish(it) } }
         }
     }
-    Box(Modifier.fillMaxSize()) { if (Nav.message != null) T(Nav.message ?: "", 13.sp, FontWeight.SemiBold, Txt, Modifier.align(Alignment.BottomCenter).padding(bottom = 30.dp).background(Color(0xFF232A52), CircleShape).padding(horizontal = 18.dp, vertical = 9.dp)); LaunchedEffect(Nav.message) { if (Nav.message != null) { kotlinx.coroutines.delay(3000); Nav.message = null } } }
+    MessageToast()
 }
 
 @Composable

@@ -67,7 +67,7 @@ fun PreviewCard(t: Title, tag: String, requester: FocusRequester? = null, routeK
     val quiet = Nav.launch != null || Nav.paused || Nav.trailer != null || Nav.top.key != routeKey || Nav.account || Nav.exitAsk
     LaunchedEffect(focused, quiet) {
         if (!focused || quiet) { if (!quiet) delay(140); open = false; trailer = null; showActions(false); return@LaunchedEffect }
-        if (!open) { delay(450); open = true; onOpened(); if (t.type != "series") MainScopeHolder.scope.launch { val id = runCatching { Catalog.imdbFor(t) }.getOrDefault(""); if (id.isNotEmpty()) Sources.note(id, t.name, t.year); if (id.isNotEmpty()) Sources.prepare("movie", id) }; delay(700) }
+        if (!open) { delay(450); open = true; onOpened(); Diag.trailer(mapOf("stage" to "open", "page" to routeKey.substringBefore(":") + ":" + routeKey.substringAfter(":").substringBefore(":"))); if (t.type != "series") MainScopeHolder.scope.launch { val id = runCatching { Catalog.imdbFor(t) }.getOrDefault(""); if (id.isNotEmpty()) Sources.note(id, t.name, t.year); if (id.isNotEmpty()) Sources.prepare("movie", id) }; delay(700) }
         if (trailer == null) trailer = Trailers.urlFor(t)
     }
     DisposableEffect(Unit) { onDispose { if (actions) Preview.actions = false } }
@@ -149,7 +149,8 @@ private fun PreviewActions(t: Title, trailer: Trailer?, card: FocusRequester, cl
         ActionButton("Open Trailer", Lucide.Maximize2, "preview-open-trailer", Modifier.width(208.dp), first) {
             if (trailer != null) { LastFocus.fr = card; close(); Nav.trailer = trailer } else Trailers.open(t) { LastFocus.fr = card; close() }
         }
-        ActionButton(if (t.type == "series") "Play Show" else "Play Movie", Lucide.Play, "preview-play", Modifier.width(208.dp)) { LastFocus.fr = card; close(); Player.open(ctx, t) }
+        if (t.type == "series") ActionButton("Choose Episode", Lucide.ListVideo, "preview-episodes", Modifier.width(208.dp)) { LastFocus.fr = card; close(); Nav.open(t) }
+        else ActionButton("Play Movie", Lucide.Play, "preview-play", Modifier.width(208.dp)) { LastFocus.fr = card; close(); Player.open(ctx, t) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ActionButton(if (saved) "Saved" else "Library", if (saved) Lucide.Check else Lucide.Plus, "preview-library", Modifier.width(100.dp), onFocus = { onLib = it }) { toggleList(t) }
             ActionButton("Details", Lucide.Info, "preview-details", Modifier.width(100.dp), onFocus = { onDet = it }) { LastFocus.fr = card; close(); Nav.open(t) }

@@ -275,8 +275,15 @@ object Trailers {
         cache[t.id]?.let { return it.takeIf { it.keys.isNotEmpty() } }
         val r = try { lookup(t) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { none }
         cache[t.id] = r
+        // When YouTube has just refused a trailer's files, have the second way in ready before it is needed.
+        if (shaky && r.keys.isNotEmpty()) MainScopeHolder.scope.launch { runCatching { hls(r) } }
         return r.takeIf { it.keys.isNotEmpty() }
     }
+
+    /** True after YouTube refused a trailer's files; cleared when files play again. */
+    @Volatile var shaky = false
+    /** Which way each trailer is playing (0 files, 1 adaptive stream, 2 YouTube's own player), so the whole-screen view carries on the same way. */
+    val step = java.util.concurrent.ConcurrentHashMap<Trailer, Int>()
 
     private suspend fun lookup(t: Title): Trailer {
         var tmdb = t.tmdb; var kind = if (t.type == "series") "tv" else "movie"

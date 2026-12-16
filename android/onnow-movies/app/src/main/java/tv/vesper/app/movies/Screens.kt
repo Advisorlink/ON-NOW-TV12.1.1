@@ -237,14 +237,15 @@ private fun Hero(t: Title?, modifier: Modifier) {
 /** Plays a trailer once, with sound: cropped to fill a card, or fitted to the whole screen. Tries YouTube's files, then its adaptive stream, then its own player. */
 @Composable
 fun TrailerView(tr: Trailer, crop: Boolean = true, onFail: (() -> Unit)? = null, onDone: () -> Unit) {
-    var step by remember(tr) { mutableIntStateOf(if (tr.video.isEmpty()) 1 else 0) }
+    var step by remember(tr) { mutableIntStateOf(Trailers.step[tr] ?: if (tr.video.isEmpty()) 1 else 0) }
+    val to: (Int) -> Unit = { n -> Trailers.step[tr] = n; step = n }
     val where = if (crop) "card" else "full"
     when (step) {
-        0 -> NativeTrailer(tr.video, tr.audio, false, crop, where, onDone) { step = 1 }
+        0 -> NativeTrailer(tr.video, tr.audio, false, crop, where, onDone) { to(1) }
         1 -> {
             var hls by remember(tr) { mutableStateOf<String?>(null) }
-            LaunchedEffect(tr) { val u = Trailers.hls(tr); if (u.isEmpty()) step = 2 else hls = u }
-            hls?.let { u -> NativeTrailer(u, "", true, crop, where, onDone) { step = 2 } }
+            LaunchedEffect(tr) { val u = Trailers.hls(tr); if (u.isEmpty()) to(2) else hls = u }
+            hls?.let { u -> NativeTrailer(u, "", true, crop, where, onDone) { to(2) } }
         }
         else -> YouTubeEmbed(tr.keys, crop, where, onDone, onFail ?: onDone)
     }
@@ -292,6 +293,11 @@ private fun NativeTrailer(video: String, audio: String, hls: Boolean, crop: Bool
                 } else {
                     // One open-ended download is slowed to a crawl by the video host after a few seconds; small pieces keep full speed.
                     val f = androidx.media3.exoplayer.source.ProgressiveMediaSource.Factory { ChunkedDataSource(http.createDataSource()) }
+                        // A refusal (403) never comes good on a retry: give up at once so the second way in starts 3 seconds sooner.
+                        .setLoadErrorHandlingPolicy(object : androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy() {
+                            override fun getRetryDelayMsFor(info: androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy.LoadErrorInfo): Long =
+                                if ((info.exception as? androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException)?.responseCode == 403) androidx.media3.common.C.TIME_UNSET else super.getRetryDelayMsFor(info)
+                        })
                     val v = f.createMediaSource(androidx.media3.common.MediaItem.fromUri(video))
                     setMediaSource(if (audio.isEmpty()) v else androidx.media3.exoplayer.source.MergingMediaSource(v, f.createMediaSource(androidx.media3.common.MediaItem.fromUri(audio))))
                 }
@@ -302,13 +308,14 @@ private fun NativeTrailer(video: String, audio: String, hls: Boolean, crop: Bool
     val listener = remember {
         var waits = 0
         object : androidx.media3.common.Player.Listener {
-            override fun onRenderedFirstFrame() { if (!shown) { shown = true; Diag.trailer(mapOf("stage" to "playing", "how" to how, "where" to where, "at_s" to player.currentPosition / 1000, "ms" to android.os.SystemClock.elapsedRealtime() - t0)) } }
+            override fun onRenderedFirstFrame() { if (!shown) { shown = true; if (!hls) Trailers.shaky = false; Diag.trailer(mapOf("stage" to "playing", "how" to how, "where" to where, "at_s" to player.currentPosition / 1000, "ms" to android.os.SystemClock.elapsedRealtime() - t0)) } }
             override fun onPlaybackStateChanged(state: Int) {
                 if (state == androidx.media3.common.Player.STATE_ENDED) onDone()
                 if (state == androidx.media3.common.Player.STATE_BUFFERING && shown && waits++ < 3) Diag.trailer(mapOf("stage" to "rebuffer", "how" to how, "where" to where, "at_s" to player.currentPosition / 1000))
             }
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                 val http = generateSequence(error as Throwable?) { it.cause }.filterIsInstance<androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException>().firstOrNull()?.responseCode ?: 0
+                if (!hls && http == 403) Trailers.shaky = true
                 fail(error.errorCodeName, http)
             }
         }

@@ -169,7 +169,7 @@ object Player {
         val (list, pending) = preset?.let { it to false } ?: found ?: runCatching { Sources.find(m.t.type, sid) }.getOrDefault(emptyList<Stream>() to false)
         if (Nav.launch !== mine) return
         if (list.isEmpty()) { Nav.launch = null; Nav.message = "No working sources found for ${m.t.name} yet — try again later"; return }
-        val resume = Store.resumeFor(sid)?.takeIf { it.id == sid }?.positionMs ?: 0L
+        val resume = Store.positionFor(ctx, sid)
         val pick = list[index.coerceIn(0, list.lastIndex)]
         val located = tv.vesper.app.VodWarm.relayFor(pick.url) != null
         tv.vesper.app.VodWarm.warm(pick.url)
