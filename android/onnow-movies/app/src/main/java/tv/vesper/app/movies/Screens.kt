@@ -152,6 +152,62 @@ fun HomeScreen() {
     }
 }
 
+/** A hero up top and one row of opening covers at a time underneath, as V2 lays out Anime and each box set. */
+@Composable
+fun RailsScreen(routeKey: String, tag: String, l: Load<List<Rail>>) {
+    val rails = l.value
+    if (rails == null) { Loaded(l, Modifier.testTag(tag)) { }; return }
+    if (rails.isEmpty()) { T("Nothing here right now.", 14.sp, FontWeight.Normal, Txt3, Modifier.padding(horizontal = pad, vertical = 30.dp).testTag(tag)); return }
+    var focused by remember(routeKey) { mutableStateOf<Title?>(null) }
+    var row by rememberSaveable(routeKey) { mutableStateOf(0) }
+    val cur = row.coerceIn(0, rails.lastIndex)
+    Column(Modifier.fillMaxSize().testTag(tag)) {
+        Hero(focused ?: rails[cur].items.firstOrNull(), Modifier.padding(horizontal = pad).padding(top = 8.dp).height(300.dp).fillMaxWidth())
+        Box(Modifier.fillMaxWidth().height(286.dp).onPreviewKeyEvent { e ->
+            if (e.type != KeyEventType.KeyDown || Preview.actions) return@onPreviewKeyEvent false
+            when (e.key) {
+                Key.DirectionDown -> { if (cur < rails.lastIndex) row = cur + 1; true }
+                Key.DirectionUp -> if (cur > 0) { row = cur - 1; true } else false
+                else -> false
+            }
+        }) {
+            AnimatedContent(cur, label = "rails", transitionSpec = {
+                val d = if (targetState > initialState) 1 else -1
+                (fadeIn(tween(200)) + slideInVertically(tween(240, easing = FastOutSlowInEasing)) { d * it / 4 }) togetherWith (fadeOut(tween(110)) + slideOutVertically(tween(160)) { -d * it / 6 })
+            }) { i -> RailRow(rails[i.coerceIn(0, rails.lastIndex)], i, rails, i == cur, routeKey) { focused = it } }
+        }
+    }
+}
+
+@Composable
+private fun RailRow(r: Rail, i: Int, rails: List<Rail>, active: Boolean, routeKey: String, onFocus: (Title) -> Unit) {
+    val fr = remember { FocusRequester() }
+    val scope = rememberCoroutineScope()
+    val state = androidx.compose.foundation.lazy.rememberLazyListState()
+    var shown by rememberSaveable(routeKey, r.title) { mutableIntStateOf(ROW_STEP) }
+    LaunchedEffect(active) { if (active) { delay(90); runCatching { fr.requestFocus() } } }
+    Column(Modifier.fillMaxSize().testTag("rail-row-$i")) {
+        Row(Modifier.padding(start = pad, end = pad, top = 14.dp, bottom = 8.dp).height(34.dp), verticalAlignment = Alignment.CenterVertically) {
+            T(r.title, 25.sp, FontWeight.Bold, spacing = (-0.6).sp); Spacer(Modifier.width(16.dp)); Kicker(r.kicker)
+            Spacer(Modifier.weight(1f))
+            if (rails.size > 1) Column(horizontalAlignment = Alignment.End) {
+                Mono(if (i < rails.lastIndex) "↓  " + rails[i + 1].title else "↑  " + rails[i - 1].title, 8.sp, Brand, spacing = 1.6.sp)
+                Mono("Row ${i + 1}/${rails.size}", 7.5.sp, Txt2, Modifier.padding(top = 6.dp), spacing = 1.4.sp)
+            }
+        }
+        LazyRow(state = state, contentPadding = PaddingValues(horizontal = pad, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(gap())) {
+            itemsIndexed(r.items.take(shown), key = { _, t -> t.id }) { n, t -> PreviewCard(t, "rail$i-$n", if (n == 0) fr else null, routeKey, onFocus = { if (it) onFocus(t) }) { scope.launch { runCatching { state.animateScrollToItem(n) } } } }
+            if (r.items.size > shown) item(key = "more") { MoreTile("rail$i-more", r.items.size - shown) { shown += ROW_STEP } }
+        }
+    }
+}
+
+@Composable
+fun AnimeScreen() = RailsScreen("tab:anime", "anime-screen", rememberLoad("anime") { Tmdb.anime() })
+
+@Composable
+fun BoxSetScreen(b: Hub) = RailsScreen("brand:${b.kind}:${b.slug}", "boxset-screen", rememberLoad("boxset", b.slug) { Tmdb.boxSet(b) })
+
 @Composable
 private fun Hero(t: Title?, modifier: Modifier) {
     val ctx = LocalContext.current
@@ -223,6 +279,7 @@ private fun NativeTrailer(video: String, audio: String, hls: Boolean, crop: Bool
     val ctx = LocalContext.current
     var shown by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
+    var lines by remember { mutableIntStateOf(0) }
     val how = if (hls) "hls" else "files"
     val t0 = remember { android.os.SystemClock.elapsedRealtime() }
     val fail: (String, Int) -> Unit = { why, http -> if (!failed) { failed = true; Diag.trailer(mapOf("stage" to "failed", "how" to how, "where" to where, "error" to why, "http" to http, "ms" to android.os.SystemClock.elapsedRealtime() - t0)); onFail() } }
@@ -247,6 +304,7 @@ private fun NativeTrailer(video: String, audio: String, hls: Boolean, crop: Bool
         var waits = 0
         object : androidx.media3.common.Player.Listener {
             override fun onRenderedFirstFrame() { if (!shown) { shown = true; Diag.trailer(mapOf("stage" to "playing", "how" to how, "where" to where, "at_s" to player.currentPosition / 1000, "ms" to android.os.SystemClock.elapsedRealtime() - t0)) } }
+            override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) { if (videoSize.height > 0) lines = videoSize.height }
             override fun onPlaybackStateChanged(state: Int) {
                 if (state == androidx.media3.common.Player.STATE_ENDED) onDone()
                 if (state == androidx.media3.common.Player.STATE_BUFFERING && shown && waits++ < 3) Diag.trailer(mapOf("stage" to "rebuffer", "how" to how, "where" to where, "at_s" to player.currentPosition / 1000))
@@ -258,11 +316,18 @@ private fun NativeTrailer(video: String, audio: String, hls: Boolean, crop: Bool
         }
     }
     LaunchedEffect(Unit) { delay(10_000); if (!shown) fail("no picture in 10s", 0) }
-    DisposableEffect(Unit) { player.addListener(listener); onDispose { player.removeListener(listener); TrailerStage.drop(player) } }
+    DisposableEffect(Unit) { lines = player.videoSize.height; player.addListener(listener); onDispose { player.removeListener(listener); TrailerStage.drop(player) } }
     val a by animateFloatAsState(if (shown) 1f else 0f, tween(300), label = "trailer")
     BoxWithConstraints(Modifier.fillMaxSize().testTag("trailer-view"), contentAlignment = Alignment.Center) {
         val h = if (crop) maxOf(maxHeight, maxWidth * 9f / 16f) else minOf(maxHeight, maxWidth * 9f / 16f)
         AndroidView({ c -> android.view.TextureView(c).also { player.setVideoTextureView(it) } }, Modifier.requiredSize(h * 16f / 9f, h).graphicsLayer { alpha = a })
+        // Says what the trailer is actually playing in, as V2 does.
+        if (shown && lines > 0) {
+            val hd = lines >= 720
+            Mono(if (hd) "HD  ${lines}p" else "SD  ${lines}p", if (crop) 8.sp else 11.sp, if (hd) Color(0xFF8DE0FF) else Txt2,
+                Modifier.align(Alignment.TopEnd).padding(end = if (crop) 10.dp else pad, top = if (crop) 10.dp else 26.dp).background(Color(0xD906080F), RoundedCornerShape(6.dp))
+                    .border(1.dp, (if (hd) Color(0xFF5DC8FF) else Color.White).copy(alpha = 0.45f), RoundedCornerShape(6.dp)).padding(horizontal = if (crop) 7.dp else 10.dp, vertical = if (crop) 3.dp else 5.dp).testTag("trailer-quality"), spacing = 1.4.sp, caps = false)
+        }
     }
 }
 

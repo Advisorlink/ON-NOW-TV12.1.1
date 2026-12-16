@@ -93,7 +93,7 @@ object Nav {
 class NavItem(val id: String, val label: String, val icon: ImageVector)
 val TABS = listOf(
     NavItem("home", "Home", Lucide.House), NavItem("search", "Search", Lucide.Search), NavItem("movies", "Movies", Lucide.Film),
-    NavItem("series", "TV Shows", Lucide.Tv), NavItem("boxsets", "Box Sets", Lucide.Boxes), NavItem("mylist", "My List", Lucide.Bookmark), NavItem("phone", "Phone Remote", Lucide.Smartphone),
+    NavItem("series", "TV Shows", Lucide.Tv), NavItem("boxsets", "Box Sets", Lucide.Boxes), NavItem("anime", "Anime", Lucide.Sparkles), NavItem("mylist", "My List", Lucide.Bookmark), NavItem("phone", "Phone Remote", Lucide.Smartphone),
 )
 
 /** What's playing, so its position can go into Continue Watching when the player closes. */
@@ -274,10 +274,10 @@ private fun Screens() {
             when (r) {
                 is Route.Tab -> when (r.id) {
                     "search" -> SearchScreen(); "movies" -> BrowseScreen("movie"); "series" -> BrowseScreen("series")
-                    "mylist" -> MyListScreen(); "phone" -> PhoneScreen(); "boxsets" -> BoxSetsScreen(); else -> HomeScreen()
+                    "mylist" -> MyListScreen(); "phone" -> PhoneScreen(); "boxsets" -> BoxSetsScreen(); "anime" -> AnimeScreen(); else -> HomeScreen()
                 }
                 is Route.DetailR -> DetailScreen(r.t)
-                is Route.BrandR -> BrandScreen(r.b)
+                is Route.BrandR -> if (BOX_SETS.any { it.slug == r.b.slug }) BoxSetScreen(r.b) else BrandScreen(r.b)
                 is Route.PersonR -> PersonScreen(r.id, r.name)
             }
         }

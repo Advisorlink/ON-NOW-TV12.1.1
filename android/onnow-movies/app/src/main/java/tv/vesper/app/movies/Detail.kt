@@ -61,7 +61,8 @@ fun DetailScreen(seed: Title) {
     var epMode by remember(seed.id) { mutableStateOf(false) }
     val series = t.type == "series" && !m?.episodes.isNullOrEmpty()
     val seasons = remember(m) { m?.episodes?.map { it.season }?.distinct().orEmpty() }
-    var season by remember(m) { mutableIntStateOf(Store.resumeFor(t.id)?.let { r -> m?.episodes?.firstOrNull { it.id == r.id }?.season } ?: seasons.firstOrNull() ?: 1) }
+    val ctx0 = LocalContext.current
+    var season by remember(m) { mutableIntStateOf(m?.let { upNext(ctx0, it) }?.season ?: seasons.firstOrNull() ?: 1) }
     val pic = (sel as? Sel.Film)?.t?.backdrop?.takeIf { it.isNotEmpty() } ?: t.backdrop.ifEmpty { seed.backdrop }
     Box(Modifier.fillMaxSize().testTag("detail-screen")) {
         Crossfade(pic, animationSpec = tween(450), label = "backdrop") { u -> Img(u, Modifier.fillMaxSize(), RoundedCornerShape(0.dp), 1280) }
@@ -157,9 +158,10 @@ private fun OkHint(text: String, tag: String) {
 @Composable
 private fun VPill(label: String, icon: ImageVector? = null, style: Int = 0, size: Int = 1, tag: String, requester: FocusRequester? = null, on: Boolean = false, count: Int? = null, onFocus: () -> Unit = {}, onClick: () -> Unit) {
     Press(onClick, tag = tag, shape = CircleShape, lift = 1.04f, requester = requester, onFocus = { if (it) onFocus() }) { f ->
-        val bg = when { style == 1 || on -> Cyan; style == 2 -> Cyan.copy(alpha = if (f) 0.3f else 0.16f); size == 2 -> Color.White.copy(alpha = if (f) 0.16f else 0.04f); else -> Color.White.copy(alpha = if (f) 0.2f else 0.10f) }
-        val fg = when { style == 1 || on -> Ink0; style == 2 -> CyanHi; size == 2 -> Dim; else -> Txt }
-        val line = when { style == 1 || on -> Color.Transparent; style == 2 -> Cyan.copy(alpha = 0.32f); size == 2 -> Color.White.copy(alpha = 0.08f); else -> Color.White.copy(alpha = 0.18f) }
+        // Season buttons sit on the show's picture, so they are solid and dark with white lettering rather than see-through.
+        val bg = when { style == 1 || on -> Cyan; style == 2 -> Cyan.copy(alpha = if (f) 0.3f else 0.16f); size == 2 -> if (f) Color.White else Color(0xF00B1020); else -> Color.White.copy(alpha = if (f) 0.2f else 0.10f) }
+        val fg = when { style == 1 || on -> Ink0; style == 2 -> CyanHi; size == 2 -> if (f) Ink0 else Txt; else -> Txt }
+        val line = when { style == 1 || on -> Color.Transparent; style == 2 -> Cyan.copy(alpha = 0.32f); size == 2 -> Color.White.copy(alpha = 0.38f); else -> Color.White.copy(alpha = 0.18f) }
         val h = when (size) { 0 -> 51.dp; 1 -> 44.dp; else -> 38.dp }
         val left = when { size == 0 && style == 1 -> 24.dp; size == 0 -> 22.dp; else -> 18.dp }
         val right = when { size == 0 && style == 1 -> 28.dp; size == 2 -> 18.dp; else -> 22.dp }
@@ -177,7 +179,7 @@ private fun Actions(m: Meta, play: FocusRequester, seasons: List<Int>, season: I
     val series = m.t.type == "series"
     val count = if (series) null else rememberLoad("count", m.t.id) { Sources.find("movie", m.t.id, all = true).first.size }.value
     val resume = Store.resumeFor(m.t.id)
-    val nextEp = if (series) resume?.let { r -> m.episodes.firstOrNull { it.id == r.id } } ?: m.episodes.firstOrNull() else null
+    val nextEp = if (series) upNext(ctx, m) else null
     val label = when {
         resume != null && series && nextEp != null -> "Resume S%02dE%02d".format(nextEp.season, nextEp.number)
         resume != null && !series -> "Resume"
@@ -198,6 +200,13 @@ private fun Actions(m: Meta, play: FocusRequester, seasons: List<Int>, season: I
     }
 }
 
+/** The episode Play goes to: the one being watched, otherwise the one after the last finished, otherwise the first. */
+private fun upNext(ctx: android.content.Context, m: Meta): Episode? {
+    Store.resumeFor(m.t.id)?.let { r -> m.episodes.firstOrNull { it.id == r.id } }?.let { return it }
+    val last = m.episodes.indexOfLast { EpisodeQueue.fraction(ctx, it.id) >= 0.92f }
+    return m.episodes.getOrNull(last + 1) ?: m.episodes.firstOrNull()
+}
+
 /** Says plainly whether this film or episode is on the subscriber's own ON NOW line. */
 @Composable
 private fun DirectNote(why: String, modifier: Modifier = Modifier) {
@@ -212,14 +221,18 @@ private fun Episodes(m: Meta, season: Int, first: FocusRequester, up: FocusReque
     val ctx = LocalContext.current
     val eps = m.episodes.filter { it.season == season }
     var cur by remember(season) { mutableStateOf("") }
+    // Read again each time the player closes, so what was just watched is marked straight away.
+    val seen = remember(m.t.id, season, Nav.paused, Nav.launch == null, Store.cw.size) { eps.associate { it.id to EpisodeQueue.fraction(ctx, it.id) } }
     Column(Modifier.testTag("detail-episodes").onPreviewKeyEvent { e -> if (e.type == KeyEventType.KeyDown && e.key == Key.DirectionUp) { runCatching { up.requestFocus() }; true } else false }) {
         Row(Modifier.padding(start = EDGE, bottom = 10.dp), verticalAlignment = Alignment.Bottom) { T(if (season == 0) "Specials" else "Season $season", 18.sp, FontWeight.SemiBold, spacing = (-0.36).sp); Mono("${eps.size} episodes", 10.sp, Faint, Modifier.padding(start = 12.dp, bottom = 2.dp), spacing = 2.2.sp); DirectNote(Sources.why(cur), Modifier.padding(start = 16.dp, bottom = 2.dp)) }
         key(season) {
             LazyRow(contentPadding = PaddingValues(start = EDGE, end = EDGE, top = 12.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 itemsIndexed(eps, key = { _, e -> e.id }) { i, e ->
                     val r = Store.cw.firstOrNull { it.id == e.id }
+                    val frac = maxOf(seen[e.id] ?: 0f, r?.progress ?: 0f)
+                    val badge = when { frac >= 0.92f -> "WATCHED" to Color(0xFF22C55E); frac > 0.02f -> "CONTINUE" to Color(0xFFFFB74A); else -> null }
                     Column(Modifier.width(230.dp)) {
-                        WideCard("${e.number}. ${e.name}", "", e.thumb.ifEmpty { m.t.backdrop }, r?.progress ?: 0f, "episode-$i", width = 230.dp, requester = if (i == 0) first else null, onFocus = { f -> if (f) { cur = e.id; Sources.prepareSoon(m.t.type, e.id) } }, onLong = { choose(e) }) { Player.play(ctx, m, e) }
+                        WideCard("${e.number}. ${e.name}", "", e.thumb.ifEmpty { m.t.backdrop }, if (frac >= 0.92f) 0f else frac, "episode-$i", width = 230.dp, badge = badge, requester = if (i == 0) first else null, onFocus = { f -> if (f) { cur = e.id; Sources.prepareSoon(m.t.type, e.id) } }, onLong = { choose(e) }) { Player.play(ctx, m, e) }
                         T(e.overview, 12.sp, FontWeight.Normal, Dim, Modifier.padding(top = 4.dp), lines = 2, lh = 1.4f)
                     }
                 }

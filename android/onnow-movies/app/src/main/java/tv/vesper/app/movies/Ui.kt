@@ -237,13 +237,14 @@ fun PosterCard(t: Title, tag: String, width: Dp = 144.dp, requester: FocusReques
 
 /** 16:9 card with a progress line, for Continue Watching. */
 @Composable
-fun WideCard(title: String, sub: String, image: String, progress: Float, tag: String, width: Dp = 260.dp, requester: FocusRequester? = null, onFocus: ((Boolean) -> Unit)? = null, onLong: (() -> Unit)? = null, onClick: () -> Unit) {
+fun WideCard(title: String, sub: String, image: String, progress: Float, tag: String, width: Dp = 260.dp, requester: FocusRequester? = null, onFocus: ((Boolean) -> Unit)? = null, onLong: (() -> Unit)? = null, badge: Pair<String, Color>? = null, onClick: () -> Unit) {
     val shape = RoundedCornerShape(10.dp)
     Column(Modifier.width(width)) {
         Press(onClick, tag = tag, onLong = onLong, shape = shape, lift = 1.04f, requester = requester, onFocus = onFocus) { _ ->
             Img(image, Modifier.width(width).height(width * 0.5625f), shape, 560)
             Box(Modifier.width(width).height(width * 0.5625f).background(Brush.verticalGradient(0.55f to Color.Transparent, 1f to Color(0xCC060914))))
             Icon(Lucide.Play, null, Modifier.align(Alignment.Center).size(30.dp).clip(CircleShape).background(Color(0x99060914)).padding(8.dp), tint = Txt)
+            if (badge != null) Mono(badge.first, 8.sp, Color(0xFF06080F), Modifier.align(Alignment.TopEnd).padding(8.dp).background(badge.second, RoundedCornerShape(5.dp)).padding(horizontal = 7.dp, vertical = 3.dp).testTag("$tag-badge"), spacing = 1.2.sp)
             if (progress > 0f) Box(Modifier.align(Alignment.BottomStart).padding(10.dp).fillMaxWidth().height(3.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.2f))) {
                 Box(Modifier.fillMaxWidth(progress.coerceIn(0.02f, 1f)).fillMaxHeight().background(Brand))
             }

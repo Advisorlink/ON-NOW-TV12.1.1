@@ -12479,3 +12479,12 @@ User picked the final setup after testing; Settings → Performance section, HUD
 
 ## 2026-12-16 — V2 (vesper-tv) 2.10.111-1207: no expiry notice
 - Build flag REACT_APP_NO_EXPIRY_NOTICE=1 (set in /root/v2_full.sh) removes SubscriptionNotice (App.js) and the expiring card in SupportPanel.jsx; other builds of the web app unchanged. Bundle grep confirms both strings gone. Link /api/dl/tv/mBRMrXfJZH 200 + sha match. Reborn Play link /api/dl/one/ZY3CDNN247 = 3.9.110-149 (unchanged, verified). Not on device.
+
+## 2026-12-16 — ON NOW Movies 1.10.0-18 (now THE main V2 going forward, per user)
+- Box sets: Route.BrandR for any BOX_SETS slug -> BoxSetScreen = RailsScreen (hero + one row of PreviewCards that open into the trailer). Tmdb.boxSet loads all pages in server order ("Films in order"), plus a TV Shows rail when not moviesOnly. Studios still use the old BrandScreen grid.
+- Anime: new top-bar tab (NavItem "anime", Lucide.Sparkles) -> AnimeScreen = RailsScreen over /api/tmdb/anime rails (17 rails).
+- PreviewCard got routeKey (was hard-wired to tab:home).
+- Episodes list: WATCHED / CONTINUE badge from EpisodeQueue.fraction (same local store the player uses), re-read when the player closes; Play button + opening season go to upNext() (resume, else after last finished).
+- Season pills: solid dark bg, white text, visible border; white when focused.
+- Trailer quality badge ("HD 1080p" / "SD 360p") from the player's real video height (files + HLS paths; not the YouTube embed fallback).
+- Build OK, link /api/dl/movies/xxw3HvYeAR 200 + sha match. NO UI test harness for this app: nothing here was seen running. Watched marks are per box (local), not synced across boxes.

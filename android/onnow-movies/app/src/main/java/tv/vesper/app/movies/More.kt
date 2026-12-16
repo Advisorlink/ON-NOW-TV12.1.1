@@ -54,7 +54,7 @@ object Preview { var actions by mutableStateOf(false) }
  * press OK on the open card for Open Trailer / Play / Library / Details. A quick OK before it opens plays straight away.
  */
 @Composable
-fun PreviewCard(t: Title, tag: String, requester: FocusRequester? = null, onFocus: (Boolean) -> Unit, onOpened: () -> Unit) {
+fun PreviewCard(t: Title, tag: String, requester: FocusRequester? = null, routeKey: String = "tab:home", onFocus: (Boolean) -> Unit, onOpened: () -> Unit) {
     val ctx = LocalContext.current
     val shape = RoundedCornerShape(12.dp)
     val h = 216.dp
@@ -64,7 +64,7 @@ fun PreviewCard(t: Title, tag: String, requester: FocusRequester? = null, onFocu
     var actions by remember { mutableStateOf(false) }
     var trailer by remember { mutableStateOf<Trailer?>(null) }
     val showActions: (Boolean) -> Unit = { v -> if (actions != v) { actions = v; Preview.actions = v } }
-    val quiet = Nav.launch != null || Nav.paused || Nav.trailer != null || Nav.top.key != "tab:home" || Nav.account || Nav.exitAsk
+    val quiet = Nav.launch != null || Nav.paused || Nav.trailer != null || Nav.top.key != routeKey || Nav.account || Nav.exitAsk
     LaunchedEffect(focused, quiet) {
         if (!focused || quiet) { if (!quiet) delay(140); open = false; trailer = null; showActions(false); return@LaunchedEffect }
         if (!open) { delay(450); open = true; onOpened(); if (t.type != "series") MainScopeHolder.scope.launch { val id = runCatching { Catalog.imdbFor(t) }.getOrDefault(""); if (id.isNotEmpty()) Sources.note(id, t.name, t.year); if (id.isNotEmpty()) Sources.prepare("movie", id) }; delay(700) }

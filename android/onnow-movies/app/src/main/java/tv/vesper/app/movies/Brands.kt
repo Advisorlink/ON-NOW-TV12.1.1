@@ -6,6 +6,8 @@ import org.json.JSONObject
 /** A streaming service, studio or box set (same lists and order as V2). */
 class Hub(val kind: String, val slug: String, val name: String, val region: String = "US", val moviesOnly: Boolean = false)
 class Art(val backdrop: String, val logo: String, val treatment: String)
+/** One titled row of covers on a rails page (Anime, a box set). */
+class Rail(val title: String, val kicker: String, val items: List<Title>)
 class CastMember(val id: String, val name: String, val role: String, val photo: String)
 class PersonInfo(val name: String, val photo: String, val bio: String, val facts: String, val titles: List<Title>, val age: String = "", val place: String = "")
 
@@ -201,6 +203,23 @@ object Tmdb {
     suspend fun brand(b: Hub, type: String, page: Int): Pair<List<Title>, Int> {
         val d = Net.get("/api/${b.kind}/${b.slug}?type=$type&page=$page&region=${b.region}").optJSONObject("data") ?: JSONObject()
         return d.optJSONArray("results").objs().mapNotNull { title(it) } to d.optInt("total_pages", 1)
+    }
+
+    /** V2's Anime page: the same rows, in the same order. */
+    suspend fun anime(): List<Rail> = Net.get("/api/tmdb/anime?limit=40").optJSONArray("rails").objs().map { r ->
+        Rail(r.str("title"), r.str("eyebrow").substringAfter("· ").ifEmpty { "Anime" }, r.optJSONArray("data").objs().mapNotNull { title(it) }.distinctBy { it.id })
+    }.filter { it.items.isNotEmpty() }
+
+    /** A box set as V2 shows it: every film in the order the server lists them (story order), then its TV shows. */
+    suspend fun boxSet(b: Hub): List<Rail> {
+        suspend fun all(type: String, max: Int): List<Title> {
+            val out = mutableListOf<Title>(); var page = 1; var pages = 1
+            while (page <= pages && page <= max) { val (list, total) = brand(b, type, page); out += list; pages = total; page++ }
+            return out.distinctBy { it.id }
+        }
+        val films = all("movie", 6)
+        val shows = if (b.moviesOnly) emptyList() else runCatching { all("tv", 2) }.getOrDefault(emptyList())
+        return listOfNotNull(Rail("${b.name} · Films in order", "${films.size} films", films).takeIf { films.isNotEmpty() }, Rail("${b.name} · TV Shows", "${shows.size} shows", shows).takeIf { shows.isNotEmpty() })
     }
 
     /** slug -> wide picture, logo and how V2 treats the logo ("invert" turns a black mark white) for studios and box sets. */
