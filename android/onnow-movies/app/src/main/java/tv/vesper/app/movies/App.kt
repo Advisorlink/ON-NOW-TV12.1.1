@@ -407,8 +407,8 @@ private fun AccountPanel() {
     BackHandler { Nav.account = false }
     val fr = rememberEntryFocus()
     Dialog("Account", "Signed in as ${Account.user}", "Watching as ${Store.profile?.name ?: ""}. Profiles, Continue Watching and My List are the same as ON NOW TV V2.") {
-        if (Store.profiles.size > 1) PillButton("Switch profile", Lucide.User, primary = true, tag = "switch-profile", requester = fr) { Nav.account = false; Store.profile = null }
-        PillButton("Sign out", Lucide.LogOut, tag = "sign-out-button", requester = if (Store.profiles.size > 1) null else fr) { Nav.account = false; Account.signOut() }
+        PillButton("Profiles", Lucide.User, primary = true, tag = "switch-profile", requester = fr) { Nav.account = false; Store.profile = null }
+        PillButton("Sign out", Lucide.LogOut, tag = "sign-out-button") { Nav.account = false; Account.signOut() }
         PillButton("Close", tag = "account-close") { Nav.account = false }
     }
 }

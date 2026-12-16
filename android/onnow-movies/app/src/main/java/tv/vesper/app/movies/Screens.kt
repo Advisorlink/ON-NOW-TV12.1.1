@@ -279,7 +279,6 @@ private fun NativeTrailer(video: String, audio: String, hls: Boolean, crop: Bool
     val ctx = LocalContext.current
     var shown by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
-    var lines by remember { mutableIntStateOf(0) }
     val how = if (hls) "hls" else "files"
     val t0 = remember { android.os.SystemClock.elapsedRealtime() }
     val fail: (String, Int) -> Unit = { why, http -> if (!failed) { failed = true; Diag.trailer(mapOf("stage" to "failed", "how" to how, "where" to where, "error" to why, "http" to http, "ms" to android.os.SystemClock.elapsedRealtime() - t0)); onFail() } }
@@ -304,7 +303,6 @@ private fun NativeTrailer(video: String, audio: String, hls: Boolean, crop: Bool
         var waits = 0
         object : androidx.media3.common.Player.Listener {
             override fun onRenderedFirstFrame() { if (!shown) { shown = true; Diag.trailer(mapOf("stage" to "playing", "how" to how, "where" to where, "at_s" to player.currentPosition / 1000, "ms" to android.os.SystemClock.elapsedRealtime() - t0)) } }
-            override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) { if (videoSize.height > 0) lines = videoSize.height }
             override fun onPlaybackStateChanged(state: Int) {
                 if (state == androidx.media3.common.Player.STATE_ENDED) onDone()
                 if (state == androidx.media3.common.Player.STATE_BUFFERING && shown && waits++ < 3) Diag.trailer(mapOf("stage" to "rebuffer", "how" to how, "where" to where, "at_s" to player.currentPosition / 1000))
@@ -316,18 +314,11 @@ private fun NativeTrailer(video: String, audio: String, hls: Boolean, crop: Bool
         }
     }
     LaunchedEffect(Unit) { delay(10_000); if (!shown) fail("no picture in 10s", 0) }
-    DisposableEffect(Unit) { lines = player.videoSize.height; player.addListener(listener); onDispose { player.removeListener(listener); TrailerStage.drop(player) } }
+    DisposableEffect(Unit) { player.addListener(listener); onDispose { player.removeListener(listener); TrailerStage.drop(player) } }
     val a by animateFloatAsState(if (shown) 1f else 0f, tween(300), label = "trailer")
     BoxWithConstraints(Modifier.fillMaxSize().testTag("trailer-view"), contentAlignment = Alignment.Center) {
         val h = if (crop) maxOf(maxHeight, maxWidth * 9f / 16f) else minOf(maxHeight, maxWidth * 9f / 16f)
         AndroidView({ c -> android.view.TextureView(c).also { player.setVideoTextureView(it) } }, Modifier.requiredSize(h * 16f / 9f, h).graphicsLayer { alpha = a })
-        // Says what the trailer is actually playing in, as V2 does.
-        if (shown && lines > 0) {
-            val hd = lines >= 720
-            Mono(if (hd) "HD  ${lines}p" else "SD  ${lines}p", if (crop) 8.sp else 11.sp, if (hd) Color(0xFF8DE0FF) else Txt2,
-                Modifier.align(Alignment.TopEnd).padding(end = if (crop) 10.dp else pad, top = if (crop) 10.dp else 26.dp).background(Color(0xD906080F), RoundedCornerShape(6.dp))
-                    .border(1.dp, (if (hd) Color(0xFF5DC8FF) else Color.White).copy(alpha = 0.45f), RoundedCornerShape(6.dp)).padding(horizontal = if (crop) 7.dp else 10.dp, vertical = if (crop) 3.dp else 5.dp).testTag("trailer-quality"), spacing = 1.4.sp, caps = false)
-        }
     }
 }
 
@@ -528,6 +519,10 @@ fun SearchScreen() {
     val res = rememberLoad(shown) { if (shown.length < 2) emptyList() else Catalog.search(shown) }
     val first = rememberEntryFocus()
     val keys = "ABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890".map { it.toString() }
+    val ctx = LocalContext.current
+    val voice = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { r ->
+        r.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let { q = it.trim().take(40).uppercase() }
+    }
     Row(Modifier.fillMaxSize().testTag("search-screen")) {
         Column(Modifier.padding(start = pad, top = 6.dp).width(318.dp).fillMaxHeight()) {
             Kicker("Find something to watch")
@@ -543,9 +538,15 @@ fun SearchScreen() {
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                SearchKey("Space", "search-key-space", 128.dp) { if (q.isNotEmpty() && !q.endsWith(" ")) q += " " }
-                SearchKey("Delete", "search-key-delete", 87.dp) { q = q.dropLast(1) }
-                SearchKey("Clear", "search-key-clear", 87.dp) { q = "" }
+                SearchKey("Voice", "search-key-voice", 78.dp) {
+                    runCatching {
+                        voice.launch(android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                            .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, "Say a movie or show").putExtra(android.speech.RecognizerIntent.EXTRA_MAX_RESULTS, 1))
+                    }.onFailure { Nav.message = "Voice search isn't available on this box" }
+                }
+                SearchKey("Space", "search-key-space", 84.dp) { if (q.isNotEmpty() && !q.endsWith(" ")) q += " " }
+                SearchKey("Delete", "search-key-delete", 72.dp) { q = q.dropLast(1) }
+                SearchKey("Clear", "search-key-clear", 61.dp) { q = "" }
             }
         }
         Column(Modifier.weight(1f).fillMaxHeight().padding(top = 6.dp)) {
@@ -633,7 +634,7 @@ fun LoginScreen() {
 }
 
 @Composable
-private fun Field(v: String, set: (String) -> Unit, hint: String, tag: String, fr: FocusRequester? = null, password: Boolean = false, onDone: (() -> Unit)? = null) {
+fun Field(v: String, set: (String) -> Unit, hint: String, tag: String, fr: FocusRequester? = null, password: Boolean = false, onDone: (() -> Unit)? = null) {
     var foc by remember { mutableStateOf(false) }
     val fm = LocalFocusManager.current
     Box(Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFF10162C)).border(1.5.dp, if (foc) Brand else Color.White.copy(alpha = 0.15f), RoundedCornerShape(14.dp)).padding(horizontal = 18.dp), contentAlignment = Alignment.CenterStart) {
@@ -643,27 +644,6 @@ private fun Field(v: String, set: (String) -> Unit, hint: String, tag: String, f
             visualTransformation = if (password) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
             keyboardOptions = KeyboardOptions(keyboardType = if (password) KeyboardType.Password else KeyboardType.Text, imeAction = if (onDone != null) ImeAction.Done else ImeAction.Next),
             keyboardActions = KeyboardActions(onNext = { fm.moveFocus(androidx.compose.ui.focus.FocusDirection.Down) }, onDone = { onDone?.invoke() }))
-    }
-}
-
-@Composable
-fun ProfilesScreen() {
-    val first = rememberEntryFocus()
-    BackHandler { }
-    Column(Modifier.fillMaxSize().background(Bg).background(Brush.verticalGradient(0f to Color(0xFF1A1440), 0.6f to Color.Transparent)).testTag("profiles-screen"), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Logo(false); Spacer(Modifier.height(30.dp))
-        T("Who's watching?", 38.sp, FontWeight.ExtraBold); Spacer(Modifier.height(36.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(34.dp)) {
-            Store.profiles.forEachIndexed { i, p ->
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Press({ Store.choose(p) }, tag = "profile-$i", shape = CircleShape, lift = 1.1f, requester = if (i == 0) first else null) { _ ->
-                        Box(Modifier.size(118.dp).background(Brush.linearGradient(listOf(Color(0xFF2A3260), if (p.kids) Color(0xFF0E5A4A) else Color(0xFF14123A))), CircleShape), contentAlignment = Alignment.Center) { T(p.name.take(1).uppercase(), 46.sp, FontWeight.ExtraBold, BrandHi) }
-                    }
-                    T(p.name, 16.sp, FontWeight.Bold, modifier = Modifier.padding(top = 12.dp))
-                    if (p.kids) Mono("Kids", 8.sp, Brand, Modifier.padding(top = 3.dp))
-                }
-            }
-        }
     }
 }
 

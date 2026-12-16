@@ -21,6 +21,8 @@ import java.net.NetworkInterface
 object Phone {
     var url by mutableStateOf("")
     var connected by mutableStateOf(false)
+    /** Set while a profile is waiting for a photo from the phone; gets the picture as a data URL. */
+    @Volatile var onPhoto: ((String) -> Unit)? = null
     private var server: Srv? = null
     private var port = 0
     @Volatile private var lastSeen = 0L
@@ -53,6 +55,13 @@ object Phone {
             val q = s.parms
             return try {
                 when (s.uri) {
+                    "/photo" -> if (s.method == Method.POST) {
+                        val files = HashMap<String, String>(); s.parseBody(files)
+                        val body = files["postData"].orEmpty()
+                        val take = onPhoto
+                        if (take == null || !body.startsWith("data:image/jpeg;base64,") || body.length > 400_000) json(JSONObject().put("ok", false))
+                        else { ui { take(body) }; ok }
+                    } else newFixedLengthResponse(Response.Status.OK, "text/html; charset=utf-8", PHOTO_PAGE).also { it.addHeader("Cache-Control", "no-store") }
                     "/search" -> json(brief(runBlocking { Catalog.search(q["q"].orEmpty()) }))
                     "/trending" -> json(brief(runBlocking { Catalog.trending() }))
                     "/catalog" -> json(brief(runBlocking { Catalog.catalog(q["type"] ?: "movie", q["id"] ?: "top", q["genre"].orEmpty()) }))

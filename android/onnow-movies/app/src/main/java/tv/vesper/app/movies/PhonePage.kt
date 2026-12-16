@@ -293,3 +293,16 @@ function poll(){api('/state').then(function(s){var on=!!s.title;
 document.addEventListener('click',function(){var d=document.documentElement,f=d.requestFullscreen||d.webkitRequestFullscreen;if(f&&!document.fullscreenElement&&!document.webkitFullscreenElement){try{var r=f.call(d,{navigationUI:'hide'});if(r&&r.catch)r.catch(function(){})}catch(e){}}},{once:true});
 setInterval(poll,1000);setInterval(function(){if(st.player&&st.playing&&!drag&&st.dur){st.pos=Math.min(st.dur,st.pos+250);paint(st.pos)}},250);poll();load();
 </script></body></html>"""
+
+/** The page a phone opens to send a profile photo to the TV: pick or take a picture, it is squared and shrunk on the phone, then sent. */
+const val PHOTO_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Profile photo</title>
+<style>body{margin:0;background:#07091a;color:#fff;font:16px system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;padding:34px 22px;text-align:center}
+h1{font-size:24px;margin:0 0 8px}p{color:#aab3d0;margin:0 0 24px}label,button{display:block;width:100%;max-width:340px;box-sizing:border-box;padding:16px;border-radius:999px;border:0;font:700 17px system-ui;margin-top:12px}
+label{background:#5dc8ff;color:#06202b}button{background:#1b2246;color:#fff}img{width:200px;height:200px;border-radius:50%;object-fit:cover;border:3px solid #5dc8ff;margin:8px 0 6px;display:none}#m{margin-top:18px;color:#8de0ff;min-height:22px}</style></head>
+<body><h1>Your profile photo</h1><p>Choose a picture or take a new one. It goes straight to your TV.</p><img id="pv" data-testid="photo-preview" alt="">
+<label data-testid="photo-pick">Choose a photo<input id="f" type="file" accept="image/*" hidden></label><button id="s" data-testid="photo-send" style="display:none">Send to TV</button><div id="m" data-testid="photo-status"></div>
+<script>var out='';var f=document.getElementById('f'),pv=document.getElementById('pv'),s=document.getElementById('s'),m=document.getElementById('m');
+f.onchange=function(){var file=f.files[0];if(!file)return;var im=new Image();im.onload=function(){var c=document.createElement('canvas');c.width=c.height=320;var d=Math.min(im.width,im.height);
+c.getContext('2d').drawImage(im,(im.width-d)/2,(im.height-d)/2,d,d,0,0,320,320);out=c.toDataURL('image/jpeg',0.82);pv.src=out;pv.style.display='block';s.style.display='block';m.textContent=''};
+im.onerror=function(){m.textContent='That picture could not be opened'};im.src=URL.createObjectURL(file)};
+s.onclick=function(){m.textContent='Sending…';fetch('/photo',{method:'POST',headers:{'Content-Type':'text/plain'},body:out}).then(function(r){return r.json()}).then(function(j){m.textContent=j.ok?'Sent. Look at your TV.':'Open the photo step on your TV first, then send again'}).catch(function(){m.textContent='Could not reach the TV. Check you are on the same Wi-Fi'})};</script></body></html>"""

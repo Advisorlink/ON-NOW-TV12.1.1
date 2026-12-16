@@ -73,9 +73,10 @@ fun PreviewCard(t: Title, tag: String, requester: FocusRequester? = null, routeK
     DisposableEffect(Unit) { onDispose { if (actions) Preview.actions = false } }
     val w by animateDpAsState(if (open) h * 16f / 9f else 144.dp, tween(220), label = "open")
     Box(Modifier.onFocusChanged { focused = it.hasFocus; onFocus(it.hasFocus) }.focusGroup().size(w, h)) {
-        Press({ if (open) showActions(true) else Player.open(ctx, t) }, Modifier.fillMaxSize(), tag = tag, onLong = { toggleList(t) }, shape = shape, lift = if (open) 1.03f else 1.06f, requester = card) { f ->
+        Press({ if (open) showActions(true) else if (Store.autoplay) Player.open(ctx, t) else Nav.open(t) }, Modifier.fillMaxSize(), tag = tag, onLong = { toggleList(t) }, shape = shape, lift = if (open) 1.03f else 1.06f, requester = card) { f ->
             Crossfade(open, Modifier.fillMaxSize(), animationSpec = tween(200), label = "art") { wide -> Img(if (wide) artFor(t).ifEmpty { t.poster } else t.poster, Modifier.fillMaxSize(), shape, if (wide) 640 else 360) }
             if (open) trailer?.let { u -> key(u) { TrailerView(u) { trailer = null } } }
+            if (open) StreamCheck(t, trailer != null)
             Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(86.dp).background(Brush.verticalGradient(0f to Color.Transparent, 0.78f to Color(0xEE06080F), 1f to Color(0xFF06080F))))
             if (!f && !open) Box(Modifier.fillMaxSize().border(1.dp, Color.White.copy(alpha = 0.06f), shape))
             Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 11.dp, vertical = 10.dp)) {
@@ -84,6 +85,33 @@ fun PreviewCard(t: Title, tag: String, requester: FocusRequester? = null, routeK
             }
         }
         if (actions) PreviewActions(t, trailer, card) { showActions(false) }
+    }
+}
+
+/**
+ * V2's tag on an open cover: once the trailer is up it counts how many links exist for the film (or a show's first episode)
+ * and says what that means — 1-20 Cam copy, 21-35 Watchable cam copy, 36+ HD copy. Nothing is kept, so each visit checks again.
+ */
+@Composable
+private fun BoxScope.StreamCheck(t: Title, active: Boolean) {
+    var count by remember(t.id) { mutableStateOf<Int?>(null) }
+    var checking by remember(t.id) { mutableStateOf(false) }
+    LaunchedEffect(t.id, active) {
+        count = null; checking = false
+        if (!active) return@LaunchedEffect
+        checking = true
+        val imdb = runCatching { Catalog.imdbFor(t) }.getOrDefault("")
+        if (imdb.isNotEmpty()) {
+            val series = t.type == "series"
+            count = runCatching { Net.get("/api/streams/${if (series) "series" else "movie"}/${if (series) "$imdb:1:1" else imdb}", timeoutS = 40).optJSONArray("streams")?.length() ?: 0 }.getOrDefault(0)
+        }
+        checking = false
+    }
+    if (!checking && count == null) return
+    val n = count
+    val (label, bg) = when { n == null -> "Checking stream quality" to Color(0xB8080C12); n >= 36 -> "HD copy" to Color(0xFF15903F); n >= 21 -> "Watchable cam copy" to Color(0xFFC47A06); n >= 1 -> "Cam copy" to Color(0xFFB9401C); else -> "No streams yet" to Color(0xFF3A4356) }
+    Row(Modifier.align(Alignment.TopStart).padding(8.dp).background(bg, RoundedCornerShape(7.dp)).padding(horizontal = 8.dp, vertical = 4.dp).testTag("preview-stream-check"), verticalAlignment = Alignment.CenterVertically) {
+        Mono(label + if (n != null && n > 0) "  –  $n" else "", 8.sp, Color.White, spacing = 1.2.sp)
     }
 }
 

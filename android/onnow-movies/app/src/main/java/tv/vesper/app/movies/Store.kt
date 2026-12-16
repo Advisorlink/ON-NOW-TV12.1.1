@@ -12,7 +12,7 @@ import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 
-data class Profile(val id: String, val name: String, val kids: Boolean)
+data class Profile(val id: String, val name: String, val kids: Boolean, val avatarId: String = "", val pin: String = "")
 data class CwEntry(val id: String, val type: String, val title: String, val label: String, val backdrop: String, val poster: String, val positionMs: Long, val durationMs: Long, val updatedAt: Long, val raw: JSONObject) {
     val imdb get() = id.substringBefore(":")
     val progress get() = if (durationMs > 0) positionMs.toFloat() / durationMs else 0f
@@ -52,7 +52,7 @@ object Store {
         val raw = data.optString("onnowtv-profiles-v1$suffix", "").ifEmpty { data.optString("onnowtv-profiles-v1", "[]") }
         val arr = runCatching { JSONArray(raw) }.getOrDefault(JSONArray())
         profiles.clear()
-        for (i in 0 until arr.length()) arr.optJSONObject(i)?.let { profiles += Profile(it.optString("id"), it.optString("name", "Profile"), it.optBoolean("kids", false)) }
+        for (i in 0 until arr.length()) arr.optJSONObject(i)?.let { profiles += Profile(it.optString("id"), it.optString("name", "Profile"), it.optBoolean("kids", false), it.optString("avatarId"), it.optString("pin").takeIf { p -> p.length == 4 }.orEmpty()) }
         if (profiles.isEmpty()) profiles += Profile("global", Account.user.ifEmpty { "Me" }, false)
         val last = app.getSharedPreferences("movies_account", Context.MODE_PRIVATE).getString("profile", null)
         profile = profiles.firstOrNull { it.id == last }?.takeIf { profiles.size > 1 } ?: if (profiles.size == 1) profiles.first() else null
@@ -86,6 +86,40 @@ object Store {
     private fun cwOf(o: JSONObject) = CwEntry(o.optString("id"), o.optString("type", "movie"), o.optString("title"), o.optString("episodeLabel"), o.optString("backdrop"), o.optString("poster"), o.optLong("positionMs"), o.optLong("durationMs"), o.optLong("updatedAt"), o)
 
     fun inList(id: String) = myList.any { it.id == id }
+
+    /** V2's "play straight away" choice for this profile (on unless turned off). */
+    val autoplay: Boolean get() = data.optString(k("onnowtv-autoplay-1080p"), "1") != "0"
+
+    /** Photos people added themselves, kept where V2 keeps them: id -> picture. */
+    fun customAvatar(id: String): String = runCatching { JSONArray(data.optString("onnowtv-custom-avatars-v1", "[]")) }.getOrDefault(JSONArray()).let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) }.firstOrNull { it.optString("id") == id }?.optString("src").orEmpty() }
+    fun saveAvatar(dataUrl: String): String {
+        val id = "upload-" + java.util.UUID.randomUUID().toString().take(8)
+        val a = runCatching { JSONArray(data.optString("onnowtv-custom-avatars-v1", "[]")) }.getOrDefault(JSONArray())
+        a.put(JSONObject().put("id", id).put("src", dataUrl).put("glow", "#5DC8FF").put("upload", JSONObject().put("mime", "image/jpeg").put("name", "photo.jpg")).put("createdAt", System.currentTimeMillis()))
+        data.put("onnowtv-custom-avatars-v1", a.toString()); dirty += "onnowtv-custom-avatars-v1"
+        return id
+    }
+
+    /** A new profile, written exactly as V2 writes one, with its own empty shelves and the choices made while setting it up. */
+    fun addProfile(name: String, avatarId: String, pin: String, movieGenres: List<Int>, tvGenres: List<Int>, autoplay: Boolean) {
+        val id = java.util.UUID.randomUUID().toString()
+        val listKey = "onnowtv-profiles-v1$suffix"
+        val old = runCatching { JSONArray(data.optString(listKey, "").ifEmpty { data.optString("onnowtv-profiles-v1", "[]") }) }.getOrDefault(JSONArray())
+        val next = JSONArray().put(JSONObject().put("id", id).put("name", name.ifBlank { "Profile" }).put("avatarId", avatarId.ifEmpty { "fn-popcorn-fg" }).put("kids", false).put("pin", pin).put("createdAt", System.currentTimeMillis()))
+        for (i in 0 until old.length()) old.optJSONObject(i)?.let { next.put(it) }
+        data.put(listKey, next.toString()); dirty += listKey
+        val seeds = mapOf(
+            "vesper-library" to JSONObject().put("favorites", JSONObject()).put("watchLater", JSONArray()).put("dismissed", JSONObject()).toString(),
+            "onnowtv-continue-watching-v1" to "[]", "onnowtv-watched-v1" to "[]",
+            "onnowtv-viewing-style-v1" to JSONObject().put("movieGenres", JSONArray(movieGenres)).put("tvGenres", JSONArray(tvGenres)).put("items", JSONArray()).toString(),
+            "onnowtv-autoplay-1080p" to if (autoplay) "1" else "0",
+        )
+        for ((base, v) in seeds) { data.put("$base:$id", v); dirty += "$base:$id" }
+        val p = Profile(id, name.ifBlank { "Profile" }, false, avatarId, pin)
+        if (profiles.size == 1 && profiles[0].id == "global") profiles.clear()
+        profiles.add(0, p)
+        choose(p); push()
+    }
 
     fun toggleList(t: Title) {
         val key = k("vesper-library")
