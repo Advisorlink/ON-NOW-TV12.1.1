@@ -12520,3 +12520,8 @@ User picked the final setup after testing; Settings → Performance section, HUD
 - Genres step redone like V2: genres left, covers right (/api/tmdb/by-genres/{movie|tv}?genre_ids=&limit=30), OK on a cover ticks it into viewing-style `items` (V2 shape tmdb_id/type/title/poster).
 - Autoplay / PIN / delete questions are now a small centred pop-up (Choice).
 - Build OK, link 200 + sha match. NOT seen on a screen: no way to run it here.
+
+## 2026-12-17 — Movies "App not installed" report (1.15.0-24) — cause NOT found
+- APK checked: unzip -t ok, apksigner verify ok (v2+v3, same stable key), zipalign ok, minSdk 26, both ABIs, ranged download re-assembles to the same sha. Manifest unchanged since 1.13.0, which the owner's HK1 (Android 9) was still running at 15:31 UTC.
+- Added half-size build for a storage/download test: build.gradle.kts takes `-Pabi=armeabi-v7a`; output copied + signed by hand to android/onnow-movies/lite/test-artifacts/ (NOT made by movies_build.sh); slug `movieslite` added to backend/native_download_short.py. After a lite build, the next normal build rebuilds both ABIs.
+- Games Library copied to onnowhub with /root/retro_copy.py (325 games, 317 covers found by live itself). Live launcher is still ~6 s per request and has no /retro/thumbs (404) => launcher-backend there is not the current code.

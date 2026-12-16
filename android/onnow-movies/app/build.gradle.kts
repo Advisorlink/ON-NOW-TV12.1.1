@@ -61,7 +61,8 @@ android {
         // We ship BOTH 32-bit and 64-bit ARM so a single APK works on
         // every cheap Android TV box plus modern Android TVs.
         ndk {
-            abiFilters += listOf("armeabi-v7a", "arm64-v8a")
+            // -Pabi=armeabi-v7a makes the half-size build for boxes short on storage.
+            abiFilters += (project.findProperty("abi") as String?)?.split(",") ?: listOf("armeabi-v7a", "arm64-v8a")
         }
     }
 
