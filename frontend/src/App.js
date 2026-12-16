@@ -1024,7 +1024,7 @@ function App() {
                                 React tree. */}
                             <OnboardingGate />
                             <WhatsNewModal />
-                            <SubscriptionNotice />
+                            {process.env.REACT_APP_NO_EXPIRY_NOTICE !== '1' && <SubscriptionNotice />}
                                 </LoginGate>
                             </MobilePlatformRoot>
                         </AuthProvider>

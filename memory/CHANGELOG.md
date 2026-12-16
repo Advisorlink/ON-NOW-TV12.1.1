@@ -12476,3 +12476,6 @@ User picked the final setup after testing; Settings → Performance section, HUD
 
 ## 2026-12-16 — Retro letter jump (Games Night 3.23.0-41)
 - retro/tv/index.html: A-Z strip (#az), Left/Right (and phone L/R) = previous/next letter with games, tap a letter, big letter flash (#azb), hint line (#azh); games sorted by title on load. Left/Right no longer jumps 7. Browser-checked with the 325-game list (mock on :8799). Not on a box.
+
+## 2026-12-16 — V2 (vesper-tv) 2.10.111-1207: no expiry notice
+- Build flag REACT_APP_NO_EXPIRY_NOTICE=1 (set in /root/v2_full.sh) removes SubscriptionNotice (App.js) and the expiring card in SupportPanel.jsx; other builds of the web app unchanged. Bundle grep confirms both strings gone. Link /api/dl/tv/mBRMrXfJZH 200 + sha match. Reborn Play link /api/dl/one/ZY3CDNN247 = 3.9.110-149 (unchanged, verified). Not on device.

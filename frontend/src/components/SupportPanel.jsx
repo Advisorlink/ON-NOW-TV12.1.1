@@ -22,7 +22,7 @@ export default function SupportPanel({ onClose }) {
         return () => { alive = false; };
     }, [account]);
     const leave = () => { setClosing(true); setTimeout(onClose, 220); };
-    const expiring = expiry && daysLeft(expiry) <= WARN_DAYS;
+    const expiring = process.env.REACT_APP_NO_EXPIRY_NOTICE !== '1' && expiry && daysLeft(expiry) <= WARN_DAYS;
     useEffect(() => { ref.current?.querySelector('button')?.focus({ preventScroll: true }); }, [scan, expiring]);
     useEffect(() => {
         const onKey = (e) => {
