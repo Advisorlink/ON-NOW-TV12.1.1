@@ -69,6 +69,7 @@ object Store {
 
     private fun readProfile() {
         cw.clear(); myList.clear(); watched.clear()
+        Theme.id = data.optString(k("onnowtv-theme"), "")
         watched += ids(data.optString(k(WATCHED), "[]")).distinct()
         val c = runCatching { JSONArray(data.optString(k("onnowtv-continue-watching-v1"), "[]")) }.getOrDefault(JSONArray())
         val rows = (0 until c.length()).mapNotNull { c.optJSONObject(it) }.map(::cwOf)
@@ -101,7 +102,7 @@ object Store {
     }
 
     /** A new profile, written exactly as V2 writes one, with its own empty shelves and the choices made while setting it up. */
-    fun addProfile(name: String, avatarId: String, pin: String, movieGenres: List<Int>, tvGenres: List<Int>, autoplay: Boolean) {
+    fun addProfile(name: String, avatarId: String, pin: String, movieGenres: List<Int>, tvGenres: List<Int>, autoplay: Boolean, theme: String = "", items: List<JSONObject> = emptyList()) {
         val id = java.util.UUID.randomUUID().toString()
         val listKey = "onnowtv-profiles-v1$suffix"
         val old = runCatching { JSONArray(data.optString(listKey, "").ifEmpty { data.optString("onnowtv-profiles-v1", "[]") }) }.getOrDefault(JSONArray())
@@ -111,7 +112,8 @@ object Store {
         val seeds = mapOf(
             "vesper-library" to JSONObject().put("favorites", JSONObject()).put("watchLater", JSONArray()).put("dismissed", JSONObject()).toString(),
             "onnowtv-continue-watching-v1" to "[]", "onnowtv-watched-v1" to "[]",
-            "onnowtv-viewing-style-v1" to JSONObject().put("movieGenres", JSONArray(movieGenres)).put("tvGenres", JSONArray(tvGenres)).put("items", JSONArray()).toString(),
+            "onnowtv-viewing-style-v1" to JSONObject().put("movieGenres", JSONArray(movieGenres)).put("tvGenres", JSONArray(tvGenres)).put("items", JSONArray(items)).toString(),
+            "onnowtv-theme" to theme,
             "onnowtv-autoplay-1080p" to if (autoplay) "1" else "0",
         )
         for ((base, v) in seeds) { data.put("$base:$id", v); dirty += "$base:$id" }
@@ -207,10 +209,17 @@ object Store {
         fun l(key: String): List<Int> = o.optJSONArray(key)?.let { a -> (0 until a.length()).map { a.optInt(it) } } ?: emptyList()
         return l("movieGenres") to l("tvGenres")
     }
-    fun setGenres(id: String, movie: List<Int>, tv: List<Int>) {
+    /** The profile's colour theme (V2's id; empty = this app's own look). */
+    fun themeOf(id: String) = data.optString("onnowtv-theme:$id", "")
+    fun setTheme(id: String, theme: String) { val key = "onnowtv-theme:$id"; data.put(key, theme); dirty += key; if (profile?.id == id) Theme.id = theme; push() }
+    /** Call when leaving profile set-up, so a theme that was only being tried on is put back. */
+    fun applyTheme() { Theme.id = profile?.let { themeOf(it.id) }.orEmpty() }
+    /** The films and shows a profile ticked while choosing genres. */
+    fun itemsOf(id: String): List<JSONObject> = runCatching { JSONObject(data.optString("onnowtv-viewing-style-v1:$id", "{}")) }.getOrDefault(JSONObject()).optJSONArray("items")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } } ?: emptyList()
+    fun setGenres(id: String, movie: List<Int>, tv: List<Int>, items: List<JSONObject>? = null) {
         val key = "onnowtv-viewing-style-v1:$id"
         val o = runCatching { JSONObject(data.optString(key, "{}")) }.getOrDefault(JSONObject())
-        o.put("movieGenres", JSONArray(movie)).put("tvGenres", JSONArray(tv)); if (!o.has("items")) o.put("items", JSONArray())
+        o.put("movieGenres", JSONArray(movie)).put("tvGenres", JSONArray(tv)); if (items != null) o.put("items", JSONArray(items)) else if (!o.has("items")) o.put("items", JSONArray())
         data.put(key, o.toString()); dirty += key; push(); tasteVersion++
     }
     fun autoplayOf(id: String) = data.optString("onnowtv-autoplay-1080p:$id", "1") != "0"

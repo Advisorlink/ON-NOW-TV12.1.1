@@ -1,5 +1,6 @@
 package tv.vesper.app.movies
 
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateDpAsState
@@ -53,6 +54,7 @@ object Preview { var actions by mutableStateOf(false) }
  * A home-row cover that behaves like V2's: rest on it and it slides open into a wide card that plays the trailer;
  * press OK on the open card for Open Trailer / Play / Library / Details. A quick OK before it opens plays straight away.
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun PreviewCard(t: Title, tag: String, requester: FocusRequester? = null, routeKey: String = "tab:home", onFocus: (Boolean) -> Unit, onOpened: () -> Unit) {
     val ctx = LocalContext.current
@@ -64,15 +66,18 @@ fun PreviewCard(t: Title, tag: String, requester: FocusRequester? = null, routeK
     var actions by remember { mutableStateOf(false) }
     var trailer by remember { mutableStateOf<Trailer?>(null) }
     val showActions: (Boolean) -> Unit = { v -> if (actions != v) { actions = v; Preview.actions = v } }
+    val reveal = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    val openRect = with(androidx.compose.ui.platform.LocalDensity.current) { androidx.compose.ui.geometry.Rect(-pad.toPx(), 0f, (h * 16f / 9f).toPx() + pad.toPx(), h.toPx()) }
     val quiet = Nav.launch != null || Nav.paused || Nav.trailer != null || Nav.top.key != routeKey || Nav.account || Nav.exitAsk
     LaunchedEffect(focused, quiet) {
         if (!focused || quiet) { if (!quiet) delay(140); open = false; trailer = null; showActions(false); return@LaunchedEffect }
-        if (!open) { delay(450); open = true; onOpened(); Diag.trailer(mapOf("stage" to "open", "page" to routeKey.substringBefore(":") + ":" + routeKey.substringAfter(":").substringBefore(":"))); if (t.type != "series") MainScopeHolder.scope.launch { val id = runCatching { Catalog.imdbFor(t) }.getOrDefault(""); if (id.isNotEmpty()) Sources.note(id, t.name, t.year); if (id.isNotEmpty()) Sources.prepare("movie", id) }; delay(700) }
+        // Once the cover has finished opening, bring the whole wide card on screen (the last covers in a row used to hang off the edge).
+        if (!open) { delay(450); open = true; onOpened(); launch { delay(330); runCatching { reveal.bringIntoView(openRect) } }; Diag.trailer(mapOf("stage" to "open", "page" to routeKey.substringBefore(":") + ":" + routeKey.substringAfter(":").substringBefore(":"))); if (t.type != "series") MainScopeHolder.scope.launch { val id = runCatching { Catalog.imdbFor(t) }.getOrDefault(""); if (id.isNotEmpty()) Sources.note(id, t.name, t.year); if (id.isNotEmpty()) Sources.prepare("movie", id) }; delay(700) }
         if (trailer == null) trailer = Trailers.urlFor(t)
     }
     DisposableEffect(Unit) { onDispose { if (actions) Preview.actions = false } }
     val w by animateDpAsState(if (open) h * 16f / 9f else 144.dp, tween(220), label = "open")
-    Box(Modifier.onFocusChanged { focused = it.hasFocus; onFocus(it.hasFocus) }.focusGroup().size(w, h)) {
+    Box(Modifier.bringIntoViewRequester(reveal).onFocusChanged { focused = it.hasFocus; onFocus(it.hasFocus) }.focusGroup().size(w, h)) {
         Press({ if (open) showActions(true) else if (Store.autoplay) Player.open(ctx, t) else Nav.open(t) }, Modifier.fillMaxSize(), tag = tag, onLong = { toggleList(t) }, shape = shape, lift = if (open) 1.03f else 1.06f, requester = card) { f ->
             Crossfade(open, Modifier.fillMaxSize(), animationSpec = tween(200), label = "art") { wide -> Img(if (wide) artFor(t).ifEmpty { t.poster } else t.poster, Modifier.fillMaxSize(), shape, if (wide) 640 else 360) }
             if (open) trailer?.let { u -> key(u) { TrailerView(u) { trailer = null } } }

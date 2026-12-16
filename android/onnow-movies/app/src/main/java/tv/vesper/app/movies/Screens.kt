@@ -141,7 +141,7 @@ fun HomeScreen() {
             Hero(show, Modifier.weight(1f))
             PhoneCard()
         }
-        Box(Modifier.fillMaxWidth().height(286.dp).onPreviewKeyEvent { e ->
+        Box(Modifier.fillMaxWidth().height(304.dp).onPreviewKeyEvent { e ->
             if (e.type != KeyEventType.KeyDown || Preview.actions) return@onPreviewKeyEvent false
             when (e.key) {
                 Key.DirectionDown -> { if (cur < rows.lastIndex) row = cur + 1; true }
@@ -168,7 +168,7 @@ fun RailsScreen(routeKey: String, tag: String, l: Load<List<Rail>>) {
     val cur = row.coerceIn(0, rails.lastIndex)
     Column(Modifier.fillMaxSize().testTag(tag)) {
         Hero(focused ?: rails[cur].items.firstOrNull(), Modifier.padding(horizontal = pad).padding(top = 8.dp).height(300.dp).fillMaxWidth())
-        Box(Modifier.fillMaxWidth().height(286.dp).onPreviewKeyEvent { e ->
+        Box(Modifier.fillMaxWidth().height(304.dp).onPreviewKeyEvent { e ->
             if (e.type != KeyEventType.KeyDown || Preview.actions) return@onPreviewKeyEvent false
             when (e.key) {
                 Key.DirectionDown -> { if (cur < rails.lastIndex) row = cur + 1; true }

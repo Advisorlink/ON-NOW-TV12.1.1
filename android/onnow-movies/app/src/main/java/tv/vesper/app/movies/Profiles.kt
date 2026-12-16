@@ -127,11 +127,12 @@ fun ProfileEditor(id: String, close: () -> Unit) {
     val movie = remember { mutableStateListOf<Int>().apply { addAll(Store.genresOf(id).first) } }
     val tv = remember { mutableStateListOf<Int>().apply { addAll(Store.genresOf(id).second) } }
     var autoplay by remember { mutableStateOf(Store.autoplayOf(id)) }
+    val picks = remember { mutableStateListOf<org.json.JSONObject>().apply { addAll(Store.itemsOf(id)) } }
     val saved: (String) -> Unit = { Nav.message = it; step = "menu" }
     BackHandler { when (step) { "menu" -> close(); "photo" -> step = "avatar"; "shows" -> step = "movies"; else -> step = "menu" } }
     Column(Modifier.fillMaxSize().background(Bg).background(Brush.verticalGradient(0f to Color(0xFF1A1440), 0.6f to Color.Transparent)).padding(horizontal = pad, vertical = 34.dp).testTag("profile-edit")) {
         Kicker("Edit profile  /  ${p.name}")
-        T(when (step) { "name" -> "Change name"; "avatar" -> "Change picture"; "photo" -> "Add your own photo"; "movies" -> "Which movies do you like?"; "shows" -> "Which TV shows do you like?"; "pin" -> "Choose a new PIN"; "delete" -> "Delete ${p.name}?"; else -> p.name },
+        if (step != "delete") T(when (step) { "name" -> "Change name"; "avatar" -> "Change picture"; "theme" -> "Change colours"; "photo" -> "Add your own photo"; "movies" -> "Which movies do you like?"; "shows" -> "Which TV shows do you like?"; "pin" -> "Choose a new PIN"; "delete" -> "Delete ${p.name}?"; else -> p.name },
             32.sp, FontWeight.ExtraBold, modifier = Modifier.padding(top = 4.dp, bottom = 18.dp).testTag("profile-step-title"), spacing = (-1).sp)
         when (step) {
             "menu" -> Row {
@@ -144,6 +145,7 @@ fun ProfileEditor(id: String, close: () -> Unit) {
                 Column(Modifier.padding(start = 30.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     PillButton("Change name", Lucide.Pencil, tag = "edit-name", requester = fr) { name = p.name; step = "name" }
                     PillButton("Change picture", Lucide.Image, tag = "edit-picture") { step = "avatar" }
+                    PillButton("Colour theme", Lucide.Palette, tag = "edit-theme") { step = "theme" }
                     PillButton("Movie and TV genres", Lucide.Film, tag = "edit-genres") { step = "movies" }
                     PillButton(if (autoplay) "Turn autoplay off" else "Turn autoplay on", Lucide.Play, tag = "edit-autoplay") { autoplay = !autoplay; Store.setAutoplay(id, autoplay); Nav.message = "Autoplay is " + if (autoplay) "on" else "off" }
                     PillButton(if (p.pin.length == 4) "Change PIN" else "Select a PIN", Lucide.Lock, tag = "edit-pin") { step = "pin" }
@@ -162,9 +164,10 @@ fun ProfileEditor(id: String, close: () -> Unit) {
             }
             "avatar" -> AvatarStep(p.avatarId, p.name, { step = "photo" }) { Store.updateProfile(id, avatarId = it); saved("Picture saved") }
             "photo" -> PhotoStep({ step = "avatar" }) { Store.updateProfile(id, avatarId = it); saved("Photo saved") }
-            "movies", "shows" -> GenreStep(step == "movies", if (step == "movies") movie else tv, { if (step == "movies") step = "shows" else { Store.setGenres(id, movie.toList(), tv.toList()); saved("Genres saved") } }) { movie.clear(); tv.clear(); Store.setGenres(id, emptyList(), emptyList()); saved("Genres cleared") }
+            "theme" -> ThemeStep(Store.themeOf(id)) { Store.setTheme(id, it); saved("Colours saved") }
+            "movies", "shows" -> GenreStep(step == "movies", if (step == "movies") movie else tv, picks, { if (step == "movies") step = "shows" else { Store.setGenres(id, movie.toList(), tv.toList(), picks.toList()); saved("Genres saved") } }) { movie.clear(); tv.clear(); picks.clear(); Store.setGenres(id, emptyList(), emptyList(), emptyList()); saved("Genres cleared") }
             "pin" -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) { PinPad("Choose a 4-digit PIN") { Store.updateProfile(id, pin = it); saved("PIN saved") } }
-            else -> Choice("This removes the profile from every box on this account. Its watch history and library go with it.", "Keep it", "profile-delete-cancel", "Delete profile", "profile-delete-confirm", { step = "menu" }) { Store.deleteProfile(id); Nav.message = "Profile deleted"; close() }
+            else -> Choice("Delete ${p.name}?", "This removes the profile from every box on this account. Its watch history and library go with it.", "Keep it", "profile-delete-cancel", "Delete profile", "profile-delete-confirm", { step = "menu" }) { Store.deleteProfile(id); Nav.message = "Profile deleted"; close() }
         }
     }
     MessageToast()
@@ -209,13 +212,17 @@ fun ProfileSetup(close: () -> Unit) {
     val movie = remember { mutableStateListOf<Int>() }
     val tv = remember { mutableStateListOf<Int>() }
     var autoplay by remember { mutableStateOf(true) }
-    val finish: (String) -> Unit = { pin -> Store.addProfile(name.trim(), avatar, pin, movie.toList(), tv.toList(), autoplay); close() }
-    val order = listOf("name", "avatar", "movies", "shows", "autoplay", "pinask")
+    var theme by remember { mutableStateOf("") }
+    val picks = remember { mutableStateListOf<org.json.JSONObject>() }
+    DisposableEffect(Unit) { onDispose { Store.applyTheme() } }
+    val finish: (String) -> Unit = { pin -> Store.addProfile(name.trim(), avatar, pin, movie.toList(), tv.toList(), autoplay, theme, picks.toList()); close() }
+    val order = listOf("name", "avatar", "theme", "movies", "shows", "autoplay", "pinask")
     BackHandler { when (step) { "name" -> close(); "photo" -> step = "avatar"; "pin" -> step = "pinask"; else -> step = order[order.indexOf(step) - 1] } }
-    val n = when (step) { "name" -> 1; "avatar", "photo" -> 2; "movies", "shows" -> 3; "autoplay" -> 4; else -> 5 }
+    val n = when (step) { "name" -> 1; "avatar", "photo" -> 2; "theme" -> 3; "movies", "shows" -> 4; "autoplay" -> 5; else -> 6 }
+    val popup = step == "autoplay" || step == "pinask"
     Column(Modifier.fillMaxSize().background(Bg).background(Brush.verticalGradient(0f to Color(0xFF1A1440), 0.6f to Color.Transparent)).padding(horizontal = pad, vertical = 34.dp).testTag("profile-setup")) {
-        Kicker("New profile  /  Step $n of 5")
-        T(when (step) { "name" -> "What's your name?"; "avatar" -> "Pick your picture"; "photo" -> "Add your own photo"; "movies" -> "Which movies do you like?"; "shows" -> "Which TV shows do you like?"; "autoplay" -> "Autoplay"; "pinask" -> "Lock this profile?"; else -> "" },
+        Kicker("New profile  /  Step $n of 6")
+        if (!popup) T(when (step) { "name" -> "What's your name?"; "avatar" -> "Pick your picture"; "theme" -> "Pick your colours"; "photo" -> "Add your own photo"; "movies" -> "Which movies do you like?"; "shows" -> "Which TV shows do you like?"; "autoplay" -> "Autoplay"; "pinask" -> "Lock this profile?"; else -> "" },
             32.sp, FontWeight.ExtraBold, modifier = Modifier.padding(top = 4.dp, bottom = 18.dp).testTag("profile-step-title"), spacing = (-1).sp)
         when (step) {
             "name" -> {
@@ -229,24 +236,46 @@ fun ProfileSetup(close: () -> Unit) {
                     }
                 }
             }
-            "avatar" -> AvatarStep(avatar, name, { step = "photo" }) { avatar = it; step = "movies" }
-            "photo" -> PhotoStep({ step = "avatar" }) { avatar = it; step = "movies" }
-            "movies", "shows" -> GenreStep(step == "movies", if (step == "movies") movie else tv, { if (step == "movies") step = "shows" else step = "autoplay" }) { movie.clear(); tv.clear(); step = "autoplay" }
-            "autoplay" -> Choice("Press OK on a movie cover and it starts playing straight away. Turn it off to open the movie's page first.", "Turn on autoplay", "autoplay-yes", "No thanks", "autoplay-no", { autoplay = true; step = "pinask" }) { autoplay = false; step = "pinask" }
-            "pinask" -> Choice("A 4-digit PIN stops anyone else opening this profile. You can skip it.", "Select a PIN", "pin-yes", "No PIN", "pin-no", { step = "pin" }) { finish("") }
+            "avatar" -> AvatarStep(avatar, name, { step = "photo" }) { avatar = it; step = "theme" }
+            "photo" -> PhotoStep({ step = "avatar" }) { avatar = it; step = "theme" }
+            "theme" -> ThemeStep(theme) { theme = it; Theme.id = it; step = "movies" }
+            "movies", "shows" -> GenreStep(step == "movies", if (step == "movies") movie else tv, picks, { if (step == "movies") step = "shows" else step = "autoplay" }) { movie.clear(); tv.clear(); picks.clear(); step = "autoplay" }
+            "autoplay" -> Choice("Autoplay", "Press OK on a movie cover and it starts playing straight away. Turn it off to open the movie's page first.", "Turn on autoplay", "autoplay-yes", "No thanks", "autoplay-no", { autoplay = true; step = "pinask" }) { autoplay = false; step = "pinask" }
+            "pinask" -> Choice("Lock this profile?", "A 4-digit PIN stops anyone else opening this profile. You can skip it.", "Select a PIN", "pin-yes", "No PIN", "pin-no", { step = "pin" }) { finish("") }
             else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) { PinPad("Choose a 4-digit PIN") { finish(it) } }
         }
     }
     MessageToast()
 }
 
+/** A small question in the middle of the screen, not a whole page. */
 @Composable
-private fun Choice(body: String, yes: String, yesTag: String, no: String, noTag: String, onYes: () -> Unit, onNo: () -> Unit) {
+private fun Choice(title: String, body: String, yes: String, yesTag: String, no: String, noTag: String, onYes: () -> Unit, onNo: () -> Unit) {
     val fr = rememberEntryFocus()
-    T(body, 16.sp, FontWeight.Normal, Txt2, Modifier.widthIn(max = 620.dp), lines = 3, lh = 1.5f)
-    Row(Modifier.padding(top = 26.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        PillButton(yes, primary = true, tag = yesTag, requester = fr, onClick = onYes)
-        PillButton(no, tag = noTag, onClick = onNo)
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Column(Modifier.width(520.dp).background(Color(0xFF12172E), RoundedCornerShape(22.dp)).border(1.dp, Brand.copy(alpha = 0.45f), RoundedCornerShape(22.dp)).padding(horizontal = 30.dp, vertical = 26.dp).testTag("profile-popup")) {
+            T(title, 24.sp, FontWeight.ExtraBold, spacing = (-0.6).sp)
+            T(body, 14.sp, FontWeight.Normal, Txt2, Modifier.padding(top = 10.dp), lines = 4, lh = 1.5f)
+            Row(Modifier.padding(top = 22.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                PillButton(yes, primary = true, tag = yesTag, requester = fr, onClick = onYes)
+                PillButton(no, tag = noTag, onClick = onNo)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ThemeStep(current: String, pick: (String) -> Unit) {
+    val first = rememberEntryFocus()
+    LazyVerticalGrid(GridCells.Fixed(5), Modifier.fillMaxSize().testTag("profile-step-theme"), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        itemsIndexed(LOOKS, key = { _, l -> l.id }) { i, l ->
+            Press({ pick(l.id) }, tag = "theme-" + l.id.ifEmpty { "ice" }, shape = RoundedCornerShape(16.dp), lift = 1.06f, requester = if (i == 0) first else null) { _ ->
+                Column(Modifier.fillMaxWidth().height(112.dp).background(Brush.linearGradient(listOf(l.accent.copy(alpha = 0.30f), Color(0xFF0B0F1E)))).border(if (l.id == current) 3.dp else 1.dp, if (l.id == current) l.bright else l.accent.copy(alpha = 0.45f), RoundedCornerShape(16.dp)).padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { Box(Modifier.size(26.dp).background(l.accent, CircleShape)); Box(Modifier.size(26.dp).background(l.bright, CircleShape)) }
+                    T(l.name, 14.sp, FontWeight.Bold, Txt, lines = 1)
+                }
+            }
+        }
     }
 }
 
@@ -287,20 +316,49 @@ private fun PhotoStep(back: () -> Unit, done: (String) -> Unit) {
     }
 }
 
+/** V2's layout: genres to choose on the left, and the covers they bring up on the right. OK on a cover ticks it as a favourite. */
 @Composable
-private fun GenreStep(movies: Boolean, picked: MutableList<Int>, next: () -> Unit, skipAll: () -> Unit) {
+private fun GenreStep(movies: Boolean, picked: MutableList<Int>, picks: MutableList<org.json.JSONObject>, next: () -> Unit, skipAll: () -> Unit) {
     val kind = if (movies) "movie" else "tv"
+    val type = if (movies) "movie" else "series"
     val l = rememberLoad("genres", kind) { Net.get("/api/tmdb/genres/$kind").optJSONArray("data").let { a -> (0 until (a?.length() ?: 0)).mapNotNull { a?.optJSONObject(it) }.map { Genre(it.optInt("id"), it.optString("name")) }.filter { it.name.isNotEmpty() } } }
+    val sel = picked.sorted().joinToString(",")
+    val covers = rememberLoad("bygenres", kind, sel) { if (sel.isEmpty()) emptyList() else Net.get("/api/tmdb/by-genres/$kind?genre_ids=$sel&limit=30").optJSONArray("data").let { a -> (0 until (a?.length() ?: 0)).mapNotNull { a?.optJSONObject(it) }.filter { it.optString("poster").isNotEmpty() } } }
     val fr = rememberEntryFocus()
-    T("Pick as many as you like. This shapes what this profile is shown first.", 14.sp, FontWeight.Normal, Txt2, Modifier.padding(bottom = 14.dp))
-    Row(Modifier.padding(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        PillButton(if (movies) "Next: TV shows" else "Save and continue", Lucide.ArrowRight, primary = true, tag = "viewing-style-next", requester = fr, onClick = next)
-        PillButton("Skip all", tag = "viewing-style-skip", onClick = skipAll)
-        Mono("${picked.size} picked", 10.sp, BrandHi, Modifier.align(Alignment.CenterVertically).testTag("viewing-style-count"), spacing = 1.6.sp, caps = false)
-    }
-    Loaded(l) { list ->
-        LazyVerticalGrid(GridCells.Fixed(6), Modifier.fillMaxWidth().testTag("viewing-style-genres"), contentPadding = PaddingValues(vertical = 6.dp, horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            itemsIndexed(list, key = { _, g -> "$kind-${g.id}" }) { _, g -> Chip(g.name, g.id in picked, "genre-$kind-${g.id}") { if (g.id in picked) picked.remove(g.id) else picked.add(g.id) } }
+    fun same(a: org.json.JSONObject, b: org.json.JSONObject) = a.optLong("tmdb_id") == b.optLong("tmdb_id") && a.optString("type") == b.optString("type")
+    Row(Modifier.fillMaxSize()) {
+        Column(Modifier.weight(0.42f)) {
+            T("Pick as many as you like. This shapes what this profile is shown first.", 13.sp, FontWeight.Normal, Txt2, Modifier.padding(bottom = 12.dp), lines = 2)
+            Row(Modifier.padding(bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                PillButton(if (movies) "Next: TV shows" else "Save and continue", Lucide.ArrowRight, primary = true, tag = "viewing-style-next", requester = fr, onClick = next)
+                PillButton("Skip all", tag = "viewing-style-skip", onClick = skipAll)
+            }
+            Loaded(l) { list ->
+                LazyVerticalGrid(GridCells.Fixed(3), Modifier.fillMaxSize().testTag("viewing-style-genres"), contentPadding = PaddingValues(vertical = 6.dp, horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    itemsIndexed(list, key = { _, g -> "$kind-${g.id}" }) { _, g -> Chip(g.name, g.id in picked, "genre-$kind-${g.id}") { if (g.id in picked) picked.remove(g.id) else picked.add(g.id) } }
+                }
+            }
+        }
+        Column(Modifier.weight(0.58f).padding(start = 28.dp)) {
+            val mine = picks.count { it.optString("type") == type }
+            Row(Modifier.padding(bottom = 10.dp).height(22.dp), verticalAlignment = Alignment.CenterVertically) {
+                Kicker(if (sel.isEmpty()) "Covers show up here as you pick genres" else "Top ${if (movies) "movies" else "shows"} for your genres")
+                Spacer(Modifier.weight(1f))
+                Mono("${picked.size} genres  ·  $mine favourites", 9.sp, BrandHi, Modifier.testTag("viewing-style-count"), spacing = 1.4.sp, caps = false)
+            }
+            if (sel.isEmpty()) Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = 0.04f), RoundedCornerShape(18.dp)).border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(18.dp)), contentAlignment = Alignment.Center) {
+                T("Choose a genre on the left", 16.sp, FontWeight.SemiBold, Txt3)
+            } else Loaded(covers) { list ->
+                LazyVerticalGrid(GridCells.Fixed(5), Modifier.fillMaxSize().testTag("viewing-style-titles"), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    itemsIndexed(list, key = { _, o -> o.optLong("tmdb_id") }) { n, o ->
+                        val on = picks.any { same(it, o) }
+                        Press({ if (on) picks.removeAll { same(it, o) } else picks.add(org.json.JSONObject().put("tmdb_id", o.optLong("tmdb_id")).put("type", type).put("title", o.optString("title")).put("poster", o.optString("poster")).put("backdrop", o.optString("backdrop")).put("year", o.optString("year"))) }, tag = "viewing-style-title-$n", shape = RoundedCornerShape(10.dp), lift = 1.08f) { _ ->
+                            Img(o.optString("poster"), Modifier.fillMaxWidth().aspectRatio(2f / 3f), RoundedCornerShape(10.dp), 240)
+                            if (on) Box(Modifier.matchParentSize().background(Color(0x8806080F)).border(3.dp, BrandHi, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) { Icon(Lucide.Check, null, Modifier.size(34.dp).background(BrandHi, CircleShape).padding(6.dp), tint = Ink) }
+                        }
+                    }
+                }
+            }
         }
     }
 }

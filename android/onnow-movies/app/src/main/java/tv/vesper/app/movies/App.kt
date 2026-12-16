@@ -244,15 +244,8 @@ fun App() {
     BackHandler { if (Nav.launch != null) Nav.launch = null else if (!Nav.back()) Nav.exitAsk = true }
     LaunchedEffect(Nav.exitAsk, Nav.account, Nav.top.key, Nav.trailer, Nav.trailerWait) { if (!Nav.exitAsk && !Nav.account && Nav.trailer == null && !Nav.trailerWait) { delay(160); runCatching { LastFocus.fr?.requestFocus() } } }
     Box(Modifier.fillMaxSize().background(Bg).background(Brush.verticalGradient(0f to Color(0xFF1A1440), 0.45f to Color.Transparent))) {
-        Box(Modifier.fillMaxSize().padding(top = if (Nav.top is Route.DetailR) 0.dp else 96.dp, bottom = if (Nav.top is Route.DetailR) 0.dp else 30.dp)) { Screens() }
+        Box(Modifier.fillMaxSize().padding(top = if (Nav.top is Route.DetailR) 0.dp else 96.dp, bottom = if (Nav.top is Route.DetailR) 0.dp else 12.dp)) { Screens() }
         if (Nav.top !is Route.DetailR) TopBar(big = Nav.top.key == "tab:home")
-        if (Nav.top !is Route.DetailR) Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = pad).height(30.dp)) {
-            Box(Modifier.fillMaxWidth().height(1.dp).background(Hair))
-            Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-                Spacer(Modifier.weight(1f))
-                Mono("ON NOW MOVIES  v" + BuildConfig.VERSION_NAME, 8.sp, Brand, spacing = 1.6.sp, caps = false)
-            }
-        }
         if (Nav.trailerWait) TrailerWait()
         Nav.trailer?.let { FullTrailer(it) }
         Nav.launch?.let { LaunchScreen(it) }

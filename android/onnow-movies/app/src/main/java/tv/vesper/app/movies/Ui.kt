@@ -1,5 +1,8 @@
 package tv.vesper.app.movies
 
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.ui.layout.onSizeChanged
+import kotlinx.coroutines.launch
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -68,8 +71,21 @@ import tv.vesper.app.R
 val Bg = Color(0xFF060914)
 val Surface = Color(0xFF0D1224)
 val Elev = Color(0xFF151B33)
-val Brand = Color(0xFF9FE3FA)
-val BrandHi = Color(0xFFDFF6FF)
+/** A colour theme: the accent every highlight, glow and button takes. Ids are V2's, so a profile looks the same in both apps. */
+class Look(val id: String, val name: String, val accent: Color, val bright: Color)
+val LOOKS = listOf(
+    Look("", "ON NOW Ice", Color(0xFF9FE3FA), Color(0xFFDFF6FF)),
+    Look("reborn", "Reborn Play", Color(0xFF1E88F0), Color(0xFF49B2FF)), Look("electric", "Electric Blue", Color(0xFF00B8FF), Color(0xFF5CDFFF)),
+    Look("magenta", "Hot Magenta", Color(0xFFFF4DB8), Color(0xFFFF7AC9)), Look("sunset", "Sunset Orange", Color(0xFFFF8A3D), Color(0xFFFFB270)),
+    Look("amethyst", "Amethyst", Color(0xFFA86CFF), Color(0xFFC39BFF)), Look("emerald", "Emerald", Color(0xFF3DE082), Color(0xFF7CEDA8)),
+    Look("ember", "Ember Red", Color(0xFFFF5151), Color(0xFFFF8585)), Look("gold", "Gilded Gold", Color(0xFFF5C24D), Color(0xFFFFDC85)),
+    Look("aurora-glass", "Aurora Glass", Color(0xFF0EA5E9), Color(0xFF38BDF8)), Look("brutalist-mono", "Brutalist Mono", Color(0xFFE5E5E5), Color(0xFFFFFFFF)),
+    Look("synthwave-crt", "Synthwave", Color(0xFFFF007F), Color(0xFF00F0FF)), Look("paper-editorial", "Editorial Red", Color(0xFFDC2626), Color(0xFFF87171)),
+    Look("cinema-noir", "Cinema Noir", Color(0xFFD97706), Color(0xFFF59E0B)), Look("vapor-bubble", "Vapor Bubble", Color(0xFFF472B6), Color(0xFFFB7185)),
+)
+object Theme { var id by mutableStateOf(""); val cur: Look get() = LOOKS.firstOrNull { it.id == id } ?: LOOKS[0] }
+val Brand: Color get() = Theme.cur.accent
+val BrandHi: Color get() = Theme.cur.bright
 val Violet = Color(0xFF6D5DF6)
 val Ink = Color(0xFF07101C)
 val Gold = Color(0xFFFFC350)
@@ -132,8 +148,14 @@ fun Press(
     val pressed by src.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) 0.96f else if (focused) lift else 1f, spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow), label = "lift")
     val glow by animateFloatAsState(if (focused) 1f else 0f, tween(180), label = "glow")
+    // A highlighted item is scrolled fully into view with the page margin beside it, so nothing sits half off the edge of the screen.
+    val reveal = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    val revealScope = androidx.compose.runtime.rememberCoroutineScope()
+    var box by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+    val margin = with(LocalDensity.current) { pad.toPx() }
     Box(
         modifier.focusRequester(own)
+            .bringIntoViewRequester(reveal).onSizeChanged { box = it }
             .then(if (tag.isNotEmpty()) Modifier.testTag(tag) else Modifier)
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .drawBehind {
@@ -142,7 +164,10 @@ fun Press(
                     translate(-i * 3f, -i * 3f + 3f) { drawOutline(o, Brand.copy(alpha = 0.07f * glow)) }
                 }
             }
-            .onFocusChanged { focused = it.isFocused; onFocus?.invoke(it.isFocused) }
+            .onFocusChanged {
+                focused = it.isFocused; onFocus?.invoke(it.isFocused)
+                if (it.isFocused && box.width > 0) revealScope.launch { runCatching { reveal.bringIntoView(androidx.compose.ui.geometry.Rect(-margin, -margin / 4, box.width + margin, box.height + margin / 4)) } }
+            }
             .onPreviewKeyEvent { e ->
                 if (onLong == null || (e.key != Key.DirectionCenter && e.key != Key.Enter && e.key != Key.NumPadEnter)) return@onPreviewKeyEvent false
                 if (e.type == KeyEventType.KeyDown) { if (e.nativeKeyEvent.repeatCount >= 2 && !held) { held = true; long?.invoke() }; true }

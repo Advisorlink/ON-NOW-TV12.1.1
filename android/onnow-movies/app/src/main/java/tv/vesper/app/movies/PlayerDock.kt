@@ -302,6 +302,12 @@ private fun EpisodeStrip(u: Float, onActivity: () -> Unit, onPeek: (Episode?) ->
     val h by animateDpAsState(d(if (open) 250f else 92f), label = "episodes")
     val state = rememberLazyListState((eps.indexOfFirst { it.id == cur }).coerceAtLeast(0))
     val player = remember(ctx) { var c: Context? = ctx; while (c is android.content.ContextWrapper && c !is android.app.Activity) c = c.baseContext; c as? android.app.Activity }
+    // Keep the highlighted episode whole and near the middle; the last one used to sit half off the screen.
+    LaunchedEffect(focused) {
+        if (focused < 0) return@LaunchedEffect
+        val info = state.layoutInfo; val item = info.visibleItemsInfo.firstOrNull()?.size ?: 0
+        runCatching { state.animateScrollToItem(focused, -((info.viewportEndOffset - info.viewportStartOffset - item) / 2 - info.beforeContentPadding).coerceAtLeast(0)) }
+    }
     LazyRow(Modifier.fillMaxWidth().height(h), state = state, contentPadding = PaddingValues(horizontal = d(50f)), horizontalArrangement = Arrangement.spacedBy(d(20f)), verticalAlignment = Alignment.Top) {
         itemsIndexed(eps, key = { _, e -> e.id }) { i, e ->
             val on = focused == i; val now = e.id == cur

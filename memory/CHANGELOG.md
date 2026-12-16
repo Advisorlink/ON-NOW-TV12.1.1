@@ -12512,3 +12512,11 @@ User picked the final setup after testing; Settings → Performance section, HUD
 
 ## 2026-12-16 — ON NOW Movies 1.14.0-23
 - Home "For You" row (HomeRow kind 7), shown right after Continue Watching when the profile has genres: Tmdb.forYou -> /api/tmdb/for-you?movie_genres=&tv_genres=&limit=40 (V2's endpoint; live returns 20 movies + 20 shows). Keyed by profile + genres; Store.tasteVersion bumps on setGenres so the row rebuilds. Build OK, link 200 + sha match. Not run on a box.
+
+## 2026-12-17 — ON NOW Movies 1.15.0-24 (from the owner's 5 TV photos)
+- Cut-off covers at row ends. Cause: Compose brings a focused item flush to the screen edge (ignores the row's side padding), then the lift / the opening card pushes it off screen. Fix: Ui.kt Press asks bringIntoView with the page margin on each side (all rows, episode rows, grids); PreviewCard asks again 330 ms after it opens with the full open width; player episode strip (PlayerDock.kt) scrolls the highlighted episode to the middle.
+- Bottom version bar removed (App.kt); row area 286 -> 304 dp, bottom padding 30 -> 12.
+- Colour themes: Ui.kt LOOKS (V2's 8 colour themes + 6 design themes as accent pairs + this app's own "ON NOW Ice"); Brand/BrandHi are now getters on Theme.cur. Stored per profile in V2's key `onnowtv-theme:<id>` (Store.themeOf/setTheme/applyTheme; readProfile applies). Theme step in profile set-up (step 3 of 6) and "Colour theme" in Manage profiles. NOTE: a profile that already has a V2 theme saved will now show that colour in Movies.
+- Genres step redone like V2: genres left, covers right (/api/tmdb/by-genres/{movie|tv}?genre_ids=&limit=30), OK on a cover ticks it into viewing-style `items` (V2 shape tmdb_id/type/title/poster).
+- Autoplay / PIN / delete questions are now a small centred pop-up (Choice).
+- Build OK, link 200 + sha match. NOT seen on a screen: no way to run it here.
