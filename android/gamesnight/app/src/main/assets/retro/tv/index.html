@@ -36,6 +36,11 @@ body[data-v=cons] #shade,body[data-v=cons] #bgc{display:none}body[data-v=games] 
 .c .tg{position:absolute;right:1.3vh;bottom:1.2vh;font-size:1.5vh;font-weight:800;padding:.5vh 1.3vh;border-radius:.9vh;background:#45e0ff;color:#06203a}.c.off .tg{background:rgba(30,34,70,.9);color:#d6dcff;border:.12vh solid rgba(160,170,230,.5)}
 #gh{position:absolute;left:4vw;top:11vh;font-size:6vh;font-weight:900;letter-spacing:.01em}
 #gc{position:absolute;left:4vw;top:19.2vh;font:2.3vh ui-monospace,Menlo,Consolas,monospace;color:#e8c26a;letter-spacing:.06em;text-transform:uppercase}
+#az{position:absolute;left:47vw;top:23.6vh;width:4.6vh;height:69vh;display:flex;flex-direction:column;justify-content:space-between;align-items:center}
+#az b{width:3.4vh;height:2.4vh;line-height:2.4vh;border-radius:.6vh;text-align:center;font:800 1.7vh ui-monospace,Menlo,Consolas,monospace;color:#fff}
+#az b.off{color:rgba(255,255,255,.2)}#az b.on{background:#e8c26a;color:#0b0c24;transform:scale(1.35)}
+#azb{position:absolute;left:14vw;top:44vh;width:20vh;height:20vh;line-height:20vh;border-radius:3vh;text-align:center;font-size:12vh;font-weight:900;background:rgba(14,16,60,.9);border:.4vh solid #e8c26a;color:#e8c26a;opacity:0;transition:opacity .25s;pointer-events:none;z-index:5}#azb.on{opacity:1}
+#azh{position:absolute;left:4vw;top:93.4vh;width:47vw;font-size:1.7vh;color:#c9d3ff;white-space:pre;letter-spacing:.04em}
 #gl{position:absolute;left:4vw;top:22.4vh;width:40.8vw;height:.12vh;background:rgba(255,255,255,.28)}
 #lw{position:absolute;left:4vw;top:23.8vh;width:40.8vw;height:68.3vh;overflow:hidden}
 #sb{position:absolute;left:45.3vw;top:24vh;width:.4vh;height:68.4vh;border-radius:1vh;background:rgba(255,255,255,.1)}#sbt{width:100%;border-radius:1vh;background:rgba(255,255,255,.4);transition:transform .18s}
@@ -70,7 +75,7 @@ body.nosnap #snap{display:none}
 <h1><i></i><span><small>ON NOW</small><b>RETRO</b><em>ARCADE</em></span></h1><div class="v" id="cons" data-testid="retro-consoles"><div id="hero"><div id="hl">CONSOLE COLLECTION</div><img id="hlogo" data-testid="retro-console-logo" alt=""><div id="cn" data-testid="retro-console-name" hidden></div><div id="ct" data-testid="retro-console-info"></div><div id="hb" data-testid="retro-browse">▶ Browse games</div><img id="hphoto" alt="">
 <div id="join" data-testid="retro-join"><small>PHONE CONTROLLER</small><b>Scan to play</b><div id="sub" data-testid="retro-players">Use your phone as a controller</div><img id="qr" data-testid="retro-qr" alt="" src="/qr.png" onerror="this.style.visibility='hidden'"><div id="wifi" data-testid="retro-wifi">Must be on the same Wi-Fi<span>network as the TV box</span></div></div></div>
 <div id="lib">Console Library<span id="ln"></span><u id="lp" data-testid="retro-console-position"></u></div><div id="rw"><div id="row" data-testid="retro-console-row"></div></div></div>
-<div class="v" id="gms" data-testid="retro-games"><div id="gh" data-testid="retro-games-title"></div><div id="gc" data-testid="retro-games-info"></div><div id="gl"></div><div id="lw"><div id="list" data-testid="retro-grid"></div></div><div id="sb"><div id="sbt"></div></div><div id="none" data-testid="retro-empty">No games here yet</div>
+<div class="v" id="gms" data-testid="retro-games"><div id="gh" data-testid="retro-games-title"></div><div id="gc" data-testid="retro-games-info"></div><div id="gl"></div><div id="lw"><div id="list" data-testid="retro-grid"></div></div><div id="sb"><div id="sbt"></div></div><div id="az" data-testid="retro-letters"></div><div id="azb" data-testid="retro-letter-big"></div><div id="azh" data-testid="retro-letter-hint">◀ ▶   Jump to a letter          ▲ ▼   Browse          OK   Play</div><div id="none" data-testid="retro-empty">No games here yet</div>
 <div id="ft">FEATURED GAME</div><div id="big"><img id="bi" data-testid="retro-cover" alt=""></div><div id="snap" data-testid="retro-snap"><span>GAMEPLAY STILL</span></div><div id="bt" data-testid="retro-cover-title"></div><div id="bm" data-testid="retro-cover-info"></div><div id="bs" data-testid="retro-saved">SAVED GAME</div></div>
 <div id="hint" data-testid="retro-hint"></div></div>
 <div id="game"></div><div id="load"><i></i><span id="loadT">Loading…</span></div><div id="toast" data-testid="retro-toast"></div>
@@ -90,14 +95,23 @@ function drawCons(){const c=CONS[ci],n=count(c.sys);
  $('ct').textContent=c.tag.split(' · ')[0]+'   /   '+(c.on?n+(n==1?' game':' games'):'Coming soon');$('hb').className=c.on?'':'off';$('hb').textContent=c.on?'▶  Browse games':'Coming soon';
  $('ln').textContent=two(CONS.length)+' SYSTEMS';$('lp').textContent=two(ci+1)+' / '+two(CONS.length);
  $('hint').textContent='◀ ▶   Browse consoles          OK   Open          Back   Games Night'}
-let rowTop=-1,rowSys='',detT=0;
+let rowTop=-1,rowSys='',detT=0,azT=0;
+/* Letter jump: Left and Right go to the previous or next first letter that has games; tapping a letter goes straight there. */
+const AZ='#ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split(''),letter=g=>{const c=(g.title||'').trim().charAt(0).toUpperCase();return c>='A'&&c<='Z'?c:'#'};
+function firstOf(l){return list.findIndex(g=>letter(g)==l)}
+function drawAz(){const cur=list[gi]?letter(list[gi]):'';$('az').style.display=$('azh').style.display=list.length>7?'':'none';
+ $('az').innerHTML=AZ.map(l=>'<b data-l="'+l+'" data-testid="retro-letter-'+(l=='#'?'num':l)+'" class="'+(l==cur?'on':firstOf(l)<0?'off':'')+'">'+l+'</b>').join('')}
+function jump(l,show){const i=firstOf(l);if(i<0)return;gi=i;draw();if(show){$('azb').textContent=l;$('azb').classList.add('on');clearTimeout(azT);azT=setTimeout(()=>$('azb').classList.remove('on'),700)}}
+function step(d){if(!list.length)return;const have=AZ.filter(l=>firstOf(l)>=0),at=have.indexOf(letter(list[gi]));
+ if(d<0&&firstOf(have[at])<gi){jump(have[at],1);return}const n=have[at+d];if(n)jump(n,1)}
+document.addEventListener('click',e=>{const l=e.target&&e.target.dataset&&e.target.dataset.l;if(l&&view=='games'&&!cur)jump(l,1)});
 function row(x,i){return '<div class="g" data-i="'+i+'" data-testid="retro-game-'+x.id+'"><div class="th"><img src="'+esc(thumb(x))+'" onerror="noart(this,\''+esc(x.title).replace(/'/g,'')+'\')"></div><div class="t">'+esc(x.title)+'</div>'+(x.by?'<span class="tag">HOMEBREW</span>':'')+(x.saved?'<span class="ok">✓</span>':'')+'</div>'}
 /* Only the rows on screen exist, and the big picture waits until the highlight rests: holding a direction stays quick. */
 function drawGames(){const c=CONS[ci],g=list[gi],ROWS=7;
  $('gh').textContent=c.name;$('gc').textContent=c.tag.split(' · ')[0]+'   /   '+list.length+(list.length==1?' game':' games')+(g?'   /   '+(gi+1)+' of '+list.length:'');
  const top=Math.max(0,Math.min(list.length-ROWS,gi-3));
  if(top!=rowTop||rowSys!=c.sys+list.length){rowTop=top;rowSys=c.sys+list.length;$('list').innerHTML=list.slice(top,top+ROWS).map((x,k)=>row(x,top+k)).join('')}
- for(const e of $('list').children)e.classList.toggle('on',+e.dataset.i==gi);
+ for(const e of $('list').children)e.classList.toggle('on',+e.dataset.i==gi);drawAz();
  for(let i=top-21;i<top+28;i++){const x=list[i];if(x&&!pre[x.id]){pre[x.id]=new Image();pre[x.id].src=thumb(x)}}
  $('sb').style.display=list.length>ROWS?'block':'none';$('sbt').style.height=Math.min(100,ROWS/Math.max(1,list.length)*100)+'%';$('sbt').style.transform='translateY('+(list.length>ROWS?top/list.length*68.4:0)+'vh)';
  for(const id of ['ft','big','snap','bt','bm','bs'])$(id).style.display=g?'':'none';$('none').style.display=g?'none':'block';
@@ -114,13 +128,13 @@ function alt(i,sys){i.onerror=null;i.src='art/con-'+sys+'.jpg'}
 function draw(){document.body.dataset.v=view;if(view=='cons')drawCons();else drawGames()}
 function players(n){$('sub').textContent=n>0?n+(n==1?' controller':' controllers')+' connected':'Use your phone as a controller'}
 function openCon(){const c=CONS[ci];if(!c.on){toast(c.name+' is coming soon');return}list=games.filter(g=>g.sys==c.sys);gi=0;b0=0;view='games';draw()}
-function move(dx,dy){if(view=='cons'){if(dx){const n=Math.max(0,Math.min(CONS.length-1,ci+dx));if(n!=ci){ci=n;draw()}}}else if((dy||dx)&&list.length){const n=Math.max(0,Math.min(list.length-1,gi+dy+dx*7));if(n!=gi){gi=n;draw()}}}
+function move(dx,dy){if(view=='cons'){if(dx){const n=Math.max(0,Math.min(CONS.length-1,ci+dx));if(n!=ci){ci=n;draw()}}}else if((dy||dx)&&list.length){if(dx){step(dx);return}const n=Math.max(0,Math.min(list.length-1,gi+dy));if(n!=gi){gi=n;draw()}}}
 function start(fresh){if(view=="cons"){openCon();return}const g=list[gi];if(!g||busy)return;const r=!(fresh||!g.saved);if(N&&N.play&&N.play(g.id,r)){busy=true;$('loadT').textContent='Loading '+g.title+'…';$('load').style.display='flex';return}location.href='index.html?play='+encodeURIComponent(g.id)+(fresh||!g.websaved?'':'&resume=1')}
 /* Called by the app for every phone button. k follows the pad layout: 0 B, 1 Y, 2 Select, 3 Start, 4 Up, 5 Down, 6 Left, 7 Right, 8 A, 9 X, 10 L, 11 R. */
 function pad(p,k,v){
  if(running){try{EJS_emulator.gameManager.simulateInput(p,k,v)}catch(e){}return}
  if(cur||!v)return;
- if(k==6)move(-1,0);else if(k==7)move(1,0);else if(k==4)move(0,-1);else if(k==5)move(0,1);else if(k==8||k==3)start(false);else if(k==0&&view=='games')start(true)}
+ if(k==6)move(-1,0);else if(k==7)move(1,0);else if(k==4)move(0,-1);else if(k==5)move(0,1);else if(k==8||k==3)start(false);else if(k==0&&view=='games')start(true);else if((k==10||k==11)&&view=='games')step(k==10?-1:1)}
 async function save(){if(!running||!cur)return false;try{const s=await Promise.resolve(EJS_emulator.gameManager.getState());if(!s||!s.length)return false;
   const r=await fetch('/state/'+cur.id,{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:s});return r.ok}catch(e){return false}}
 async function leave(){if(!cur){if(view=='games'){view='cons';draw()}else if(N)N.close();return}if(busy)return;busy=true;$('loadT').textContent='Saving your game…';$('load').style.display='flex';await save();location.href='index.html?at='+encodeURIComponent(cur.id)}
@@ -134,7 +148,7 @@ function play(g,resume){
  window.EJS_onGameStart=()=>{running=true;$('load').style.display='none';if(N)N.now(g.sys,g.title);clearInterval(saveT);saveT=setInterval(save,60000)};
  const s=document.createElement('script');s.src='data/loader.js';s.onerror=()=>{toast('The emulator could not be loaded');cur=null};document.body.appendChild(s);
  setTimeout(()=>{if(!running){$('loadT').textContent='Still loading '+g.title+'…'}},15000)}
-fetch('/games.json?t='+Date.now()).then(r=>r.json()).then(all=>{games=all;
+fetch('/games.json?t='+Date.now()).then(r=>r.json()).then(all=>{games=all.sort((a,b)=>(a.title||'').toLowerCase()<(b.title||'').toLowerCase()?-1:1);
  const p=q.get('play'),at=q.get('at');const i=games.findIndex(g=>g.id==(p||at));
  if(i>=0){const c=CONS.findIndex(k=>k.sys==games[i].sys);if(c>=0){ci=c;list=games.filter(g=>g.sys==games[i].sys);gi=list.indexOf(games[i]);view='games'}}
  if(N&&N.ready)N.ready();if(p&&i>=0){play(games[i],!!q.get('resume'));return}

@@ -12473,3 +12473,6 @@ User picked the final setup after testing; Settings → Performance section, HUD
 - launcher-backend/retro.py: GET /api/launcher/retro/thumbs = stored zip of 220px JPEG thumbs for every cover (318 files, 3.4 MB), cached as retro/thumbs-<tag>.zip, ETag + 304. Preview proxy path verified (200 then 304).
 - Retro.kt: preload() fetches that one zip (If-None-Match from thumb/.tag), /thumb?id=&u= serves the small file or falls back to the full cover; games() adds "thumb"; boot no longer waits for 318 covers (opens at once when thumbs exist, else waits max 7 s). Full covers/snaps now load only when a game is highlighted. index.html rows + pre-decode use thumb.
 - Not run on a box. onnowhub library is still empty and does not have this endpoint until deployed (boxes use the preview library).
+
+## 2026-12-16 — Retro letter jump (Games Night 3.23.0-41)
+- retro/tv/index.html: A-Z strip (#az), Left/Right (and phone L/R) = previous/next letter with games, tap a letter, big letter flash (#azb), hint line (#azh); games sorted by title on load. Left/Right no longer jumps 7. Browser-checked with the 325-game list (mock on :8799). Not on a box.
