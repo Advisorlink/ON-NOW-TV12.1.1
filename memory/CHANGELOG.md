@@ -12526,3 +12526,8 @@ User picked the final setup after testing; Settings → Performance section, HUD
 - Added half-size build for a storage/download test: build.gradle.kts takes `-Pabi=armeabi-v7a`; output copied + signed by hand to android/onnow-movies/lite/test-artifacts/ (NOT made by movies_build.sh); slug `movieslite` added to backend/native_download_short.py. After a lite build, the next normal build rebuilds both ABIs.
 - Games Library copied to onnowhub with /root/retro_copy.py (325 games, 317 covers found by live itself). Live launcher is still ~6 s per request and has no /retro/thumbs (404) => launcher-backend there is not the current code.
 - Movies 1.15.1-25: full-size rebuild (no code change) after the owner confirmed the lite 1.15.0 build installed; link 200 + sha match.
+
+## 2026-12-17 — Movies 1.16.0-26: Top 10 This Week
+- Home row "Top 10 This Week" (kind 8, first row; replaces "Trending Now"): Screens.kt TopTen — highlighted title pinned at the left, outlined rank number slides out beside it, cover opens to trailer; Right scrolls the previous one fully off (LocalPinned in Ui.kt turns off Press/PreviewCard bringIntoView). "TV show" tag top-right on series covers (PreviewCard tvTag).
+- Api.kt Catalog.top10(): /api/tmdb/trending (8 mixed) topped up from ?media=movie and ?media=tv to 10.
+- Built full (movies) and lite (movieslite, armeabi-v7a only, hand-signed) APKs. Not run on a box.

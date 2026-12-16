@@ -1,5 +1,6 @@
 package tv.vesper.app.movies
 
+import androidx.compose.ui.draw.clipToBounds
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
@@ -124,11 +125,11 @@ fun HomeScreen() {
     val hasTaste = taste.first.isNotEmpty() || taste.second.isNotEmpty()
     val rows = remember(hasCw, who, hasTaste) {
         buildList {
+            add(HomeRow("Top 10 This Week", "Movies + TV shows", 8))
             if (hasCw) add(HomeRow("Continue Watching", who, 1))
             if (hasTaste) add(HomeRow("For You", "From your genres", 7))
             add(HomeRow("By Network", "${NETWORKS.size} networks", 3))
             add(HomeRow("Studios", "Browse", 4))
-            add(HomeRow("Trending Now", "This week", 0))
             SHELVES.forEach { add(HomeRow(it.title, it.kicker, 2, it)) }
             add(HomeRow("Upcoming Movies", "Next 60 days", 6))
         }
@@ -414,11 +415,11 @@ private fun HomeRowView(r: HomeRow, i: Int, rows: List<HomeRow>, active: Boolean
     val shelf = r.shelf
     val scope = rememberCoroutineScope()
     val state = androidx.compose.foundation.lazy.rememberLazyListState()
-    val dataKey = when (r.kind) { 2 -> HomeData.key(shelf!!); 7 -> tasteKey; else -> "upcoming" }
-    val load: () -> Unit = { when (r.kind) { 2 -> HomeData.fetch(appScope, dataKey) { Catalog.catalog(shelf!!.type, shelf.id) }; 7 -> HomeData.fetch(appScope, dataKey) { Tmdb.forYou(taste.first, taste.second) }; else -> HomeData.fetch(appScope, dataKey) { Tmdb.upcoming() } } }
-    if (r.kind == 7) LaunchedEffect(dataKey) { load() }
+    val dataKey = when (r.kind) { 2 -> HomeData.key(shelf!!); 7 -> tasteKey; 8 -> "top10"; else -> "upcoming" }
+    val load: () -> Unit = { when (r.kind) { 2 -> HomeData.fetch(appScope, dataKey) { Catalog.catalog(shelf!!.type, shelf.id) }; 7 -> HomeData.fetch(appScope, dataKey) { Tmdb.forYou(taste.first, taste.second) }; 8 -> HomeData.fetch(appScope, dataKey) { Catalog.top10() }; else -> HomeData.fetch(appScope, dataKey) { Tmdb.upcoming() } } }
+    if (r.kind == 7 || r.kind == 8) LaunchedEffect(dataKey) { load() }
     val l: Load<List<Title>>? = when (r.kind) {
-        2, 6, 7 -> Load(HomeData.lists[dataKey], HomeData.failed[dataKey] == true, load)
+        2, 6, 7, 8 -> Load(HomeData.lists[dataKey], HomeData.failed[dataKey] == true, load)
         0 -> trending
         else -> null
     }
@@ -446,6 +447,7 @@ private fun HomeRowView(r: HomeRow, i: Int, rows: List<HomeRow>, active: Boolean
             l == null -> LazyRow(contentPadding = PaddingValues(horizontal = pad, vertical = 30.dp), horizontalArrangement = Arrangement.spacedBy(gap())) {
                 itemsIndexed(when (r.kind) { 3 -> NETWORKS; 4 -> STUDIOS; else -> BOX_SETS }) { n, b -> BrandTile(b, art?.get(b.slug), "brand-tile-${b.slug}", if (n == 0) fr else null) }
             }
+            r.kind == 8 -> Loaded(l) { list -> TopTen(list, i, fr, onFocus) }
             r.kind == 6 -> Loaded(l) { list ->
                 LazyRow(contentPadding = edge, horizontalArrangement = Arrangement.spacedBy(gap())) {
                     itemsIndexed(list) { n, t -> PosterCard(t, "row$i-$n", requester = if (n == 0) fr else null, onFocus = { if (it) onFocus(t) }, onLong = { toggleList(t) }) { Nav.open(t) } }
@@ -455,6 +457,38 @@ private fun HomeRowView(r: HomeRow, i: Int, rows: List<HomeRow>, active: Boolean
                 LazyRow(state = state, contentPadding = edge, horizontalArrangement = Arrangement.spacedBy(gap())) {
                     itemsIndexed(list.take(shown), key = { _, t -> t.id }) { n, t -> PreviewCard(t, "row$i-$n", if (n == 0) fr else null, onFocus = { if (it) onFocus(t) }) { scope.launch { runCatching { state.animateScrollToItem(n) } } } }
                     if (list.size > shown) item(key = "more") { MoreTile("row$i-more", list.size - shown) { shown += ROW_STEP } }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Top 10: the highlighted title always sits in the same place on the left. Its big outlined number slides out beside it and the
+ * cover opens into the trailer; pressing Right slides that one right off the screen and puts the next in the very same spot.
+ */
+@Composable
+private fun TopTen(list: List<Title>, row: Int, first: FocusRequester, onFocus: (Title) -> Unit) {
+    val state = androidx.compose.foundation.lazy.rememberLazyListState()
+    var at by remember { mutableIntStateOf(-1) }
+    LaunchedEffect(at) { if (at >= 0) runCatching { state.animateScrollToItem(at) } }
+    androidx.compose.runtime.CompositionLocalProvider(LocalPinned provides true) {
+        // No side padding inside the row itself: whatever is left of the highlighted title is clipped away, never left peeking.
+        LazyRow(Modifier.padding(start = pad - 14.dp, top = 8.dp, bottom = 8.dp).fillMaxWidth().clipToBounds().testTag("top10-row"), state = state, contentPadding = PaddingValues(end = 1100.dp), verticalAlignment = Alignment.CenterVertically) {
+            itemsIndexed(list.take(10), key = { _, t -> t.id }) { n, t ->
+                var on by remember { mutableStateOf(false) }
+                Row(Modifier.padding(end = gap()), verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.animation.AnimatedVisibility(on, enter = androidx.compose.animation.expandHorizontally(tween(260), Alignment.End) + fadeIn(tween(260)), exit = androidx.compose.animation.shrinkHorizontally(tween(160), Alignment.End) + fadeOut(tween(120))) {
+                        Box(Modifier.height(216.dp).padding(start = 14.dp, end = 10.dp).testTag("top10-rank-${n + 1}"), contentAlignment = Alignment.Center) {
+                            val num = "${n + 1}"
+                            val big = androidx.compose.ui.text.TextStyle(fontFamily = Pjs, fontWeight = FontWeight.ExtraBold, fontSize = 170.sp, lineHeight = 170.sp, letterSpacing = (-8).sp)
+                            androidx.compose.material3.Text(num, color = BrandHi.copy(alpha = 0.28f), style = big.copy(drawStyle = androidx.compose.ui.graphics.drawscope.Stroke(width = 14f)), maxLines = 1, softWrap = false)
+                            androidx.compose.material3.Text(num, color = Color.White, style = big.copy(drawStyle = androidx.compose.ui.graphics.drawscope.Stroke(width = 4f, join = androidx.compose.ui.graphics.StrokeJoin.Round)), maxLines = 1, softWrap = false)
+                        }
+                    }
+                    Box(Modifier.padding(start = if (on) 0.dp else 14.dp)) {
+                        PreviewCard(t, "top10-$n", if (n == 0) first else null, tvTag = true, onFocus = { on = it; if (it) { at = n; onFocus(t) } }) { }
+                    }
                 }
             }
         }

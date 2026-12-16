@@ -106,10 +106,18 @@ object Catalog {
     }
 
     /** Hero billboard: what's trending this week, with wide pictures. */
-    suspend fun trending(): List<Title> {
-        val arr = Net.get("/api/tmdb/trending").optJSONArray("data") ?: JSONArray()
-        return (0 until arr.length()).mapNotNull { i -> arr.optJSONObject(i)?.let { Title("tmdb:${it.optString("type")}:${it.optLong("tmdb_id")}", it.s("type").ifEmpty { "movie" }, it.s("title"), it.s("poster"), it.s("backdrop"), it.s("year"), it.optDouble("rating", 0.0).takeIf { r -> r > 0 }?.let { r -> "%.1f".format(r) } ?: "", it.s("synopsis"), it.optLong("tmdb_id").toString()) } }
-            .filter { it.backdrop.isNotEmpty() }.take(10)
+    private fun trendList(arr: JSONArray): List<Title> = (0 until arr.length()).mapNotNull { i -> arr.optJSONObject(i)?.let { Title("tmdb:${it.optString("type")}:${it.optLong("tmdb_id")}", it.s("type").ifEmpty { "movie" }, it.s("title"), it.s("poster"), it.s("backdrop"), it.s("year"), it.optDouble("rating", 0.0).takeIf { r -> r > 0 }?.let { r -> "%.1f".format(r) } ?: "", it.s("synopsis"), it.optLong("tmdb_id").toString()) } }
+            .filter { it.backdrop.isNotEmpty() }
+    suspend fun trending(): List<Title> = trendList(Net.get("/api/tmdb/trending").optJSONArray("data") ?: JSONArray()).take(10)
+
+    /** This week's ten most watched, films and shows together. The mixed chart gives the order; if it is short, the film and show charts fill the last places. */
+    suspend fun top10(): List<Title> {
+        val all = trending()
+        if (all.size >= 10) return all
+        val extra = listOf("movie", "tv").map { m -> runCatching { trendList(Net.get("/api/tmdb/trending?media=$m").optJSONArray("data") ?: JSONArray()) }.getOrDefault(emptyList()) }
+        val out = all.toMutableList(); var i = 0
+        while (out.size < 10 && i < 8) { extra.forEach { l -> l.getOrNull(i)?.let { t -> if (out.size < 10 && out.none { it.id == t.id }) out += t } }; i++ }
+        return out
     }
 
     suspend fun search(q: String): List<Title> {

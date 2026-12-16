@@ -83,6 +83,8 @@ val LOOKS = listOf(
     Look("synthwave-crt", "Synthwave", Color(0xFFFF007F), Color(0xFF00F0FF)), Look("paper-editorial", "Editorial Red", Color(0xFFDC2626), Color(0xFFF87171)),
     Look("cinema-noir", "Cinema Noir", Color(0xFFD97706), Color(0xFFF59E0B)), Look("vapor-bubble", "Vapor Bubble", Color(0xFFF472B6), Color(0xFFFB7185)),
 )
+/** Rows that keep the highlighted cover in one fixed place do their own scrolling, so the usual "bring it on screen" is switched off inside them. */
+val LocalPinned = androidx.compose.runtime.compositionLocalOf { false }
 object Theme { var id by mutableStateOf(""); val cur: Look get() = LOOKS.firstOrNull { it.id == id } ?: LOOKS[0] }
 val Brand: Color get() = Theme.cur.accent
 val BrandHi: Color get() = Theme.cur.bright
@@ -153,6 +155,7 @@ fun Press(
     val revealScope = androidx.compose.runtime.rememberCoroutineScope()
     var box by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
     val margin = with(LocalDensity.current) { pad.toPx() }
+    val pinned = LocalPinned.current
     Box(
         modifier.focusRequester(own)
             .bringIntoViewRequester(reveal).onSizeChanged { box = it }
@@ -166,7 +169,7 @@ fun Press(
             }
             .onFocusChanged {
                 focused = it.isFocused; onFocus?.invoke(it.isFocused)
-                if (it.isFocused && box.width > 0) revealScope.launch { runCatching { reveal.bringIntoView(androidx.compose.ui.geometry.Rect(-margin, -margin / 4, box.width + margin, box.height + margin / 4)) } }
+                if (it.isFocused && box.width > 0 && !pinned) revealScope.launch { runCatching { reveal.bringIntoView(androidx.compose.ui.geometry.Rect(-margin, -margin / 4, box.width + margin, box.height + margin / 4)) } }
             }
             .onPreviewKeyEvent { e ->
                 if (onLong == null || (e.key != Key.DirectionCenter && e.key != Key.Enter && e.key != Key.NumPadEnter)) return@onPreviewKeyEvent false

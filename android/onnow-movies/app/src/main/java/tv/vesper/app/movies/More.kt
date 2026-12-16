@@ -56,7 +56,8 @@ object Preview { var actions by mutableStateOf(false) }
  */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-fun PreviewCard(t: Title, tag: String, requester: FocusRequester? = null, routeKey: String = "tab:home", onFocus: (Boolean) -> Unit, onOpened: () -> Unit) {
+fun PreviewCard(t: Title, tag: String, requester: FocusRequester? = null, routeKey: String = "tab:home", tvTag: Boolean = false, onFocus: (Boolean) -> Unit, onOpened: () -> Unit) {
+    val pinned = LocalPinned.current
     val ctx = LocalContext.current
     val shape = RoundedCornerShape(12.dp)
     val h = 216.dp
@@ -72,7 +73,7 @@ fun PreviewCard(t: Title, tag: String, requester: FocusRequester? = null, routeK
     LaunchedEffect(focused, quiet) {
         if (!focused || quiet) { if (!quiet) delay(140); open = false; trailer = null; showActions(false); return@LaunchedEffect }
         // Once the cover has finished opening, bring the whole wide card on screen (the last covers in a row used to hang off the edge).
-        if (!open) { delay(450); open = true; onOpened(); launch { delay(330); runCatching { reveal.bringIntoView(openRect) } }; Diag.trailer(mapOf("stage" to "open", "page" to routeKey.substringBefore(":") + ":" + routeKey.substringAfter(":").substringBefore(":"))); if (t.type != "series") MainScopeHolder.scope.launch { val id = runCatching { Catalog.imdbFor(t) }.getOrDefault(""); if (id.isNotEmpty()) Sources.note(id, t.name, t.year); if (id.isNotEmpty()) Sources.prepare("movie", id) }; delay(700) }
+        if (!open) { delay(450); open = true; onOpened(); if (!pinned) launch { delay(330); runCatching { reveal.bringIntoView(openRect) } }; Diag.trailer(mapOf("stage" to "open", "page" to routeKey.substringBefore(":") + ":" + routeKey.substringAfter(":").substringBefore(":"))); if (t.type != "series") MainScopeHolder.scope.launch { val id = runCatching { Catalog.imdbFor(t) }.getOrDefault(""); if (id.isNotEmpty()) Sources.note(id, t.name, t.year); if (id.isNotEmpty()) Sources.prepare("movie", id) }; delay(700) }
         if (trailer == null) trailer = Trailers.urlFor(t)
     }
     DisposableEffect(Unit) { onDispose { if (actions) Preview.actions = false } }
@@ -84,6 +85,7 @@ fun PreviewCard(t: Title, tag: String, requester: FocusRequester? = null, routeK
             if (open) StreamCheck(t, trailer != null)
             Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(86.dp).background(Brush.verticalGradient(0f to Color.Transparent, 0.78f to Color(0xEE06080F), 1f to Color(0xFF06080F))))
             if (!f && !open) Box(Modifier.fillMaxSize().border(1.dp, Color.White.copy(alpha = 0.06f), shape))
+            if (tvTag && !open && t.type == "series") Box(Modifier.align(Alignment.TopEnd).padding(7.dp).background(Color(0xE606080F), RoundedCornerShape(6.dp)).border(1.dp, Color.White.copy(alpha = 0.55f), RoundedCornerShape(6.dp)).padding(horizontal = 7.dp, vertical = 3.dp).testTag("$tag-tv")) { Mono("TV show", 7.5.sp, Color.White, spacing = 1.2.sp) }
             Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 11.dp, vertical = 10.dp)) {
                 T(t.name, if (open) 15.sp else 13.sp, FontWeight.SemiBold, Txt, lines = if (open) 1 else 2, spacing = (-0.2).sp)
                 Mono(listOf(t.year, if (t.type == "series") "Series" else "Movie", if (open && !actions) "OK for options" else "").filter { it.isNotEmpty() }.joinToString(" · "), 7.5.sp, Txt2, Modifier.padding(top = 4.dp), spacing = 1.4.sp)
