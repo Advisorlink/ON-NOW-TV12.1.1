@@ -81,7 +81,7 @@ let games=[],list=[],view='cons',ci=0,gi=0,cur=null,running=false,busy=false,sav
 function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',2200)}
 window.onerror=function(m){if(!running){$('loadT').textContent='Retro Arcade could not start on this box ('+String(m).slice(0,80)+')'}};
 const esc=t=>String(t||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const cover=g=>g.cover||('art/cov-'+g.id+'.jpg'),count=s=>games.filter(g=>g.sys==s).length;
+const cover=g=>g.cover||('art/cov-'+g.id+'.jpg'),thumb=g=>g.thumb||cover(g),count=s=>games.filter(g=>g.sys==s).length;
 const two=n=>(n<10?'0':'')+n;
 function drawCons(){const c=CONS[ci],n=count(c.sys);
  $('row').innerHTML=CONS.map((k,i)=>'<div class="c'+(i==ci?' on':'')+(k.on?'':' off')+'" data-testid="retro-console-'+k.sys+'"><img class="lg" src="art/logo-'+k.sys+'.webp"><img class="ph" src="art/photo-'+k.sys+'.webp"><div class="nm">'+k.name+'</div><span class="tg">'+(k.on?count(k.sys)+(count(k.sys)==1?' game':' games'):'Coming soon')+'</span></div>').join('');
@@ -91,14 +91,14 @@ function drawCons(){const c=CONS[ci],n=count(c.sys);
  $('ln').textContent=two(CONS.length)+' SYSTEMS';$('lp').textContent=two(ci+1)+' / '+two(CONS.length);
  $('hint').textContent='◀ ▶   Browse consoles          OK   Open          Back   Games Night'}
 let rowTop=-1,rowSys='',detT=0;
-function row(x,i){return '<div class="g" data-i="'+i+'" data-testid="retro-game-'+x.id+'"><div class="th"><img src="'+esc(cover(x))+'" onerror="noart(this,\''+esc(x.title).replace(/'/g,'')+'\')"></div><div class="t">'+esc(x.title)+'</div>'+(x.by?'<span class="tag">HOMEBREW</span>':'')+(x.saved?'<span class="ok">✓</span>':'')+'</div>'}
+function row(x,i){return '<div class="g" data-i="'+i+'" data-testid="retro-game-'+x.id+'"><div class="th"><img src="'+esc(thumb(x))+'" onerror="noart(this,\''+esc(x.title).replace(/'/g,'')+'\')"></div><div class="t">'+esc(x.title)+'</div>'+(x.by?'<span class="tag">HOMEBREW</span>':'')+(x.saved?'<span class="ok">✓</span>':'')+'</div>'}
 /* Only the rows on screen exist, and the big picture waits until the highlight rests: holding a direction stays quick. */
 function drawGames(){const c=CONS[ci],g=list[gi],ROWS=7;
  $('gh').textContent=c.name;$('gc').textContent=c.tag.split(' · ')[0]+'   /   '+list.length+(list.length==1?' game':' games')+(g?'   /   '+(gi+1)+' of '+list.length:'');
  const top=Math.max(0,Math.min(list.length-ROWS,gi-3));
  if(top!=rowTop||rowSys!=c.sys+list.length){rowTop=top;rowSys=c.sys+list.length;$('list').innerHTML=list.slice(top,top+ROWS).map((x,k)=>row(x,top+k)).join('')}
  for(const e of $('list').children)e.classList.toggle('on',+e.dataset.i==gi);
- for(let i=top-21;i<top+28;i++){const x=list[i];if(x&&!pre[x.id]){pre[x.id]=new Image();pre[x.id].src=cover(x)}}
+ for(let i=top-21;i<top+28;i++){const x=list[i];if(x&&!pre[x.id]){pre[x.id]=new Image();pre[x.id].src=thumb(x)}}
  $('sb').style.display=list.length>ROWS?'block':'none';$('sbt').style.height=Math.min(100,ROWS/Math.max(1,list.length)*100)+'%';$('sbt').style.transform='translateY('+(list.length>ROWS?top/list.length*68.4:0)+'vh)';
  for(const id of ['ft','big','snap','bt','bm','bs'])$(id).style.display=g?'':'none';$('none').style.display=g?'none':'block';
  if(!g){$('bgg').style.backgroundImage='url(art/bg-'+c.sys+'.jpg)';return}

@@ -80,7 +80,7 @@ class RetroHub(port: Int, private val asset: (String) -> InputStream?, private v
     }
     /** Where the games library lives, first that answers wins. Empty: only the games packed in the app. */
     @Volatile var library: List<String> = emptyList()
-    private val libFile = File(dir, "library.json")
+    private val libFile = File(dir, "library.json"); private val baseFile = File(dir, "library.base"); private val thumbs = File(dir, "thumb")
     @Volatile private var remote: JSONArray = runCatching { JSONArray(libFile.readText()) }.getOrDefault(JSONArray())
     @Volatile private var remoteAt = 0L
     /** Reads the library from the server; with no answer the last list this box saw stays. */
@@ -95,7 +95,7 @@ class RetroHub(port: Int, private val asset: (String) -> InputStream?, private v
                     g.put("url", base + g.optString("rom")); for (k in arrayOf("cover", "snap")) if (g.optString(k).let { it.isNotEmpty() && it != "null" }) g.put(k, base + g.optString(k)) else g.remove(k); out.put(g) }
                 out
             }.getOrNull()?.takeIf { it.length() > 0 } ?: continue
-            remote = got; remoteAt = SystemClock.elapsedRealtime(); runCatching { libFile.writeText(got.toString()) }; return
+            remote = got; remoteAt = SystemClock.elapsedRealtime(); runCatching { libFile.writeText(got.toString()); baseFile.writeText(u.substringBeforeLast("retro/games")) }; return
         }
         remoteAt = SystemClock.elapsedRealtime()
     }
@@ -109,6 +109,7 @@ class RetroHub(port: Int, private val asset: (String) -> InputStream?, private v
         if (remote.length() > 0 && SystemClock.elapsedRealtime() - remoteAt > 30000) { remoteAt = SystemClock.elapsedRealtime(); Thread { remoteAt = 0L; refresh() }.start() } else refresh()
         val list = list()
         for (i in 0 until list.length()) list.getJSONObject(i).let { val web = webState(it.optString("id")).length() > 0; it.put("websaved", web); it.put("saved", web || nativeState(it.optString("id")).length() > 0)
+            it.optString("cover").let { u -> if (u.startsWith("https://")) it.put("thumb", "/thumb?id=" + safe(it.optString("id")) + "&u=" + java.net.URLEncoder.encode(u, "UTF-8")) }
             for (k in arrayOf("cover", "snap")) it.optString(k).let { u -> if (u.startsWith("https://")) it.put(k, "/img?u=" + java.net.URLEncoder.encode(u, "UTF-8")) } }
         return list.toString()
     }
@@ -141,16 +142,24 @@ class RetroHub(port: Int, private val asset: (String) -> InputStream?, private v
             val tmp = File(f.path + "." + Thread.currentThread().id); tmp.writeBytes(c.inputStream.use { it.readBytes() }); tmp.renameTo(f); f.takeIf { it.length() > 0 }
         }.getOrNull()
     }
-    /** Brings every game's box art onto the box before the list shows; the gameplay stills follow quietly afterwards. */
-    fun preload(progress: (Int, Int) -> Unit) {
-        refresh(); val l = list(); val all = (0 until l.length()).map { l.getJSONObject(it) }
-        fun urls(k: String) = all.map { it.optString(k) }.filter { it.startsWith("https://") }
-        val covers = urls("cover"); val n = java.util.concurrent.atomic.AtomicInteger(0); progress(0, covers.size)
-        val pool = java.util.concurrent.Executors.newFixedThreadPool(8)
-        for (u in covers) pool.execute { runCatching { picture(u) }; progress(n.incrementAndGet(), covers.size) }
-        pool.shutdown(); pool.awaitTermination(80, java.util.concurrent.TimeUnit.SECONDS)
-        val later = java.util.concurrent.Executors.newFixedThreadPool(3); for (u in urls("snap")) later.execute { runCatching { picture(u) } }; later.shutdown()
+    /** True once this box holds the small box art for the list. */
+    fun hasThumbs() = (thumbs.list()?.size ?: 0) > 1
+    /** All the small box art comes from the server as one file, fetched again only when the server says it changed. */
+    fun preload() {
+        refresh(); val base = runCatching { baseFile.readText() }.getOrDefault(""); if (!base.startsWith("https://")) return
+        val mark = File(thumbs.apply { mkdirs() }, ".tag")
+        runCatching {
+            val c = java.net.URL(base + "retro/thumbs").openConnection() as java.net.HttpURLConnection; c.connectTimeout = 8000; c.readTimeout = 20000
+            runCatching { mark.readText() }.getOrNull()?.takeIf { it.startsWith(base + " ") && hasThumbs() }?.let { c.setRequestProperty("If-None-Match", it.substringAfter(' ')) }
+            if (c.responseCode != 200) return@runCatching
+            val keep = HashSet<String>()
+            java.util.zip.ZipInputStream(c.inputStream.buffered()).use { z -> while (true) { val e = z.nextEntry ?: break; val n = safe(e.name.substringBeforeLast('.')) + ".jpg"
+                val tmp = File(thumbs, "$n.tmp"); tmp.writeBytes(z.readBytes()); tmp.renameTo(File(thumbs, n)); keep.add(n) } }
+            thumbs.listFiles()?.forEach { if (it.name != ".tag" && it.name !in keep) it.delete() }
+            mark.writeText(base + " " + c.getHeaderField("ETag").orEmpty())
+        }
     }
+    private fun thumb(id: String): File? = File(thumbs, safe(id) + ".jpg").takeIf { it.length() > 0 }
     /** Fetches a game ahead of time while it is highlighted, so OK starts it straight away. */
     fun warm(id: String) { val g = game(id) ?: return; rom(g.optString("file")) }
     private fun safe(s: String) = s.replace(Regex("[^A-Za-z0-9_-]"), "").take(60).ifEmpty { "x" }
@@ -169,6 +178,9 @@ class RetroHub(port: Int, private val asset: (String) -> InputStream?, private v
             return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.OK, "image/png", java.io.ByteArrayInputStream(b), b.size.toLong()).also { it.addHeader("Cache-Control", "no-store") } }
         if (uri == "/img") { val f = picture(session.parameters["u"]?.firstOrNull().orEmpty()) ?: return text(NanoHTTPD.Response.Status.NOT_FOUND, "")
             return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.OK, "image/jpeg", f.inputStream(), f.length()).also { it.addHeader("Cache-Control", "max-age=2592000") } }
+        if (uri == "/thumb") { val small = thumb(session.parameters["id"]?.firstOrNull().orEmpty())
+            val f = small ?: picture(session.parameters["u"]?.firstOrNull().orEmpty()) ?: return text(NanoHTTPD.Response.Status.NOT_FOUND, "")
+            return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.OK, "image/jpeg", f.inputStream(), f.length()).also { it.addHeader("Cache-Control", if (small != null) "max-age=2592000" else "no-store") } }
         if (uri == "/games.json") return text(NanoHTTPD.Response.Status.OK, games(), "application/json")
         if (uri.startsWith("/state/")) {
             val f = File(states, safe(uri.removePrefix("/state/")))
@@ -322,11 +334,10 @@ class MainActivity : Activity() {
         h.onButton = { p, k, v -> press(p, k, v) }
         h.onMenu = { ui.post { leave() } }
         h.onPlayers = { n -> js("players($n)") }
-        f.addView(w, 0); ui.postDelayed({ f.removeView(wait) }, 90000)
-        Thread {
-            runCatching { h.preload { done, total -> wait.done = done; wait.total = total } }
-            ui.post { artReady = true; if (pageReady) f.removeView(wait) }
-        }.start()
+        f.addView(w, 0); ui.postDelayed({ f.removeView(wait) }, 20000)
+        // A box that already holds the box art opens straight away; a first visit waits a few seconds for the one file at most.
+        artReady = h.hasThumbs(); if (!artReady) ui.postDelayed({ artReady = true; if (pageReady) f.removeView(wait) }, 7000)
+        Thread { runCatching { h.preload() }; ui.post { artReady = true; if (pageReady) f.removeView(wait) } }.start()
         w.loadUrl("http://127.0.0.1:$port/tv/index.html")
     }
 

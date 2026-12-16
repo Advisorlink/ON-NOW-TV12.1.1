@@ -13,8 +13,8 @@ import zipfile
 from pathlib import Path
 from threading import RLock
 
-from fastapi import APIRouter, Body, Depends, File, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi import APIRouter, Body, Depends, File, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse, Response
 
 SYSTEMS = {".sfc": "snes", ".smc": "snes", ".nes": "nes"}
 THUMBS = {"snes": "Nintendo_-_Super_Nintendo_Entertainment_System", "nes": "Nintendo_-_Nintendo_Entertainment_System"}
@@ -313,6 +313,35 @@ def make_router(data_dir: Path, require_admin) -> APIRouter:
         if not f.is_file():
             raise HTTPException(404, "No cover")
         return FileResponse(f, media_type="image/jpeg", headers={"Cache-Control": "public, max-age=86400"})
+
+    @r.get("/api/launcher/retro/thumbs")
+    def thumbs(request: Request):
+        """Every game's box art, small, in one file: a box fetches this once instead of hundreds of pictures."""
+        import hashlib
+        from PIL import Image
+        have = [(g["id"], g.get("cover_at")) for g in sorted(_load(), key=lambda g: g["id"]) if g.get("cover_at") and (_dir / "covers" / f"{g['id']}.jpg").is_file()]
+        tag = hashlib.sha1(json.dumps(have).encode()).hexdigest()[:16]
+        head = {"ETag": f'"{tag}"', "Cache-Control": "no-cache"}
+        if request.headers.get("if-none-match", "").strip('"') == tag:
+            return Response(status_code=304, headers=head)
+        pack = _dir / f"thumbs-{tag}.zip"
+        with _lock:
+            if not pack.is_file():
+                for old in _dir.glob("thumbs-*.zip"):
+                    old.unlink(missing_ok=True)
+                tmp = _dir / "thumbs.tmp"
+                with zipfile.ZipFile(tmp, "w", zipfile.ZIP_STORED) as z:
+                    for gid, _at in have:
+                        try:
+                            im = Image.open(_dir / "covers" / f"{gid}.jpg").convert("RGB")
+                            im.thumbnail((220, 220))
+                            out = io.BytesIO()
+                            im.save(out, "JPEG", quality=76)
+                            z.writestr(f"{gid}.jpg", out.getvalue())
+                        except Exception:  # noqa: BLE001
+                            continue
+                tmp.replace(pack)
+        return FileResponse(pack, media_type="application/zip", headers=head)
 
     @r.get("/api/launcher/retro/snap/{gid}")
     def snap(gid: str):

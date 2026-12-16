@@ -12468,3 +12468,8 @@ User picked the final setup after testing; Settings → Performance section, HUD
 - App source only (NOT built): android/onnowtv-livetv/.../data/SportsHub.kt sends `&tz=` with a picked date (used by Live TV, Reborn Play/onnow-one, onnow-v2).
 - Not fixed: backend/espn.py `fetch_all_events` (old `/api/sportsdb/fixtures`) still fires ~150 unpaced direct ESPN calls and returns 0 ESPN events on onnowhub (403).
 - Built Live TV 2.12.7-197 (sports-days: sends tz with picked day), /root/lt_build197.sh, link /api/dl/live/<code> 200 + sha match. Not on device; onnowhub backend still not deployed.
+
+## 2026-12-16 — Retro: box art as one server file (Games Night 3.22.0-40)
+- launcher-backend/retro.py: GET /api/launcher/retro/thumbs = stored zip of 220px JPEG thumbs for every cover (318 files, 3.4 MB), cached as retro/thumbs-<tag>.zip, ETag + 304. Preview proxy path verified (200 then 304).
+- Retro.kt: preload() fetches that one zip (If-None-Match from thumb/.tag), /thumb?id=&u= serves the small file or falls back to the full cover; games() adds "thumb"; boot no longer waits for 318 covers (opens at once when thumbs exist, else waits max 7 s). Full covers/snaps now load only when a game is highlighted. index.html rows + pre-decode use thumb.
+- Not run on a box. onnowhub library is still empty and does not have this endpoint until deployed (boxes use the preview library).
