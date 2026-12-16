@@ -12535,3 +12535,9 @@ User picked the final setup after testing; Settings → Performance section, HUD
 - Movies 1.17.0-28: Top 10 number 262sp, tuck 66dp (44dp for #1). Theme now drives the second colour too: Ui.kt Violet/VioletHi/VioletDeep/Haze/Tile getters (purple only on the default look) used for page haze, top-bar glow/bead, logo, hero frame + Play button, avatar ring. Top bar: Anime icon Swords, My List icon Library, Phone Remote tab removed (PhoneScreen route left in place). PlayerOverlay.kt BufferingInfoSheet: phone-remote QR beside the big buffer number (uses movies.Phone.url). Full + lite built. Not on box.
 - Disk: /app hit 100% (every APK build is committed, ~240 MB per Movies full+lite). Freed ~900 MB by deleting ignored android/vesper-tv/app/build (V2 build output; next V2 build is a full rebuild).
 - Disk cleanup 2026-12-17: git prune (unreachable objects, ~1.1 GB), removed node_modules/.cache, launcher uploads_tmp, gamesnight-prev APK, Live TV 2.12.6 APK. /app 77% (2.3 GB free). Repeatable: 'git prune' after several builds.
+
+## 2026-12-17 — "Playback interrupted" pop-up too eager (Movies 1.17.1-29, Reborn Play 3.9.111-150)
+- Cause: ExoPlayerActivity showed it after ANY 8 s in STATE_BUFFERING once playback had started (skip/resume/slow refill included) and never closed it when playback resumed. Box diag (vod_session, HK1): ~half the sessions have one 5-18 s buffering spell that recovers by itself.
+- Fix (both android/onnow-movies and android/vesper-tv ExoPlayerActivity.kt + StallHelpDialog.kt): pop-up only when no new data for 15 s and >=20 s buffering, or 45 s total; paused time ignored; closeIfRecovered() on READY unless a speed test was started. Error path (connection lost) unchanged.
+- Gradle cache transforms-4 was corrupt (metadata.bin unreadable) -> deleted /tmp/vesper-gradle-cache/caches/transforms-4 and rebuilt.
+- V2 (vesper-tv) shares the fix in source but was NOT rebuilt. Not run on a box.

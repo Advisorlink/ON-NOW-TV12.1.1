@@ -53,8 +53,13 @@ class StallHelpDialog(
 
     fun showSpeedTest() = show("Checking how fast this box's internet connection is right now.", "CONNECTION CHECK", "Speed test", autoRun = true)
 
+    private var forStall = false
+    /** Playback carried on by itself while the "playback interrupted" pop-up was up and nobody had started a test. */
+    fun closeIfRecovered() { if (isShowing && forStall && !testRan) dismiss() }
+
     fun show(reason: String, eyebrow: String = "PLAYBACK INTERRUPTED", title: String = "Please check your internet connection or swap stream", autoRun: Boolean = false) {
         if (isShowing || activity.isFinishing) return
+        forStall = !autoRun
         val accent = Color.rgb(0, 184, 255)
         val result = TextView(activity).apply {
             setTextColor(Color.rgb(155, 168, 194)); textSize = 14f; setPadding(0, dp(10), 0, 0)

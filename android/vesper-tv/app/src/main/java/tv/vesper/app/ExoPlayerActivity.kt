@@ -1515,15 +1515,27 @@ class ExoPlayerActivity : ComponentActivity(),
                                        state == Player.STATE_IDLE)
                 if (state == Player.STATE_BUFFERING && firstReadyReachedForCurrentStream) {
                     midStallJob?.cancel()
+                    // The pop-up used to appear after ANY 8 s of buffering — including a skip, a resume, or a slow link that was
+                    // still filling and about to carry on by itself. Now it waits until nothing new has arrived for 15 s
+                    // (and at least 20 s have gone by), or the wait has dragged on for 45 s.
                     midStallJob = lifecycleScope.launch {
-                        delay(8_000L)
-                        if (player.playbackState == Player.STATE_BUFFERING) {
-                            showStallHelp("The stream stopped loading part-way through the movie.")
+                        var began = android.os.SystemClock.elapsedRealtime(); var lastGrow = began; var lastBuf = player.bufferedPosition
+                        while (player.playbackState == Player.STATE_BUFFERING) {
+                            delay(1_000L)
+                            val now = android.os.SystemClock.elapsedRealtime(); val buf = player.bufferedPosition
+                            if (!player.playWhenReady) { began = now; lastGrow = now; lastBuf = buf; continue }
+                            if (buf > lastBuf + 250 || buf < lastBuf) { lastBuf = buf; lastGrow = now }
+                            if ((now - lastGrow >= 15_000L && now - began >= 20_000L) || now - began >= 45_000L) {
+                                if (player.playbackState == Player.STATE_BUFFERING) showStallHelp("The stream stopped loading part-way through the movie.")
+                                break
+                            }
                         }
                     }
                 } else if (state != Player.STATE_BUFFERING) {
                     midStallJob?.cancel()
                 }
+                // Picture is back: take the pop-up away by itself (unless a speed test is on it).
+                if (state == Player.STATE_READY) stallHelp.closeIfRecovered()
                 if (state == Player.STATE_READY) {
                     durationMsFlow.value = player.duration.coerceAtLeast(0L)
                     // v2.10.80 — First successful READY for this
