@@ -1,5 +1,6 @@
 package tv.vesper.app.movies
 
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.draw.clipToBounds
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -474,16 +475,18 @@ private fun TopTen(list: List<Title>, row: Int, first: FocusRequester, onFocus: 
     LaunchedEffect(at) { if (at >= 0) runCatching { state.animateScrollToItem(at) } }
     androidx.compose.runtime.CompositionLocalProvider(LocalPinned provides true) {
         // No side padding inside the row itself: whatever is left of the highlighted title is clipped away, never left peeking.
-        LazyRow(Modifier.padding(start = pad - 14.dp, top = 8.dp, bottom = 8.dp).fillMaxWidth().clipToBounds().testTag("top10-row"), state = state, contentPadding = PaddingValues(end = 1100.dp), verticalAlignment = Alignment.CenterVertically) {
+        LazyRow(Modifier.padding(start = pad - 14.dp, top = 8.dp, bottom = 8.dp).fillMaxWidth().testTag("top10-row"), state = state, contentPadding = PaddingValues(end = 1100.dp), verticalAlignment = Alignment.CenterVertically) {
             itemsIndexed(list.take(10), key = { _, t -> t.id }) { n, t ->
                 var on by remember { mutableStateOf(false) }
                 Row(Modifier.padding(end = gap()), verticalAlignment = Alignment.CenterVertically) {
-                    androidx.compose.animation.AnimatedVisibility(on, enter = androidx.compose.animation.expandHorizontally(tween(260), Alignment.End) + fadeIn(tween(260)), exit = androidx.compose.animation.shrinkHorizontally(tween(160), Alignment.End) + fadeOut(tween(120))) {
-                        Box(Modifier.height(216.dp).padding(start = 14.dp, end = 10.dp).testTag("top10-rank-${n + 1}"), contentAlignment = Alignment.Center) {
+                    androidx.compose.animation.AnimatedVisibility(on, enter = androidx.compose.animation.expandHorizontally(tween(260), Alignment.End, clip = false) + fadeIn(tween(260)), exit = androidx.compose.animation.shrinkHorizontally(tween(160), Alignment.End, clip = false) + fadeOut(tween(120))) {
+                        // As tall as the cover, and tucked a little way behind it (the cover is drawn after, so it sits on top).
+                        Box(Modifier.padding(start = 14.dp).layout { m, c -> val p = m.measure(c.copy(maxHeight = androidx.compose.ui.unit.Constraints.Infinity)); val tuck = 46.dp.roundToPx(); layout((p.width - tuck).coerceAtLeast(0), 216.dp.roundToPx()) { p.place(0, (216.dp.roundToPx() - p.height) / 2) } }.testTag("top10-rank-${n + 1}")) {
                             val num = "${n + 1}"
-                            val big = androidx.compose.ui.text.TextStyle(fontFamily = Pjs, fontWeight = FontWeight.ExtraBold, fontSize = 170.sp, lineHeight = 170.sp, letterSpacing = (-8).sp)
-                            androidx.compose.material3.Text(num, color = BrandHi.copy(alpha = 0.28f), style = big.copy(drawStyle = androidx.compose.ui.graphics.drawscope.Stroke(width = 14f)), maxLines = 1, softWrap = false)
-                            androidx.compose.material3.Text(num, color = Color.White, style = big.copy(drawStyle = androidx.compose.ui.graphics.drawscope.Stroke(width = 4f, join = androidx.compose.ui.graphics.StrokeJoin.Round)), maxLines = 1, softWrap = false)
+                            val big = androidx.compose.ui.text.TextStyle(fontFamily = Pjs, fontWeight = FontWeight.ExtraBold, fontSize = 292.sp, lineHeight = 292.sp, letterSpacing = (-16).sp, platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false))
+                            androidx.compose.material3.Text(num, color = Color(0xFF0A0D15), style = big.copy(shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.85f), androidx.compose.ui.geometry.Offset(10f, 14f), 26f)), maxLines = 1, softWrap = false)
+                            androidx.compose.material3.Text(num, color = BrandHi.copy(alpha = 0.30f), style = big.copy(drawStyle = androidx.compose.ui.graphics.drawscope.Stroke(width = 16f)), maxLines = 1, softWrap = false)
+                            androidx.compose.material3.Text(num, color = Color.White, style = big.copy(drawStyle = androidx.compose.ui.graphics.drawscope.Stroke(width = 5f, join = androidx.compose.ui.graphics.StrokeJoin.Round)), maxLines = 1, softWrap = false)
                         }
                     }
                     Box(Modifier.padding(start = if (on) 0.dp else 14.dp)) {

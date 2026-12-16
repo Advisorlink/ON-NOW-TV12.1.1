@@ -12531,3 +12531,4 @@ User picked the final setup after testing; Settings → Performance section, HUD
 - Home row "Top 10 This Week" (kind 8, first row; replaces "Trending Now"): Screens.kt TopTen — highlighted title pinned at the left, outlined rank number slides out beside it, cover opens to trailer; Right scrolls the previous one fully off (LocalPinned in Ui.kt turns off Press/PreviewCard bringIntoView). "TV show" tag top-right on series covers (PreviewCard tvTag).
 - Api.kt Catalog.top10(): /api/tmdb/trending (8 mixed) topped up from ?media=movie and ?media=tv to 10.
 - Built full (movies) and lite (movieslite, armeabi-v7a only, hand-signed) APKs. Not run on a box.
+- Movies 1.16.1-27: Top 10 number now cover-height (292sp), dark fill + drop shadow + outline, tucked 46dp behind the cover; removed clipToBounds on the row (it was cutting the top/bottom of the open trailer card). Full + lite built. Not on box.
