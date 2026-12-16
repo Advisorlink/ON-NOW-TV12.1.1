@@ -1,5 +1,6 @@
 package tv.vesper.app.movies
 
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.ui.layout.onSizeChanged
 import kotlinx.coroutines.launch
@@ -88,7 +89,13 @@ val LocalPinned = androidx.compose.runtime.compositionLocalOf { false }
 object Theme { var id by mutableStateOf(""); val cur: Look get() = LOOKS.firstOrNull { it.id == id } ?: LOOKS[0] }
 val Brand: Color get() = Theme.cur.accent
 val BrandHi: Color get() = Theme.cur.bright
-val Violet = Color(0xFF6D5DF6)
+/** The second colour (hero button, top-bar glow, frames). Purple on the standard look; on any other theme it follows that theme. */
+val Violet: Color get() = if (Theme.id.isEmpty()) Color(0xFF6D5DF6) else Theme.cur.accent
+val VioletHi: Color get() = if (Theme.id.isEmpty()) Color(0xFF8B7BFF) else Theme.cur.bright
+val VioletDeep: Color get() = if (Theme.id.isEmpty()) Color(0xFF5B4BE0) else androidx.compose.ui.graphics.lerp(Theme.cur.accent, Color.Black, 0.22f)
+/** The soft colour wash behind the top of every page. */
+val Haze: Color get() = if (Theme.id.isEmpty()) Color(0xFF1A1440) else androidx.compose.ui.graphics.lerp(Theme.cur.accent, Bg, 0.78f)
+val Tile: Color get() = if (Theme.id.isEmpty()) Color(0xFF14123A) else androidx.compose.ui.graphics.lerp(Theme.cur.accent, Bg, 0.84f)
 val Ink = Color(0xFF07101C)
 val Gold = Color(0xFFFFC350)
 val Txt = Color(0xFFFFFFFF)
@@ -193,9 +200,9 @@ fun Img(url: String, modifier: Modifier = Modifier, shape: Shape = RoundedCorner
 @Composable
 fun PillButton(label: String, icon: ImageVector? = null, primary: Boolean = false, tag: String = "", modifier: Modifier = Modifier, requester: FocusRequester? = null, violet: Boolean = false, onClick: () -> Unit) {
     Press(onClick, modifier, tag, shape = CircleShape, lift = 1.06f, requester = requester) { f ->
-        val bg = when { violet -> Brush.horizontalGradient(listOf(Color(0xFF5B4BE0), Color(0xFF8B7BFF))); primary -> Brush.verticalGradient(listOf(Color.White, BrandHi)); else -> Brush.verticalGradient(listOf(Color(0xFF151A2E).copy(alpha = if (f) 1f else 0.82f), Color(0xFF151A2E).copy(alpha = if (f) 1f else 0.82f))) }
+        val bg = when { violet -> Brush.horizontalGradient(listOf(VioletDeep, VioletHi)); primary -> Brush.verticalGradient(listOf(Color.White, BrandHi)); else -> Brush.verticalGradient(listOf(Color(0xFF151A2E).copy(alpha = if (f) 1f else 0.82f), Color(0xFF151A2E).copy(alpha = if (f) 1f else 0.82f))) }
         Row(Modifier.height(40.dp).background(bg).then(if (primary || violet || f) Modifier else Modifier.border(1.dp, Color.White.copy(alpha = 0.22f), CircleShape)).padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-            val fg = if (primary) Ink else Txt
+            val fg = if (primary || (violet && VioletHi.luminance() > 0.5f)) Ink else Txt
             if (icon != null) { Icon(icon, null, Modifier.size(15.dp), tint = fg); Spacer(Modifier.width(8.dp)) }
             T(label, 13.5.sp, FontWeight.Bold, fg)
         }

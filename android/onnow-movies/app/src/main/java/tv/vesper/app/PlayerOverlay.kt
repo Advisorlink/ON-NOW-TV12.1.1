@@ -1902,7 +1902,9 @@ private fun BufferingInfoSheet(
             }
             Spacer(Modifier.height(18.dp))
 
-            // ── Big number: buffer ahead in seconds ──
+            // ── Big number: buffer ahead in seconds, with the phone-remote QR beside it ──
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(
                     bufferSec.toString(),
@@ -1926,6 +1928,17 @@ private fun BufferingInfoSheet(
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
             )
+            }
+            val phoneUrl = tv.vesper.app.movies.Phone.url
+            if (phoneUrl.isNotEmpty()) Row(Modifier.padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(horizontalAlignment = Alignment.End) {
+                    Text("PHONE REMOTE", color = Color(0xFF5DC8FF), fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                    Text("Scan to control\nSame Wi-Fi as the box", color = Color.White.copy(alpha = 0.72f), fontSize = 12.sp, lineHeight = 16.sp, textAlign = androidx.compose.ui.text.style.TextAlign.End)
+                }
+                Spacer(Modifier.width(12.dp))
+                tv.vesper.app.movies.QrCode(phoneUrl, Modifier.size(104.dp))
+            }
+            }
 
             Spacer(Modifier.height(22.dp))
 

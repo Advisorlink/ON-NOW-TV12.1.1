@@ -93,7 +93,7 @@ object Nav {
 class NavItem(val id: String, val label: String, val icon: ImageVector)
 val TABS = listOf(
     NavItem("home", "Home", Lucide.House), NavItem("search", "Search", Lucide.Search), NavItem("movies", "Movies", Lucide.Film),
-    NavItem("series", "TV Shows", Lucide.Tv), NavItem("boxsets", "Box Sets", Lucide.Boxes), NavItem("anime", "Anime", Lucide.Sparkles), NavItem("mylist", "My List", Lucide.Bookmark), NavItem("phone", "Phone Remote", Lucide.Smartphone),
+    NavItem("series", "TV Shows", Lucide.Tv), NavItem("boxsets", "Box Sets", Lucide.Boxes), NavItem("anime", "Anime", Lucide.Swords), NavItem("mylist", "My List", Lucide.Library),
 )
 
 /** What's playing, so its position can go into Continue Watching when the player closes. */
@@ -243,7 +243,7 @@ private fun Root() {
 fun App() {
     BackHandler { if (Nav.launch != null) Nav.launch = null else if (!Nav.back()) Nav.exitAsk = true }
     LaunchedEffect(Nav.exitAsk, Nav.account, Nav.top.key, Nav.trailer, Nav.trailerWait) { if (!Nav.exitAsk && !Nav.account && Nav.trailer == null && !Nav.trailerWait) { delay(160); runCatching { LastFocus.fr?.requestFocus() } } }
-    Box(Modifier.fillMaxSize().background(Bg).background(Brush.verticalGradient(0f to Color(0xFF1A1440), 0.45f to Color.Transparent))) {
+    Box(Modifier.fillMaxSize().background(Bg).background(Brush.verticalGradient(0f to Haze, 0.45f to Color.Transparent))) {
         Box(Modifier.fillMaxSize().padding(top = if (Nav.top is Route.DetailR) 0.dp else 96.dp, bottom = if (Nav.top is Route.DetailR) 0.dp else 12.dp)) { Screens() }
         if (Nav.top !is Route.DetailR) TopBar(big = Nav.top.key == "tab:home")
         if (Nav.trailerWait) TrailerWait()
@@ -281,14 +281,14 @@ private fun Screens() {
 fun Logo(big: Boolean, modifier: Modifier = Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         val s = if (big) 78.dp else 30.dp
-        Box(Modifier.size(s).clip(RoundedCornerShape(if (big) 20.dp else 8.dp)).background(Color(0xFF14123A)).border(if (big) 2.dp else 1.dp, Brush.linearGradient(listOf(Color(0xFF8B7BFF), Brand)), RoundedCornerShape(if (big) 20.dp else 8.dp)), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(s).clip(RoundedCornerShape(if (big) 20.dp else 8.dp)).background(Tile).border(if (big) 2.dp else 1.dp, Brush.linearGradient(listOf(VioletHi, Brand)), RoundedCornerShape(if (big) 20.dp else 8.dp)), contentAlignment = Alignment.Center) {
             Icon(Lucide.Clapperboard, null, Modifier.size(s * 0.5f), tint = BrandHi)
         }
         Spacer(Modifier.width(if (big) 14.dp else 9.dp))
         Column {
             Mono("ON NOW", if (big) 15.sp else 8.5.sp, Txt, spacing = if (big) 3.sp else 2.sp)
             androidx.compose.material3.Text("MOVIES", fontFamily = Pjs, fontWeight = FontWeight.ExtraBold, fontSize = if (big) 50.sp else 23.sp, letterSpacing = (-1).sp, lineHeight = if (big) 50.sp else 24.sp,
-                style = androidx.compose.ui.text.TextStyle(brush = Brush.verticalGradient(listOf(Color.White, Color(0xFFB9B4FF)))))
+                style = androidx.compose.ui.text.TextStyle(brush = Brush.verticalGradient(listOf(Color.White, androidx.compose.ui.graphics.lerp(VioletHi, Color.White, 0.4f)))))
         }
     }
 }
@@ -306,11 +306,11 @@ private fun TopBar(big: Boolean) {
     Box(Modifier.fillMaxWidth().height(150.dp).focusGroup()) {
         Logo(big, Modifier.align(Alignment.TopStart).padding(start = if (big) 64.dp else pad, top = if (big) 56.dp else 28.dp))
         Box(Modifier.align(Alignment.TopCenter).padding(top = 26.dp).height(46.dp)
-            .drawBehind { drawRoundRect(Brush.verticalGradient(listOf(Color.Transparent, Color(0x556D5DF6), Color.Transparent), -8.dp.toPx(), size.height + 26.dp.toPx()), androidx.compose.ui.geometry.Offset(-14.dp.toPx(), 4.dp.toPx()), androidx.compose.ui.geometry.Size(size.width + 28.dp.toPx(), size.height + 20.dp.toPx()), androidx.compose.ui.geometry.CornerRadius(40.dp.toPx())) }
+            .drawBehind { drawRoundRect(Brush.verticalGradient(listOf(Color.Transparent, Violet.copy(alpha = 0.33f), Color.Transparent), -8.dp.toPx(), size.height + 26.dp.toPx()), androidx.compose.ui.geometry.Offset(-14.dp.toPx(), 4.dp.toPx()), androidx.compose.ui.geometry.Size(size.width + 28.dp.toPx(), size.height + 20.dp.toPx()), androidx.compose.ui.geometry.CornerRadius(40.dp.toPx())) }
             .background(glass, CircleShape).border(1.dp, bevel, CircleShape)) {
             if (idx >= 0) Box(Modifier.align(Alignment.CenterStart).offset(x = x).size(36.dp)
                 .drawBehind { drawCircle(Brush.radialGradient(listOf(Brand.copy(alpha = 0.55f * lit), Color.Transparent), radius = size.minDimension), size.minDimension) }
-                .background(Brush.linearGradient(listOf(Brand.copy(alpha = 0.22f + 0.78f * lit), Color(0xFF8B7BFF).copy(alpha = 0.22f + 0.78f * lit))), CircleShape).border(1.5.dp, Color.White.copy(alpha = 0.35f + 0.5f * lit), CircleShape))
+                .background(Brush.linearGradient(listOf(Brand.copy(alpha = 0.22f + 0.78f * lit), VioletHi.copy(alpha = 0.22f + 0.78f * lit))), CircleShape).border(1.5.dp, Color.White.copy(alpha = 0.35f + 0.5f * lit), CircleShape))
             if (idx >= 0) Box(Modifier.align(Alignment.CenterStart).offset(x = x - 42.dp, y = 40.dp).width(120.dp), contentAlignment = Alignment.Center) {
                 Box(Modifier.background(Color(0xF2121733), RoundedCornerShape(8.dp)).border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 4.dp)) { T(TABS[idx].label, 10.5.sp, FontWeight.Bold, BrandHi) }
             }
@@ -330,7 +330,7 @@ private fun TopBar(big: Boolean) {
 private fun AvatarButton() {
     val p = Store.profile
     Press({ Nav.account = true }, tag = "account-button", shape = CircleShape, lift = 1.1f) { f ->
-        Box(Modifier.size(44.dp).background(Brush.linearGradient(listOf(Color(0xFF2A3260), Color(0xFF14123A))), CircleShape).border(1.5.dp, if (f) Brand else Color(0xFF8B7BFF), CircleShape), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(44.dp).background(Brush.linearGradient(listOf(Color(0xFF2A3260), Tile)), CircleShape).border(1.5.dp, if (f) Brand else VioletHi, CircleShape), contentAlignment = Alignment.Center) {
             T((p?.name?.firstOrNull() ?: '?').uppercase(), 17.sp, FontWeight.ExtraBold, BrandHi)
         }
     }

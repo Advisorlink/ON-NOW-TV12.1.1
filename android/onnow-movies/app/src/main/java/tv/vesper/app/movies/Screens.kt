@@ -220,7 +220,7 @@ private fun Hero(t: Title?, modifier: Modifier) {
     val ctx = LocalContext.current
     val card = RoundedCornerShape(18.dp)
     val saved = t != null && Store.inList(t.id)
-    Box(modifier.fillMaxHeight().clip(card).background(Surface).border(1.5.dp, Brush.linearGradient(listOf(Color(0xFF8B7BFF), Brand.copy(alpha = 0.5f))), card).testTag("home-hero")) {
+    Box(modifier.fillMaxHeight().clip(card).background(Surface).border(1.5.dp, Brush.linearGradient(listOf(VioletHi, Brand.copy(alpha = 0.5f))), card).testTag("home-hero")) {
         Crossfade(t?.let { artFor(it) }, animationSpec = tween(320), label = "hero") { b -> if (!b.isNullOrEmpty()) Img(b, Modifier.fillMaxSize(), RoundedCornerShape(0.dp), 1280) }
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color(0xF20B0A2A), 0.5f to Color(0x990B0A2A), 1f to Color.Transparent)))
         Column(Modifier.align(Alignment.CenterStart).padding(start = 28.dp, top = 46.dp).fillMaxWidth(0.62f)) {
@@ -481,9 +481,9 @@ private fun TopTen(list: List<Title>, row: Int, first: FocusRequester, onFocus: 
                 Row(Modifier.padding(end = gap()), verticalAlignment = Alignment.CenterVertically) {
                     androidx.compose.animation.AnimatedVisibility(on, enter = androidx.compose.animation.expandHorizontally(tween(260), Alignment.End, clip = false) + fadeIn(tween(260)), exit = androidx.compose.animation.shrinkHorizontally(tween(160), Alignment.End, clip = false) + fadeOut(tween(120))) {
                         // As tall as the cover, and tucked a little way behind it (the cover is drawn after, so it sits on top).
-                        Box(Modifier.padding(start = 14.dp).layout { m, c -> val p = m.measure(c.copy(maxHeight = androidx.compose.ui.unit.Constraints.Infinity)); val tuck = 46.dp.roundToPx(); layout((p.width - tuck).coerceAtLeast(0), 216.dp.roundToPx()) { p.place(0, (216.dp.roundToPx() - p.height) / 2) } }.testTag("top10-rank-${n + 1}")) {
+                        Box(Modifier.padding(start = 14.dp).layout { m, c -> val p = m.measure(c.copy(maxHeight = androidx.compose.ui.unit.Constraints.Infinity)); val tuck = (if (n == 0) 44 else 66).dp.roundToPx(); layout((p.width - tuck).coerceAtLeast(0), 216.dp.roundToPx()) { p.place(0, (216.dp.roundToPx() - p.height) / 2) } }.testTag("top10-rank-${n + 1}")) {
                             val num = "${n + 1}"
-                            val big = androidx.compose.ui.text.TextStyle(fontFamily = Pjs, fontWeight = FontWeight.ExtraBold, fontSize = 292.sp, lineHeight = 292.sp, letterSpacing = (-16).sp, platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false))
+                            val big = androidx.compose.ui.text.TextStyle(fontFamily = Pjs, fontWeight = FontWeight.ExtraBold, fontSize = 262.sp, lineHeight = 262.sp, letterSpacing = (-14).sp, platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false))
                             androidx.compose.material3.Text(num, color = Color(0xFF0A0D15), style = big.copy(shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.85f), androidx.compose.ui.geometry.Offset(10f, 14f), 26f)), maxLines = 1, softWrap = false)
                             androidx.compose.material3.Text(num, color = BrandHi.copy(alpha = 0.30f), style = big.copy(drawStyle = androidx.compose.ui.graphics.drawscope.Stroke(width = 16f)), maxLines = 1, softWrap = false)
                             androidx.compose.material3.Text(num, color = Color.White, style = big.copy(drawStyle = androidx.compose.ui.graphics.drawscope.Stroke(width = 5f, join = androidx.compose.ui.graphics.StrokeJoin.Round)), maxLines = 1, softWrap = false)
