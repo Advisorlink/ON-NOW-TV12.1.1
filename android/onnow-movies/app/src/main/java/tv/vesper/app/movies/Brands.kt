@@ -229,6 +229,10 @@ object Tmdb {
         return d.keys().asSequence().associateWith { k -> d.optJSONObject(k).let { Art(it?.str("backdrop") ?: "", it?.str("logo") ?: "", it?.str("logo_treatment") ?: "") } }
     }
 
+    /** V2's For You list: popular films and shows in the genres a profile picked. */
+    suspend fun forYou(movie: List<Int>, tv: List<Int>): List<Title> =
+        Net.get("/api/tmdb/for-you?movie_genres=${movie.joinToString(",")}&tv_genres=${tv.joinToString(",")}&limit=40").optJSONArray("data").objs().mapNotNull { title(it) }.distinctBy { it.id }
+
     suspend fun upcoming(): List<Title> = Net.get("/api/tmdb/upcoming-movies?limit=18&days=60").optJSONArray("data").objs().mapNotNull { o ->
         title(o)?.let { t -> o.str("release_date").takeIf { it.length >= 10 }?.let { t.copy(year = "In cinemas ${it.substring(8, 10)}/${it.substring(5, 7)}") } ?: t }
     }

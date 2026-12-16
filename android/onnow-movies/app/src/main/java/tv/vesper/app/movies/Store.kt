@@ -200,6 +200,8 @@ object Store {
         push()
     }
 
+    /** Goes up whenever a profile's genres change, so Home rebuilds its For You row. */
+    var tasteVersion by mutableStateOf(0)
     fun genresOf(id: String): Pair<List<Int>, List<Int>> {
         val o = runCatching { JSONObject(data.optString("onnowtv-viewing-style-v1:$id", "{}")) }.getOrDefault(JSONObject())
         fun l(key: String): List<Int> = o.optJSONArray(key)?.let { a -> (0 until a.length()).map { a.optInt(it) } } ?: emptyList()
@@ -209,7 +211,7 @@ object Store {
         val key = "onnowtv-viewing-style-v1:$id"
         val o = runCatching { JSONObject(data.optString(key, "{}")) }.getOrDefault(JSONObject())
         o.put("movieGenres", JSONArray(movie)).put("tvGenres", JSONArray(tv)); if (!o.has("items")) o.put("items", JSONArray())
-        data.put(key, o.toString()); dirty += key; push()
+        data.put(key, o.toString()); dirty += key; push(); tasteVersion++
     }
     fun autoplayOf(id: String) = data.optString("onnowtv-autoplay-1080p:$id", "1") != "0"
     fun setAutoplay(id: String, on: Boolean) { val key = "onnowtv-autoplay-1080p:$id"; data.put(key, if (on) "1" else "0"); dirty += key; push() }

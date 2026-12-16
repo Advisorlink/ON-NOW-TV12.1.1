@@ -118,9 +118,14 @@ fun HomeScreen() {
     val show = focused ?: trending.value?.firstOrNull()
     val hasCw = Store.cw.isNotEmpty()
     val who = Store.profile?.name ?: ""
-    val rows = remember(hasCw, who) {
+    val pid = Store.profile?.id.orEmpty()
+    val taste = remember(pid, Store.tasteVersion) { Store.genresOf(pid) }
+    val tasteKey = "foryou:$pid:" + taste.first.joinToString(",") + "/" + taste.second.joinToString(",")
+    val hasTaste = taste.first.isNotEmpty() || taste.second.isNotEmpty()
+    val rows = remember(hasCw, who, hasTaste) {
         buildList {
             if (hasCw) add(HomeRow("Continue Watching", who, 1))
+            if (hasTaste) add(HomeRow("For You", "From your genres", 7))
             add(HomeRow("By Network", "${NETWORKS.size} networks", 3))
             add(HomeRow("Studios", "Browse", 4))
             add(HomeRow("Trending Now", "This week", 0))
@@ -147,7 +152,7 @@ fun HomeScreen() {
             AnimatedContent(cur, label = "rows", transitionSpec = {
                 val d = if (targetState > initialState) 1 else -1
                 (fadeIn(tween(200)) + slideInVertically(tween(240, easing = FastOutSlowInEasing)) { d * it / 4 }) togetherWith (fadeOut(tween(110)) + slideOutVertically(tween(160)) { -d * it / 6 })
-            }) { i -> HomeRowView(rows[i.coerceIn(0, rows.lastIndex)], i, rows, i == cur, trending) { focused = it } }
+            }) { i -> HomeRowView(rows[i.coerceIn(0, rows.lastIndex)], i, rows, i == cur, trending, tasteKey, taste) { focused = it } }
         }
     }
 }
@@ -403,15 +408,17 @@ function onYouTubeIframeAPIReady(){pl=new YT.Player('p',{width:'100%',height:'10
 }
 
 @Composable
-private fun HomeRowView(r: HomeRow, i: Int, rows: List<HomeRow>, active: Boolean, trending: Load<List<Title>>, onFocus: (Title) -> Unit) {
+private fun HomeRowView(r: HomeRow, i: Int, rows: List<HomeRow>, active: Boolean, trending: Load<List<Title>>, tasteKey: String, taste: Pair<List<Int>, List<Int>>, onFocus: (Title) -> Unit) {
     val ctx = LocalContext.current
     val fr = remember { FocusRequester() }
     val shelf = r.shelf
     val scope = rememberCoroutineScope()
     val state = androidx.compose.foundation.lazy.rememberLazyListState()
-    val dataKey = if (r.kind == 2) HomeData.key(shelf!!) else "upcoming"
+    val dataKey = when (r.kind) { 2 -> HomeData.key(shelf!!); 7 -> tasteKey; else -> "upcoming" }
+    val load: () -> Unit = { when (r.kind) { 2 -> HomeData.fetch(appScope, dataKey) { Catalog.catalog(shelf!!.type, shelf.id) }; 7 -> HomeData.fetch(appScope, dataKey) { Tmdb.forYou(taste.first, taste.second) }; else -> HomeData.fetch(appScope, dataKey) { Tmdb.upcoming() } } }
+    if (r.kind == 7) LaunchedEffect(dataKey) { load() }
     val l: Load<List<Title>>? = when (r.kind) {
-        2, 6 -> Load(HomeData.lists[dataKey], HomeData.failed[dataKey] == true) { if (r.kind == 2) HomeData.fetch(appScope, dataKey) { Catalog.catalog(shelf!!.type, shelf.id) } else HomeData.fetch(appScope, dataKey) { Tmdb.upcoming() } }
+        2, 6, 7 -> Load(HomeData.lists[dataKey], HomeData.failed[dataKey] == true, load)
         0 -> trending
         else -> null
     }

@@ -12509,3 +12509,6 @@ User picked the final setup after testing; Settings → Performance section, HUD
 - Preview actions: shows now say "Choose Episode" (opens the episode page) instead of "Play Show".
 - Profiles: "Manage profiles" on Who's watching -> ProfileEditor (change name, picture / own photo, genres, autoplay, PIN set/change/remove, delete with confirm; PIN asked first when the profile has one; Kids/global not editable). Store.updateProfile / deleteProfile / genresOf / setGenres / autoplayOf / setAutoplay. No "load profile".
 - Build OK, link 200 + sha match. Not run on a box.
+
+## 2026-12-16 — ON NOW Movies 1.14.0-23
+- Home "For You" row (HomeRow kind 7), shown right after Continue Watching when the profile has genres: Tmdb.forYou -> /api/tmdb/for-you?movie_genres=&tv_genres=&limit=40 (V2's endpoint; live returns 20 movies + 20 shows). Keyed by profile + genres; Store.tasteVersion bumps on setGenres so the row rebuilds. Build OK, link 200 + sha match. Not run on a box.
