@@ -3052,7 +3052,7 @@ if (_restoreBtn) _restoreBtn.addEventListener('click', async () => {
     const zone = $('#rgDropZone'), input = $('#rgFile'), prog = $('#rgProgress'), list = $('#rgList'), coverInput = $('#rgCoverFile');
     if (!zone || !input) return;
     const SYS = { snes: 'Super Nintendo', nes: 'NES', gb: 'Game Boy', gbc: 'Game Boy Color', gba: 'Game Boy Advance', md: 'Mega Drive', sms: 'Master System', gg: 'Game Gear', atari: 'Atari 2600', n64: 'Nintendo 64' };
-    const PLAYS = ['snes', 'nes'];   // consoles the boxes can run today
+    const PLAYS = Object.keys(SYS);   // every console has a player from Games Night 3.24.0
     const pick = $('#rgSys'), tabs = $('#rgTabs'); let folder = localStorage.getItem('rgFolder') || '';
     if (pick) pick.innerHTML = '<option value="">Work it out from each file</option>' + Object.keys(SYS).map((k) => `<option value="${k}">${SYS[k]}</option>`).join('');
     if (tabs) tabs.addEventListener('click', (e) => { const b = e.target.closest('[data-rg-folder]'); if (!b) return; folder = b.dataset.rgFolder; localStorage.setItem('rgFolder', folder); show(); });

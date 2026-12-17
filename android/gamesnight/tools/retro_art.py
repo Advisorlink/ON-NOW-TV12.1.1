@@ -13,6 +13,7 @@ CONS = {  # sys: (photo, logo, top colour, bottom colour, glow, whiten dark logo
     'gba': ('Nintendo-Game-Boy-Advance-Purple-FL.png', 'Game Boy Advance logo.svg', (60, 40, 170), (14, 8, 60), (150, 140, 255), False),
     'gb': ('Game-Boy-FL.png', 'Gameboy logo.svg', (24, 120, 96), (4, 34, 34), (140, 255, 190), True),
     'sms': ('Sega-Master-System-Set.png', 'Master System Logo.svg', (40, 44, 60), (8, 8, 16), (255, 90, 90), False),
+    'n64': ('N64-Console-Set.png', 'en:Nintendo 64 (logo).svg', (20, 110, 60), (6, 20, 40), (120, 230, 150), False),
     'atari': ('Atari-2600-Wood-4Sw-Set.png', 'Atari 2600 logo.svg', (176, 92, 20), (44, 18, 4), (255, 190, 90), False),
 }
 
@@ -110,11 +111,15 @@ def home():
     b.convert('RGB').resize((432, 270), Image.LANCZOS).save(OUT + '/tiles/retro.jpg', quality=90)
 
 if __name__ == '__main__':
+    import sys
+    only = sys.argv[1:]   # e.g. "n64": build just that console's pictures
+    if only: CONS = {k: CONS[k] for k in only}
     fetch()
     for k, c in CONS.items():
         tile(k, c); scene(k, c)
         fit(logo(k, c[5]), 760, 300).save(f'{ART}/logo-{k}.webp', quality=90)
         fit(photo(k), 900, 620).save(f'{ART}/photo-{k}.webp', quality=86)
+    if only: sys.exit()
     home()
     sheet = Image.new('RGB', (1300, 1000), 'black')
     for i, k in enumerate(CONS): sheet.paste(Image.open(f'{ART}/con-{k}.jpg').resize((320, 200)), (i % 4 * 325, i // 4 * 205))

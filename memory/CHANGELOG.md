@@ -12555,3 +12555,10 @@ User picked the final setup after testing; Settings → Performance section, HUD
 - Admin Retro tab: console picker for .bin (#rgSys), console folder buttons with counts (#rgTabs, retro-folder-<sys>), "Filed under" line after upload. app.js?v=2.11.5.
 - Boxes still only play snes/nes (Retro.kt filters, only snes9x + fceumm cores bundled); other consoles are stored only.
 - Tested in preview via admin UI with a mixed zip of fake files (6 consoles filed correctly, .bin skipped then taken as Mega Drive); test games removed.
+
+## 2026-12-17 — Games Night 3.24.0-43: players for every console (not run on a box)
+- jniLibs (both ABIs, from buildbot.libretro.com nightly, kept in /root/cores): gambatte (gb, gbc), mgba (gba), genesis_plus_gx (md, sms, gg), stella2014 (atari), mupen64plus_next_gles3 (n64). APK 43 -> 53 MB.
+- Retro.kt: top-level CORES map (sys -> core); fetchLib keeps any sys in CORES; new consoles load by file path (romFile) not bytes; Native has sys; n64 D-pad -> left analog stick, Select -> Z (L2); a new console that fails to start returns to the list (no web backup, does not switch snes/nes to the backup player).
+- index.html: all 8 console tiles on; Game Boy tile also holds gbc, Master System tile also holds gg (home()/inCon()); new Nintendo 64 tile (art via tools/retro_art.py n64; script now takes console names).
+- Admin: "not on boxes yet" label gone, text says Games Night 3.24.0+ needed. app.js?v=2.11.6.
+- Checked: build + 36 tests, console screen in browser with mixed mock games, cores present in APK with retro_load_game. NO real game for the new consoles has been run anywhere.

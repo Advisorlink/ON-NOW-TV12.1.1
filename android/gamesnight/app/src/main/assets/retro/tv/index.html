@@ -81,12 +81,14 @@ body.nosnap #snap{display:none}
 <div id="game"></div><div id="load"><i></i><span id="loadT">Loading…</span></div><div id="toast" data-testid="retro-toast"></div>
 <script>
 const $=id=>document.getElementById(id),N=window.A||null,q=new URLSearchParams(location.search);
-const CONS=[{sys:'snes',name:'Super Nintendo',tag:'16-bit · 1990',on:1},{sys:'nes',name:'Nintendo NES',tag:'8-bit · 1983',on:1},{sys:'md',name:'Mega Drive',tag:'16-bit · 1988'},{sys:'gba',name:'Game Boy Advance',tag:'Handheld · 2001'},{sys:'gb',name:'Game Boy',tag:'Handheld · 1989'},{sys:'sms',name:'Master System',tag:'8-bit · 1985'},{sys:'atari',name:'Atari 2600',tag:'Classic · 1977'}];
+const CONS=[{sys:'snes',name:'Super Nintendo',tag:'16-bit · 1990',on:1},{sys:'nes',name:'Nintendo NES',tag:'8-bit · 1983',on:1},{sys:'md',name:'Mega Drive',tag:'16-bit · 1988',on:1},{sys:'gba',name:'Game Boy Advance',tag:'Handheld · 2001',on:1},{sys:'gb',name:'Game Boy & Color',tag:'Handheld · 1989',on:1,also:['gbc']},{sys:'n64',name:'Nintendo 64',tag:'64-bit · 1996',on:1},{sys:'sms',name:'Master System',tag:'8-bit + Game Gear · 1985',on:1,also:['gg']},{sys:'atari',name:'Atari 2600',tag:'Classic · 1977',on:1}];
+/* A console tile can hold a sister console's games too (Game Boy Color sits with Game Boy). */
+const home=s=>(CONS.find(k=>k.sys==s||(k.also||[]).includes(s))||{}).sys,inCon=s=>games.filter(g=>home(g.sys)==s);
 let games=[],list=[],view='cons',ci=0,gi=0,cur=null,running=false,busy=false,saveT=0;
 function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',2200)}
 window.onerror=function(m){if(!running){$('loadT').textContent='Retro Arcade could not start on this box ('+String(m).slice(0,80)+')'}};
 const esc=t=>String(t||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const cover=g=>g.cover||('art/cov-'+g.id+'.jpg'),thumb=g=>g.thumb||cover(g),count=s=>games.filter(g=>g.sys==s).length;
+const cover=g=>g.cover||('art/cov-'+g.id+'.jpg'),thumb=g=>g.thumb||cover(g),count=s=>inCon(s).length;
 const two=n=>(n<10?'0':'')+n;
 function drawCons(){const c=CONS[ci],n=count(c.sys);
  $('row').innerHTML=CONS.map((k,i)=>'<div class="c'+(i==ci?' on':'')+(k.on?'':' off')+'" data-testid="retro-console-'+k.sys+'"><img class="lg" src="art/logo-'+k.sys+'.webp"><img class="ph" src="art/photo-'+k.sys+'.webp"><div class="nm">'+k.name+'</div><span class="tg">'+(k.on?count(k.sys)+(count(k.sys)==1?' game':' games'):'Coming soon')+'</span></div>').join('');
@@ -119,7 +121,7 @@ function drawGames(){const c=CONS[ci],g=list[gi],ROWS=7;
  $('bt').innerHTML='<span>'+esc(g.title).replace(': ',':<br>')+'</span>';$('bm').textContent=[g.genre,g.year].filter(Boolean).join(' • ')||(g.by?'Homebrew':c.name);$('bs').style.display=g.saved?'flex':'none';
  clearTimeout(detT);detT=setTimeout(()=>{if(view!='games'||list[gi]!==g)return;
   document.body.classList.toggle('nosnap',!g.snap);$('bgg').style.backgroundImage='url('+cover(g)+'),url(art/bg-'+c.sys+'.jpg)';
-  const b=$('bi');b.onerror=()=>alt(b,g.sys);if(b.dataset.s!=cover(g)){b.dataset.s=cover(g);b.src=cover(g)}
+  const b=$('bi');b.onerror=()=>alt(b,home(g.sys));if(b.dataset.s!=cover(g)){b.dataset.s=cover(g);b.src=cover(g)}
   if(g.snap)$('snap').style.backgroundImage='url('+g.snap+')';
   if(N&&N.warm)N.warm(g.id)},b0?220:0);b0=1}
 let b0=0;const pre={};
@@ -127,7 +129,7 @@ function noart(i,t){const p=i.parentNode;p.classList.add('no');p.textContent=t.s
 function alt(i,sys){i.onerror=null;i.src='art/con-'+sys+'.jpg'}
 function draw(){document.body.dataset.v=view;if(view=='cons')drawCons();else drawGames()}
 function players(n){$('sub').textContent=n>0?n+(n==1?' controller':' controllers')+' connected':'Use your phone as a controller'}
-function openCon(){const c=CONS[ci];if(!c.on){toast(c.name+' is coming soon');return}list=games.filter(g=>g.sys==c.sys);gi=0;b0=0;view='games';draw()}
+function openCon(){const c=CONS[ci];if(!c.on){toast(c.name+' is coming soon');return}list=inCon(c.sys);gi=0;b0=0;view='games';draw()}
 function move(dx,dy){if(view=='cons'){if(dx){const n=Math.max(0,Math.min(CONS.length-1,ci+dx));if(n!=ci){ci=n;draw()}}}else if((dy||dx)&&list.length){if(dx){step(dx);return}const n=Math.max(0,Math.min(list.length-1,gi+dy));if(n!=gi){gi=n;draw()}}}
 function start(fresh){if(view=="cons"){openCon();return}const g=list[gi];if(!g||busy)return;const r=!(fresh||!g.saved);if(N&&N.play&&N.play(g.id,r)){busy=true;$('loadT').textContent='Loading '+g.title+'…';$('load').style.display='flex';return}location.href='index.html?play='+encodeURIComponent(g.id)+(fresh||!g.websaved?'':'&resume=1')}
 /* Called by the app for every phone button. k follows the pad layout: 0 B, 1 Y, 2 Select, 3 Start, 4 Up, 5 Down, 6 Left, 7 Right, 8 A, 9 X, 10 L, 11 R. */
@@ -150,7 +152,7 @@ function play(g,resume){
  setTimeout(()=>{if(!running){$('loadT').textContent='Still loading '+g.title+'…'}},15000)}
 fetch('/games.json?t='+Date.now()).then(r=>r.json()).then(all=>{games=all.sort((a,b)=>(a.title||'').toLowerCase()<(b.title||'').toLowerCase()?-1:1);
  const p=q.get('play'),at=q.get('at');const i=games.findIndex(g=>g.id==(p||at));
- if(i>=0){const c=CONS.findIndex(k=>k.sys==games[i].sys);if(c>=0){ci=c;list=games.filter(g=>g.sys==games[i].sys);gi=list.indexOf(games[i]);view='games'}}
+ if(i>=0){const c=CONS.findIndex(k=>k.sys==home(games[i].sys));if(c>=0){ci=c;list=inCon(CONS[c].sys);gi=list.indexOf(games[i]);view='games'}}
  if(N&&N.ready)N.ready();if(p&&i>=0){play(games[i],!!q.get('resume'));return}
  if(N)N.now('','');draw()}).catch(()=>{if(N&&N.ready)N.ready();$('hint').textContent='Could not read the game list'});
 </script></body></html>

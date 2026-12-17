@@ -36,6 +36,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Serves the emulator page to the TV and the controller page to phones, and passes every phone button to the TV. Up to four controllers. */
+/** Which built-in player runs each console's games. */
+val CORES = mapOf("snes" to "snes9x", "nes" to "fceumm", "gb" to "gambatte", "gbc" to "gambatte", "gba" to "mgba", "md" to "genesis_plus_gx", "sms" to "genesis_plus_gx",
+    "gg" to "genesis_plus_gx", "atari" to "stella2014", "n64" to "mupen64plus_next_gles3")
+
 class RetroHub(port: Int, private val asset: (String) -> InputStream?, private val dir: File) : NanoWSD(port) {
     private val lock = Any()
     private val conns = HashMap<String, Conn>()
@@ -89,7 +93,7 @@ class RetroHub(port: Int, private val asset: (String) -> InputStream?, private v
         val c = java.net.URL(u).openConnection() as java.net.HttpURLConnection; c.connectTimeout = 6000; c.readTimeout = 12000
         if (c.responseCode != 200) return@runCatching null
         val base = u.substringBeforeLast("retro/games"); val src = JSONObject(c.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }).getJSONArray("games"); val out = JSONArray()
-        for (i in 0 until src.length()) { val g = src.getJSONObject(i); if (g.optString("sys") !in setOf("nes", "snes")) continue
+        for (i in 0 until src.length()) { val g = src.getJSONObject(i); if (g.optString("sys") !in CORES) continue
             g.put("url", base + g.optString("rom")); for (k in arrayOf("cover", "snap")) if (g.optString(k).let { it.isNotEmpty() && it != "null" }) g.put(k, base + g.optString(k)) else g.remove(k); out.put(g) }
         out
     }.getOrNull()?.takeIf { it.length() > 0 }
@@ -129,6 +133,8 @@ class RetroHub(port: Int, private val asset: (String) -> InputStream?, private v
         return list.toString()
     }
     fun game(id: String): JSONObject? = list().let { l -> (0 until l.length()).map { l.getJSONObject(it) }.firstOrNull { it.optString("id") == id } }
+    /** The game as a file on the box, fetched first if it is not here yet (the newer players read the file themselves). */
+    fun romFile(name: String): File? = if (name.contains("..") || name.contains('/')) null else fetched(name)
     fun rom(name: String): ByteArray? = if (name.contains("..") || name.contains('/')) null else asset("retro/roms/$name")?.use { it.readBytes() } ?: fetched(name)?.readBytes()
     fun webState(id: String) = File(states, safe(id))
     /** The built-in emulator keeps its own saved game ("n") and the cartridge's battery save ("srm"). */
@@ -240,7 +246,9 @@ class MainActivity : Activity() {
     @Volatile private var nativeOk = true
 
     /** One running game on the built-in emulator. */
-    private inner class Native(val id: String, val view: GLRetroView) : LifecycleOwner {
+    private inner class Native(val id: String, val view: GLRetroView, val sys: String = "") : LifecycleOwner {
+        /** Nintendo 64 games steer with a stick: the arrows held by each player, turned into a stick push. */
+        val held = Array(4) { BooleanArray(4) }
         val reg = LifecycleRegistry(this)
         @Volatile var ready = false
         override fun getLifecycle(): Lifecycle = reg
@@ -267,44 +275,53 @@ class MainActivity : Activity() {
         for (a in intArrayOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) { val e = MotionEvent.obtain(t, t + 20, a, w.width / 2f, w.height / 2f, 0); w.dispatchTouchEvent(e); e.recycle() } }
     /** Every button, from a phone or the remote: to the running game, otherwise to the game list. */
     private fun press(p: Int, k: Int, v: Int) { val n = game
-        if (n != null) n.view.sendKeyEvent(if (v != 0) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP, keys[k], p) else js("pad($p,$k,$v)") }
+        if (n == null) { js("pad($p,$k,$v)"); return }
+        if (n.sys == "n64" && k in 4..7 && p in 0..3) { val h = n.held[p]; h[k - 4] = v != 0
+            n.view.sendMotionEvent(GLRetroView.MOTION_SOURCE_ANALOG_LEFT, (if (h[3]) 1f else 0f) - (if (h[2]) 1f else 0f), (if (h[1]) 1f else 0f) - (if (h[0]) 1f else 0f), p); return }
+        // The Nintendo 64 pad has a Z trigger where this one has Select.
+        n.view.sendKeyEvent(if (v != 0) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP, if (n.sys == "n64" && k == 2) KeyEvent.KEYCODE_BUTTON_L2 else keys[k], p) }
 
     private fun startNative(id: String, resume: Boolean) {
         val h = hub ?: return; if (game != null) return
         val g = h.game(id) ?: return
         Thread {
-            val rom = h.rom(g.optString("file"))
-            ui.post { if (rom == null) { Toast.makeText(this, "That game could not be loaded. Check the internet connection.", Toast.LENGTH_LONG).show(); js("location.replace('index.html?at=$id')") } else launch(h, g, rom, resume) }
+            val old = g.optString("sys") in setOf("snes", "nes")
+            val file = if (old) null else h.romFile(g.optString("file"))
+            val rom = if (old) h.rom(g.optString("file")) else if (file != null) ByteArray(0) else null
+            ui.post { if (rom == null) { Toast.makeText(this, "That game could not be loaded. Check the internet connection.", Toast.LENGTH_LONG).show(); js("location.replace('index.html?at=$id')") } else launch(h, g, rom, resume, file) }
         }.start()
     }
-    private fun launch(h: RetroHub, g: JSONObject, rom: ByteArray, resume: Boolean) {
+    private fun launch(h: RetroHub, g: JSONObject, rom: ByteArray, resume: Boolean, file: File? = null) {
         val id = g.optString("id"); val sys = g.optString("sys"); var n: Native? = null
         try {
             val data = GLRetroViewData(this).apply {
-                val lib = if (sys == "snes") "libsnes9x_libretro_android.so" else "libfceumm_libretro_android.so"
+                val lib = "lib" + (CORES[sys] ?: "fceumm") + "_libretro_android.so"
                 coreFilePath = File(applicationInfo.nativeLibraryDir, lib).takeIf { it.isFile }?.absolutePath ?: lib
-                gameFileBytes = rom
+                if (file != null) gameFilePath = file.absolutePath else gameFileBytes = rom
                 val d = File(filesDir, "retro/sys").apply { mkdirs() }.absolutePath; systemDirectory = d; savesDirectory = d
                 saveRAMState = h.nativeState(id, "srm").takeIf { it.length() > 0 }?.readBytes()
                 rumbleEventsEnabled = false; preferLowLatencyAudio = false
             }
-            val v = GLRetroView(this, data); val made = Native(id, v); n = made
+            val v = GLRetroView(this, data); val made = Native(id, v, sys); n = made
             made.reg.addObserver(v); made.reg.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
             root?.addView(v, 0, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
             made.reg.handleLifecycleEvent(Lifecycle.Event.ON_START); made.reg.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
             game = made
             val state = h.nativeState(id).takeIf { resume && it.length() > 0 }?.readBytes()
-            made.lifecycleScope.launch { v.getGLRetroErrors().first(); fallback(made, id) }
+            made.lifecycleScope.launch { v.getGLRetroErrors().first(); fallback(made, id, sys) }
             made.lifecycleScope.launch {
                 v.getGLRetroEvents().first { it is GLRetroView.GLRetroEvents.FrameRendered }
                 if (state != null) withContext(Dispatchers.IO) { runCatching { v.unserializeState(state) } }
                 made.ready = true; web?.visibility = View.INVISIBLE; h.now(sys.take(8), g.optString("title").take(60))
                 while (true) { delay(60000); withContext(Dispatchers.IO) { save(made) } }
             }
-        } catch (t: Throwable) { fallback(n, id) }
+        } catch (t: Throwable) { fallback(n, id, sys) }
     }
     /** The built-in emulator cannot run on this box: play this game, and the rest of this visit, on the web one. */
-    private fun fallback(n: Native?, id: String) { nativeOk = false; if (n != null) close(n); Toast.makeText(this, "Using the backup player for this game. Sound may be rougher.", Toast.LENGTH_LONG).show(); js("location.replace('index.html?play=$id')") }
+    private fun fallback(n: Native?, id: String, sys: String = "snes") {
+        // Only Super Nintendo and NES have a backup player; a newer console that will not start goes back to the list.
+        if (sys !in setOf("snes", "nes")) { if (n != null) close(n); Toast.makeText(this, "This game could not start on this box.", Toast.LENGTH_LONG).show(); js("location.replace('index.html?at=$id')"); return }
+        nativeOk = false; if (n != null) close(n); Toast.makeText(this, "Using the backup player for this game. Sound may be rougher.", Toast.LENGTH_LONG).show(); js("location.replace('index.html?play=$id')") }
     private fun save(n: Native) { if (!n.ready) return; val h = hub ?: return
         runCatching { val s = n.view.serializeState(); if (s.isNotEmpty()) File(h.nativeState(n.id).path + ".tmp").let { it.writeBytes(s); it.renameTo(h.nativeState(n.id)) } }
         runCatching { val s = n.view.serializeSRAM(); if (s.isNotEmpty()) h.nativeState(n.id, "srm").writeBytes(s) } }
@@ -344,7 +361,7 @@ class MainActivity : Activity() {
             @JavascriptInterface fun ready() { ui.post { pageReady = true; if (artReady) f.removeView(wait) } }
             @JavascriptInterface fun now(sys: String, title: String) { h.now(sys.take(8), title.take(60)); if (sys.isNotEmpty()) { ui.postDelayed({ tap() }, 300); ui.postDelayed({ tap() }, 2500) } }
             /** True when the built-in emulator takes the game; false sends the page to the web one. */
-            @JavascriptInterface fun play(id: String, resume: Boolean): Boolean { if (!nativeOk) return false; ui.post { startNative(id, resume) }; return true }
+            @JavascriptInterface fun play(id: String, resume: Boolean): Boolean { if (!nativeOk && h.game(id)?.optString("sys") in setOf("snes", "nes")) return false; ui.post { startNative(id, resume) }; return true }
         }, "A")
         h.qr = { qrPng(port) }
         h.onButton = { p, k, v -> press(p, k, v) }
