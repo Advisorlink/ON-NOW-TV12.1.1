@@ -63,7 +63,7 @@ fun PreviewCard(t: Title, tag: String, requester: FocusRequester? = null, routeK
     val pinned = LocalPinned.current
     val ctx = LocalContext.current
     val shape = RoundedCornerShape(12.dp)
-    val h = if (wide) 146.dp else 216.dp   // a wide card is the same size as a Continue Watching one
+    val h = if (wide) 163.dp else 216.dp   // a wide card is the same size as a Continue Watching one
     val card = requester ?: remember { FocusRequester() }
     var focused by remember { mutableStateOf(false) }
     var open by remember { mutableStateOf(false) }
@@ -81,9 +81,9 @@ fun PreviewCard(t: Title, tag: String, requester: FocusRequester? = null, routeK
     }
     DisposableEffect(Unit) { onDispose { if (actions) Preview.actions = false } }
     val grow by animateDpAsState(if (open) h * 16f / 9f else 144.dp, tween(220), label = "open")
-    val w = if (wide) h * 16f / 9f else grow
+    val w = if (wide) 290.dp else grow   // 290 x 163: exactly a Continue Watching card
     Box(Modifier.bringIntoViewRequester(reveal).onFocusChanged { focused = it.hasFocus; onFocus(it.hasFocus) }.focusGroup().size(w, h)) {
-        Press({ if (open) showActions(true) else if (Store.autoplay) Player.open(ctx, t) else Nav.open(t) }, Modifier.fillMaxSize(), tag = tag, onLong = { toggleList(t) }, shape = shape, lift = if (open) 1.03f else 1.06f, requester = card, shine = true) { f ->
+        Press({ if (open) showActions(true) else if (Store.autoplay) Player.open(ctx, t) else Nav.open(t) }, Modifier.fillMaxSize(), tag = tag, onLong = { toggleList(t) }, shape = shape, lift = if (wide) 1.04f else if (open) 1.03f else 1.06f, requester = card, shine = true) { f ->
             Crossfade(open || wide, Modifier.fillMaxSize(), animationSpec = tween(200), label = "art") { big -> Img(if (big) artFor(t).ifEmpty { t.poster } else t.poster, Modifier.fillMaxSize(), shape, if (big) 640 else 360) }
             if (open) trailer?.let { u -> key(u) { TrailerView(u) { trailer = null } } }
             if (open) StreamCheck(t, trailer != null)

@@ -89,6 +89,7 @@ class RetroHub(port: Int, private val asset: (String) -> InputStream?, private v
     private val libFile = File(dir, "library.json"); private val baseFile = File(dir, "library.base"); private val thumbs = File(dir, "thumb")
     @Volatile private var remote: JSONArray = runCatching { JSONArray(libFile.readText()) }.getOrDefault(JSONArray())
     @Volatile private var remoteAt = 0L
+    @Volatile private var asking = false
     private fun fetchLib(u: String): JSONArray? = runCatching {
         val c = java.net.URL(u).openConnection() as java.net.HttpURLConnection; c.connectTimeout = 6000; c.readTimeout = 12000
         if (c.responseCode != 200) return@runCatching null
@@ -127,7 +128,8 @@ class RetroHub(port: Int, private val asset: (String) -> InputStream?, private v
         return l
     }
     private fun games(): String {
-        if (remote.length() > 0 && SystemClock.elapsedRealtime() - remoteAt > 30000) { remoteAt = SystemClock.elapsedRealtime(); Thread { remoteAt = 0L; refresh() }.start() } else refresh()
+        // With a list already on the box the page gets it at once and the servers are asked behind the scenes (the page asks again a few seconds later).
+        if (remote.length() > 0) { if (!asking && (remoteAt == 0L || SystemClock.elapsedRealtime() - remoteAt > 30000)) { asking = true; Thread { try { remoteAt = 0L; refresh() } finally { asking = false } }.start() } } else refresh()
         val list = list()
         for (i in 0 until list.length()) list.getJSONObject(i).let { val web = webState(it.optString("id")).length() > 0; it.put("websaved", web); it.put("saved", web || nativeState(it.optString("id")).length() > 0)
             it.optString("cover").let { u -> if (u.startsWith("https://")) it.put("thumb", "/thumb?id=" + safe(it.optString("id")) + "&u=" + java.net.URLEncoder.encode(u, "UTF-8")) }

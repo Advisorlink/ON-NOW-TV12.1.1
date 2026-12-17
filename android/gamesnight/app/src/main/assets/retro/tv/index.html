@@ -155,4 +155,8 @@ fetch('/games.json?t='+Date.now()).then(r=>r.json()).then(all=>{games=all.sort((
  if(i>=0){const c=CONS.findIndex(k=>k.sys==home(games[i].sys));if(c>=0){ci=c;list=inCon(CONS[c].sys);gi=list.indexOf(games[i]);view='games'}}
  if(N&&N.ready)N.ready();if(p&&i>=0){play(games[i],!!q.get('resume'));return}
  if(N)N.now('','');draw()}).catch(()=>{if(N&&N.ready)N.ready();$('hint').textContent='Could not read the game list'});
+/* The box shows the list it already holds straight away and asks the servers behind the scenes: pick up anything new a few seconds later. */
+function sync(){if(running)return;fetch('/games.json?t='+Date.now()).then(r=>r.json()).then(all=>{if(running||all.length==games.length)return;const id=(list[gi]||{}).id;
+ games=all.sort((a,b)=>(a.title||'').toLowerCase()<(b.title||'').toLowerCase()?-1:1);if(view=='games'){list=inCon(CONS[ci].sys);gi=Math.max(0,list.findIndex(g=>g.id==id))}draw()}).catch(()=>{})}
+[4000,9000,15000,24000,40000].forEach(t=>setTimeout(sync,t));
 </script></body></html>
