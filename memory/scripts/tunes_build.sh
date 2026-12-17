@@ -16,4 +16,6 @@ if [ -n "$APK" ] && echo "$TASKS" | grep -q assembleRelease; then
   DEST="$OUT/onnow-tunes-$VN-$VC.apk"; cp "$APK" "$DEST"
   apksigner sign --ks /app/android/vesper-tv/app/onnowtv-stable-debug.keystore --ks-pass pass:onnowtv-debug --ks-key-alias onnowtv-debug --key-pass pass:onnowtv-debug --v1-signing-enabled true --v2-signing-enabled true "$DEST" && rm -f "$DEST.idsig" && echo "TUNES COPIED $DEST"
 fi
+# The public download page (frontend/public/get-tunes.html) hands out this copy.
+N=$(ls -t /app/android/onnow-tunes/test-artifacts/*.apk 2>/dev/null | head -1); [ -n "$N" ] && cp "$N" /app/frontend/public/downloads/ON-NOW-Tunes.apk && echo "{\"version\":\"${VN:-}\",\"size\":$(stat -c %s "$N")}" > /app/frontend/public/downloads/tunes.json
 echo "== done $(date)"

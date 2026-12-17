@@ -51,24 +51,3 @@ async def direct_apk(slug: str, code: str, request: Request):
         return Response(status_code=404, headers=NO_STORE)
     return apk_response(apk, apk.name, apk.stat(), request, NO_STORE)
 
-
-# ── Public "get the app" links: the page at /get-tunes.html uses these, no code needed. ──
-public_router = APIRouter(prefix="/api/get")
-PUBLIC = {"tunes": "tunes"}
-
-
-@public_router.get("/{name}/info")
-async def public_info(name: str):
-    apk = _newest(PUBLIC[name]) if name in PUBLIC else None
-    if apk is None:
-        return Response(status_code=404, headers=NO_STORE)
-    parts = apk.stem.split("-")
-    return {"file": apk.name, "version": parts[-2] if len(parts) > 2 else "", "size": apk.stat().st_size}
-
-
-@public_router.api_route("/{name}", methods=["GET", "HEAD"])
-async def public_apk(name: str, request: Request):
-    apk = _newest(PUBLIC[name]) if name in PUBLIC else None
-    if apk is None:
-        return Response(status_code=404, headers=NO_STORE)
-    return apk_response(apk, "ON-NOW-Tunes.apk", apk.stat(), request, NO_STORE)
