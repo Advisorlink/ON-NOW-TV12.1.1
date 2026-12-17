@@ -3669,7 +3669,7 @@ async def upload_chunk_finalize(
     if kind == "retro":
         import retro
         try:
-            out = await retro.add_file(_chunk_path(upload_id), str(payload.get("name") or state["filename"]))
+            out = await retro.add_file(_chunk_path(upload_id), str(payload.get("name") or state["filename"]), str(payload.get("sys") or ""))
         finally:
             _chunk_path(upload_id).unlink(missing_ok=True)
             _chunk_uploads.pop(upload_id, None)

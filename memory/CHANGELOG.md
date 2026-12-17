@@ -12549,3 +12549,9 @@ User picked the final setup after testing; Settings → Performance section, HUD
 - Movies already had SPARE=false, so its 5-18 s stalls have another cause (not found; new counters will separate skips from real stalls).
 - Test scripts: /root/vodtest/sim.py <app|fixed> <minutes> <movie name> (needs backend/.env VOD_TEST_*). NOTE: /tmp is wiped now and then (lost /tmp/java-desktop.jar, scripts) - keep tools in /root; Games Night build needs JAVA_HOME=/usr/lib/jvm/java-17-openjdk-arm64 on PATH.
 - Games Night 3.23.1-42: live onnowhub launcher answers in ~6-7 s per request (ROM 7 s vs 0.3 s on preview) and the box preferred it once it had games. Retro.kt refresh() now asks every server at once and uses the quickest (sticky to last base); no cover/ROM downloads while a game is running (RetroHub.playing); toast when a game drops to the backup web player. Cause of the rough SNES sound NOT confirmed.
+
+## 2026-12-17 — Retro library takes every console (launcher-backend, not deployed live)
+- Cause: retro.py SYSTEMS only knew .sfc/.smc/.nes, so GB/GBC/GBA etc were refused. Now also .gb .gbc .gba .md .gen .smd .sms .gg .a26 .n64 .z64 .v64, each filed under its console (sys); .bin only when the admin picks a console (finalize body `sys`). THUMBS/MIN_ROM per console.
+- Admin Retro tab: console picker for .bin (#rgSys), console folder buttons with counts (#rgTabs, retro-folder-<sys>), "Filed under" line after upload. app.js?v=2.11.5.
+- Boxes still only play snes/nes (Retro.kt filters, only snes9x + fceumm cores bundled); other consoles are stored only.
+- Tested in preview via admin UI with a mixed zip of fake files (6 consoles filed correctly, .bin skipped then taken as Mega Drive); test games removed.

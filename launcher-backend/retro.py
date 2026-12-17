@@ -16,8 +16,13 @@ from threading import RLock
 from fastapi import APIRouter, Body, Depends, File, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, Response
 
-SYSTEMS = {".sfc": "snes", ".smc": "snes", ".nes": "nes"}
-THUMBS = {"snes": "Nintendo_-_Super_Nintendo_Entertainment_System", "nes": "Nintendo_-_Nintendo_Entertainment_System"}
+SYSTEMS = {".sfc": "snes", ".smc": "snes", ".nes": "nes", ".gb": "gb", ".gbc": "gbc", ".gba": "gba", ".md": "md", ".gen": "md", ".smd": "md",
+           ".sms": "sms", ".gg": "gg", ".a26": "atari", ".n64": "n64", ".z64": "n64", ".v64": "n64"}
+UNMARKED = {".bin"}  # could be several consoles: only taken when the admin says which one
+THUMBS = {"snes": "Nintendo_-_Super_Nintendo_Entertainment_System", "nes": "Nintendo_-_Nintendo_Entertainment_System", "gb": "Nintendo_-_Game_Boy",
+          "gbc": "Nintendo_-_Game_Boy_Color", "gba": "Nintendo_-_Game_Boy_Advance", "md": "Sega_-_Mega_Drive_-_Genesis", "sms": "Sega_-_Master_System_-_Mark_III",
+          "gg": "Sega_-_Game_Gear", "atari": "Atari_-_2600", "n64": "Nintendo_-_Nintendo_64"}
+MIN_ROM = {"atari": 1024, "gb": 8 * 1024, "gbc": 8 * 1024, "sms": 8 * 1024, "gg": 8 * 1024}
 REGIONS = {"u": "USA", "usa": "USA", "e": "Europe", "europe": "Europe", "j": "Japan", "japan": "Japan", "ue": "USA, Europe", "w": "World", "world": "World"}
 MAX_ROM = 64 * 1024 * 1024
 ART_V = 2  # raise to make every game look its pictures up again
@@ -183,31 +188,32 @@ def _apply_art(gid: str, art: dict) -> None:
         _save(games)
 
 
-def _roms_in(z: zipfile.ZipFile, depth: int = 0):
+def _roms_in(z: zipfile.ZipFile, depth: int = 0, loose: str = ""):
     """Every game file in a zip, looking inside zips within it too. Yields (name, bytes)."""
     for info in z.infolist():
         if info.is_dir() or info.file_size > MAX_ROM * 4:
             continue
         ext = Path(info.filename).suffix.lower()
-        if ext in SYSTEMS and info.file_size <= MAX_ROM:
+        if (ext in SYSTEMS or (loose and ext in UNMARKED)) and info.file_size <= MAX_ROM:
             yield Path(info.filename).name, z.read(info)
         elif ext == ".zip" and depth < 2:
             try:
                 with zipfile.ZipFile(io.BytesIO(z.read(info))) as inner:
-                    yield from _roms_in(inner, depth + 1)
+                    yield from _roms_in(inner, depth + 1, loose)
             except zipfile.BadZipFile:
                 yield Path(info.filename).name, None
         else:
             yield Path(info.filename).name, None
 
 
-def _import(path: Path, name: str) -> dict:
+def _import(path: Path, name: str, loose: str = "") -> dict:
+    loose = loose if loose in THUMBS else ""
     found: list[tuple[str, bytes]] = []
     ignored = 0
     if Path(name).suffix.lower() == ".zip":
         try:
             with zipfile.ZipFile(path) as z:
-                for n, data in _roms_in(z):
+                for n, data in _roms_in(z, 0, loose):
                     if data is None:
                         ignored += 1
                     else:
@@ -215,11 +221,13 @@ def _import(path: Path, name: str) -> dict:
         except zipfile.BadZipFile:
             raise HTTPException(400, f"{name}: this zip file is damaged")
         if not found:
-            raise HTTPException(400, f"{name}: no Super Nintendo or NES games inside this zip")
-    elif Path(name).suffix.lower() in SYSTEMS:
+            raise HTTPException(400, f"{name}: no game files found inside this zip")
+    elif Path(name).suffix.lower() in SYSTEMS or (loose and Path(name).suffix.lower() in UNMARKED):
         found.append((name, path.read_bytes()))
     else:
-        raise HTTPException(400, f"{name}: only Super Nintendo (.sfc .smc) and NES (.nes) games, or zips of them, can be added for now")
+        if Path(name).suffix.lower() in UNMARKED:
+            raise HTTPException(400, f"{name}: a .bin file doesn't say which console it is for. Pick the console in the list above the drop area, then add it again")
+        raise HTTPException(400, f"{name}: not a game file this library knows ({' '.join(sorted(SYSTEMS))}, or a zip of them)")
     # The same game in several regions: keep one, American first.
     found.sort(key=lambda f: (0 if re.search(r"\((U|USA)[\),]", f[0]) else 1 if re.search(r"\((E|Europe|W|World|UE)[\),]", f[0]) else 2, f[0].lower()))
     (_dir / "roms").mkdir(parents=True, exist_ok=True)
@@ -228,9 +236,9 @@ def _import(path: Path, name: str) -> dict:
         games = {g["id"]: g for g in _load()}
         for n, data in found:
             stem, ext = Path(n).stem, Path(n).suffix.lower()
-            sys, title = SYSTEMS[ext], title_of(stem)
+            sys, title = SYSTEMS.get(ext) or loose, title_of(stem)
             gid = f"{sys}-" + (re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")[:50] or "game")
-            if gid in seen or len(data) < 16 * 1024:
+            if gid in seen or len(data) < MIN_ROM.get(sys, 16 * 1024):
                 ignored += 1
                 continue
             seen.add(gid)
@@ -264,9 +272,9 @@ async def fill_covers() -> None:
         _filling = False
 
 
-async def add_file(path: Path, name: str) -> dict:
+async def add_file(path: Path, name: str, loose: str = "") -> dict:
     """Take one uploaded file (a game file, or a zip holding any number of them) into the library; box art follows in the background."""
-    out = await asyncio.to_thread(_import, path, name)
+    out = await asyncio.to_thread(_import, path, name, loose)
     asyncio.get_running_loop().create_task(fill_covers())
     return out
 

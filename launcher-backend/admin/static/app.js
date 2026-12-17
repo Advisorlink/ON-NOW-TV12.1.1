@@ -3051,7 +3051,11 @@ if (_restoreBtn) _restoreBtn.addEventListener('click', async () => {
 (function setupRetro() {
     const zone = $('#rgDropZone'), input = $('#rgFile'), prog = $('#rgProgress'), list = $('#rgList'), coverInput = $('#rgCoverFile');
     if (!zone || !input) return;
-    const SYS = { snes: 'Super Nintendo', nes: 'NES' };
+    const SYS = { snes: 'Super Nintendo', nes: 'NES', gb: 'Game Boy', gbc: 'Game Boy Color', gba: 'Game Boy Advance', md: 'Mega Drive', sms: 'Master System', gg: 'Game Gear', atari: 'Atari 2600', n64: 'Nintendo 64' };
+    const PLAYS = ['snes', 'nes'];   // consoles the boxes can run today
+    const pick = $('#rgSys'), tabs = $('#rgTabs'); let folder = localStorage.getItem('rgFolder') || '';
+    if (pick) pick.innerHTML = '<option value="">Work it out from each file</option>' + Object.keys(SYS).map((k) => `<option value="${k}">${SYS[k]}</option>`).join('');
+    if (tabs) tabs.addEventListener('click', (e) => { const b = e.target.closest('[data-rg-folder]'); if (!b) return; folder = b.dataset.rgFolder; localStorage.setItem('rgFolder', folder); show(); });
     const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     let coverFor = null;
     async function show() {
@@ -3061,7 +3065,11 @@ if (_restoreBtn) _restoreBtn.addEventListener('click', async () => {
                 ? `${r.games.length} ${r.games.length === 1 ? 'game' : 'games'} · ${fmtBytes(r.total_bytes)} on this server`
                 : 'No games yet. Drop some above.';
             if (r.finding_art) { $('#rgSummary').textContent += ` · finding box art for ${r.finding_art} more…`; clearTimeout(show.t); show.t = setTimeout(show, 4000); }
-            list.innerHTML = r.games.map((g) => `
+            const counts = {}; r.games.forEach((g) => { counts[g.sys] = (counts[g.sys] || 0) + 1; });
+            if (folder && !counts[folder]) folder = '';
+            if (tabs) tabs.innerHTML = [['', 'All', r.games.length], ...Object.keys(SYS).filter((k) => counts[k]).map((k) => [k, SYS[k], counts[k]])].map(([k, name, n]) =>
+                `<button type="button" class="apk-drop-link" data-rg-folder="${k}" data-testid="retro-folder-${k || 'all'}" style="${k === folder ? 'background:#2BB6FF;color:#04121f;' : ''}">${name} · ${n}${k && !PLAYS.includes(k) ? ' · not on boxes yet' : ''}</button>`).join('');
+            list.innerHTML = r.games.filter((g) => !folder || g.sys === folder).map((g) => `
                 <div class="appstore-colors-section" data-testid="retro-game-${esc(g.id)}" style="display:flex;gap:12px;align-items:center;margin:0;">
                     <div style="flex:0 0 96px;height:96px;display:flex;align-items:center;justify-content:center;background:#0b0f1e;border-radius:8px;overflow:hidden;">
                         ${g.cover_at ? `<img src="${_abs('/api/launcher/retro/cover/' + g.id)}?v=${g.cover_at}" alt="" style="max-width:100%;max-height:100%;">` : `<span style="font-size:11px;opacity:.6;text-align:center;">${g.art_v === 2 ? 'No box art' : 'Finding box art…'}</span>`}
@@ -3080,23 +3088,23 @@ if (_restoreBtn) _restoreBtn.addEventListener('click', async () => {
         } catch (e) { $('#rgSummary').textContent = 'Could not load the library: ' + e.message; }
     }
     async function upload(files) {
-        prog.hidden = false; const done = []; const failed = []; let ignored = 0;
+        prog.hidden = false; const done = []; const failed = []; const where = {}; let ignored = 0;
         for (let i = 0; i < files.length; i++) {
             const f = files[i];
             const head = `File ${i + 1} of ${files.length}: ${f.name}`;
             try {
                 const r = await uploadInChunks({
-                    file: f, kind: 'retro', finalizeBody: { name: f.name },
+                    file: f, kind: 'retro', finalizeBody: { name: f.name, sys: pick ? pick.value : '' },
                     onProgress: ({ stage, pct }) => { prog.textContent = stage === 'upload' ? `${head} · uploading ${pct}%` : `${head} · adding the games…`; },
                 });
-                done.push(...r.games.map((g) => g.title)); ignored += r.ignored || 0;
+                done.push(...r.games.map((g) => g.title)); r.games.forEach((g) => { where[g.sys] = (where[g.sys] || 0) + 1; }); ignored += r.ignored || 0;
             } catch (e) {
                 let m = e.message; try { m = JSON.parse(m).detail || m; } catch { /* plain text */ }
                 failed.push(m);
             }
             show();
         }
-        prog.textContent = [done.length ? `Added ${done.length} ${done.length === 1 ? 'game' : 'games'}${done.length <= 12 ? ': ' + done.join(', ') : ''}. Box art is being looked up now.` : '', ignored ? `${ignored} other ${ignored === 1 ? 'file was' : 'files were'} skipped (not Super Nintendo or NES games, or the same game twice).` : '', failed.length ? `Not added:\n${failed.join('\n')}` : ''].filter(Boolean).join('\n');
+        prog.textContent = [done.length ? `Added ${done.length} ${done.length === 1 ? 'game' : 'games'}${done.length <= 12 ? ': ' + done.join(', ') : ''}. Box art is being looked up now.\nFiled under: ${Object.keys(where).map((k) => `${SYS[k] || k} ${where[k]}`).join(', ')}.` : '', ignored ? `${ignored} other ${ignored === 1 ? 'file was' : 'files were'} skipped (not game files, or the same game twice).` : '', failed.length ? `Not added:\n${failed.join('\n')}` : ''].filter(Boolean).join('\n');
         toast(failed.length ? `${done.length} added, ${failed.length} not added` : `${done.length} added`, !!failed.length);
         show();
     }

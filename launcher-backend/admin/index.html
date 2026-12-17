@@ -771,7 +771,12 @@
     <section id="tab-retro" class="tab-panel" data-testid="retro-panel">
         <div class="panel-head">
             <h2>Retro games library</h2>
-            <p>Drop Super Nintendo (.sfc .smc) or NES (.nes) game files here, or a zip of a whole games folder. Every game inside is added in one go and shows up in Retro Arcade on every box the next time it is opened, with its box art looked up from the file name. No app update is needed.</p>
+            <p>Drop game files here, or a zip of a whole games folder, mixed consoles included. Each game is filed under its own console by its file type, with box art looked up from the file name. Super Nintendo and NES games show up on every box the next time Retro Arcade is opened. Games for the other consoles are kept here ready, but boxes cannot play them yet.</p>
+            <p style="font-size:12.5px;opacity:.75;">Known file types: Super Nintendo .sfc .smc · NES .nes · Game Boy .gb · Game Boy Color .gbc · Game Boy Advance .gba · Mega Drive .md .gen .smd · Master System .sms · Game Gear .gg · Atari 2600 .a26 · Nintendo 64 .n64 .z64 .v64</p>
+        </div>
+        <div style="margin:0 0 12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+            <label for="rgSys" style="font-size:13px;">Console for .bin files (they don't say which console they are for)</label>
+            <select id="rgSys" data-testid="retro-console-select"></select>
         </div>
         <div id="rgDropZone" class="apk-drop" data-testid="retro-dropzone" style="border:2px dashed #2BB6FF;border-radius:14px;padding:34px;text-align:center;cursor:pointer;">
             <strong>Drop game files here</strong>
@@ -780,6 +785,7 @@
             <p id="rgProgress" data-testid="retro-upload-status" style="margin-top:12px;white-space:pre-line;" hidden></p>
         </div>
         <p id="rgSummary" class="appstore-colors-hint" data-testid="retro-summary" style="margin:18px 0 10px;"></p>
+        <div id="rgTabs" data-testid="retro-folders" style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px;"></div>
         <div id="rgList" data-testid="retro-list" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:14px;"></div>
         <input id="rgCoverFile" type="file" accept="image/*" hidden data-testid="retro-cover-input">
     </section>
@@ -1224,7 +1230,7 @@
 
 <!-- v2.10.49a — Cache-bust the JS so the bug-fixed `_abs()` (and the
      Vesper Logins tab) load even if the browser cached an old copy. -->
-<script src="static/app.js?v=2.11.4"></script>
+<script src="static/app.js?v=2.11.5"></script>
 <script>
     /* v2.16.29 — "Live" tab controller.
        Polls /api/admin/presence/active every 10s.  Renders one row
