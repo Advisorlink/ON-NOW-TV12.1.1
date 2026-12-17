@@ -616,6 +616,66 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# ── Where the time goes: per-route counts and handler time, plus how late the event loop runs. Read at /api/admin/diag. ──
+import collections as _collections
+_diag = {"since": time.time(), "routes": _collections.defaultdict(lambda: [0, 0.0, 0.0]), "lag_max": 0.0, "lag_sum": 0.0, "lag_n": 0, "active": 0, "active_max": 0}
+
+
+class _TimingMiddleware:
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        t = time.perf_counter()
+        _diag["active"] += 1
+        _diag["active_max"] = max(_diag["active_max"], _diag["active"])
+        try:
+            await self.app(scope, receive, send)
+        finally:
+            _diag["active"] -= 1
+            d = time.perf_counter() - t
+            parts = [("*" if (len(x) > 14 or any(c.isdigit() for c in x)) else x) for x in scope.get("path", "").split("/")[:6]]
+            r = _diag["routes"][scope.get("method", "") + " " + "/".join(parts)]
+            r[0] += 1
+            r[1] += d
+            r[2] = max(r[2], d)
+
+
+app.add_middleware(_TimingMiddleware)
+
+
+@app.on_event("startup")
+async def _diag_loop_lag() -> None:
+    import asyncio
+
+    async def watch():
+        while True:
+            t = time.perf_counter()
+            await asyncio.sleep(0.25)
+            late = time.perf_counter() - t - 0.25
+            _diag["lag_max"] = max(_diag["lag_max"], late)
+            _diag["lag_sum"] += late
+            _diag["lag_n"] += 1
+    asyncio.get_running_loop().create_task(watch())
+
+
+@app.get("/api/admin/diag")
+async def admin_diag(reset: int = 0) -> dict:
+    import threading
+    secs = max(1.0, time.time() - _diag["since"])
+    top = sorted(_diag["routes"].items(), key=lambda kv: -kv[1][1])[:25]
+    out = {"seconds": round(secs), "requests_per_s": round(sum(v[0] for v in _diag["routes"].values()) / secs, 2), "in_flight_now": _diag["active"], "in_flight_max": _diag["active_max"],
+           "loop_late_avg_ms": round(1000 * _diag["lag_sum"] / max(1, _diag["lag_n"]), 1), "loop_late_max_ms": round(1000 * _diag["lag_max"]), "threads": threading.active_count(),
+           "load": os.getloadavg(), "cpus": os.cpu_count(), "cpu_s": round(time.process_time(), 1), "store_kb": STORE_FILE.stat().st_size // 1024 if STORE_FILE.exists() else 0,
+           "routes": [{"route": k, "n": v[0], "per_s": round(v[0] / secs, 2), "avg_ms": round(1000 * v[1] / max(1, v[0])), "max_ms": round(1000 * v[2])} for k, v in top]}
+    if reset:
+        _diag.update(since=time.time(), lag_max=0.0, lag_sum=0.0, lag_n=0, active_max=0)
+        _diag["routes"].clear()
+    return out
+
+
 # Static asset routes
 app.mount("/assets/icons",       StaticFiles(directory=str(DATA_DIR / "icons")),       name="icons")
 # v2.18.1 — Launcher tile artwork reused by the phone Companion app's

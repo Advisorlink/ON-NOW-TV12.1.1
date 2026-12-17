@@ -106,17 +106,19 @@ class RetroHub(port: Int, private val asset: (String) -> InputStream?, private v
         if (library.isEmpty() || SystemClock.elapsedRealtime() - remoteAt < 30000 && remoteAt != 0L) return
         val q = java.util.concurrent.LinkedBlockingQueue<Pair<String, JSONArray>>(); val none = JSONArray()
         library.forEach { u -> Thread { q.put(u to (fetchLib(u) ?: none)) }.start() }
-        val last = runCatching { baseFile.readText() }.getOrDefault("")
-        var best: Pair<String, JSONArray>? = null; var left = library.size
+        // The quickest server that answers comes first; a slower one only adds the games the quick one does not have.
+        // (A game added on one server used to stay invisible while a quicker server without it kept winning.)
+        // With a list already on the box this runs behind the scenes, so it can wait for a slow server; the very first visit does not.
+        val got = ArrayList<Pair<String, JSONArray>>(); var left = library.size; val patience = if (remote.length() == 0) 2500L else 9000L
         while (left > 0) {
-            val got = q.poll(if (best == null) 20000L else 1200L, java.util.concurrent.TimeUnit.MILLISECONDS) ?: break; left--
-            if (got.second.length() == 0) continue
-            if (best == null || got.first.substringBeforeLast("retro/games") == last) best = got
-            if (best!!.first.substringBeforeLast("retro/games") == last || last.isEmpty()) break
+            val g = q.poll(if (got.isEmpty()) 20000L else patience, java.util.concurrent.TimeUnit.MILLISECONDS) ?: break; left--
+            if (g.second.length() > 0) got.add(g)
         }
         remoteAt = SystemClock.elapsedRealtime()
-        val (u, list) = best ?: return
-        remote = list; runCatching { libFile.writeText(list.toString()); baseFile.writeText(u.substringBeforeLast("retro/games")) }
+        if (got.isEmpty()) return
+        val list = JSONArray(); val have = HashSet<String>()
+        for ((_, l) in got) for (i in 0 until l.length()) l.getJSONObject(i).let { if (have.add(it.optString("id"))) list.put(it) }
+        remote = list; runCatching { libFile.writeText(list.toString()); baseFile.writeText(got[0].first.substringBeforeLast("retro/games")) }
     }
     private fun list(): JSONArray {
         val l = JSONArray(asset("retro/games.json")?.use { it.readBytes().toString(Charsets.UTF_8) } ?: "[]"); val r = remote

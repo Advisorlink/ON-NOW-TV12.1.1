@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ON NOW Movies (native, Tunes design). Usage: VC=1 VN=1.0.0 bash /app/memory/scripts/movies_build.sh
 set -u
-LOG=/tmp/movies_build.log
+LOG=/root/logs/movies_build.log
 exec >"$LOG" 2>&1
 echo "== start $(date)"
 VC=${VC:-1}; VN=${VN:-1.0.0}

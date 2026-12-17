@@ -63,7 +63,7 @@ fun PreviewCard(t: Title, tag: String, requester: FocusRequester? = null, routeK
     val pinned = LocalPinned.current
     val ctx = LocalContext.current
     val shape = RoundedCornerShape(12.dp)
-    val h = 216.dp
+    val h = if (wide) 146.dp else 216.dp   // a wide card is the same size as a Continue Watching one
     val card = requester ?: remember { FocusRequester() }
     var focused by remember { mutableStateOf(false) }
     var open by remember { mutableStateOf(false) }
@@ -83,15 +83,15 @@ fun PreviewCard(t: Title, tag: String, requester: FocusRequester? = null, routeK
     val grow by animateDpAsState(if (open) h * 16f / 9f else 144.dp, tween(220), label = "open")
     val w = if (wide) h * 16f / 9f else grow
     Box(Modifier.bringIntoViewRequester(reveal).onFocusChanged { focused = it.hasFocus; onFocus(it.hasFocus) }.focusGroup().size(w, h)) {
-        Press({ if (open) showActions(true) else if (Store.autoplay) Player.open(ctx, t) else Nav.open(t) }, Modifier.fillMaxSize(), tag = tag, onLong = { toggleList(t) }, shape = shape, lift = if (open) 1.03f else 1.06f, requester = card) { f ->
+        Press({ if (open) showActions(true) else if (Store.autoplay) Player.open(ctx, t) else Nav.open(t) }, Modifier.fillMaxSize(), tag = tag, onLong = { toggleList(t) }, shape = shape, lift = if (open) 1.03f else 1.06f, requester = card, shine = true) { f ->
             Crossfade(open || wide, Modifier.fillMaxSize(), animationSpec = tween(200), label = "art") { big -> Img(if (big) artFor(t).ifEmpty { t.poster } else t.poster, Modifier.fillMaxSize(), shape, if (big) 640 else 360) }
             if (open) trailer?.let { u -> key(u) { TrailerView(u) { trailer = null } } }
             if (open) StreamCheck(t, trailer != null)
-            Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(if (wide) 130.dp else 86.dp).background(Brush.verticalGradient(0f to Color.Transparent, 0.78f to Color(0xEE06080F), 1f to Color(0xFF06080F))))
+            Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(if (wide) 96.dp else 86.dp).background(Brush.verticalGradient(0f to Color.Transparent, 0.78f to Color(0xEE06080F), 1f to Color(0xFF06080F))))
             if (!f && !open) Box(Modifier.fillMaxSize().border(1.dp, Color.White.copy(alpha = 0.06f), shape))
             if (tvTag && !open && t.type == "series") Box(Modifier.align(Alignment.TopEnd).padding(7.dp).background(Color(0xE606080F), RoundedCornerShape(6.dp)).border(1.dp, Color.White.copy(alpha = 0.55f), RoundedCornerShape(6.dp)).padding(horizontal = 7.dp, vertical = 3.dp).testTag("$tag-tv")) { Mono("TV show", 7.5.sp, Color.White, spacing = 1.2.sp) }
             Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 11.dp, vertical = 10.dp)) {
-                if (wide && logo.isNotEmpty()) AsyncImage(logo, null, Modifier.padding(bottom = 6.dp).size(170.dp, 52.dp).testTag("$tag-logo"), alignment = Alignment.BottomStart, contentScale = ContentScale.Fit, onError = { logo = "" })
+                if (wide && logo.isNotEmpty()) AsyncImage(logo, null, Modifier.padding(bottom = 6.dp).size(130.dp, 38.dp).testTag("$tag-logo"), alignment = Alignment.BottomStart, contentScale = ContentScale.Fit, onError = { logo = "" })
                 T(t.name, if (open) 15.sp else 13.sp, FontWeight.SemiBold, Txt, lines = if (open) 1 else 2, spacing = (-0.2).sp)
                 Mono(listOf(t.year, if (t.type == "series") "Series" else "Movie", if (open && !actions) "OK for options" else "").filter { it.isNotEmpty() }.joinToString(" · "), 7.5.sp, Txt2, Modifier.padding(top = 4.dp), spacing = 1.4.sp)
             }

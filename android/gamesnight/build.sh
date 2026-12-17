@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ON NOW TV Games Night (home screen + room). Usage: VC=2 VN=1.0.1 bash build.sh
 set -u
-LOG=/tmp/gamesnight_build.log
+LOG=/root/logs/gamesnight_build.log
 exec >"$LOG" 2>&1
 VC=${VC:-1}; VN=${VN:-1.0.0}
 [ -x /opt/native-tools/aapt2 ] && [ -d /android-sdk/platforms ] || bash /app/scripts/setup-vesper-build-env.sh

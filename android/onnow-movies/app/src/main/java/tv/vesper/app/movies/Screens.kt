@@ -481,12 +481,12 @@ private fun TopTen(list: List<Title>, row: Int, first: FocusRequester, onFocus: 
                 Row(Modifier.padding(end = gap()), verticalAlignment = Alignment.CenterVertically) {
                     if (on) {
                         // As tall as the cover, and tucked a little way behind it (the cover is drawn after, so it sits on top).
-                        Box(Modifier.padding(start = 14.dp).layout { m, c -> val p = m.measure(c.copy(maxHeight = androidx.compose.ui.unit.Constraints.Infinity)); val tuck = (if (n == 0) 44 else 66).dp.roundToPx(); layout((p.width - tuck).coerceAtLeast(0), 216.dp.roundToPx()) { p.place(0, (216.dp.roundToPx() - p.height) / 2) } }.testTag("top10-rank-${n + 1}")) {
+                        Box(Modifier.padding(start = 6.dp).layout { m, c -> val p = m.measure(c.copy(maxHeight = androidx.compose.ui.unit.Constraints.Infinity)); val tuck = (if (n == 0) 24 else 38).dp.roundToPx(); layout((p.width - tuck).coerceAtLeast(0), 146.dp.roundToPx()) { p.place(0, (146.dp.roundToPx() - p.height) / 2) } }.testTag("top10-rank-${n + 1}")) {
                             val num = "${n + 1}"
-                            val big = androidx.compose.ui.text.TextStyle(fontFamily = Pjs, fontWeight = FontWeight.ExtraBold, fontSize = 262.sp, lineHeight = 262.sp, letterSpacing = (-14).sp, platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false))
-                            androidx.compose.material3.Text(num, color = Color(0xFF0A0D15), style = big.copy(shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.85f), androidx.compose.ui.geometry.Offset(10f, 14f), 26f)), maxLines = 1, softWrap = false)
-                            androidx.compose.material3.Text(num, color = BrandHi.copy(alpha = 0.30f), style = big.copy(drawStyle = androidx.compose.ui.graphics.drawscope.Stroke(width = 16f)), maxLines = 1, softWrap = false)
-                            androidx.compose.material3.Text(num, color = Color.White, style = big.copy(drawStyle = androidx.compose.ui.graphics.drawscope.Stroke(width = 5f, join = androidx.compose.ui.graphics.StrokeJoin.Round)), maxLines = 1, softWrap = false)
+                            val big = androidx.compose.ui.text.TextStyle(fontFamily = Pjs, fontWeight = FontWeight.ExtraBold, fontSize = 177.sp, lineHeight = 177.sp, letterSpacing = (-9).sp, platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false))
+                            androidx.compose.material3.Text(num, color = Color(0xFF0A0D15), style = big.copy(shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.85f), androidx.compose.ui.geometry.Offset(7f, 10f), 18f)), maxLines = 1, softWrap = false)
+                            androidx.compose.material3.Text(num, color = BrandHi.copy(alpha = 0.30f), style = big.copy(drawStyle = androidx.compose.ui.graphics.drawscope.Stroke(width = 11f)), maxLines = 1, softWrap = false)
+                            androidx.compose.material3.Text(num, color = Color.White, style = big.copy(drawStyle = androidx.compose.ui.graphics.drawscope.Stroke(width = 4f, join = androidx.compose.ui.graphics.StrokeJoin.Round)), maxLines = 1, softWrap = false)
                         }
                     }
                     Box(Modifier.padding(start = if (on) 0.dp else 14.dp)) {

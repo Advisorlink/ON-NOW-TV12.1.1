@@ -28,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -146,9 +147,13 @@ fun Press(
     ring: Boolean = true,
     requester: FocusRequester? = null,
     onFocus: ((Boolean) -> Unit)? = null,
+    shine: Boolean = false,
     content: @Composable BoxScope.(focused: Boolean) -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
+    // A band of light crosses a cover once, each time it is highlighted.
+    val sweep = remember { androidx.compose.animation.core.Animatable(1f) }
+    LaunchedEffect(focused) { if (shine && focused) { sweep.snapTo(0f); sweep.animateTo(1f, tween(750)) } else sweep.snapTo(1f) }
     var held by remember { mutableStateOf(false) }
     val own = requester ?: remember { FocusRequester() }
     val click = { LastFocus.fr = own; onClick() }
@@ -184,6 +189,14 @@ fun Press(
                 else { val was = held; held = false; if (!was) click(); true }
             }
             .clip(shape)
+            .drawWithContent {
+                drawContent()
+                val v = sweep.value
+                if (shine && v < 1f) {
+                    val band = size.width * 0.45f; val x = -band + (size.width + size.height + band * 2) * v
+                    drawRect(Brush.linearGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.34f), Color.Transparent), start = Offset(x - band, 0f), end = Offset(x, band)))
+                }
+            }
             .combinedClickable(interactionSource = src, indication = null, onClick = click, onLongClick = long)
             .then(if (ring && focused) Modifier.border(2.dp, Brand, shape) else Modifier),
     ) { content(focused) }
@@ -259,7 +272,7 @@ fun artFor(t: Title): String = t.backdrop.ifEmpty { if (t.id.startsWith("tt")) "
 @Composable
 fun PosterCard(t: Title, tag: String, width: Dp = 144.dp, requester: FocusRequester? = null, onFocus: ((Boolean) -> Unit)? = null, onLong: (() -> Unit)? = null, onClick: () -> Unit) {
     val shape = RoundedCornerShape(12.dp)
-    Press(onClick, Modifier.width(width), tag = tag, onLong = onLong, shape = shape, lift = 1.06f, requester = requester, onFocus = onFocus) { f ->
+    Press(onClick, Modifier.width(width), tag = tag, onLong = onLong, shape = shape, lift = 1.06f, requester = requester, onFocus = onFocus, shine = true) { f ->
         Img(t.poster, Modifier.width(width).height(width * 1.5f), shape, 360)
         Box(Modifier.align(Alignment.BottomStart).width(width).height(width * 0.6f).background(Brush.verticalGradient(0f to Color.Transparent, 0.78f to Color(0xEE06080F), 1f to Color(0xFF06080F))))
         if (!f) Box(Modifier.width(width).height(width * 1.5f).border(1.dp, Color.White.copy(alpha = 0.06f), shape))
@@ -275,7 +288,7 @@ fun PosterCard(t: Title, tag: String, width: Dp = 144.dp, requester: FocusReques
 fun WideCard(title: String, sub: String, image: String, progress: Float, tag: String, width: Dp = 260.dp, requester: FocusRequester? = null, onFocus: ((Boolean) -> Unit)? = null, onLong: (() -> Unit)? = null, badge: Pair<String, Color>? = null, onClick: () -> Unit) {
     val shape = RoundedCornerShape(10.dp)
     Column(Modifier.width(width)) {
-        Press(onClick, tag = tag, onLong = onLong, shape = shape, lift = 1.04f, requester = requester, onFocus = onFocus) { _ ->
+        Press(onClick, tag = tag, onLong = onLong, shape = shape, lift = 1.04f, requester = requester, onFocus = onFocus, shine = true) { _ ->
             Img(image, Modifier.width(width).height(width * 0.5625f), shape, 560)
             Box(Modifier.width(width).height(width * 0.5625f).background(Brush.verticalGradient(0.55f to Color.Transparent, 1f to Color(0xCC060914))))
             Icon(Lucide.Play, null, Modifier.align(Alignment.Center).size(30.dp).clip(CircleShape).background(Color(0x99060914)).padding(8.dp), tint = Txt)
