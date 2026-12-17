@@ -377,8 +377,24 @@ private fun MActions(m: Meta, choose: () -> Unit) {
     }
     LaunchedEffect(m.t.id, nextEp?.id) { Sources.prepare(m.t.type, nextEp?.id ?: m.t.id) }
     val saved = Store.inList(m.t.id)
+    // Something part-watched: ask before playing whether to carry on or go back to the start.
+    var ask by remember(m.t.id) { mutableStateOf(false) }
+    val part = resume != null && resume.positionMs > 5_000L && (!series || nextEp?.id == resume.id)
+    if (ask) androidx.compose.ui.window.Dialog(onDismissRequest = { ask = false }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(Modifier.padding(horizontal = 22.dp).fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Surface).border(1.dp, Brand.copy(alpha = 0.45f), RoundedCornerShape(22.dp)).padding(22.dp).testTag("resume-popup")) {
+            Kicker(if (series && nextEp != null) "S%02dE%02d  /  part watched".format(nextEp.season, nextEp.number) else "Part watched")
+            T("Would you like to resume or start from the beginning?", 21.sp, FontWeight.ExtraBold, modifier = Modifier.padding(top = 8.dp), lines = 3, lh = 1.2f)
+            if (resume != null && resume.durationMs > 0) T("You have ${((resume.durationMs - resume.positionMs) / 60000).coerceAtLeast(1)} minutes left.", 13.5.sp, FontWeight.Normal, Txt2, Modifier.padding(top = 8.dp))
+            Spacer(Modifier.height(20.dp))
+            PillButton("Resume", Lucide.Play, primary = true, tag = "resume-continue") { ask = false; Player.play(ctx, m, nextEp) }
+            Spacer(Modifier.height(10.dp))
+            PillButton("Start from the beginning", Lucide.RefreshCw, tag = "resume-restart") { ask = false; Player.play(ctx, m, nextEp, fresh = true) }
+            Spacer(Modifier.height(10.dp))
+            PillButton("Cancel", tag = "resume-cancel") { ask = false }
+        }
+    }
     Column(Modifier.padding(start = mp, end = mp, top = 16.dp)) {
-        Press({ Player.play(ctx, m, nextEp) }, Modifier.fillMaxWidth(), "detail-play-button", shape = CircleShape, lift = 1f, ring = false) { _ ->
+        Press({ if (part) ask = true else Player.play(ctx, m, nextEp) }, Modifier.fillMaxWidth(), "detail-play-button", shape = CircleShape, lift = 1f, ring = false) { _ ->
             Row(Modifier.fillMaxWidth().height(50.dp).background(Brush.verticalGradient(listOf(Color.White, BrandHi))), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                 Icon(Lucide.Play, null, Modifier.size(17.dp), tint = Ink); Spacer(Modifier.width(9.dp)); T(label, 15.5.sp, FontWeight.Bold, Ink)
             }

@@ -68,7 +68,7 @@ h1 span{background:linear-gradient(180deg,#fff,var(--ice));-webkit-background-cl
 .tabs{display:flex;height:44px;background:#080B18;border-top:1px solid rgba(255,255,255,.08);padding-bottom:4px}
 .tabs span{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:7px;font-weight:500;color:var(--txt2)}.tabs svg{width:13px;height:13px;padding:3px 9px;box-sizing:content-box;border-radius:99px}.tabs .on{color:var(--ice-hi);font-weight:700}.tabs .on svg{background:rgba(159,227,250,.18)}
 .private{display:flex;align-items:center;gap:10px;margin-top:16px;padding:11px 14px;border-radius:12px;background:rgba(109,93,246,.14);border:1px solid rgba(139,123,255,.45);color:#D9D4FF;font-size:14px;line-height:1.4;max-width:32em}.private svg{width:18px;height:18px;flex:none}
-header .logo{height:74px;margin-left:-10px;filter:drop-shadow(0 8px 26px rgba(159,227,250,.35))}
+.mark.play{color:var(--ice);box-shadow:0 0 26px -6px rgba(159,227,250,.6)}.mark.play svg{width:20px;height:20px}.brand b{background:linear-gradient(180deg,#fff,var(--ice));-webkit-background-clip:text;background-clip:text;color:transparent}
 .dl .bar{position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(90deg,rgba(109,93,246,.55),rgba(109,93,246,.85));transition:width .25s linear;animation:none}
 .dl svg,.dl span{position:relative}.dl b{display:block;font-weight:800}.dl.busy{cursor:progress}.dl.busy:after{display:none}
 .abar img{height:38px;margin:-6px 0 -6px -6px;flex:1;object-fit:contain;object-position:left;min-width:0}.abar{padding:24px 12px 4px}
@@ -100,7 +100,10 @@ footer{margin-top:56px;color:var(--txt3);font-size:12px}
 </head>
 <body>
 <div class="wrap" data-testid="get-movies-page">
-  <header class="in"><img class="logo" src="https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/artifacts/30e9f1e59546cf72_1797495671182.png" alt="ON NOW TV Movies" data-testid="movies-logo"></header>
+  <header class="in" data-testid="movies-brand">
+    <div class="mark play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m8 5 12 7-12 7z" fill="currentColor"/></svg></div>
+    <div class="brand"><span class="mono">ON NOW</span><b>Movies</b></div>
+  </header>
 
   <section class="hero">
     <div>
@@ -142,7 +145,7 @@ footer{margin-top:56px;color:var(--txt3);font-size:12px}
       <div class="step" data-testid="install-step-3"><em>03</em><b>Allow, then Install</b><p>If asked, switch on "Allow from this source" for your browser, go back, and tap Install. Movies appears with your other apps.</p></div>
     </div>
   </section>
-  <footer data-testid="get-movies-footer"><img src="tunes-assets/onnowtv-logo.webp" alt="ON NOW TV"><span>ON NOW Movies is part of ON NOW TV  ·  Android phones only</span></footer>
+  <footer data-testid="get-movies-footer"><span>ON NOW Movies is part of ON NOW TV  ·  Android phones only</span></footer>
 </div>
 <script>
 var dl = document.getElementById('dl'), note = document.getElementById('note'), lbl = document.getElementById('lbl'), ver = document.getElementById('ver'), bar = document.getElementById('bar');

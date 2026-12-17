@@ -143,12 +143,12 @@ object Player {
         }
     }
 
-    fun play(ctx: android.content.Context, m: Meta, ep: Episode? = null, replace: Boolean = false) {
+    fun play(ctx: android.content.Context, m: Meta, ep: Episode? = null, replace: Boolean = false, fresh: Boolean = false) {
         if (Nav.launch != null && !replace) return
         if (replace) last?.let { old -> last = null; MoviesActivity.closePlayers?.invoke(); MainScope().launch { delay(700); Store.recordProgress(ctx, old.cwId, old.meta, old.label) } }
         val mine = launchFor(m, ep)
         Nav.launch = mine
-        MainScope().launch { start(ctx, m, ep, mine) }
+        MainScope().launch { start(ctx, m, ep, mine, fresh = fresh) }
     }
 
     /** Choose Stream: play the source the viewer picked. */
@@ -164,13 +164,13 @@ object Player {
         return launchOf(m.t, if (ep != null) "${m.t.name} · $label" else m.t.name, m.runtime, ep?.thumb?.ifEmpty { null } ?: m.t.backdrop, ep?.overview?.ifEmpty { null } ?: m.t.synopsis)
     }
 
-    private suspend fun start(ctx: android.content.Context, m: Meta, ep: Episode?, mine: Launch, preset: List<Stream>? = null, index: Int = 0, found: Pair<List<Stream>, Boolean>? = null) {
+    private suspend fun start(ctx: android.content.Context, m: Meta, ep: Episode?, mine: Launch, preset: List<Stream>? = null, index: Int = 0, found: Pair<List<Stream>, Boolean>? = null, fresh: Boolean = false) {
         val sid = ep?.id ?: m.t.id
         val label = ep?.let { "S%02dE%02d".format(it.season, it.number) } ?: ""
         val (list, pending) = preset?.let { it to false } ?: found ?: runCatching { Sources.find(m.t.type, sid) }.getOrDefault(emptyList<Stream>() to false)
         if (Nav.launch !== mine) return
         if (list.isEmpty()) { Nav.launch = null; Nav.message = "No working sources found for ${m.t.name} yet — try again later"; return }
-        val resume = Store.positionFor(ctx, sid)
+        val resume = if (fresh) 0L else Store.positionFor(ctx, sid)   // fresh: "Start from the beginning" was chosen
         val pick = list[index.coerceIn(0, list.lastIndex)]
         val located = tv.vesper.app.VodWarm.relayFor(pick.url) != null
         tv.vesper.app.VodWarm.warm(pick.url)

@@ -28,6 +28,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.*
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -60,6 +63,13 @@ private fun clock(ms: Long): String {
 
 private fun Modifier.onOk(action: () -> Unit) = onKeyEvent { e ->
     if (e.key == Key.Enter || e.key == Key.DirectionCenter || e.key == Key.NumPadEnter) { if (e.type == KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount == 0) action(); true } else false
+}
+
+/** A finger tap does what OK does on the remote. Touch only, so the remote's own handling is untouched. */
+@Composable
+private fun Modifier.tap(action: () -> Unit): Modifier {
+    val act by rememberUpdatedState(action)
+    return pointerInput(Unit) { detectTapGestures { act() } }
 }
 
 /** The player layout: cover beside the logo and synopsis (the one look kept). */
@@ -113,7 +123,7 @@ fun MoviesPlayerDock(st: DockState) {
             val top = size.height - screenH; val r = size.width * 0.42f
             for (c in listOf(Offset(0f, top), Offset(size.width, top), Offset(0f, size.height), Offset(size.width, size.height)))
                 drawCircle(Brush.radialGradient(0f to Color.Black.copy(alpha = 0.78f), 0.6f to Color.Black.copy(alpha = 0.28f), 1f to Color.Transparent, center = c, radius = r), r, c)
-        }.padding(top = d(110f))) {
+        }.pointerInput(Unit) { awaitPointerEventScope { while (true) { awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial); st.onActivity() } } }.padding(top = d(110f))) {
 
             // ── title logo · synopsis · year / runtime / quality
             Row(Modifier.padding(start = d(47f)), verticalAlignment = Alignment.Bottom) {
@@ -166,7 +176,11 @@ fun MoviesPlayerDock(st: DockState) {
                         Key.Enter, Key.DirectionCenter, Key.NumPadEnter -> { if (e.nativeKeyEvent.repeatCount == 0) { pending?.let { st.onSeekTo(it); pending = null } ?: st.onPlayPause() }; true }
                         else -> false
                     }
-                }, contentAlignment = Alignment.CenterStart) {
+                }
+                    // touch: tap or drag along the bar; the jump happens when the finger pauses or lifts
+                    .pointerInput(st.durationMs) { detectTapGestures { o -> if (st.durationMs > 0L) pending = ((o.x / size.width).coerceIn(0f, 1f) * st.durationMs).toLong() } }
+                    .pointerInput(st.durationMs) { detectHorizontalDragGestures { c, _ -> if (st.durationMs > 0L) pending = ((c.position.x / size.width).coerceIn(0f, 1f) * st.durationMs).toLong() } },
+                    contentAlignment = Alignment.CenterStart) {
                     val frac = if (st.durationMs <= 0L) 0f else (shown.toFloat() / dur).coerceIn(0f, 1f)   // length not known yet (still loading): empty, not full
                     val thumb = d(if (barOn) 30f else 24f)
                     Box(Modifier.fillMaxWidth().height(d(8f)).clip(CircleShape).background(Color.White.copy(alpha = 0.26f))) {
@@ -184,7 +198,7 @@ fun MoviesPlayerDock(st: DockState) {
                 Spacer(Modifier.width(d(12f)))
                 var playOn by remember { mutableStateOf(false) }
                 Box(Modifier.size(d(104f)).halo(if (playOn) 1.5f else 0.75f).clip(CircleShape).background(Color(0xE6071022)).border(d(if (playOn) 6f else 4f), Brush.verticalGradient(listOf(Color(0xFF8FDBFF), Glow)), CircleShape)
-                    .focusRequester(playFocus).onFocusChanged { playOn = it.isFocused }.focusable().onOk(st.onPlayPause), contentAlignment = Alignment.Center) {
+                    .focusRequester(playFocus).onFocusChanged { playOn = it.isFocused }.focusable().onOk(st.onPlayPause).tap(st.onPlayPause), contentAlignment = Alignment.Center) {
                     Icon(if (st.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (st.isPlaying) "Pause" else "Play", tint = Color.White, modifier = Modifier.size(d(52f)))
                 }
                 Spacer(Modifier.width(d(12f)))
@@ -218,7 +232,7 @@ fun MoviesPlayerDock(st: DockState) {
 private fun Round(icon: ImageVector, caption: String?, u0: Float, onClick: () -> Unit) {
     val u = u0 * 0.78f   // controls are drawn smaller than the design mock-up, in line with the rest of the app
     var on by remember { mutableStateOf(false) }
-    Box(Modifier.size((94 * u).dp).btn(on, u).onFocusChanged { on = it.isFocused }.focusable().onOk(onClick), contentAlignment = Alignment.Center) {
+    Box(Modifier.size((94 * u).dp).btn(on, u).onFocusChanged { on = it.isFocused }.focusable().onOk(onClick).tap(onClick), contentAlignment = Alignment.Center) {
         if (caption == null) Icon(icon, null, tint = Color.White, modifier = Modifier.size((44 * u).dp))
         else Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(icon, null, tint = Color.White, modifier = Modifier.size((40 * u).dp))
@@ -231,7 +245,7 @@ private fun Round(icon: ImageVector, caption: String?, u0: Float, onClick: () ->
 private fun Pill(icon: ImageVector, label: String, u0: Float, onClick: () -> Unit, requester: FocusRequester? = null) {
     val u = u0 * 0.78f   // controls are drawn smaller than the design mock-up, in line with the rest of the app
     var on by remember { mutableStateOf(false) }
-    Row(Modifier.height((94 * u).dp).btn(on, u).then(if (requester != null) Modifier.focusRequester(requester) else Modifier).onFocusChanged { on = it.isFocused }.focusable().onOk(onClick)
+    Row(Modifier.height((94 * u).dp).btn(on, u).then(if (requester != null) Modifier.focusRequester(requester) else Modifier).onFocusChanged { on = it.isFocused }.focusable().onOk(onClick).tap(onClick)
         .padding(start = (28 * u).dp, end = (30 * u).dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, null, tint = Color.White, modifier = Modifier.size((32 * u).dp))
         Spacer(Modifier.width((12 * u).dp))
@@ -264,11 +278,11 @@ private fun Volume(ctx: Context, u0: Float, onActivity: () -> Unit) {
             else -> false
         }
     }, verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size((94 * u).dp).btn(on, u), contentAlignment = Alignment.Center) {
+        Box(Modifier.size((94 * u).dp).btn(on, u).tap { runCatching { am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_TOGGLE_MUTE, 0) }; level = am.getStreamVolume(AudioManager.STREAM_MUSIC) }, contentAlignment = Alignment.Center) {
             Icon(if (level == 0) Icons.Filled.VolumeOff else Icons.Filled.VolumeUp, "Volume", tint = Color.White, modifier = Modifier.size((40 * u).dp))
         }
         Spacer(Modifier.width((18 * u).dp))
-        BoxWithConstraints(Modifier.width((136 * u).dp).height((34 * u).dp), contentAlignment = Alignment.CenterStart) {
+        BoxWithConstraints(Modifier.width((136 * u).dp).height((34 * u).dp).pointerInput(Unit) { detectHorizontalDragGestures { c, _ -> runCatching { am.setStreamVolume(AudioManager.STREAM_MUSIC, Math.round((c.position.x / size.width).coerceIn(0f, 1f) * max), 0) }; level = am.getStreamVolume(AudioManager.STREAM_MUSIC) } }, contentAlignment = Alignment.CenterStart) {
             val frac = level.toFloat() / max
             val thumb = (30 * u).dp
             Box(Modifier.fillMaxWidth().height((12 * u).dp).clip(CircleShape).background(Color.White.copy(alpha = 0.34f))) {
@@ -317,7 +331,7 @@ private fun EpisodeStrip(u: Float, onActivity: () -> Unit, onPeek: (Episode?) ->
                 Box(Modifier.fillMaxWidth().height(d(190f)).halo(if (on) 0.9f else 0f).clip(shape).background(Color(0xFF0A1630))
                     .border(d(if (on) 4f else 1.5f), if (on) Glow else Color.White.copy(alpha = 0.22f), shape)
                     .onFocusChanged { if (it.isFocused) { focused = i; onPeek(e); onActivity() } else if (focused == i) { focused = -1; onPeek(null) } }.focusable()
-                    .onOk { if (now) onActivity() else EpisodeQueue.play(player, e) }) {
+                    .onOk { if (now) onActivity() else EpisodeQueue.play(player, e) }.tap { if (now) onActivity() else EpisodeQueue.play(player, e) }) {
                     AsyncImage(EpisodeQueue.showArt(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)   // stays visible if this episode has no still of its own
                     if (e.thumb.isNotEmpty()) AsyncImage(e.thumb, e.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.85f))))
