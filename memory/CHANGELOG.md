@@ -12562,3 +12562,7 @@ User picked the final setup after testing; Settings → Performance section, HUD
 - index.html: all 8 console tiles on; Game Boy tile also holds gbc, Master System tile also holds gg (home()/inCon()); new Nintendo 64 tile (art via tools/retro_art.py n64; script now takes console names).
 - Admin: "not on boxes yet" label gone, text says Games Night 3.24.0+ needed. app.js?v=2.11.6.
 - Checked: build + 36 tests, console screen in browser with mixed mock games, cores present in APK with retro_load_game. NO real game for the new consoles has been run anywhere.
+
+## 2026-12-17 — Movies 1.18.0-31: Top 10 as rectangles (not run on a box)
+- More.kt PreviewCard `wide` param: always 16:9 (384x216dp), fan art, film logo (images.metahub.space/logo/medium/<imdb>/img, testTag <tag>-logo) above the name. Screens.kt TopTen: wide cards, scrollToItem (instant), number shown with no slide animation.
+- Build gotcha: /tmp gets partly wiped -> "Could not read workspace metadata ... transforms-4": rm -rf /tmp/vesper-gradle-cache/caches/transforms-4 /tmp/movies-build and rebuild (first build then takes ~8 min).

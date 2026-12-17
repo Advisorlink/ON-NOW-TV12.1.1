@@ -472,14 +472,14 @@ private fun HomeRowView(r: HomeRow, i: Int, rows: List<HomeRow>, active: Boolean
 private fun TopTen(list: List<Title>, row: Int, first: FocusRequester, onFocus: (Title) -> Unit) {
     val state = androidx.compose.foundation.lazy.rememberLazyListState()
     var at by remember { mutableIntStateOf(-1) }
-    LaunchedEffect(at) { if (at >= 0) runCatching { state.animateScrollToItem(at) } }
+    LaunchedEffect(at) { if (at >= 0) runCatching { state.scrollToItem(at) } }   // instant: the next one is simply there
     androidx.compose.runtime.CompositionLocalProvider(LocalPinned provides true) {
         // No side padding inside the row itself: whatever is left of the highlighted title is clipped away, never left peeking.
         LazyRow(Modifier.padding(start = pad - 14.dp, top = 8.dp, bottom = 8.dp).fillMaxWidth().testTag("top10-row"), state = state, contentPadding = PaddingValues(end = 1100.dp), verticalAlignment = Alignment.CenterVertically) {
             itemsIndexed(list.take(10), key = { _, t -> t.id }) { n, t ->
                 var on by remember { mutableStateOf(false) }
                 Row(Modifier.padding(end = gap()), verticalAlignment = Alignment.CenterVertically) {
-                    androidx.compose.animation.AnimatedVisibility(on, enter = androidx.compose.animation.expandHorizontally(tween(260), Alignment.End, clip = false) + fadeIn(tween(260)), exit = androidx.compose.animation.shrinkHorizontally(tween(160), Alignment.End, clip = false) + fadeOut(tween(120))) {
+                    if (on) {
                         // As tall as the cover, and tucked a little way behind it (the cover is drawn after, so it sits on top).
                         Box(Modifier.padding(start = 14.dp).layout { m, c -> val p = m.measure(c.copy(maxHeight = androidx.compose.ui.unit.Constraints.Infinity)); val tuck = (if (n == 0) 44 else 66).dp.roundToPx(); layout((p.width - tuck).coerceAtLeast(0), 216.dp.roundToPx()) { p.place(0, (216.dp.roundToPx() - p.height) / 2) } }.testTag("top10-rank-${n + 1}")) {
                             val num = "${n + 1}"
@@ -490,7 +490,7 @@ private fun TopTen(list: List<Title>, row: Int, first: FocusRequester, onFocus: 
                         }
                     }
                     Box(Modifier.padding(start = if (on) 0.dp else 14.dp)) {
-                        PreviewCard(t, "top10-$n", if (n == 0) first else null, tvTag = true, onFocus = { on = it; if (it) { at = n; onFocus(t) } }) { }
+                        PreviewCard(t, "top10-$n", if (n == 0) first else null, tvTag = true, wide = true, onFocus = { on = it; if (it) { at = n; onFocus(t) } }) { }
                     }
                 }
             }
