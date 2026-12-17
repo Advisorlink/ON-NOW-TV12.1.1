@@ -49,6 +49,7 @@ private val GRAY = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation
 /** Title page, V2 layout: full picture, hero top-left, Cast / their work / Just like this lane along the bottom. */
 @Composable
 fun DetailScreen(seed: Title) {
+    if (Device.phone) { MDetail(seed); return }
     val l = rememberLoad(seed.id) { val id = Catalog.imdbFor(seed); Catalog.meta(seed.type, id) }
     val play = rememberEntryFocus(l.value != null)
     val m = l.value
@@ -201,7 +202,7 @@ private fun Actions(m: Meta, play: FocusRequester, seasons: List<Int>, season: I
 }
 
 /** The episode Play goes to: the one being watched, otherwise the one after the last finished, otherwise the first. */
-private fun upNext(ctx: android.content.Context, m: Meta): Episode? {
+internal fun upNext(ctx: android.content.Context, m: Meta): Episode? {
     Store.resumeFor(m.t.id)?.let { r -> m.episodes.firstOrNull { it.id == r.id } }?.let { return it }
     val last = m.episodes.indexOfLast { Store.isWatched(it.id) || EpisodeQueue.fraction(ctx, it.id) >= 0.92f }
     return m.episodes.getOrNull(last + 1) ?: m.episodes.firstOrNull()

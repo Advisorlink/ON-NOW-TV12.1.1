@@ -115,6 +115,7 @@ private class HomeRow(val title: String, val kicker: String, val kind: Int, val 
 /** Laid out like ON NOW Tunes: the hero and phone card stay put, and one row at a time sits underneath (as in V2). */
 @Composable
 fun HomeScreen() {
+    if (Device.phone) { MHome(); return }
     val trending = rememberLoad("trending") { Catalog.trending() }
     var focused by remember { mutableStateOf<Title?>(null) }
     val show = focused ?: trending.value?.firstOrNull()
@@ -161,7 +162,8 @@ fun HomeScreen() {
 
 /** A hero up top and one row of opening covers at a time underneath, as V2 lays out Anime and each box set. */
 @Composable
-fun RailsScreen(routeKey: String, tag: String, l: Load<List<Rail>>) {
+fun RailsScreen(routeKey: String, tag: String, l: Load<List<Rail>>, title: String = "") {
+    if (Device.phone) { MRails(tag, l, title); return }
     val rails = l.value
     if (rails == null) { Loaded(l, Modifier.testTag(tag)) { }; return }
     if (rails.isEmpty()) { T("Nothing here right now.", 14.sp, FontWeight.Normal, Txt3, Modifier.padding(horizontal = pad, vertical = 30.dp).testTag(tag)); return }
@@ -210,10 +212,10 @@ private fun RailRow(r: Rail, i: Int, rails: List<Rail>, active: Boolean, routeKe
 }
 
 @Composable
-fun AnimeScreen() = RailsScreen("tab:anime", "anime-screen", rememberLoad("anime") { Tmdb.anime() })
+fun AnimeScreen() = RailsScreen("tab:anime", "anime-screen", rememberLoad("anime") { Tmdb.anime() }, "Anime")
 
 @Composable
-fun BoxSetScreen(b: Hub) = RailsScreen("brand:${b.kind}:${b.slug}", "boxset-screen", rememberLoad("boxset", b.slug) { Tmdb.boxSet(b) })
+fun BoxSetScreen(b: Hub) = RailsScreen("brand:${b.kind}:${b.slug}", "boxset-screen", rememberLoad("boxset", b.slug) { Tmdb.boxSet(b) }, b.name)
 
 @Composable
 private fun Hero(t: Title?, modifier: Modifier) {
@@ -499,9 +501,9 @@ private fun TopTen(list: List<Title>, row: Int, first: FocusRequester, onFocus: 
 }
 
 @Composable
-fun CwCard(e: CwEntry, i: Int, requester: FocusRequester? = null, onFocus: (() -> Unit)? = null) {
+fun CwCard(e: CwEntry, i: Int, requester: FocusRequester? = null, width: androidx.compose.ui.unit.Dp = if (Device.phone) 236.dp else 290.dp, onFocus: (() -> Unit)? = null) {
     val ctx = LocalContext.current
-    WideCard(e.title, listOf(e.label, if (e.durationMs > 0) "${((e.durationMs - e.positionMs) / 60000).coerceAtLeast(1)} min left" else "").filter { it.isNotEmpty() }.joinToString(" · "), e.backdrop, e.progress, "cw-$i", width = 290.dp, requester = requester, onFocus = { if (it) { onFocus?.invoke(); Sources.prepareSoon(e.type, e.id) } },
+    WideCard(e.title, listOf(e.label, if (e.durationMs > 0) "${((e.durationMs - e.positionMs) / 60000).coerceAtLeast(1)} min left" else "").filter { it.isNotEmpty() }.joinToString(" · "), e.backdrop, e.progress, "cw-$i", width = width, requester = requester, onFocus = { if (it) { onFocus?.invoke(); Sources.prepareSoon(e.type, e.id) } },
         onLong = { Store.forget(e); Nav.message = "Removed ${e.title} from Continue Watching" }) { Player.resume(ctx, e) }
 }
 
@@ -536,10 +538,10 @@ private fun PageHead(kicker: String, title: String) {
 }
 
 @Composable
-private fun TitleGrid(list: List<Title>, tagp: String, first: FocusRequester? = null, cols: Int = 7, start: androidx.compose.ui.unit.Dp = pad) {
+internal fun TitleGrid(list: List<Title>, tagp: String, first: FocusRequester? = null, cols: Int = if (Device.phone) 3 else 7, start: androidx.compose.ui.unit.Dp = pad) {
     val ctx = LocalContext.current
     LazyVerticalGrid(GridCells.Fixed(cols), Modifier.fillMaxSize(), contentPadding = PaddingValues(start = start, end = pad, top = 8.dp, bottom = 30.dp), horizontalArrangement = Arrangement.spacedBy(gap()), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        itemsIndexed(list) { i, t -> BoxWithConstraints { PosterCard(t, "$tagp-$i", width = maxWidth, requester = if (i == 0) first else null, onLong = { toggleList(t) }) { Player.open(ctx, t) } } }
+        itemsIndexed(list) { i, t -> BoxWithConstraints { PosterCard(t, "$tagp-$i", width = maxWidth, requester = if (i == 0) first else null, onLong = { toggleList(t) }) { if (Device.phone) Nav.open(t) else Player.open(ctx, t) } } }
     }
 }
 
@@ -564,6 +566,7 @@ fun BrowseScreen(type: String) {
 
 @Composable
 fun SearchScreen() {
+    if (Device.phone) { MSearch(); return }
     var q by rememberSaveable { mutableStateOf("") }
     var shown by remember { mutableStateOf("") }
     LaunchedEffect(q) { delay(450); shown = q.trim() }
@@ -631,13 +634,13 @@ fun MyListScreen() {
             else LazyRow(contentPadding = PaddingValues(horizontal = pad), horizontalArrangement = Arrangement.spacedBy(gap())) { itemsIndexed(Store.cw.toList()) { i, e -> CwCard(e, i) } }
         }
         item {
-            RowHead("Saved", "${Store.myList.size} titles · hold OK to remove")
-            if (Store.myList.isEmpty()) T("Hold OK on any film or show to save it here.", 14.sp, FontWeight.Normal, Txt3, Modifier.padding(horizontal = pad))
+            RowHead("Saved", "${Store.myList.size} titles · " + if (Device.phone) "hold to remove" else "hold OK to remove")
+            if (Store.myList.isEmpty()) T(if (Device.phone) "Hold your finger on any film or show to save it here." else "Hold OK on any film or show to save it here.", 14.sp, FontWeight.Normal, Txt3, Modifier.padding(horizontal = pad))
         }
-        Store.myList.toList().chunked(7).forEachIndexed { r, row ->
+        Store.myList.toList().chunked(if (Device.phone) 3 else 7).forEachIndexed { r, row ->
             item("ml$r") {
                 Row(Modifier.padding(start = pad, end = pad, bottom = 20.dp), horizontalArrangement = Arrangement.spacedBy(gap())) {
-                    row.forEachIndexed { i, t -> PosterCard(t, "mylist-${r * 7 + i}", width = 146.dp, requester = if (r == 0 && i == 0) first else null, onLong = { Store.toggleList(t); Nav.message = "Removed ${t.name} from My List" }) { Player.open(ctx, t) } }
+                    row.forEachIndexed { i, t -> PosterCard(t, "mylist-${r * 7 + i}", width = if (Device.phone) 107.dp else 146.dp, requester = if (r == 0 && i == 0) first else null, onLong = { Store.toggleList(t); Nav.message = "Removed ${t.name} from My List" }) { if (Device.phone) Nav.open(t) else Player.open(ctx, t) } }
                 }
             }
         }
@@ -660,6 +663,7 @@ fun PhoneScreen() {
 
 @Composable
 fun LoginScreen() {
+    if (Device.phone) { MLogin(); return }
     var u by remember { mutableStateOf("") }
     var p by remember { mutableStateOf("") }
     var err by remember { mutableStateOf("") }

@@ -230,8 +230,8 @@ fun BoxSetsScreen() {
     val art = HomeData.art
     val first = rememberEntryFocus()
     val sets = if (art == null) BOX_SETS else BOX_SETS.filter { !art[it.slug]?.logo.isNullOrEmpty() || !art[it.slug]?.backdrop.isNullOrEmpty() }
-    LazyVerticalGrid(GridCells.Fixed(5), Modifier.fillMaxSize().testTag("boxsets-screen"), contentPadding = PaddingValues(start = pad, end = pad, top = 8.dp, bottom = 30.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { Column(Modifier.padding(top = 10.dp)) { Kicker("Browse  /  ${sets.size} collections"); T("Box Sets", 34.sp, FontWeight.ExtraBold, modifier = Modifier.padding(top = 4.dp), spacing = (-1).sp) } }
+    LazyVerticalGrid(GridCells.Fixed(if (Device.phone) 2 else 5), Modifier.fillMaxSize().testTag("boxsets-screen"), contentPadding = PaddingValues(start = pad, end = pad, top = 8.dp, bottom = 30.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { Column(Modifier.padding(top = 10.dp)) { if (Device.phone) { BackChip(); Spacer(Modifier.height(12.dp)) }; Kicker("Browse  /  ${sets.size} collections"); T("Box Sets", 34.sp, FontWeight.ExtraBold, modifier = Modifier.padding(top = 4.dp), spacing = (-1).sp) } }
         itemsIndexed(sets, key = { _, b -> "set-" + b.slug }) { i, b -> BoxWithConstraints { BrandTile(b, art?.get(b.slug), "boxset-tile-${b.slug}", if (i == 0) first else null, maxWidth) } }
         item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { Column(Modifier.padding(top = 18.dp)) { Kicker("Browse  /  ${STUDIOS.size} studios"); T("Studios", 28.sp, FontWeight.ExtraBold, modifier = Modifier.padding(top = 4.dp), spacing = (-1).sp) } }
         itemsIndexed(STUDIOS, key = { _, b -> "studio-" + b.slug }) { _, b -> BoxWithConstraints { BrandTile(b, art?.get(b.slug), "studio-tile-${b.slug}", width = maxWidth) } }
@@ -262,6 +262,7 @@ fun BrandScreen(b: Hub) {
     val first = rememberEntryFocus()
     Column(Modifier.fillMaxSize().testTag("brand-screen")) {
         Column(Modifier.padding(start = pad, top = 18.dp, bottom = 8.dp)) {
+            if (Device.phone) { BackChip(); Spacer(Modifier.height(12.dp)) }
             Kicker(if (network) "Browse  /  By network" else "Browse  /  Studios & box sets"); T(b.name, 34.sp, FontWeight.ExtraBold, modifier = Modifier.padding(top = 4.dp), spacing = (-1).sp)
         }
         Row(Modifier.padding(horizontal = pad), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -273,7 +274,7 @@ fun BrandScreen(b: Hub) {
             items.isEmpty() && failed -> Column(Modifier.fillMaxWidth().padding(40.dp), horizontalAlignment = Alignment.CenterHorizontally) { T("Couldn't load this right now", 16.sp, FontWeight.SemiBold, Txt2); Spacer(Modifier.height(14.dp)); PillButton("Try again", Lucide.RefreshCw, tag = "retry-button") { more() } }
             items.isEmpty() && !busy && page > 0 -> T("Nothing here right now.", 14.sp, FontWeight.Normal, Txt3, Modifier.padding(horizontal = pad))
             items.isEmpty() -> Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) { Spinner() }
-            else -> LazyVerticalGrid(GridCells.Fixed(7), Modifier.fillMaxSize(), contentPadding = PaddingValues(start = pad, end = pad, top = 8.dp, bottom = 30.dp), horizontalArrangement = Arrangement.spacedBy(gap()), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+            else -> LazyVerticalGrid(GridCells.Fixed(if (Device.phone) 3 else 7), Modifier.fillMaxSize(), contentPadding = PaddingValues(start = pad, end = pad, top = 8.dp, bottom = 30.dp), horizontalArrangement = Arrangement.spacedBy(gap()), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 itemsIndexed(items, key = { _, t -> t.id }) { i, t ->
                     if (i >= items.size - 8) LaunchedEffect(items.size) { more() }
                     BoxWithConstraints { PosterCard(t, "brand-$i", width = maxWidth, onLong = { toggleList(t) }) { Nav.open(t) } }
@@ -286,6 +287,7 @@ fun BrandScreen(b: Hub) {
 /** An actor's page: photo, a little about them, and everything they've been in. */
 @Composable
 fun PersonScreen(id: String, name: String) {
+    if (Device.phone) { MPerson(id, name); return }
     val l = rememberLoad("person", id) { Tmdb.person(id) }
     val first = rememberEntryFocus(l.value != null)
     Loaded(l, Modifier.padding(top = 80.dp)) { p ->
@@ -345,7 +347,7 @@ fun StreamPicker(m: Meta, ep: Episode?, close: () -> Unit) {
     val first = rememberEntryFocus(l.value != null)
     BackHandler { close() }
     Box(Modifier.fillMaxSize().background(Color(0xE6030510)).testTag("stream-picker"), contentAlignment = Alignment.Center) {
-        Column(Modifier.width(760.dp).heightIn(max = 560.dp).clip(RoundedCornerShape(22.dp)).background(Surface).border(1.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(22.dp)).padding(28.dp)) {
+        Column(Modifier.padding(horizontal = if (Device.phone) 12.dp else 0.dp).widthIn(max = 760.dp).fillMaxWidth().heightIn(max = 560.dp).clip(RoundedCornerShape(22.dp)).background(Surface).border(1.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(22.dp)).padding(if (Device.phone) 18.dp else 28.dp)) {
             Kicker("Choose stream"); T(if (ep != null) "${m.t.name} · S%02dE%02d".format(ep.season, ep.number) else m.t.name, 24.sp, FontWeight.ExtraBold, modifier = Modifier.padding(top = 6.dp, bottom = 14.dp))
             Loaded(l) { list ->
                 if (list.isEmpty()) T("No sources found for this yet — try again later.", 14.sp, FontWeight.Normal, Txt3)

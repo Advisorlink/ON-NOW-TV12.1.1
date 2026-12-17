@@ -26,6 +26,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -217,8 +218,15 @@ class MoviesActivity : ComponentActivity() {
         tv.vesper.app.PlayerDockSkin.brand = "ON NOW MOVIES"
         EpisodeQueue.install(this)
         Diag.install()
-        Phone.start(this)
-        setContent { TvCanvas { Root() } }
+        Device.phone = isPhone(this)
+        requestedOrientation = if (Device.phone) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        if (Device.phone) {
+            // A phone keeps its status bar and lets the keyboard push the page up; the TV stays full screen.
+            window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN)
+            window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+            androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
+        } else Phone.start(this)
+        setContent { if (Device.phone) PhoneCanvas { Root() } else TvCanvas { Root() } }
     }
 
     override fun onResume() { super.onResume(); Nav.paused = false; closePlayers = { startActivity(Intent(this, MoviesActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NO_ANIMATION)) }; Player.returned(this) }
@@ -235,7 +243,7 @@ private fun Root() {
         !Account.signedIn -> LoginScreen()
         !Store.ready -> Box(Modifier.fillMaxSize().background(Bg), contentAlignment = Alignment.Center) { Spinner() }
         Store.profile == null -> ProfilesScreen()
-        else -> App()
+        else -> if (Device.phone) MobileApp() else App()
     }
 }
 
@@ -256,7 +264,7 @@ fun App() {
 }
 
 @Composable
-private fun Screens() {
+internal fun Screens() {
     val holder = rememberSaveableStateHolder()
     val dir = if (Nav.forward) 1 else -1
     AnimatedContent(
@@ -353,7 +361,7 @@ private fun TopBar(big: Boolean) {
 }
 
 @Composable
-private fun AvatarButton() {
+internal fun AvatarButton() {
     val p = Store.profile
     Press({ Nav.account = true }, tag = "account-button", shape = CircleShape, lift = 1.1f) { f ->
         Box(Modifier.size(44.dp).background(Brush.linearGradient(listOf(Color(0xFF2A3260), Tile)), CircleShape).border(1.5.dp, if (f) Brand else VioletHi, CircleShape), contentAlignment = Alignment.Center) {
@@ -363,10 +371,10 @@ private fun AvatarButton() {
 }
 
 @Composable
-private fun BoxScope.Toast() {
+internal fun BoxScope.Toast() {
     val msg = Nav.message
     LaunchedEffect(msg) { if (msg != null) { delay(3800); if (Nav.message == msg) Nav.message = null } }
-    AnimatedVisibility(msg != null, Modifier.align(Alignment.BottomCenter).padding(bottom = 46.dp), enter = fadeIn() + slideInVertically { it / 2 }, exit = fadeOut()) {
+    AnimatedVisibility(msg != null, Modifier.align(Alignment.BottomCenter).padding(bottom = if (Device.phone) 92.dp else 46.dp, start = 20.dp, end = 20.dp), enter = fadeIn() + slideInVertically { it / 2 }, exit = fadeOut()) {
         Box(Modifier.clip(CircleShape).background(Color(0xFF232A52)).padding(horizontal = 20.dp, vertical = 11.dp)) { T(msg ?: "", 13.5.sp, FontWeight.SemiBold, modifier = Modifier.widthIn(max = 620.dp), lines = 2) }
     }
 }
@@ -402,16 +410,16 @@ private fun LaunchScreen(l: Launch) {
 @Composable
 fun Dialog(kicker: String, title: String, body: String, content: @Composable RowScope.() -> Unit) {
     Box(Modifier.fillMaxSize().background(Color(0xD9030510)), contentAlignment = Alignment.Center) {
-        Column(Modifier.width(520.dp).clip(RoundedCornerShape(22.dp)).background(Surface).border(1.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(22.dp)).padding(32.dp)) {
+        Column(Modifier.padding(horizontal = 16.dp).widthIn(max = 520.dp).fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Surface).border(1.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(22.dp)).padding(if (Device.phone) 22.dp else 32.dp)) {
             Kicker(kicker); Spacer(Modifier.height(8.dp)); T(title, 26.sp, FontWeight.ExtraBold, lines = 2)
             if (body.isNotEmpty()) { Spacer(Modifier.height(8.dp)); T(body, 14.sp, FontWeight.Normal, Txt2, lines = 3) }
-            Spacer(Modifier.height(24.dp)); Row(horizontalArrangement = Arrangement.spacedBy(12.dp), content = content)
+            Spacer(Modifier.height(24.dp)); Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(if (Device.phone) 8.dp else 12.dp), content = content)
         }
     }
 }
 
 @Composable
-private fun ExitAsk() {
+internal fun ExitAsk() {
     val act = LocalContext.current as? ComponentActivity
     BackHandler { Nav.exitAsk = false }
     val fr = rememberEntryFocus()
@@ -422,7 +430,7 @@ private fun ExitAsk() {
 }
 
 @Composable
-private fun AccountPanel() {
+internal fun AccountPanel() {
     BackHandler { Nav.account = false }
     val fr = rememberEntryFocus()
     Dialog("Account", "Signed in as ${Account.user}", "Watching as ${Store.profile?.name ?: ""}. Profiles, Continue Watching and My List are the same as ON NOW TV V2.") {

@@ -124,6 +124,46 @@ fun Kicker(text: String, modifier: Modifier = Modifier, color: Color = Brand) = 
 /** The control that was last pressed, so focus returns there after the player or a page closes. */
 object LastFocus { var fr: FocusRequester? = null }
 
+/** True on a handset: upright, touch, tabs along the bottom. Set once when the app opens. */
+object Device { var phone = false }
+
+fun isTvDevice(ctx: android.content.Context): Boolean {
+    val pm = ctx.packageManager
+    val cfg = ctx.resources.configuration
+    val ui = (cfg.uiMode and android.content.res.Configuration.UI_MODE_TYPE_MASK) == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION
+    val dm = android.util.DisplayMetrics()
+    @Suppress("DEPRECATION") (ctx.getSystemService(android.content.Context.WINDOW_SERVICE) as android.view.WindowManager).defaultDisplay.getRealMetrics(dm)
+    val box = dm.densityDpi <= 160 && maxOf(dm.widthPixels, dm.heightPixels) >= 1280
+    // Cheap boxes often claim a touchscreen and no TV features, but they have no motion sensor and no battery; every phone has both.
+    val noSensor = (ctx.getSystemService(android.content.Context.SENSOR_SERVICE) as? android.hardware.SensorManager)?.getDefaultSensor(android.hardware.Sensor.TYPE_ACCELEROMETER) == null
+    val noBattery = runCatching { ctx.registerReceiver(null, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED))?.getBooleanExtra(android.os.BatteryManager.EXTRA_PRESENT, true) == false }.getOrDefault(false)
+    return ui || pm.hasSystemFeature("android.software.leanback") || pm.hasSystemFeature("android.software.leanback_only") || pm.hasSystemFeature("amazon.hardware.fire_tv") ||
+        pm.hasSystemFeature("android.hardware.type.television") || !pm.hasSystemFeature("android.hardware.touchscreen") || box || noSensor || noBattery
+}
+
+/** A real handset: touch, battery, motion sensor, small screen and a display that is naturally upright. Everything else gets the TV layout. */
+fun isPhone(ctx: android.content.Context): Boolean {
+    if (isTvDevice(ctx)) return false
+    if (ctx.resources.configuration.smallestScreenWidthDp >= 600) return false
+    val dm = android.util.DisplayMetrics()
+    @Suppress("DEPRECATION") val disp = (ctx.getSystemService(android.content.Context.WINDOW_SERVICE) as android.view.WindowManager).defaultDisplay
+    @Suppress("DEPRECATION") disp.getRealMetrics(dm)
+    val turned = disp.rotation == android.view.Surface.ROTATION_90 || disp.rotation == android.view.Surface.ROTATION_270
+    return if (turned) dm.widthPixels > dm.heightPixels else dm.heightPixels > dm.widthPixels
+}
+
+/** Phones draw on a canvas 390 across the short side, so every handset gets the same proportions whatever its size or font setting. */
+@Composable
+fun PhoneCanvas(content: @Composable () -> Unit) {
+    val cfg = LocalConfiguration.current
+    val real = LocalDensity.current
+    val d = minOf(cfg.screenWidthDp, cfg.screenHeightDp) * real.density / 390f
+    val canvas = remember(cfg, d) { android.content.res.Configuration(cfg).apply { screenWidthDp = Math.round(cfg.screenWidthDp * real.density / d); screenHeightDp = Math.round(cfg.screenHeightDp * real.density / d); densityDpi = Math.round(d * 160f); fontScale = 1f } }
+    CompositionLocalProvider(LocalDensity provides Density(d, 1f), LocalConfiguration provides canvas) {
+        Box(Modifier.fillMaxSize().background(Bg).windowInsetsPadding(WindowInsets.safeDrawing)) { content() }
+    }
+}
+
 /** Every TV draws on the same 1280-wide canvas so the layout is identical on every box. */
 @Composable
 fun TvCanvas(content: @Composable () -> Unit) {
@@ -263,7 +303,7 @@ fun <T> Loaded(l: Load<T>, modifier: Modifier = Modifier, content: @Composable (
     }
 }
 
-val pad: Dp get() = 51.dp
+val pad: Dp get() = if (Device.phone) 16.dp else 51.dp
 
 /** Wide picture for a title: its own backdrop, or the standard one for its IMDb id. */
 fun artFor(t: Title): String = t.backdrop.ifEmpty { if (t.id.startsWith("tt")) "https://images.metahub.space/background/medium/${t.id}/img" else "" }

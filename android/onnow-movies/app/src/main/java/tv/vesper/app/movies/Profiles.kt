@@ -5,6 +5,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -60,6 +61,7 @@ private fun MessageToast() {
     LaunchedEffect(Nav.message) { if (Nav.message != null) { kotlinx.coroutines.delay(3000); Nav.message = null } }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun ProfilesScreen() {
     var adding by remember { mutableStateOf(false) }
@@ -85,7 +87,8 @@ fun ProfilesScreen() {
         Logo(false, width = 210.dp); Spacer(Modifier.height(18.dp))
         T(if (manage) "Manage profiles" else "Who's watching?", 38.sp, FontWeight.ExtraBold, modifier = Modifier.testTag("profiles-title"))
         T(if (manage) "Choose a profile to change or delete it" else "", 14.sp, FontWeight.Normal, Txt2, Modifier.padding(top = 6.dp).height(22.dp)); Spacer(Modifier.height(20.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(30.dp)) {
+        val av = if (Device.phone) 92.dp else 118.dp
+        androidx.compose.foundation.layout.FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(if (Device.phone) 22.dp else 30.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(18.dp), maxItemsInEachRow = if (Device.phone) 3 else 7) {
             Store.profiles.take(6).forEachIndexed { i, p ->
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Press({
@@ -97,7 +100,7 @@ fun ProfilesScreen() {
                             else -> Store.choose(p)
                         }
                     }, tag = "profile-$i", shape = CircleShape, lift = 1.1f, requester = if (i == 0) first else null) { _ ->
-                        Avatar(p.avatarId, p.name, 118.dp, p.kids)
+                        Avatar(p.avatarId, p.name, av, p.kids)
                         if (manage && !p.kids && p.id != "global") Box(Modifier.fillMaxSize().background(Color(0x8805070D)), contentAlignment = Alignment.Center) { Icon(Lucide.Pencil, null, Modifier.size(34.dp), tint = Txt) }
                     }
                     T(p.name, 16.sp, FontWeight.Bold, modifier = Modifier.padding(top = 12.dp))
@@ -106,7 +109,7 @@ fun ProfilesScreen() {
             }
             if (!manage && Store.profiles.size < 6) Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Press({ adding = true }, tag = "profile-add", shape = CircleShape, lift = 1.1f) { f ->
-                    Box(Modifier.size(118.dp).background(Color.White.copy(alpha = if (f) 0.16f else 0.06f)).border(2.dp, Color.White.copy(alpha = 0.25f), CircleShape), contentAlignment = Alignment.Center) { Icon(Lucide.Plus, null, Modifier.size(40.dp), tint = Txt) }
+                    Box(Modifier.size(av).background(Color.White.copy(alpha = if (f) 0.16f else 0.06f)).border(2.dp, Color.White.copy(alpha = 0.25f), CircleShape), contentAlignment = Alignment.Center) { Icon(Lucide.Plus, null, Modifier.size(40.dp), tint = Txt) }
                 }
                 T("Add profile", 16.sp, FontWeight.Bold, Txt2, Modifier.padding(top = 12.dp))
             }
@@ -133,16 +136,16 @@ fun ProfileEditor(id: String, close: () -> Unit) {
     Column(Modifier.fillMaxSize().background(Bg).background(Brush.verticalGradient(0f to Color(0xFF1A1440), 0.6f to Color.Transparent)).padding(horizontal = pad, vertical = 34.dp).testTag("profile-edit")) {
         Kicker("Edit profile  /  ${p.name}")
         if (step != "delete") T(when (step) { "name" -> "Change name"; "avatar" -> "Change picture"; "theme" -> "Change colours"; "photo" -> "Add your own photo"; "movies" -> "Which movies do you like?"; "shows" -> "Which TV shows do you like?"; "pin" -> "Choose a new PIN"; "delete" -> "Delete ${p.name}?"; else -> p.name },
-            32.sp, FontWeight.ExtraBold, modifier = Modifier.padding(top = 4.dp, bottom = 18.dp).testTag("profile-step-title"), spacing = (-1).sp)
+            if (Device.phone) 23.sp else 32.sp, FontWeight.ExtraBold, modifier = Modifier.padding(top = 4.dp, bottom = 18.dp).testTag("profile-step-title"), spacing = (-1).sp)
         when (step) {
             "menu" -> Row {
-                Column(Modifier.width(220.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Avatar(p.avatarId, p.name, 150.dp)
+                Column(Modifier.width(if (Device.phone) 104.dp else 220.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Avatar(p.avatarId, p.name, if (Device.phone) 92.dp else 150.dp)
                     Mono(if (p.pin.length == 4) "PIN on" else "No PIN", 9.sp, Txt2, Modifier.padding(top = 14.dp), spacing = 1.6.sp)
                     Mono("Autoplay " + if (autoplay) "on" else "off", 9.sp, Txt2, Modifier.padding(top = 6.dp), spacing = 1.6.sp)
                 }
                 val fr = rememberEntryFocus()
-                Column(Modifier.padding(start = 30.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.padding(start = if (Device.phone) 14.dp else 30.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     PillButton("Change name", Lucide.Pencil, tag = "edit-name", requester = fr) { name = p.name; step = "name" }
                     PillButton("Change picture", Lucide.Image, tag = "edit-picture") { step = "avatar" }
                     PillButton("Colour theme", Lucide.Palette, tag = "edit-theme") { step = "theme" }
@@ -156,7 +159,7 @@ fun ProfileEditor(id: String, close: () -> Unit) {
             }
             "name" -> {
                 val fr = rememberEntryFocus()
-                Column(Modifier.width(420.dp)) {
+                Column(Modifier.widthIn(max = 420.dp).fillMaxWidth()) {
                     Field(name, { name = it.take(20) }, "Profile name", "profile-name", fr, onDone = { if (name.isNotBlank()) { Store.updateProfile(id, name = name.trim()); saved("Name saved") } })
                     Spacer(Modifier.height(16.dp))
                     PillButton("Save", Lucide.Check, primary = true, tag = "profile-name-save") { if (name.isBlank()) Nav.message = "Type a name first" else { Store.updateProfile(id, name = name.trim()); saved("Name saved") } }
@@ -223,13 +226,13 @@ fun ProfileSetup(close: () -> Unit) {
     Column(Modifier.fillMaxSize().background(Bg).background(Brush.verticalGradient(0f to Color(0xFF1A1440), 0.6f to Color.Transparent)).padding(horizontal = pad, vertical = 34.dp).testTag("profile-setup")) {
         Kicker("New profile  /  Step $n of 6")
         if (!popup) T(when (step) { "name" -> "What's your name?"; "avatar" -> "Pick your picture"; "theme" -> "Pick your colours"; "photo" -> "Add your own photo"; "movies" -> "Which movies do you like?"; "shows" -> "Which TV shows do you like?"; "autoplay" -> "Autoplay"; "pinask" -> "Lock this profile?"; else -> "" },
-            32.sp, FontWeight.ExtraBold, modifier = Modifier.padding(top = 4.dp, bottom = 18.dp).testTag("profile-step-title"), spacing = (-1).sp)
+            if (Device.phone) 23.sp else 32.sp, FontWeight.ExtraBold, modifier = Modifier.padding(top = 4.dp, bottom = 18.dp).testTag("profile-step-title"), spacing = (-1).sp)
         when (step) {
             "name" -> {
                 val fr = rememberEntryFocus()
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Avatar(avatar, name, 110.dp); Spacer(Modifier.width(28.dp))
-                    Column(Modifier.width(420.dp)) {
+                    Column(Modifier.widthIn(max = 420.dp).fillMaxWidth()) {
                         Field(name, { name = it.take(20) }, "Profile name", "profile-name", fr, onDone = { if (name.isNotBlank()) step = "avatar" })
                         Spacer(Modifier.height(16.dp))
                         PillButton("Next", Lucide.ArrowRight, primary = true, tag = "profile-name-next") { if (name.isBlank()) Nav.message = "Type a name first" else step = "avatar" }
@@ -253,7 +256,7 @@ fun ProfileSetup(close: () -> Unit) {
 private fun Choice(title: String, body: String, yes: String, yesTag: String, no: String, noTag: String, onYes: () -> Unit, onNo: () -> Unit) {
     val fr = rememberEntryFocus()
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Column(Modifier.width(520.dp).background(Color(0xFF12172E), RoundedCornerShape(22.dp)).border(1.dp, Brand.copy(alpha = 0.45f), RoundedCornerShape(22.dp)).padding(horizontal = 30.dp, vertical = 26.dp).testTag("profile-popup")) {
+        Column(Modifier.widthIn(max = 520.dp).fillMaxWidth().background(Color(0xFF12172E), RoundedCornerShape(22.dp)).border(1.dp, Brand.copy(alpha = 0.45f), RoundedCornerShape(22.dp)).padding(horizontal = if (Device.phone) 20.dp else 30.dp, vertical = 26.dp).testTag("profile-popup")) {
             T(title, 24.sp, FontWeight.ExtraBold, spacing = (-0.6).sp)
             T(body, 14.sp, FontWeight.Normal, Txt2, Modifier.padding(top = 10.dp), lines = 4, lh = 1.5f)
             Row(Modifier.padding(top = 22.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -267,7 +270,7 @@ private fun Choice(title: String, body: String, yes: String, yesTag: String, no:
 @Composable
 private fun ThemeStep(current: String, pick: (String) -> Unit) {
     val first = rememberEntryFocus()
-    LazyVerticalGrid(GridCells.Fixed(5), Modifier.fillMaxSize().testTag("profile-step-theme"), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    LazyVerticalGrid(GridCells.Fixed(if (Device.phone) 2 else 5), Modifier.fillMaxSize().testTag("profile-step-theme"), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         itemsIndexed(LOOKS, key = { _, l -> l.id }) { i, l ->
             Press({ pick(l.id) }, tag = "theme-" + l.id.ifEmpty { "ice" }, shape = RoundedCornerShape(16.dp), lift = 1.06f, requester = if (i == 0) first else null) { _ ->
                 Column(Modifier.fillMaxWidth().height(112.dp).background(Brush.linearGradient(listOf(l.accent.copy(alpha = 0.30f), Color(0xFF0B0F1E)))).border(if (l.id == current) 3.dp else 1.dp, if (l.id == current) l.bright else l.accent.copy(alpha = 0.45f), RoundedCornerShape(16.dp)).padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) {
@@ -283,10 +286,10 @@ private fun ThemeStep(current: String, pick: (String) -> Unit) {
 private fun AvatarStep(current: String, name: String, upload: () -> Unit, pick: (String) -> Unit) {
     val first = rememberEntryFocus()
     Row(Modifier.fillMaxSize()) {
-        Column(Modifier.width(200.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (!Device.phone) Column(Modifier.width(200.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Avatar(current, name, 150.dp); T(name, 18.sp, FontWeight.Bold, modifier = Modifier.padding(top = 12.dp))
         }
-        LazyVerticalGrid(GridCells.Fixed(8), Modifier.weight(1f).fillMaxHeight().testTag("profile-step-avatar"), contentPadding = PaddingValues(start = 20.dp, end = 10.dp, top = 6.dp, bottom = 30.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        LazyVerticalGrid(GridCells.Fixed(if (Device.phone) 4 else 8), Modifier.weight(1f).fillMaxHeight().testTag("profile-step-avatar"), contentPadding = PaddingValues(start = if (Device.phone) 0.dp else 20.dp, end = 10.dp, top = 6.dp, bottom = 30.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             item(span = { GridItemSpan(maxLineSpan) }) { Row { PillButton("Add your own photo", Lucide.Camera, tag = "avatar-upload-your-own", requester = first, onClick = upload) } }
             AVATAR_ROWS.forEach { (label, ids) ->
                 item(span = { GridItemSpan(maxLineSpan) }) { Kicker(label, Modifier.padding(top = 8.dp)) }
@@ -302,6 +305,7 @@ private fun AvatarStep(current: String, name: String, upload: () -> Unit, pick: 
 @Composable
 private fun PhotoStep(back: () -> Unit, done: (String) -> Unit) {
     val fr = rememberEntryFocus()
+    if (Device.phone) { MPhotoPick(back, done); return }
     DisposableEffect(Unit) { Phone.onPhoto = { url -> done(Store.saveAvatar(url)) }; onDispose { Phone.onPhoto = null } }
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (Phone.url.isNotEmpty()) QrCode(Phone.url + "photo", Modifier.size(210.dp).testTag("photo-qr"))
@@ -326,8 +330,8 @@ private fun GenreStep(movies: Boolean, picked: MutableList<Int>, picks: MutableL
     val covers = rememberLoad("bygenres", kind, sel) { if (sel.isEmpty()) emptyList() else Net.get("/api/tmdb/by-genres/$kind?genre_ids=$sel&limit=30").optJSONArray("data").let { a -> (0 until (a?.length() ?: 0)).mapNotNull { a?.optJSONObject(it) }.filter { it.optString("poster").isNotEmpty() } } }
     val fr = rememberEntryFocus()
     fun same(a: org.json.JSONObject, b: org.json.JSONObject) = a.optLong("tmdb_id") == b.optLong("tmdb_id") && a.optString("type") == b.optString("type")
-    Row(Modifier.fillMaxSize()) {
-        Column(Modifier.weight(0.42f)) {
+    Panes {
+        Column {
             T("Pick as many as you like. This shapes what this profile is shown first.", 13.sp, FontWeight.Normal, Txt2, Modifier.padding(bottom = 12.dp), lines = 2)
             Row(Modifier.padding(bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 PillButton(if (movies) "Next: TV shows" else "Save and continue", Lucide.ArrowRight, primary = true, tag = "viewing-style-next", requester = fr, onClick = next)
@@ -339,7 +343,7 @@ private fun GenreStep(movies: Boolean, picked: MutableList<Int>, picks: MutableL
                 }
             }
         }
-        Column(Modifier.weight(0.58f).padding(start = 28.dp)) {
+        Column(Modifier.padding(start = if (Device.phone) 0.dp else 28.dp, top = if (Device.phone) 10.dp else 0.dp)) {
             val mine = picks.count { it.optString("type") == type }
             Row(Modifier.padding(bottom = 10.dp).height(22.dp), verticalAlignment = Alignment.CenterVertically) {
                 Kicker(if (sel.isEmpty()) "Covers show up here as you pick genres" else "Top ${if (movies) "movies" else "shows"} for your genres")
@@ -349,7 +353,7 @@ private fun GenreStep(movies: Boolean, picked: MutableList<Int>, picks: MutableL
             if (sel.isEmpty()) Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = 0.04f), RoundedCornerShape(18.dp)).border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(18.dp)), contentAlignment = Alignment.Center) {
                 T("Choose a genre on the left", 16.sp, FontWeight.SemiBold, Txt3)
             } else Loaded(covers) { list ->
-                LazyVerticalGrid(GridCells.Fixed(5), Modifier.fillMaxSize().testTag("viewing-style-titles"), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                LazyVerticalGrid(GridCells.Fixed(if (Device.phone) 4 else 5), Modifier.fillMaxSize().testTag("viewing-style-titles"), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     itemsIndexed(list, key = { _, o -> o.optLong("tmdb_id") }) { n, o ->
                         val on = picks.any { same(it, o) }
                         Press({ if (on) picks.removeAll { same(it, o) } else picks.add(org.json.JSONObject().put("tmdb_id", o.optLong("tmdb_id")).put("type", type).put("title", o.optString("title")).put("poster", o.optString("poster")).put("backdrop", o.optString("backdrop")).put("year", o.optString("year"))) }, tag = "viewing-style-title-$n", shape = RoundedCornerShape(10.dp), lift = 1.08f) { _ ->
