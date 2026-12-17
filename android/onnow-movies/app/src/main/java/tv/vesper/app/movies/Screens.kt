@@ -669,7 +669,7 @@ fun LoginScreen() {
     val go = { if (!busy) { if (u.isBlank() || p.isEmpty()) err = "Enter your username and password" else { busy = true; err = ""; scope.launch { err = Account.login(u.trim(), p) ?: ""; busy = false } } } }
     Row(Modifier.fillMaxSize().background(Bg).background(Brush.verticalGradient(0f to Color(0xFF1A1440), 0.6f to Color.Transparent)).padding(horizontal = 90.dp).testTag("login-screen"), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Logo(true); Spacer(Modifier.height(34.dp))
+            Logo(true, width = 320.dp); Spacer(Modifier.height(24.dp))
             T("Sign in to watch", 34.sp, FontWeight.ExtraBold); Spacer(Modifier.height(8.dp))
             T("Use the same username and password as ON NOW TV V2.", 15.sp, FontWeight.Normal, Txt2)
         }

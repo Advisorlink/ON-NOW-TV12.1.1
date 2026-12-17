@@ -277,8 +277,34 @@ private fun Screens() {
     }
 }
 
+/** Turns the teal logo into the theme's colour: its hue is swung round to the accent's and its strength follows the accent's (grey on a grey theme). */
+private fun logoTint(accent: Color): androidx.compose.ui.graphics.ColorFilter {
+    val hsv = FloatArray(3); android.graphics.Color.colorToHSV(android.graphics.Color.argb(255, (accent.red * 255).toInt(), (accent.green * 255).toInt(), (accent.blue * 255).toInt()), hsv)
+    val r = Math.toRadians((hsv[0] - 179f).toDouble()); val c = kotlin.math.cos(r).toFloat(); val n = kotlin.math.sin(r).toFloat(); val k = (hsv[1] / 0.8f).coerceAtMost(1.15f)
+    val lr = 0.213f; val lg = 0.715f; val lb = 0.072f
+    val hue = androidx.compose.ui.graphics.ColorMatrix(floatArrayOf(
+        lr + c * (1 - lr) - n * lr, lg - c * lg - n * lg, lb - c * lb + n * (1 - lb), 0f, 0f,
+        lr - c * lr + n * 0.143f, lg + c * (1 - lg) + n * 0.140f, lb - c * lb - n * 0.283f, 0f, 0f,
+        lr - c * lr - n * (1 - lr), lg - c * lg + n * lg, lb + c * (1 - lb) + n * lb, 0f, 0f,
+        0f, 0f, 0f, 1f, 0f))
+    val out = androidx.compose.ui.graphics.ColorMatrix().apply { setToSaturation(k) }; out *= hue
+    return androidx.compose.ui.graphics.ColorFilter.colorMatrix(out)
+}
+private const val LOGO_ART = "https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/artifacts/30e9f1e59546cf72_1797495671182.png"
+
+/** The ON NOW TV Movies badge, in the theme's colour. Until the picture is on the box (or with no internet) the plain drawn mark stands in. */
 @Composable
-fun Logo(big: Boolean, modifier: Modifier = Modifier) {
+fun Logo(big: Boolean, modifier: Modifier = Modifier, width: androidx.compose.ui.unit.Dp = if (big) 220.dp else 132.dp) {
+    var state by remember { mutableIntStateOf(0) }   // 0 loading, 1 shown, 2 failed
+    Box(modifier) {
+        if (state == 2) DrawnLogo(big)
+        else coil.compose.AsyncImage(coil.request.ImageRequest.Builder(LocalContext.current).data(LOGO_ART).size(900).build(), "ON NOW TV Movies", Modifier.size(width, width / 2).testTag("app-logo"),
+            contentScale = androidx.compose.ui.layout.ContentScale.Fit, colorFilter = logoTint(Brand), onSuccess = { state = 1 }, onError = { state = 2 })
+    }
+}
+
+@Composable
+private fun DrawnLogo(big: Boolean, modifier: Modifier = Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         val s = if (big) 78.dp else 30.dp
         Box(Modifier.size(s).clip(RoundedCornerShape(if (big) 20.dp else 8.dp)).background(Tile).border(if (big) 2.dp else 1.dp, Brush.linearGradient(listOf(VioletHi, Brand)), RoundedCornerShape(if (big) 20.dp else 8.dp)), contentAlignment = Alignment.Center) {
@@ -304,7 +330,7 @@ private fun TopBar(big: Boolean) {
     val glass = Brush.verticalGradient(listOf(Color(0xF22A3260), Color(0xF2121733), Color(0xF2080B1A)))
     val bevel = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.42f), Color.White.copy(alpha = 0.05f)))
     Box(Modifier.fillMaxWidth().height(150.dp).focusGroup()) {
-        Logo(big, Modifier.align(Alignment.TopStart).padding(start = if (big) 64.dp else pad, top = if (big) 56.dp else 28.dp))
+        Logo(big, Modifier.align(Alignment.TopStart).padding(start = if (big) 36.dp else pad - 8.dp, top = 14.dp))
         Box(Modifier.align(Alignment.TopCenter).padding(top = 26.dp).height(46.dp)
             .drawBehind { drawRoundRect(Brush.verticalGradient(listOf(Color.Transparent, Violet.copy(alpha = 0.33f), Color.Transparent), -8.dp.toPx(), size.height + 26.dp.toPx()), androidx.compose.ui.geometry.Offset(-14.dp.toPx(), 4.dp.toPx()), androidx.compose.ui.geometry.Size(size.width + 28.dp.toPx(), size.height + 20.dp.toPx()), androidx.compose.ui.geometry.CornerRadius(40.dp.toPx())) }
             .background(glass, CircleShape).border(1.dp, bevel, CircleShape)) {
