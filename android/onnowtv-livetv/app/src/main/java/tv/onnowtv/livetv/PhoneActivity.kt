@@ -32,15 +32,14 @@ import java.util.concurrent.Executors
 /** Which home screen this device gets: handsets get the upright touch guide, everything else the TV guide. */
 object PhoneMode {
     @Volatile private var known: Boolean? = null
-    fun isPhone(ctx: Context): Boolean = known ?: runCatching { detect(ctx) }.getOrDefault(false).also { known = it }
+    fun isPhone(ctx: Context): Boolean = known ?: runCatching { detect(ctx) }.onSuccess { known = it }.onFailure { android.util.Log.w("PhoneMode", "detect failed", it) }.getOrDefault(false)
 
     /** Phone screens are drawn on a canvas 390 across the short side, like the Movies phone app, whatever the handset's own size or font setting. */
     fun canvas(base: Context): Context {
         if (!isPhone(base)) return Settings.wrap(base)
-        val dm = android.util.DisplayMetrics()
-        @Suppress("DEPRECATION") (base.getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager).defaultDisplay.getRealMetrics(dm)
         val cfg = android.content.res.Configuration(base.resources.configuration)
-        cfg.fontScale = 1f; cfg.densityDpi = Math.round(160f * minOf(dm.widthPixels, dm.heightPixels) / 390f)
+        val shortPx = cfg.smallestScreenWidthDp * base.resources.displayMetrics.density
+        cfg.fontScale = 1f; cfg.densityDpi = Math.round(160f * shortPx / 390f)
         return base.createConfigurationContext(cfg)
     }
 
@@ -55,18 +54,11 @@ object PhoneMode {
         val tvUi = (cfg.uiMode and android.content.res.Configuration.UI_MODE_TYPE_MASK) == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION
         if (tvUi || pm.hasSystemFeature("android.software.leanback") || pm.hasSystemFeature("amazon.hardware.fire_tv") || pm.hasSystemFeature("android.hardware.type.television")) return false
         if (!pm.hasSystemFeature("android.hardware.touchscreen")) return false
-        // Cheap boxes often claim a touchscreen, but they have no motion sensor and no battery; every phone has both.
-        val sensor = (ctx.getSystemService(Context.SENSOR_SERVICE) as? android.hardware.SensorManager)?.getDefaultSensor(android.hardware.Sensor.TYPE_ACCELEROMETER)
-        if (sensor == null) return false
-        val battery = runCatching { ctx.registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))?.getBooleanExtra(android.os.BatteryManager.EXTRA_PRESENT, true) != false }.getOrDefault(true)
-        if (!battery) return false
+        // A TV box is 540dp or more across its short side; a phone is well under that.
         if (cfg.smallestScreenWidthDp >= 600) return false
-        val dm = android.util.DisplayMetrics()
-        @Suppress("DEPRECATION") val disp = (ctx.getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager).defaultDisplay
-        @Suppress("DEPRECATION") disp.getRealMetrics(dm)
-        if (dm.densityDpi <= 160 && maxOf(dm.widthPixels, dm.heightPixels) >= 1280) return false
-        val turned = disp.rotation == android.view.Surface.ROTATION_90 || disp.rotation == android.view.Surface.ROTATION_270
-        return if (turned) dm.widthPixels > dm.heightPixels else dm.heightPixels > dm.widthPixels
+        // Cheap boxes that claim a touchscreen have no battery. Any doubt here counts as a phone.
+        val noBattery = runCatching { ctx.applicationContext.registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))?.getBooleanExtra(android.os.BatteryManager.EXTRA_PRESENT, true) == false }.getOrDefault(false)
+        return !noBattery
     }
 
     /** The guide to open once the channels are loaded. */

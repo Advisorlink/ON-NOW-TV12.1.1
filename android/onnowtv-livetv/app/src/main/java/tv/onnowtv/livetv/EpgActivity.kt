@@ -248,6 +248,8 @@ class EpgActivity : AppCompatActivity() {
             finish()
             return
         }
+        // Phones never use the TV guide, whichever way this screen was reached.
+        if (PhoneMode.isPhone(this)) { startActivity(Intent(this, PhoneActivity::class.java)); finish(); return }
         volumeControlStream = android.media.AudioManager.STREAM_MUSIC
         fullBundle = held
         bundle = tv.onnowtv.livetv.data.ParentalLock.visible(this, held).let { b ->
