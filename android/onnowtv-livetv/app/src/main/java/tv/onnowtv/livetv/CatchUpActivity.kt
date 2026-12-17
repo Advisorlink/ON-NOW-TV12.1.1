@@ -94,6 +94,7 @@ class CatchUpActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        PhoneMode.sideways(this)
         val full = BundleHolder.current ?: run { finish(); return }
         // Free the single provider connection held by the guide preview.
         if (LivePreviewSession.isAlive()) LivePreviewSession.release()

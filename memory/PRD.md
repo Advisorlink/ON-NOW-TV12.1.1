@@ -2225,3 +2225,7 @@ Recording: https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/
 ## Retro 3.18.1 (35) - 2026-12-15: QR on the console screen
 - Console screen has a "Scan to play with your phone" panel (top right) with a QR served by RetroHub `/qr.png` (zxing, made in Retro MainActivity.qrPng): encodes `Skin.roomUrl` (Games Night room; phones there follow into Retro) or, without it, this box's `http://<ip>:<retro port>`. Controller count shown under it. Hidden on the game-picker screen (user's mock-up has none).
 - Console backdrops regenerated with the console photo lower/left so the panel does not cover it. Logos were already on this screen since 3.16.1. QR rendering itself NOT run here (Android-only code); page checked in Chromium with a stand-in picture.
+
+## 2026-12-17 Phone versions (latest)
+- Movies 1.20.1 and Live TV 2.13.0 each ship one APK that shows a phone layout on handsets and the TV layout on boxes. Download pages: /get-movies.html, /get-livetv.html, /get-tunes.html (static, in frontend/public, go live on onnowhub.com via Save to GitHub). Neither phone layout has been run on a real phone yet; see CHANGELOG 2026-12-17 for what was and was not checked.
+- Open: user feedback from a real phone for both apps; Live TV Settings / Catch Up / full Sports Hub still use the TV screens on a phone; Tunes page still says "Trav".

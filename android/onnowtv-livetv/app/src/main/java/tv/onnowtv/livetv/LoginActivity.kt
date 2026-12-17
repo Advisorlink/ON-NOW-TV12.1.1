@@ -44,7 +44,7 @@ import java.net.URL
  * unchanged since v2.9.14.
  */
 class LoginActivity : AppCompatActivity() {
-    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(tv.onnowtv.livetv.data.Settings.wrap(newBase))
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(PhoneMode.canvas(newBase))
 
 
     private lateinit var usernameField: EditText
@@ -62,6 +62,7 @@ class LoginActivity : AppCompatActivity() {
         // super.onCreate so subsequent theming is correct.
         setTheme(R.style.Theme_OnNowLiveTV_NoActionBar)
         super.onCreate(savedInstanceState)
+        PhoneMode.upright(this)
         setContentView(R.layout.activity_login)
 
         usernameField = findViewById(R.id.login_username)

@@ -57,7 +57,7 @@ import java.net.URL
  *   4) A subtle pulsing glow on the V2 wordmark.
  */
 class MainActivity : AppCompatActivity() {
-    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(tv.onnowtv.livetv.data.Settings.wrap(newBase))
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(PhoneMode.canvas(newBase))
 
 
     companion object {
@@ -215,6 +215,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        PhoneMode.upright(this)
         // Reborn Play host: a stale launcher shortcut (ACTION_MAIN) must open the Reborn shell, not this loader.
         if (packageName == "tv.onnowtv.one" && intent?.action == Intent.ACTION_MAIN) {
             runCatching { startActivity(Intent(this, Class.forName("tv.rebornplay.RebornActivity")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)) }
@@ -251,7 +252,7 @@ class MainActivity : AppCompatActivity() {
         val held = BundleHolder.current
         if (held != null && held.channels.isNotEmpty() && !fullReload) {
             if (prefetchOnly) { finish(); return }
-            startActivity(Intent(this, EpgActivity::class.java).apply {
+            startActivity(Intent(this, PhoneMode.home(this)).apply {
                 addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             })
             @Suppress("DEPRECATION")
@@ -428,7 +429,7 @@ class MainActivity : AppCompatActivity() {
                                 )
                             }
                             if (prefetchOnly) { finish(); return }
-                            startActivity(Intent(this, EpgActivity::class.java).apply {
+                            startActivity(Intent(this, PhoneMode.home(this)).apply {
                                 addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
                                 intent?.getStringExtra("companion_stream_id")?.let {
                                     putExtra("companion_stream_id", it)
@@ -1105,7 +1106,7 @@ class MainActivity : AppCompatActivity() {
 
         // v2.18.5 — Slow loader path must ALSO forward the phone's
         // companion channel pick, or the app opens without tuning.
-        startActivity(Intent(this@MainActivity, EpgActivity::class.java).apply {
+        startActivity(Intent(this@MainActivity, PhoneMode.home(this@MainActivity)).apply {
             addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             this@MainActivity.intent?.getStringExtra("companion_stream_id")?.let {
                 putExtra("companion_stream_id", it)
