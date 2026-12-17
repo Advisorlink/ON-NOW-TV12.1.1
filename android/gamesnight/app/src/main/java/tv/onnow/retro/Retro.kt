@@ -50,7 +50,9 @@ class RetroHub(port: Int, private val asset: (String) -> InputStream?, private v
     private val states = File(dir, "states").apply { mkdirs() }
 
     fun shutdown() { runCatching { stop() } }
-    fun now(s: String, g: String) = synchronized(lock) { sys = s; game = g; publish() }
+    /** True while a game is on screen: nothing is downloaded behind it, so the game keeps the whole box to itself. */
+    @Volatile var playing = false
+    fun now(s: String, g: String) = synchronized(lock) { sys = s; game = g; playing = s.isNotEmpty(); publish() }
     private fun seatOf(id: String) = seats.indexOf(id)
     private fun publish() {
         for ((id, c) in conns) c.push(JSONObject().put("t", "you").put("p", seatOf(id)).put("sys", sys).put("game", game).toString())
@@ -83,21 +85,34 @@ class RetroHub(port: Int, private val asset: (String) -> InputStream?, private v
     private val libFile = File(dir, "library.json"); private val baseFile = File(dir, "library.base"); private val thumbs = File(dir, "thumb")
     @Volatile private var remote: JSONArray = runCatching { JSONArray(libFile.readText()) }.getOrDefault(JSONArray())
     @Volatile private var remoteAt = 0L
-    /** Reads the library from the server; with no answer the last list this box saw stays. */
+    private fun fetchLib(u: String): JSONArray? = runCatching {
+        val c = java.net.URL(u).openConnection() as java.net.HttpURLConnection; c.connectTimeout = 6000; c.readTimeout = 12000
+        if (c.responseCode != 200) return@runCatching null
+        val base = u.substringBeforeLast("retro/games"); val src = JSONObject(c.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }).getJSONArray("games"); val out = JSONArray()
+        for (i in 0 until src.length()) { val g = src.getJSONObject(i); if (g.optString("sys") !in setOf("nes", "snes")) continue
+            g.put("url", base + g.optString("rom")); for (k in arrayOf("cover", "snap")) if (g.optString(k).let { it.isNotEmpty() && it != "null" }) g.put(k, base + g.optString(k)) else g.remove(k); out.put(g) }
+        out
+    }.getOrNull()?.takeIf { it.length() > 0 }
+    /**
+     * Reads the library from the server; with no answer the last list this box saw stays. Every server is asked at once and the
+     * quickest one with games is used (games then download from that same server), so one slow server no longer slows every box.
+     * The server used last time gets a short head start, so a box does not hop between two that are equally quick.
+     */
     private fun refresh() {
         if (library.isEmpty() || SystemClock.elapsedRealtime() - remoteAt < 30000 && remoteAt != 0L) return
-        for (u in library) {
-            val got = runCatching {
-                val c = java.net.URL(u).openConnection() as java.net.HttpURLConnection; c.connectTimeout = 6000; c.readTimeout = 10000
-                if (c.responseCode != 200) return@runCatching null
-                val base = u.substringBeforeLast("retro/games"); val src = JSONObject(c.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }).getJSONArray("games"); val out = JSONArray()
-                for (i in 0 until src.length()) { val g = src.getJSONObject(i); if (g.optString("sys") !in setOf("nes", "snes")) continue
-                    g.put("url", base + g.optString("rom")); for (k in arrayOf("cover", "snap")) if (g.optString(k).let { it.isNotEmpty() && it != "null" }) g.put(k, base + g.optString(k)) else g.remove(k); out.put(g) }
-                out
-            }.getOrNull()?.takeIf { it.length() > 0 } ?: continue
-            remote = got; remoteAt = SystemClock.elapsedRealtime(); runCatching { libFile.writeText(got.toString()); baseFile.writeText(u.substringBeforeLast("retro/games")) }; return
+        val q = java.util.concurrent.LinkedBlockingQueue<Pair<String, JSONArray>>(); val none = JSONArray()
+        library.forEach { u -> Thread { q.put(u to (fetchLib(u) ?: none)) }.start() }
+        val last = runCatching { baseFile.readText() }.getOrDefault("")
+        var best: Pair<String, JSONArray>? = null; var left = library.size
+        while (left > 0) {
+            val got = q.poll(if (best == null) 20000L else 1200L, java.util.concurrent.TimeUnit.MILLISECONDS) ?: break; left--
+            if (got.second.length() == 0) continue
+            if (best == null || got.first.substringBeforeLast("retro/games") == last) best = got
+            if (best!!.first.substringBeforeLast("retro/games") == last || last.isEmpty()) break
         }
         remoteAt = SystemClock.elapsedRealtime()
+        val (u, list) = best ?: return
+        remote = list; runCatching { libFile.writeText(list.toString()); baseFile.writeText(u.substringBeforeLast("retro/games")) }
     }
     private fun list(): JSONArray {
         val l = JSONArray(asset("retro/games.json")?.use { it.readBytes().toString(Charsets.UTF_8) } ?: "[]"); val r = remote
@@ -136,6 +151,7 @@ class RetroHub(port: Int, private val asset: (String) -> InputStream?, private v
         if (!url.startsWith("https://") || library.none { url.startsWith(it.substringBeforeLast("retro/games")) }) return null
         val name = java.security.MessageDigest.getInstance("SHA-1").digest(url.toByteArray()).joinToString("") { "%02x".format(it) }
         val f = File(File(dir, "img").apply { mkdirs() }, name); if (f.length() > 0) return f
+        if (playing) return null
         return runCatching {
             val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection; c.connectTimeout = 8000; c.readTimeout = 15000
             if (c.responseCode != 200) return null
@@ -161,7 +177,7 @@ class RetroHub(port: Int, private val asset: (String) -> InputStream?, private v
     }
     private fun thumb(id: String): File? = File(thumbs, safe(id) + ".jpg").takeIf { it.length() > 0 }
     /** Fetches a game ahead of time while it is highlighted, so OK starts it straight away. */
-    fun warm(id: String) { val g = game(id) ?: return; rom(g.optString("file")) }
+    fun warm(id: String) { if (playing) return; val g = game(id) ?: return; rom(g.optString("file")) }
     private fun safe(s: String) = s.replace(Regex("[^A-Za-z0-9_-]"), "").take(60).ifEmpty { "x" }
     private fun text(code: NanoHTTPD.Response.Status, s: String, type: String = "text/plain") = NanoHTTPD.newFixedLengthResponse(code, type, s).also { it.addHeader("Cache-Control", "no-store") }
     private fun mime(p: String) = when (p.substringAfterLast('.')) { "html" -> "text/html; charset=utf-8"; "js" -> "application/javascript; charset=utf-8"; "css" -> "text/css"; "json" -> "application/json"; "wasm" -> "application/wasm"; "png" -> "image/png"; "jpg" -> "image/jpeg"; "webp" -> "image/webp"; else -> "application/octet-stream" }
@@ -288,7 +304,7 @@ class MainActivity : Activity() {
         } catch (t: Throwable) { fallback(n, id) }
     }
     /** The built-in emulator cannot run on this box: play this game, and the rest of this visit, on the web one. */
-    private fun fallback(n: Native?, id: String) { nativeOk = false; if (n != null) close(n); js("location.replace('index.html?play=$id')") }
+    private fun fallback(n: Native?, id: String) { nativeOk = false; if (n != null) close(n); Toast.makeText(this, "Using the backup player for this game. Sound may be rougher.", Toast.LENGTH_LONG).show(); js("location.replace('index.html?play=$id')") }
     private fun save(n: Native) { if (!n.ready) return; val h = hub ?: return
         runCatching { val s = n.view.serializeState(); if (s.isNotEmpty()) File(h.nativeState(n.id).path + ".tmp").let { it.writeBytes(s); it.renameTo(h.nativeState(n.id)) } }
         runCatching { val s = n.view.serializeSRAM(); if (s.isNotEmpty()) h.nativeState(n.id, "srm").writeBytes(s) } }

@@ -777,7 +777,11 @@ class ExoPlayerActivity : ComponentActivity(),
     // played fine, which made autoplay look dead while manual clicks
     // worked.  Autoplay now gets a full 30 s to first frame.
     private var vodResolver: VodRelayResolver? = null
-    private var directRecoveries = 0
+    private var sessStalls = 0; private var sessStallMs = 0L; private var sessStallAt = 0L; private var sessStarted = 0L; private var sessReady = false
+    private var sessSeekStalls = 0; private var sessSeekAt = 0L; @Volatile private var sessReopens = 0; private var sessRecoveries = 0
+    private var directRecoveries = 0; private var directRecoveryAt = 0L
+    /** Times the file link was swapped for a fresh one without the viewer seeing anything. */
+    @Volatile private var linkRefreshes = 0
     private val BUFFER_STALL_TIMEOUT_MS = 30_000L
     // v2.13.8 — Explicit user picks get a LONGER stall window: a deep
     // resume-position seek into a fresh HTTP stream (MKV cues at the
@@ -1318,7 +1322,7 @@ class ExoPlayerActivity : ComponentActivity(),
             .setUserAgent("Vesper-ExoPlayer/2.7.43")
             .setTransferListener(object : androidx.media3.datasource.TransferListener {
                 override fun onTransferInitializing(source: androidx.media3.datasource.DataSource, dataSpec: androidx.media3.datasource.DataSpec, isNetwork: Boolean) = StartTrace.asking()
-                override fun onTransferStart(source: androidx.media3.datasource.DataSource, dataSpec: androidx.media3.datasource.DataSpec, isNetwork: Boolean) { StartTrace.opened(dataSpec.position); if (directVod) VodWarm.spare(dataSpec.uri.toString()) }
+                override fun onTransferStart(source: androidx.media3.datasource.DataSource, dataSpec: androidx.media3.datasource.DataSpec, isNetwork: Boolean) { StartTrace.opened(dataSpec.position); if (sessReady) sessReopens++ }
                 override fun onBytesTransferred(source: androidx.media3.datasource.DataSource, dataSpec: androidx.media3.datasource.DataSpec, isNetwork: Boolean, bytesTransferred: Int) = StartTrace.read(bytesTransferred)
                 override fun onTransferEnd(source: androidx.media3.datasource.DataSource, dataSpec: androidx.media3.datasource.DataSpec, isNetwork: Boolean) {}
             })
@@ -1330,7 +1334,8 @@ class ExoPlayerActivity : ComponentActivity(),
             )
         // ON NOW TV Direct: skip the London gateway hop on every open/seek (see VodRelayResolver).
         val upstream: androidx.media3.datasource.DataSource.Factory = if (directVod)
-            androidx.media3.datasource.ResolvingDataSource.Factory(httpFactory, VodRelayResolver(okClient!!, "Vesper-ExoPlayer/2.7.43").also { vodResolver = it })
+            VodRelayResolver(okClient!!, "Vesper-ExoPlayer/2.7.43").also { vodResolver = it }.let { res ->
+                FreshLinkDataSource.Factory(androidx.media3.datasource.ResolvingDataSource.Factory(httpFactory, res), res) { linkRefreshes++; Log.w(TAG, "Direct link had expired - carried on with a fresh one") } }
         else httpFactory
         val mediaSourceFactory =
             DefaultMediaSourceFactory(this).setDataSourceFactory(upstream)
@@ -1404,8 +1409,10 @@ class ExoPlayerActivity : ComponentActivity(),
                 Log.e(TAG, "ExoPlayer error: ${error.errorCodeName}", error)
                 // Direct relay link expired / dropped: fetch a fresh one and carry on from the same spot.
                 val resolver = vodResolver
+                // Three in a row is a dead stream; three spread over a long film is not.
+                if (android.os.SystemClock.elapsedRealtime() - directRecoveryAt > 180_000L) directRecoveries = 0
                 if (resolver != null && error.errorCode in 2000..2999 && directRecoveries < 3) {
-                    directRecoveries++
+                    directRecoveries++; sessRecoveries++; directRecoveryAt = android.os.SystemClock.elapsedRealtime()
                     Log.w(TAG, "Direct stream dropped (${error.errorCodeName}) — re-resolving relay, attempt $directRecoveries")
                     resolver.invalidate()
                     player.prepare(); player.play()
@@ -1588,12 +1595,22 @@ class ExoPlayerActivity : ComponentActivity(),
         val startPos = if (startAtMs > 5_000L) startAtMs else 0L
         traceId = StartTrace.begin(engine.token, startPos, streamUrl); StartTrace.note("hops", intent.getIntExtra(EXTRA_RESTART_HOPS, 0))
         player.addListener(object : Player.Listener {
-            override fun onPlaybackStateChanged(state: Int) { StartTrace.mark(if (state == Player.STATE_READY) "ready_ms" else if (state == Player.STATE_BUFFERING) "buffering_ms" else "state$state") }
+            override fun onPlaybackStateChanged(state: Int) {
+                val now = android.os.SystemClock.elapsedRealtime()
+                if (state == Player.STATE_BUFFERING && sessReady && sessStallAt == 0L) sessStallAt = now
+                if (state == Player.STATE_READY) {
+                    // A wait straight after the viewer skipped is not a stall; one that comes by itself is.
+                    if (sessStallAt != 0L && now - sessStallAt > 700) { if (sessStallAt - sessSeekAt < 1500) sessSeekStalls++ else { sessStalls++; sessStallMs += now - sessStallAt } }
+                    sessStallAt = 0L; sessReady = true
+                }
+                StartTrace.mark(if (state == Player.STATE_READY) "ready_ms" else if (state == Player.STATE_BUFFERING) "buffering_ms" else "state$state")
+            }
             override fun onTracksChanged(tracks: androidx.media3.common.Tracks) { StartTrace.mark("tracks_ms") }
             override fun onRenderedFirstFrame() { StartTrace.mark("frame_ms") }
-            override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) { StartTrace.mark("jump${reason}_ms") }
+            override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) { sessSeekAt = android.os.SystemClock.elapsedRealtime(); StartTrace.mark("jump${reason}_ms") }
             override fun onPlayerError(error: PlaybackException) { StartTrace.note("error", error.errorCodeName) }
             override fun onIsPlayingChanged(isPlaying: Boolean) {
+                if (isPlaying && sessStarted == 0L) sessStarted = android.os.SystemClock.elapsedRealtime()
                 if (!isPlaying) return
                 player.videoFormat?.let { StartTrace.note("video", "${it.sampleMimeType} ${it.width}x${it.height}") }; player.audioFormat?.let { StartTrace.note("audio", "${it.sampleMimeType}") }
                 StartTrace.note("at_s", player.currentPosition / 1000); StartTrace.finish("playing")
@@ -2473,6 +2490,8 @@ class ExoPlayerActivity : ComponentActivity(),
     override fun onResume()  { super.onResume();  hideSystemUi(); try { pbPlay() } catch (_: Exception) {} }
     override fun onDestroy() {
         StartTrace.finish("closed", traceId)
+        if (sessStarted != 0L && !isLive) StartTrace.post?.invoke(mapOf("kind" to "vod_session", "engine" to engine.token, "watched_s" to (android.os.SystemClock.elapsedRealtime() - sessStarted) / 1000,
+            "stalls" to sessStalls, "stall_ms" to sessStallMs, "seek_waits" to sessSeekStalls, "reopens" to sessReopens, "fresh_links" to linkRefreshes, "restarts" to sessRecoveries, "direct" to isXtreamVodUrl(streamUrl)))
         midStallJob?.cancel()
         altStreamsRefreshJob?.cancel()
         runCatching { stallHelp.dismiss() }

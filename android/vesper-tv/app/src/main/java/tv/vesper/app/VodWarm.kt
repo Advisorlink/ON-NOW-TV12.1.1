@@ -13,6 +13,7 @@ import kotlin.concurrent.thread
 object VodWarm {
     const val UA = "Vesper-ExoPlayer/2.7.43"
     private const val TTL_MS = 4 * 60_000L
+    private const val SPARE = false
 
     /** The one client (and connection pool) every direct movie/episode request goes through. */
     val client: OkHttpClient by lazy {
@@ -45,11 +46,19 @@ object VodWarm {
     /** Called the moment Play is pressed: find the file and open [n] connections to it while the player is still starting. */
     fun warm(source: String, n: Int = 2) {
         if (!source.startsWith("http") || !ExoPlayerActivity.isXtreamVodUrl(source)) return
-        thread(name = "vod-warm") { val relay = relayFor(source) ?: resolve(source) ?: return@thread; repeat(n) { thread(name = "vod-warm") { ping(relay) } } }
+        // Box reports (Dec 2026): starts were held up waiting for new connections to answer; the player now makes the only ones, as TiviMate does.
+        thread(name = "vod-warm") { relayFor(source) ?: resolve(source) }
+    }
+
+    /** Find where the file is served from, ahead of time, without opening any connection to it. */
+    fun locate(source: String) {
+        if (!source.startsWith("http") || !ExoPlayerActivity.isXtreamVodUrl(source) || relayFor(source) != null) return
+        thread(name = "vod-locate") { resolve(source) }
     }
 
     /** One more spare connection, ready for the player's next jump within the file. */
     fun spare(relay: String) {
+        if (!SPARE) return
         if (!sparing.compareAndSet(false, true)) return
         thread(name = "vod-warm") { try { ping(relay) } finally { sparing.set(false) } }
     }
