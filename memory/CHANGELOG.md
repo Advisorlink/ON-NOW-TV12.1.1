@@ -12615,3 +12615,8 @@ User picked the final setup after testing; Settings → Performance section, HUD
 ## 2026-12-18 — Movies in live App Store + harmful-app note
 - Built lite Movies 1.20.3-38 (/root/movies_lite.sh: -Pabi=armeabi-v7a, hand-signed -> android/onnow-movies/lite/test-artifacts). Uploaded to LIVE launcher App Store via chunk API (kind apk, name "ON NOW Movies") -> id 706ff4c5e542, package tv.onnow.movies; dock untouched (12 tiles). Download from live sha == local. Not installed from the store on a box. Next normal Movies build rebuilds both ABIs.
 - hub-assets/install.js v2: "harmful app" reassurance box in the install prompt (testid install-prompt-safe); same line in get-apps step 02.
+
+## 2026-12-18 — New logos + softer install wording
+- Live App Store: icon of ON NOW Movies entry 706ff4c5e542 replaced with owner's "on" mark (cropped/padded 512px from upload 2ff7b067, POST /api/admin/apks/{id}/icon). Icon URL has no cache-buster, boxes may show the old icon until their cache refreshes.
+- get-apps.html: logo = owner upload a85d6c50 made public (URL in the img tag, mix-blend-mode:screen to drop its black background; header lost class "in" because its stacking context broke the blend). Title/og/footer = "On The Go · Powered by On Now TV". AI logo hub-assets/onnow-tv-logo.webp deleted.
+- install.js v3 + step 02: warning text now "If your phone asks, or shows a warning, give it permission to install".

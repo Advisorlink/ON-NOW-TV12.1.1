@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>ON NOW TV  |  Get the apps</title>
-<meta property="og:title" content="ON NOW TV apps">
+<title>On The Go  ·  Powered by On Now TV</title>
+<meta property="og:title" content="On The Go  ·  Powered by On Now TV">
 <meta property="og:description" content="Movies, Live TV and Tunes for your Android phone.">
 <meta name="description" content="Download ON NOW Movies, Live TV and Tunes for your Android phone or tablet.">
 <meta name="theme-color" content="#060914">
@@ -20,7 +20,7 @@ body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.08;ba
 .wrap{max-width:1180px;margin:0 auto;padding:28px 24px 72px;position:relative}
 .mono{font:500 11px "Geist Mono",monospace;letter-spacing:.22em;text-transform:uppercase;color:var(--ice)}
 header{display:flex;align-items:center;gap:12px}
-.logo{height:clamp(84px,11vw,128px);width:auto;display:block;margin-left:-8px;filter:drop-shadow(0 14px 30px rgba(20,200,210,.35));animation:float 6s ease-in-out infinite}
+.logo{height:clamp(96px,12vw,140px);width:auto;display:block;mix-blend-mode:screen;animation:float 6s ease-in-out infinite}
 @keyframes float{50%{transform:translateY(-6px) rotate(-1deg)}}
 .plat{display:flex;flex-wrap:wrap;gap:10px;margin-top:26px}
 .plat span{display:inline-flex;align-items:center;gap:9px;padding:10px 16px;border-radius:99px;font-size:14px;font-weight:600}
@@ -118,8 +118,8 @@ footer{margin-top:72px;padding-top:22px;border-top:1px solid var(--hair);font-si
 <body>
 <div class="wrap" data-testid="get-apps-page">
   <i class="orb a"></i><i class="orb b"></i>
-  <header class="in">
-    <img class="logo" src="hub-assets/onnow-tv-logo.webp" alt="ON NOW TV V2.1" width="720" height="361" data-testid="onnow-tv-logo">
+  <header>
+    <img class="logo" src="https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/artifacts/92bb3e24ac9a12cd_Screenshot_20261218_190615_ChatGPT.jpg" alt="On The Go. Powered by On Now TV" width="1080" height="555" data-testid="on-the-go-logo">
   </header>
 
   <section class="hero">
@@ -194,7 +194,7 @@ footer{margin-top:72px;padding-top:22px;border-top:1px solid var(--hair);font-si
     <h2>Three taps and you're in.</h2>
     <div class="steps">
       <div><span class="mono">01</span><b>Tap Download</b><p>The app file saves to your phone. Movies is a big one, so use Wi-Fi and keep this page open while it fills up.</p></div>
-      <div><span class="mono">02</span><b>Open the file</b><p>Tap the download when it finishes. If Android asks, choose Settings, turn on "Allow from this source", then go back. If your phone warns the app may be harmful, it is not: that is Google's standard warning for apps that are not on the Play Store. Tap More details, then Install anyway.</p></div>
+      <div><span class="mono">02</span><b>Open the file</b><p>Tap the download when it finishes. If Android asks, choose Settings, turn on "Allow from this source", then go back. If your phone asks, or shows a warning, give it permission to install: tap More details or Install anyway. It only asks because the app is not on the Play Store.</p></div>
       <div><span class="mono">03</span><b>Tap Install</b><p>The app appears with your other apps. Sign in with the details Jason gave you.</p></div>
     </div>
   </section>
@@ -231,7 +231,7 @@ footer{margin-top:72px;padding-top:22px;border-top:1px solid var(--hair);font-si
     <p class="keep" style="text-align:center;margin-left:auto;margin-right:auto" data-testid="pricing-private">This invite is just for you, so please keep the link to yourself.</p>
   </section>
 
-  <footer data-testid="get-apps-footer">ON NOW TV  ·  Available now for Android phones and tablets. Apple coming soon.</footer>
+  <footer data-testid="get-apps-footer">On The Go  ·  Powered by On Now TV  ·  Available now for Android phones and tablets. Apple coming soon.</footer>
 </div>
 <script>
 var note = document.getElementById('note');
@@ -308,6 +308,6 @@ document.getElementById('tt-art').style.backgroundImage='url('+t[0].album.cover_
 var js=document.createElement('script');js.src='https://api.deezer.com/playlist/1313616925?output=jsonp&callback=hubChart&limit=30';document.body.appendChild(js);})();
 </script>
 <script src="hub-assets/gate.js?v=1"></script>
-<script src="hub-assets/install.js?v=2"></script>
+<script src="hub-assets/install.js?v=3"></script>
 </body>
 </html>

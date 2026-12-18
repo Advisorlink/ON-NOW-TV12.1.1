@@ -24,7 +24,7 @@ s.innerHTML='<div class="card"><div class="tick"><svg viewBox="0 0 24 24" fill="
 '<p data-testid="install-prompt-text">Your phone is showing this message. Tap <b style="color:#fff">Open</b> and it goes straight to the install screen.</p>'+
 '<div class="chrome" aria-hidden="true"><span id="inst-file">File downloaded</span><b>Open</b></div>'+
 '<small>Can\'t see it? Pull down from the top of your phone and tap the download. First time only: if Android asks, tap Settings, turn on "Allow from this source", go back and tap Install.</small>'+
-'<div class="warn" data-testid="install-prompt-safe"><b>Seeing a "harmful app" or "unsafe" warning?</b>It is not harmful. That is Google\'s standard warning for any app that is not on the Play Store. Jason sent you this one, so you can go ahead: tap <i>More details</i>, then <i>Install anyway</i>.</div>'+
+'<div class="warn" data-testid="install-prompt-safe"><b>If your phone asks, or shows a warning</b>Give it permission to install: tap <i>Allow</i>, <i>More details</i> or <i>Install anyway</i>. It only asks because the app is not on the Play Store. Jason sent you this one, so it is fine to go ahead.</div>'+
 '<div class="btns"><button type="button" data-testid="install-prompt-again">Download again</button><button type="button" class="ok" data-testid="install-prompt-done">Done</button></div></div>'+
 '<div class="arrow" aria-hidden="true">Look for "Open" on your screen<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v15M6 13l6 6 6-6"/></svg></div>';
 document.body.appendChild(s);
