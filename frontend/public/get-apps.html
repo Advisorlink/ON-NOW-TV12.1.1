@@ -260,7 +260,7 @@ async function piece(name, done) {
 }
 dl.addEventListener('click', async function (e) {
   e.preventDefault();
-  if (saved) { save(); return; }
+  if (saved) { save(); window.onnowInstall && onnowInstall('ON-NOW-Movies.apk', save); return; }
   if (busy || !info) return;
   busy = true; say(''); ver.textContent = 'Keep this page open';
   try {
@@ -268,7 +268,7 @@ dl.addEventListener('click', async function (e) {
     for (var i = 0; i < info.parts.length; i++) { var b = await piece(info.parts[i], done); blobs.push(b); done += b.size; }
     if (done !== info.size) throw 0;
     saved = URL.createObjectURL(new Blob(blobs, { type: 'application/vnd.android.package-archive' }));
-    bar.style.width = '0'; lbl.textContent = 'Downloaded'; ver.textContent = 'Tap again if it did not save'; dl.setAttribute('data-done', '1'); save();
+    bar.style.width = '0'; lbl.textContent = 'Downloaded'; ver.textContent = 'Tap again if it did not save'; dl.setAttribute('data-done', '1'); save(); window.onnowInstall && onnowInstall('ON-NOW-Movies.apk', save);
   } catch (err) { bar.style.width = '0'; lbl.textContent = 'Download'; ver.textContent = 'Version ' + info.version + '  ·  ' + mb(info.size); say('The Movies download stopped part way. Check your connection and tap Download again.'); }
   busy = false;
 });
@@ -308,5 +308,6 @@ document.getElementById('tt-art').style.backgroundImage='url('+t[0].album.cover_
 var js=document.createElement('script');js.src='https://api.deezer.com/playlist/1313616925?output=jsonp&callback=hubChart&limit=30';document.body.appendChild(js);})();
 </script>
 <script src="hub-assets/gate.js?v=1"></script>
+<script src="hub-assets/install.js?v=1"></script>
 </body>
 </html>

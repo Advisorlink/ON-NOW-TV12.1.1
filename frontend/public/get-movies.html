@@ -170,7 +170,7 @@ async function piece(name, done) {
 }
 dl.addEventListener('click', async function (e) {
   e.preventDefault();
-  if (saved) { save(); return; }
+  if (saved) { save(); window.onnowInstall && onnowInstall('ON-NOW-Movies.apk', save); return; }
   if (busy || !info) return;
   busy = true; say(''); dl.classList.add('busy'); ver.textContent = 'Keep this page open';
   try {
@@ -178,7 +178,7 @@ dl.addEventListener('click', async function (e) {
     for (var i = 0; i < info.parts.length; i++) { var b = await piece(info.parts[i], done); blobs.push(b); done += b.size; }
     if (done !== info.size) throw 0;
     saved = URL.createObjectURL(new Blob(blobs, { type: 'application/vnd.android.package-archive' }));
-    lbl.textContent = 'Downloaded'; ver.textContent = 'Tap again if it did not save'; dl.setAttribute('data-done', '1'); save();
+    lbl.textContent = 'Downloaded'; ver.textContent = 'Tap again if it did not save'; dl.setAttribute('data-done', '1'); save(); window.onnowInstall && onnowInstall('ON-NOW-Movies.apk', save);
   } catch (err) { bar.style.width = '0'; lbl.textContent = 'Download app'; ver.textContent = 'Version ' + info.version + '  ·  ' + Math.round(info.size / 1048576) + ' MB'; say('The download stopped part way. Check your connection and tap Download app again.'); }
   busy = false; dl.classList.remove('busy');
 });
@@ -199,5 +199,6 @@ if (/iPhone|iPad|iPod/i.test(navigator.userAgent)) { note.style.display = 'block
 else if (!/Android/i.test(navigator.userAgent)) { document.getElementById('meta').textContent = 'Open this page on your Android phone to install. Works on Android 8 and newer.'; }
 </script>
 <script src="hub-assets/gate.js?v=1"></script>
+<script src="hub-assets/install.js?v=1"></script>
 </body>
 </html>
