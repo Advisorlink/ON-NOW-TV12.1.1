@@ -12623,3 +12623,6 @@ User picked the final setup after testing; Settings → Performance section, HUD
 
 ## 2026-12-18 — Download pages recoloured to the On The Go blue
 - All purples in get-apps/get-movies/get-livetv/get-tunes + hub-assets/gate.js, install.js swapped for logo blues (#6D5DF6->#2190E3, #8B7BFF->#48BBFA, deep purple panels -> navy). Mock-ups recoloured too (they no longer match the real apps' purple). Apps themselves unchanged. Screenshots at 1500px OK.
+
+## 2026-12-18 — On The Go logo inside the mock-ups
+- get-apps.html tablet bars and the phone mock-ups in get-movies/get-livetv/get-tunes now show the On The Go logo (public upload URL, img.otg, mix-blend-mode:screen) beside the app name. Real apps unchanged. iPhone: answered only (page cannot open Add to Home Screen itself; needs web-app versions first) - nothing built.
