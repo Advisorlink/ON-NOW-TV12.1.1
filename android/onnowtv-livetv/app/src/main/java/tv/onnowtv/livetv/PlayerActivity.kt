@@ -540,6 +540,11 @@ open class PlayerActivity : AppCompatActivity() {
                     } else {
                         status.text = buildErrorMessage(error); loadingOverlay?.dismiss()
                     }
+                } else if (consecutiveFailures < 8) {
+                    // A dropped connection hours in used to leave a black picture until the app was reopened: reconnect instead.
+                    consecutiveFailures += 1
+                    status.text = "Connection lost — reconnecting…"
+                    scheduleRetry(minOf(15_000L, 1_000L * (1 shl (consecutiveFailures - 1))))
                 } else {
                     status.text = buildErrorMessage(error); loadingOverlay?.dismiss()
                 }
@@ -571,8 +576,15 @@ open class PlayerActivity : AppCompatActivity() {
                         bufferLoader.visibility = View.VISIBLE
                     }
                     Player.STATE_ENDED -> {
-                        bufferLoader.visibility = View.GONE
-                        status.text = "Stream ended"
+                        // A live channel never really ends: the provider closed the connection, so open it again.
+                        if (!catchUp && !playbackBlocked() && consecutiveFailures < 8) {
+                            consecutiveFailures += 1
+                            bufferLoader.visibility = View.VISIBLE
+                            scheduleRetry(minOf(15_000L, 1_000L * (1 shl (consecutiveFailures - 1))))
+                        } else {
+                            bufferLoader.visibility = View.GONE
+                            status.text = "Stream ended"
+                        }
                     }
                     Player.STATE_IDLE -> {
                         bufferLoader.visibility = View.GONE

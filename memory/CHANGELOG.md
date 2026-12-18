@@ -12660,3 +12660,7 @@ User picked the final setup after testing; Settings → Performance section, HUD
 ## 2026-12-18 (late) On The Go web: always start on a light copy
 - Owner phone log: Coyote vs. Acme started on Direct (HEVC 3.2 Mbps), phone measured ~2 Mbps, app switched at 5s to a lighter copy (cap 1385). Re-running the selection on preview gives a 0.58 GB, 803 kbps, 1146x480 h264 copy (inferred, not read from live).
 - otg/app.js: first-play cap 2000 kbps (was 6000), remembered cap clamped 700-2500 (was 8000). Preview picks at cap 2000: Coyote, Spider-Man Homecoming, Shawshank, Oppenheimer all 1920-wide HEVC at 1.8-2.0 Mbps from other sources, 9-14s to open. Direct is now rarely used on the web app. Not device tested.
+
+## 2026-12-18 (latest) Skip-ahead sound sync + Live TV reconnect
+- ios_play.py: seeks now use -noaccurate_seek so sound and picture start together (was: sound began up to ~6s after the picture inside the first part; timestamps were right but the phone player drifted). Preview check at t=1803: first picture 0.00s, first sound 0.07s. Clock can read up to ~10s ahead after a skip (stream starts at the earlier cut point). Not device tested.
+- Live TV 2.13.5-203: PlayerActivity reconnects (1,2,4,8,15s x8) on any playback error and on STATE_ENDED for live channels; before, only HTTP 503 retried and a dropped/ended stream sat black. This is a code-found gap, NOT a reproduced cause of the owner black screen; still need to know what the screen shows and whether reopening fixes it.

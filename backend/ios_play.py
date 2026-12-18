@@ -203,7 +203,8 @@ async def play(body: PlayIn, authorization: Optional[str] = Header(default=None)
     cmd = ["ffmpeg", "-nostdin", "-loglevel", "error", "-user_agent", UA,
            "-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "10"]
     if start > 0:
-        cmd += ["-ss", f"{start:.2f}"]
+        # Start sound and picture together at the nearest earlier cut point; an exact seek starts the sound seconds after the picture and players drift.
+        cmd += ["-noaccurate_seek", "-ss", f"{start:.2f}"]
     cmd += ["-i", url, "-map", f"0:{vids[0]['index']}"]
     if audio:
         cmd += ["-map", f"0:{audio['index']}", "-c:a", "aac", "-ac", "2", "-b:a", "160k"]
