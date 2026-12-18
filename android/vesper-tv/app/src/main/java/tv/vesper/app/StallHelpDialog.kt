@@ -36,6 +36,7 @@ class StallHelpDialog(
     private val scope: CoroutineScope,
     private val neededMbps: () -> Double?,
     private val onSwap: () -> Unit,
+    private val canSwap: () -> Boolean = { true },
     private val onWait: () -> Unit,
     private val beforeExternalApp: () -> Unit = {},
     private val onTestStart: () -> Unit = {},
@@ -57,7 +58,7 @@ class StallHelpDialog(
     /** Playback carried on by itself while the "playback interrupted" pop-up was up and nobody had started a test. */
     fun closeIfRecovered() { if (isShowing && forStall && !testRan) dismiss() }
 
-    fun show(reason: String, eyebrow: String = "PLAYBACK INTERRUPTED", title: String = "Please check your internet connection or swap stream", autoRun: Boolean = false) {
+    fun show(reason: String, eyebrow: String = "PLAYBACK INTERRUPTED", title: String = if (canSwap()) "Please check your internet connection or swap stream" else "Please check your internet connection", autoRun: Boolean = false) {
         if (isShowing || activity.isFinishing) return
         forStall = !autoRun
         val accent = Color.rgb(0, 184, 255)
@@ -83,7 +84,7 @@ class StallHelpDialog(
         val wait = button(if (autoRun) "Close" else "Keep waiting", false) { dismiss(); if (!autoRun) onWait() }
         val row = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(22), 0, 0)
-            listOf(speed, swap, wait).forEach { addView(it, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(48)).apply { marginEnd = dp(12) }) }
+            listOf(speed, swap, wait).filter { it !== swap || canSwap() }.forEach { addView(it, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(48)).apply { marginEnd = dp(12) }) }
         }
         val ookla = ooklaIntent()?.let { intent -> button("Open Speedtest by Ookla", false) { beforeExternalApp(); activity.startActivity(intent) } }
         val card = LinearLayout(activity).apply {
@@ -104,7 +105,7 @@ class StallHelpDialog(
             window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT)); window?.setGravity(Gravity.CENTER)
             setOnCancelListener { testJob?.cancel(); if (!testRan) onWait() }
             setOnDismissListener { testJob?.cancel(); if (testRan) { testRan = false; onClosedAfterTest() } }
-            setOnShowListener { if (autoRun) { speed.requestFocus(); runTest(speed, result, gauge, network) } else swap.requestFocus() }
+            setOnShowListener { if (autoRun) { speed.requestFocus(); runTest(speed, result, gauge, network) } else (if (canSwap()) swap else wait).requestFocus() }
             show()
         }
     }

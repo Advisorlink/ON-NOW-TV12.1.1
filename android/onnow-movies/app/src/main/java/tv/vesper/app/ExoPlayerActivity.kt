@@ -539,6 +539,7 @@ class ExoPlayerActivity : ComponentActivity(),
                 }.getOrNull()
             },
             onSwap = { openStreamsFlow.value = System.currentTimeMillis() },
+            canSwap = { altStreams.size > 1 },
             onWait = { stallSnoozeUntil = System.currentTimeMillis() + 60_000L },
             beforeExternalApp = { launchingHelperApp = true },
             onTestStart = { pauseForSpeedTest() },
@@ -558,10 +559,11 @@ class ExoPlayerActivity : ComponentActivity(),
         holdLoadingForSpeedTest = false
         if (isFinishing || isDestroyed) return
         stallSnoozeUntil = System.currentTimeMillis() + 30_000L
+        if (::player.isInitialized && player.playbackState == Player.STATE_BUFFERING && firstReadyReachedForCurrentStream) { stallBeganAt = 0L; watchStall() }
         pingUserActivity()
     }
     private fun showStallHelp(reason: String) {
-        if (System.currentTimeMillis() < stallSnoozeUntil || isFinishing) return
+        if (System.currentTimeMillis() < stallSnoozeUntil || isFinishing || stallHelp.isShowing) return
         Log.w(TAG, "Mid-playback stall pop-up: $reason")
         stallHelp.show(reason)
     }
@@ -781,6 +783,35 @@ class ExoPlayerActivity : ComponentActivity(),
     private var vodResolver: VodRelayResolver? = null
     private var sessSeekStalls = 0; private var sessSeekAt = 0L; @Volatile private var sessReopens = 0; private var sessRecoveries = 0
     private var directRecoveries = 0; private var directRecoveryAt = 0L
+    // Once the picture has started, a lost connection is never the end of the film: keep going back for it from the same spot.
+    @Volatile private var netBytes = 0L
+    private var stallBeganAt = 0L; private var stallKicks = 0; private var dropRetries = 0; private var dropRetryJob: Job? = null
+    /** Throw the dead connection away and open the file again where the film stopped. */
+    private fun reconnect(why: String) {
+        if (isFinishing || isDestroyed || streamClosed || !::player.isInitialized) return
+        Log.w(TAG, "Reconnecting to the stream at ${player.currentPosition / 1000}s: $why")
+        sessRecoveries++
+        vodResolver?.invalidate()
+        runCatching { if (player.playbackState != Player.STATE_IDLE) player.stop(); player.prepare() }
+    }
+    /** Runs for as long as the film is stuck: reopens a connection that has gone silent, and only then tells the viewer. */
+    private fun watchStall() {
+        if (stallBeganAt == 0L) stallBeganAt = android.os.SystemClock.elapsedRealtime()
+        if (midStallJob?.isActive == true) return
+        midStallJob = lifecycleScope.launch {
+            var lastBytes = netBytes; var lastData = android.os.SystemClock.elapsedRealtime(); var lastKick = lastData
+            while (isActive && stallBeganAt != 0L) {
+                delay(1_000L)
+                val now = android.os.SystemClock.elapsedRealtime()
+                if (!player.playWhenReady || holdLoadingForSpeedTest) { stallBeganAt = now; lastData = now; lastKick = now; continue }
+                if (netBytes != lastBytes) { lastBytes = netBytes; lastData = now }
+                // Nothing at all is arriving: the connection is dead but has not said so. Open a new one instead of waiting for it to time out.
+                val patience = 12_000L + 6_000L * stallKicks.coerceAtMost(3)
+                if (player.playbackState == Player.STATE_BUFFERING && now - maxOf(lastData, lastKick) >= patience) { stallKicks++; lastKick = now; reconnect("no data for ${patience / 1000}s") }
+                if ((now - lastData >= 15_000L && now - stallBeganAt >= 20_000L) || now - stallBeganAt >= 45_000L) showStallHelp("Still trying to get the stream back. It will carry on by itself as soon as it answers.")
+            }
+        }
+    }
     /** Times the file link was swapped for a fresh one without the viewer seeing anything. */
     @Volatile private var linkRefreshes = 0
     private val BUFFER_STALL_TIMEOUT_MS = 30_000L
@@ -1325,7 +1356,7 @@ class ExoPlayerActivity : ComponentActivity(),
             .setTransferListener(object : androidx.media3.datasource.TransferListener {
                 override fun onTransferInitializing(source: androidx.media3.datasource.DataSource, dataSpec: androidx.media3.datasource.DataSpec, isNetwork: Boolean) = StartTrace.asking()
                 override fun onTransferStart(source: androidx.media3.datasource.DataSource, dataSpec: androidx.media3.datasource.DataSpec, isNetwork: Boolean) { StartTrace.opened(dataSpec.position); if (sessReady) sessReopens++; StartTrace.note("server", "h" + (kotlin.math.abs((dataSpec.uri.host ?: "").hashCode()) % 1000)); if (directVod) VodWarm.spare(dataSpec.uri.toString()) }
-                override fun onBytesTransferred(source: androidx.media3.datasource.DataSource, dataSpec: androidx.media3.datasource.DataSpec, isNetwork: Boolean, bytesTransferred: Int) = StartTrace.read(bytesTransferred)
+                override fun onBytesTransferred(source: androidx.media3.datasource.DataSource, dataSpec: androidx.media3.datasource.DataSpec, isNetwork: Boolean, bytesTransferred: Int) { StartTrace.read(bytesTransferred); netBytes += bytesTransferred }
                 override fun onTransferEnd(source: androidx.media3.datasource.DataSource, dataSpec: androidx.media3.datasource.DataSpec, isNetwork: Boolean) {}
             })
             .setDefaultRequestProperties(
@@ -1409,6 +1440,18 @@ class ExoPlayerActivity : ComponentActivity(),
         player.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
                 Log.e(TAG, "ExoPlayer error: ${error.errorCodeName}", error)
+                if (error.errorCode in 2000..2999 && firstReadyReachedForCurrentStream && !isLive) {
+                    // The film was already playing. It used to give up after three losses and sit there until the viewer left;
+                    // now it goes back for the stream at the same spot: at once the first time, then every few seconds.
+                    val wait = longArrayOf(0L, 1_000L, 2_000L, 4_000L, 8_000L)[dropRetries.coerceAtMost(4)]
+                    dropRetries++
+                    lastProgressSaveAt = 0L; maybePersistProgress(player.currentPosition, player.duration.coerceAtLeast(0L))
+                    isLoadingFlow.value = true
+                    watchStall()
+                    dropRetryJob?.cancel()
+                    dropRetryJob = lifecycleScope.launch { delay(wait); reconnect("${error.errorCodeName}, try $dropRetries") }
+                    return
+                }
                 // Direct relay link expired / dropped: fetch a fresh one and carry on from the same spot.
                 val resolver = vodResolver
                 // Three in a row is a dead stream; three spread over a long film is not.
@@ -1419,10 +1462,6 @@ class ExoPlayerActivity : ComponentActivity(),
                     resolver.invalidate()
                     player.prepare(); player.play()
                     return
-                }
-                if (firstReadyReachedForCurrentStream) {
-                    midStallJob?.cancel()
-                    showStallHelp("The connection to this stream was lost part-way through the movie.")
                 }
                 errorMessageFlow.value = error.errorCodeName
                 isLoadingFlow.value = false
@@ -1522,29 +1561,10 @@ class ExoPlayerActivity : ComponentActivity(),
             override fun onPlaybackStateChanged(state: Int) {
                 isLoadingFlow.value = (state == Player.STATE_BUFFERING ||
                                        state == Player.STATE_IDLE)
-                if (state == Player.STATE_BUFFERING && firstReadyReachedForCurrentStream) {
-                    midStallJob?.cancel()
-                    // The pop-up used to appear after ANY 8 s of buffering — including a skip, a resume, or a slow link that was
-                    // still filling and about to carry on by itself. Now it waits until nothing new has arrived for 15 s
-                    // (and at least 20 s have gone by), or the wait has dragged on for 45 s.
-                    midStallJob = lifecycleScope.launch {
-                        var began = android.os.SystemClock.elapsedRealtime(); var lastGrow = began; var lastBuf = player.bufferedPosition
-                        while (player.playbackState == Player.STATE_BUFFERING) {
-                            delay(1_000L)
-                            val now = android.os.SystemClock.elapsedRealtime(); val buf = player.bufferedPosition
-                            if (!player.playWhenReady) { began = now; lastGrow = now; lastBuf = buf; continue }
-                            if (buf > lastBuf + 250 || buf < lastBuf) { lastBuf = buf; lastGrow = now }
-                            if ((now - lastGrow >= 15_000L && now - began >= 20_000L) || now - began >= 45_000L) {
-                                if (player.playbackState == Player.STATE_BUFFERING) showStallHelp("The stream stopped loading part-way through the movie.")
-                                break
-                            }
-                        }
-                    }
-                } else if (state != Player.STATE_BUFFERING) {
-                    midStallJob?.cancel()
-                }
-                // Picture is back: take the pop-up away by itself (unless a speed test is on it).
-                if (state == Player.STATE_READY) stallHelp.closeIfRecovered()
+                if (state == Player.STATE_BUFFERING && firstReadyReachedForCurrentStream) watchStall()
+                // Picture is back: stop watching, and take the pop-up away by itself (unless a speed test is on it).
+                if (state == Player.STATE_READY) { stallBeganAt = 0L; stallKicks = 0; dropRetries = 0; midStallJob?.cancel(); stallHelp.closeIfRecovered() }
+                if (state == Player.STATE_ENDED) { stallBeganAt = 0L; midStallJob?.cancel() }
                 if (state == Player.STATE_READY) {
                     durationMsFlow.value = player.duration.coerceAtLeast(0L)
                     // v2.10.80 — First successful READY for this
@@ -2505,7 +2525,7 @@ class ExoPlayerActivity : ComponentActivity(),
         StartTrace.finish("closed", traceId)
         if (sessStarted != 0L && !isLive) StartTrace.post?.invoke(mapOf("kind" to "vod_session", "engine" to engine.token, "watched_s" to (android.os.SystemClock.elapsedRealtime() - sessStarted) / 1000,
             "stalls" to sessStalls, "stall_ms" to sessStallMs, "seek_waits" to sessSeekStalls, "reopens" to sessReopens, "fresh_links" to linkRefreshes, "restarts" to sessRecoveries, "dropped_frames" to sessDropped, "decoder" to sessDecoder, "streams" to altStreams.size, "stream_idx" to currentStreamIdx, "direct" to isXtreamVodUrl(streamUrl)))
-        midStallJob?.cancel()
+        midStallJob?.cancel(); dropRetryJob?.cancel()
         altStreamsRefreshJob?.cancel()
         runCatching { stallHelp.dismiss() }
         super.onDestroy()

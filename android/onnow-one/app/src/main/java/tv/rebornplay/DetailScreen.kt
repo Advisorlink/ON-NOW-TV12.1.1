@@ -39,7 +39,11 @@ import org.json.JSONObject
 import tv.vesper.app.WebAppInterface
 import tv.vesper.app.YouTubeTrailerExtractor
 
-fun launchPlayer(activity: Activity, meta: Item, title: String, url: String, cwId: String, startAtMs: Long = 0L) {
+/** Part-watched titles pick up where they stopped; finished or untouched ones start at the beginning. */
+fun resumePoint(ctx: android.content.Context, cwId: String): Long = if (ContinueWatching.fraction(ctx, cwId).let { it > 0.02f && it < 0.95f }) ContinueWatching.position(ctx, cwId) else 0L
+
+/** Movies used to be started without their saved spot, so leaving a stuck film and pressing Play again began it from the start. */
+fun launchPlayer(activity: Activity, meta: Item, title: String, url: String, cwId: String, startAtMs: Long = resumePoint(activity, cwId)) {
     tv.vesper.app.VodWarm.warm(url)
     TrailerPlayer.halt(); HomePip.close(); EpisodeQueue.current = cwId
     PlayerLogo.load(activity, meta)
