@@ -144,7 +144,7 @@ var spinner = '<div class="wait"><div class="spin"></div></div>';
 function load(box, fn, draw) { box.innerHTML = spinner; fn().then(function (v) { draw(v); }).catch(function () { box.innerHTML = '<div class="fail">Couldn\'t load this right now' + pill('Try again', I.refresh, '', 'retry-button') + '</div>'; $('.pill', box).onclick = function () { load(box, fn, draw); }; }); }
 function dialog(kicker, title, text, buttons, cb, tag) {
   var o = el('<div class="dlg" data-testid="' + (tag || 'dialog') + '"><span class="mono kick">' + esc(kicker) + '</span><h3>' + esc(title) + '</h3>' + (text ? '<p>' + esc(text) + '</p>' : '') + '<div class="bs">' + buttons.map(function (b) { return pill(b[1], b[2], b[3], b[4], 'data-a="' + b[0] + '"'); }).join('') + '</div></div>', 'ovl');
-  document.body.appendChild(o); o.onclick = function (e) { var b = e.target.closest('[data-a]'); if (b || e.target === o) { o.remove(); if (b && cb) cb(b.dataset.a); } };
+  mark(); document.body.appendChild(o); o.onclick = function (e) { var b = e.target.closest('[data-a]'); if (b || e.target === o) { o.remove(); if (b && cb) cb(b.dataset.a); } };
 }
 
 /* ---------- navigation ---------- */
@@ -152,11 +152,25 @@ var TABS = [['home', 'Home'], ['search', 'Search'], ['movies', 'Movies'], ['seri
 var tab = 'home', tabEls = {}, stack = [], builders = {};
 function show() { Array.prototype.forEach.call(stage.children, function (c) { c.hidden = true; }); var top = stack[stack.length - 1] || tabEls[tab]; top.hidden = false; tabsEl.innerHTML = TABS.map(function (t) { return '<button data-tab="' + t[0] + '" class="' + (tab === t[0] ? 'on' : '') + '" data-testid="movies-nav-' + t[0] + '"><i>' + I[t[0]] + '</i>' + t[1] + '</button>'; }).join(''); }
 function goTab(id) { stack.forEach(function (s) { s.remove(); }); stack = []; tab = id; if (!tabEls[id] || id === 'mylist' || id === 'home') { if (tabEls[id]) tabEls[id].remove(); tabEls[id] = builders[id](); stage.appendChild(tabEls[id]); } show(); }
-function pushScr(s) { s.classList.add('full'); stack.push(s); stage.appendChild(s); show(); }
+function pushScr(s) { mark(); s.classList.add('full'); stack.push(s); stage.appendChild(s); show(); }
+/* The phone's own Back button steps back through the app instead of leaving it. */
+var depth = 0;
+function mark() { try { history.pushState({ otg: 1 }, ''); depth++; } catch (e) {} }
+function stepBack() {
+  var x;
+  if ((x = $('.trailer'))) { x.remove(); return true; }
+  if ((x = $('.player [data-c="x"]'))) { x.click(); return true; }
+  if ((x = $('.launch .x'))) { x.click(); return true; }
+  if ((x = $('.ovl'))) { x.remove(); return true; }
+  if (stack.length) { back(); return true; }
+  if (tab !== 'home' && !tabsEl.hidden) { goTab('home'); return true; }
+  return false;
+}
+window.addEventListener('popstate', function () { depth = Math.max(0, depth - 1); if (!stepBack()) { var n = depth + 1; depth = 0; history.go(-n); } });
 function back() { var s = stack.pop(); if (s) s.remove(); show(); }
 /** Redraws the lists that change with My List / Continue Watching, wherever they are on screen. */
 function refresh() { ['home', 'mylist'].forEach(function (id) { if (tabEls[id]) { var st = tabEls[id].scrollTop, n = builders[id](); n.hidden = tabEls[id].hidden; stage.replaceChild(n, tabEls[id]); tabEls[id] = n; n.scrollTop = st; } }); stack.forEach(function (s) { if (s.redraw) s.redraw(); }); }
-tabsEl.onclick = function (e) { var b = e.target.closest('[data-tab]'); if (b) goTab(b.dataset.tab); };
+tabsEl.onclick = function (e) { var b = e.target.closest('[data-tab]'); if (b) { if (b.dataset.tab !== 'home' && tab === 'home' && !stack.length) mark(); goTab(b.dataset.tab); } };
 var holdT, held = false;
 stage.addEventListener('touchstart', function (e) { held = false; var c = e.target.closest('[data-t],[data-cw]'); clearTimeout(holdT); if (!c) return; holdT = setTimeout(function () { held = true; if (c.dataset.t) toggleList(known[c.dataset.t]); else forget(cw[+c.dataset.cw]); }, 600); }, { passive: true });
 ['touchend', 'touchmove', 'touchcancel'].forEach(function (n) { stage.addEventListener(n, function () { clearTimeout(holdT); }, { passive: true }); });
@@ -306,7 +320,7 @@ function trailer(t) {
   toast('Finding the trailer…');
   Cat.tmdbId(t).then(function (id) { if (!id) throw 0; return get('/api/tmdb/trailer/' + kind(t) + '/' + id); }).then(function (j) {
     var d = j.data || {}, key = d.key || ((d.candidates || [])[0] || {}).key; if (!key) throw 0;
-    var o = el('<iframe allow="autoplay; fullscreen; encrypted-media" allowfullscreen src="https://www.youtube-nocookie.com/embed/' + encodeURIComponent(key) + '?autoplay=1&playsinline=1&rel=0"></iframe><button class="rnd press" data-testid="trailer-close">' + I.x + '</button>', 'trailer'); o.setAttribute('data-testid', 'trailer-screen'); document.body.appendChild(o); $('.rnd', o).onclick = function () { o.remove(); };
+    var o = el('<iframe allow="autoplay; fullscreen; encrypted-media" allowfullscreen src="https://www.youtube-nocookie.com/embed/' + encodeURIComponent(key) + '?autoplay=1&playsinline=1&rel=0"></iframe><button class="rnd press" data-testid="trailer-close">' + I.x + '</button>', 'trailer'); o.setAttribute('data-testid', 'trailer-screen'); mark(); document.body.appendChild(o); $('.rnd', o).onclick = function () { o.remove(); };
   }).catch(function () { toast('No trailer for ' + t.name + ' yet'); });
 }
 
@@ -317,6 +331,7 @@ var launchEl = null;
 function isApple() { return ios || /^((?!chrome|android|crios).)*safari/i.test(navigator.userAgent); }
 function closeLaunch() { if (launchEl) { launchEl.remove(); launchEl = null; } }
 function launchFor(t, title, facts, bd, onClose) {
+  if (!launchEl && !$('.player')) mark();
   closeLaunch();
   launchEl = el('<button class="rnd press x" data-testid="launch-close">' + I.x + '</button>' + (t.poster ? '<i class="po img" data-testid="launch-screen-poster"' + bgi(wimg(t.poster, 'w342')) + '></i>' : '') + '<span class="mono">Now playing · ON NOW Movies</span><h2 class="c2" data-testid="launch-screen-title">' + esc(title) + '</h2>' + (facts ? '<p>' + esc(facts) + '</p>' : '') + '<div class="spin"></div><small data-testid="launch-screen-status">Loading your program</small>', 'launch');
   launchEl.setAttribute('data-testid', 'launch-screen'); if (bd) launchEl.style.backgroundImage = 'url("' + wimg(bd, 'w780') + '")';
