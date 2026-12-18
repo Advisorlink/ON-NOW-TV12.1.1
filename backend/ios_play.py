@@ -65,7 +65,9 @@ def _kbps(info: Dict[str, Any]) -> float:
 
 
 def _usable(info: Dict[str, Any]) -> bool:
-    return any(x.get("codec_type") == "video" and x.get("codec_name") in ("h264", "hevc") for x in info.get("streams", []))
+    """A picture a phone can play, and never 4K: 1080p and 720p only."""
+    return any(x.get("codec_type") == "video" and x.get("codec_name") in ("h264", "hevc")
+               and int(x.get("width") or 0) <= 1920 and int(x.get("height") or 0) <= 1090 for x in info.get("streams", []))
 
 
 class PlayIn(BaseModel):
@@ -127,7 +129,7 @@ async def _mind(sid: str) -> None:
 async def _probe(url: str) -> Dict[str, Any]:
     p = await asyncio.create_subprocess_exec(
         "ffprobe", "-v", "error", "-user_agent", UA, "-show_entries",
-        "format=duration,bit_rate:stream=index,codec_type,codec_name:stream_tags=language", "-of", "json", url,
+        "format=duration,bit_rate:stream=index,codec_type,codec_name,width,height:stream_tags=language", "-of", "json", url,
         stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
     try:
         out, _ = await asyncio.wait_for(p.communicate(), 30)
