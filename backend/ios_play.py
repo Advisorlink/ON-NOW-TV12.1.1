@@ -19,6 +19,9 @@ from fastapi import APIRouter, Header, HTTPException
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
 
+import httpx
+
+import reborn_cloud
 import vod_match
 
 router = APIRouter(prefix="/api/ios", tags=["ios"])
@@ -30,6 +33,35 @@ AHEAD = 20        # segments prepared beyond the one the phone last asked for
 KEEP_BEHIND = 40  # segments kept behind it
 IDLE = 90         # seconds without a request before a session is closed
 _sessions: Dict[str, Dict[str, Any]] = {}
+
+
+UHD = re.compile(r"2160p|\b4k\b|\buhd\b", re.I)
+
+
+async def _others(sid_in: str) -> list:
+    """The other sources the Android app falls back on, best first: ready-to-play, English, 1080p, sensible size."""
+    kind = "series" if sid_in.count(":") >= 2 else "movie"
+    try:
+        async with httpx.AsyncClient(timeout=45) as c:
+            rows = (await c.get(f"http://127.0.0.1:8001/api/streams/{kind}/{sid_in}")).json().get("streams") or []
+    except Exception:  # noqa: BLE001
+        return []
+    out = []
+    for i, o in enumerate(rows):
+        url = str(o.get("url") or "")
+        text = f"{o.get('title') or ''} {o.get('name') or ''} {o.get('description') or ''}"
+        if not url.startswith("http") or UHD.search(f"{text} {o.get('_quality_label') or ''}") or "3D" in text or o.get("_pm_uncached"):
+            continue
+        gb = o.get("_size_gb") if isinstance(o.get("_size_gb"), (int, float)) and o.get("_size_gb") > 0 else None
+        band = 3 if gb is None else 1 if gb < 1 else 2 if gb > 4 else 0
+        fhd = 0 if "1080" in text and not re.search(r"\bav1\b", text, re.I) else 1
+        key = (0 if o.get("_pm_cached") else 4) + (0 if o.get("_english_strict") else 2) + (0 if o.get("_is_english", True) else 1)
+        out.append(((key >= 4, fhd, band, gb or 1e9, key, i), url))
+    return [u for _, u in sorted(out)]
+
+
+def _usable(info: Dict[str, Any]) -> bool:
+    return any(x.get("codec_type") == "video" and x.get("codec_name") in ("h264", "hevc") for x in info.get("streams", []))
 
 
 class PlayIn(BaseModel):
@@ -112,17 +144,27 @@ async def play(body: PlayIn, authorization: Optional[str] = Header(default=None)
     else:
         found = await vod_match.vod_match(imdb_id=sid_in, title=body.title, year=body.year, authorization=authorization)
     streams = found.get("streams") or []
-    if not streams:
-        return {"ok": False, "reason": found.get("reason") or "not found"}
-    url = streams[0]["url"]
 
     for old in [k for k, v in _sessions.items() if v["account"] == account]:
         _close(old)
 
-    info = await _probe(url)
-    if not info.get("streams"):   # the line may still be letting go of the last film
-        await asyncio.sleep(2)
+    url, info, source = "", {}, "direct"
+    if streams:
+        url = streams[0]["url"]
         info = await _probe(url)
+        if not info.get("streams"):   # the line may still be letting go of the last film
+            await asyncio.sleep(2)
+            info = await _probe(url)
+    if not _usable(info):
+        # Not on ON NOW Direct (or its file can't be read): use the other sources, like the Android app does.
+        for other in (await _others(sid_in))[:4]:
+            got = await _probe(other)
+            if _usable(got):
+                url, info, source = other, got, "other"
+                break
+        else:
+            if not streams:
+                return {"ok": False, "reason": found.get("reason") or "not found"}
     vids = [x for x in info.get("streams", []) if x.get("codec_type") == "video" and x.get("codec_name") not in ("mjpeg", "png")]
     auds = [x for x in info.get("streams", []) if x.get("codec_type") == "audio"]
     if not vids:
@@ -163,7 +205,7 @@ async def play(body: PlayIn, authorization: Optional[str] = Header(default=None)
         _close(sid)
         return {"ok": False, "reason": "too slow"}
     asyncio.create_task(_mind(sid))
-    return {"ok": True, "sid": sid, "url": f"/api/ios/hls/{sid}/index.m3u8", "start": start, "duration": duration, "video": codec}
+    return {"ok": True, "sid": sid, "url": f"/api/ios/hls/{sid}/index.m3u8", "start": start, "duration": duration, "video": codec, "source": source}
 
 
 @router.get("/hls/{sid}/{name}")
@@ -189,4 +231,15 @@ async def hls(sid: str, name: str):
 @router.post("/stop/{sid}")
 async def stop(sid: str) -> Dict[str, Any]:
     _close(sid)
+    return {"ok": True}
+
+
+@router.post("/note")
+async def note(body: dict, authorization: Optional[str] = Header(default=None)) -> Dict[str, Any]:
+    """Keeps what a phone reports about a film that kept stopping, so the cause can be found."""
+    account = vod_match._account_from_bearer(authorization)
+    if account:
+        doc = {k: (v if isinstance(v, (int, float, bool)) else str(v)[:300]) for k, v in list(body.items())[:20]}
+        doc.update({"ts": time.time(), "app": "otg-web", "account": account})
+        await reborn_cloud._db().reborn_diag.insert_one(doc)
     return {"ok": True}

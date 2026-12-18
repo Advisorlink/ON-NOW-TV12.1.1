@@ -12645,3 +12645,9 @@ User picked the final setup after testing; Settings → Performance section, HUD
 - get-apps.html: "Movies now on iPhone and iPad" chip, iphone-movies-link, on iOS the Movies button becomes "Open on iPhone" (class ios, skipped by gate.js).
 - Tested in Chromium only (hls.js path; iteration_138 + self tests): all flows incl. play, skip, far seek, resume, next episode. NEVER run on a real iPhone: native Safari HLS path, HEVC/Dolby Vision files, autoplay-after-tap and Home Screen mode are unverified. Breaking Bad S01E01 file is 404 at the provider (shows a toast).
 - Live already has /api/ios/* from an earlier Save to GitHub; page goes live on the next one.
+
+## 2026-12-18 (late) On The Go web app follow-ups
+- Phone Back button steps back through the app (history entries pushed by mark(), popstate -> stepBack()).
+- otg/manifest.json (standalone, scope /otg) + Install as an app button (beforeinstallprompt) so Android installs it full screen.
+- /api/ios/play falls back to the other sources (/api/streams, Premiumize-ready http links, same ordering as Api.kt, no 4K) when a title is not on Direct or its Direct file is unreadable; returns source direct|other.
+- Buffering on owner Galaxy NOT reproduced (live: 3 films, 40s each, no stalls in Chromium; server makes 2.5x realtime). Added POST /api/ios/note -> reborn_diag (app=otg-web) after 3 stalls, hls.js buffer 60s. Cause unknown.
