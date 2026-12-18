@@ -12656,3 +12656,7 @@ User picked the final setup after testing; Settings → Performance section, HUD
 - Owner phone report (reborn_diag, app=otg-web, read on the VPS via Mongo): Spider-Man Homecoming, Direct, HEVC, phone download 3-4.8 Mbps. The Direct file is 4K HDR, 20.7 GB = 20.7 Mbps. Film needs ~4x what the phone was receiving.
 - Fix: /api/ios/play takes max_kbps (default 8000); if Direct is heavier (or missing) it picks the best-fitting ready source (1080p, English, largest that fits) and returns kbps. Client remembers a cap (otg-cap), checks speed after 4 parts and after 3 stalls, and reopens at the same spot with a lighter copy (toast). Verified in Chromium throttled to 3.5 Mbps: switched once, then 40s smooth. Not verified on the Galaxy. Unknown whether 3-5 Mbps is the phone link or the VPS->phone route. Opening a non-Direct copy takes 12-17s.
 - Live has no APK_DOWNLOAD_CAPABILITY_TOKEN so /api/reborn/diag/recent 404s there.
+
+## 2026-12-18 (late) On The Go web: always start on a light copy
+- Owner phone log: Coyote vs. Acme started on Direct (HEVC 3.2 Mbps), phone measured ~2 Mbps, app switched at 5s to a lighter copy (cap 1385). Re-running the selection on preview gives a 0.58 GB, 803 kbps, 1146x480 h264 copy (inferred, not read from live).
+- otg/app.js: first-play cap 2000 kbps (was 6000), remembered cap clamped 700-2500 (was 8000). Preview picks at cap 2000: Coyote, Spider-Man Homecoming, Shawshank, Oppenheimer all 1920-wide HEVC at 1.8-2.0 Mbps from other sources, 9-14s to open. Direct is now rarely used on the web app. Not device tested.
