@@ -9,6 +9,8 @@ body.k-gba{--p1:#6f63c6;--p2:#5749ab;--p3:#40358a;--rim:#8d82dc;--w1:#6155b8;--w
 body.k-md,body.k-sms,body.k-atari{--p1:#2e2e35;--p2:#1f1f25;--p3:#121216;--rim:#3d3d46;--w1:#3b3b44;--w2:#26262d;--b1:#3b3b44;--b2:#26262d;--dp:#0b0b0e;--ink:#fff;--ink2:#a9a9b6;--ink3:#c9c9d4}
 body.k-sms{--ink:#ff4b4b}body.k-atari{--ink:#e9a04b}
 body.k-atari #pad:before{height:16vmin;background:repeating-linear-gradient(90deg,#6b3f1d 0,#7d4a22 3vmin,#5d3618 6vmin)}
+body.k-ps1,body.k-dc{--p1:#c9cace;--p2:#b0b1b7;--p3:#909198;--rim:#dcdde1;--w1:#babbc1;--w2:#a2a3aa;--b1:#babbc1;--b2:#a2a3aa;--ink:#3f6fd1}body.k-dc{--ink:#e2531c}
+body.k-sat,body.k-psp,body.k-nds{--p1:#2e2e35;--p2:#1f1f25;--p3:#121216;--rim:#3d3d46;--w1:#3b3b44;--w2:#26262d;--b1:#3b3b44;--b2:#26262d;--dp:#0b0b0e;--ink:#fff;--ink2:#a9a9b6;--ink3:#c9c9d4}body.k-nds{--ink:#ff4b4b}
 body.k-n64{--p1:#c3c4ca;--p2:#a9aab1;--p3:#8a8b93;--rim:#d6d7dc;--w1:#b4b5bc;--w2:#9c9da5;--b1:#b4b5bc;--b2:#9c9da5;--ink:#d9202f}
 #pad{position:fixed;left:0;top:0;width:100vw;height:100vh;background:linear-gradient(180deg,var(--p1) 0,var(--p2) 45%,var(--p3) 100%);box-shadow:inset 0 0 0 1vmin var(--rim),inset 0 -3vmin 6vmin rgba(0,0,0,.22)}
 @media (orientation:portrait){#pad{width:100vh;height:100vw;transform-origin:0 0;transform:rotate(90deg) translateY(-100%)}}
@@ -81,11 +83,18 @@ const G='#3a3a44',PADS={
  sms:{brand:'<b>MASTER</b> RETRO',sm:['','PAUSE'],b:[['1',0,'#17171c',7,21],['2',8,'#17171c',35,21]]},
  atari:{brand:'<b>CLASSIC</b> RETRO',sm:['SELECT','RESET'],b:[['FIRE',0,'#e2531c',15,15,0,32]]},
  n64:{brand:'<b>RETRO</b> 64',sh:1,sm:['Z','START'],b:[['A',0,'#2450d8',24,37],['B',1,'#1fa04c',5,23],['C',9,'#f4c400',29,4,1,15],['C',8,'#f4c400',46,19,1,15]]}};
+/* PlayStation, Saturn, Dreamcast, PSP and Nintendo DS. shk: what the two shoulder buttons press when it is not L and R. */
+Object.assign(PADS,{
+ ps1:{brand:'<b>RETRO</b> STATION',sh:1,lz:1,shn:['L1','R1'],b:[['△',9,'#1f9d6b',21,3.5],['○',8,'#d9364a',38.5,21],['✕',0,'#3f6fd1',21,38.5],['□',1,'#c05a9c',3.5,21],['L2',12,G,0,0,0,13],['R2',13,G,45,0,0,13]]},
+ sat:{brand:'<b>32-BIT</b> SATURN',sh:1,shk:[12,13],b:[['X',1,G,3,10,0,16],['Y',9,G,23,6,0,16],['Z',11,G,43,2,0,16],['A',0,'#1fa04c',3,32,0,16],['B',8,'#f4c400',23,28,1,16],['C',10,'#2450d8',43,24,0,16]]},
+ dc:{brand:'<b>DREAM</b> RETRO',sh:1,shk:[12,13],sm:['','START'],b:[['Y',9,'#1fa04c',21,3.5],['B',8,'#2450d8',38.5,21],['A',0,'#d9202f',21,38.5],['X',1,'#f4c400',3.5,21,1]]},
+ psp:{brand:'<b>POCKET</b> STATION',sh:1,b:[['△',9,'#1f9d6b',21,3.5],['○',8,'#d9364a',38.5,21],['✕',0,'#3f6fd1',21,38.5],['□',1,'#c05a9c',3.5,21]]},
+ nds:{brand:'<b>DUAL</b> RETRO',sh:1,b:[['X',9,G,21,3.5],['A',8,G,38.5,21],['B',0,G,21,38.5],['Y',1,G,3.5,21]]}});
 PADS.gbc=PADS.gb;PADS.gg=PADS.sms;
 let skin='';
 function dress(sys){const key=PADS[sys]?sys:'snes';if(key==skin)return;skin=key;const c=PADS[key],sm=c.sm||['SELECT','START'];
  document.body.className='k-'+(key=='gbc'?'gb':key=='gg'?'sms':key)+(c.sh?'':' nosh')+(c.lz?'':' nolz');
- $('brand').innerHTML=c.brand;$('smA').textContent=sm[0];$('smB').textContent=sm[1];$('smA').parentNode.classList.toggle('off',!sm[0]);
+ $('brand').innerHTML=c.brand;const sk=c.shk||[10,11],sn=c.shn||['L','R'];$('bL').dataset.k=sk[0];$('bR').dataset.k=sk[1];$('bL').textContent=sn[0];$('bR').textContent=sn[1];$('smA').textContent=sm[0];$('smB').textContent=sm[1];$('smA').parentNode.classList.toggle('off',!sm[0]);
  $('face').innerHTML=c.b.map(b=>{const z=b[6]||20;return '<div class="b'+(b[5]?' dark':'')+'" data-k="'+b[1]+'" data-testid="pad-btn-'+b[1]+'" style="background:'+b[2]+';left:'+b[3]+'vmin;top:'+b[4]+'vmin;width:'+z+'vmin;height:'+z+'vmin;font-size:'+(b[0].length>1?z*.2:z*.39)+'vmin">'+b[0]+'</div>'}).join('')}
 dress('snes');
 function state(m){me=m.p;dress(m.sys);

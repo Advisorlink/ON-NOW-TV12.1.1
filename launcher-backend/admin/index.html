@@ -772,10 +772,11 @@
         <div class="panel-head">
             <h2>Retro games library</h2>
             <p>Drop game files here, or a zip of a whole games folder, mixed consoles included. Each game is filed under its own console by its file type, with box art looked up from the file name. Games show up on every box the next time Retro Arcade is opened. Boxes need Games Night 3.24.0 or newer to play anything other than Super Nintendo and NES.</p>
-            <p style="font-size:12.5px;opacity:.75;">Known file types: Super Nintendo .sfc .smc · NES .nes · Game Boy .gb · Game Boy Color .gbc · Game Boy Advance .gba · Mega Drive .md .gen .smd · Master System .sms · Game Gear .gg · Atari 2600 .a26 · Nintendo 64 .n64 .z64 .v64</p>
+            <p style="font-size:12.5px;opacity:.75;">Known file types: Super Nintendo .sfc .smc · NES .nes · Game Boy .gb · Game Boy Color .gbc · Game Boy Advance .gba · Mega Drive .md .gen .smd · Master System .sms · Game Gear .gg · Atari 2600 .a26 · Nintendo 64 .n64 .z64 .v64 · PlayStation .pbp .chd .bin .iso · Sega Saturn .chd .iso · Dreamcast .cdi .chd · PSP .iso .cso · Nintendo DS .nds</p>
+            <p style="font-size:12.5px;opacity:.75;">Disc games: one file per game works best (.chd, .pbp, .iso, .cso, .cdi), up to 3 GB each. A game split into .cue with several .bin files will not load. Boxes need Games Night 3.26.0 or newer for these five consoles.</p>
         </div>
         <div style="margin:0 0 12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
-            <label for="rgSys" style="font-size:13px;">Console for .bin files (they don't say which console they are for)</label>
+            <label for="rgSys" style="font-size:13px;">Console for .bin .chd .iso .img files that don't say which console they are for (needed for PlayStation and Saturn .chd)</label>
             <select id="rgSys" data-testid="retro-console-select"></select>
         </div>
         <div id="rgDropZone" class="apk-drop" data-testid="retro-dropzone" style="border:2px dashed #2BB6FF;border-radius:14px;padding:34px;text-align:center;cursor:pointer;">

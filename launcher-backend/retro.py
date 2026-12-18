@@ -6,6 +6,7 @@ import difflib
 import io
 import json
 import re
+import shutil
 import time
 import urllib.parse
 import urllib.request
@@ -17,11 +18,15 @@ from fastapi import APIRouter, Body, Depends, File, HTTPException, Request, Uplo
 from fastapi.responses import FileResponse, Response
 
 SYSTEMS = {".sfc": "snes", ".smc": "snes", ".nes": "nes", ".gb": "gb", ".gbc": "gbc", ".gba": "gba", ".md": "md", ".gen": "md", ".smd": "md",
-           ".sms": "sms", ".gg": "gg", ".a26": "atari", ".n64": "n64", ".z64": "n64", ".v64": "n64"}
-UNMARKED = {".bin"}  # could be several consoles: only taken when the admin says which one
+           ".sms": "sms", ".gg": "gg", ".a26": "atari", ".n64": "n64", ".z64": "n64", ".v64": "n64",
+           ".nds": "nds", ".cso": "psp", ".cdi": "dc", ".pbp": "ps1"}
+UNMARKED = {".bin", ".chd", ".iso", ".img"}  # could be several consoles: read from the file itself where it says, otherwise the admin says which one
+BIG = {"ps1", "sat", "dc", "psp", "nds"}  # disc and large-cartridge consoles: never held in memory, moved straight into the library
+MAX_BIG = 3 * 1024 * 1024 * 1024
 THUMBS = {"snes": "Nintendo_-_Super_Nintendo_Entertainment_System", "nes": "Nintendo_-_Nintendo_Entertainment_System", "gb": "Nintendo_-_Game_Boy",
           "gbc": "Nintendo_-_Game_Boy_Color", "gba": "Nintendo_-_Game_Boy_Advance", "md": "Sega_-_Mega_Drive_-_Genesis", "sms": "Sega_-_Master_System_-_Mark_III",
-          "gg": "Sega_-_Game_Gear", "atari": "Atari_-_2600", "n64": "Nintendo_-_Nintendo_64"}
+          "gg": "Sega_-_Game_Gear", "atari": "Atari_-_2600", "n64": "Nintendo_-_Nintendo_64", "ps1": "Sony_-_PlayStation", "sat": "Sega_-_Saturn",
+          "dc": "Sega_-_Dreamcast", "psp": "Sony_-_PlayStation_Portable", "nds": "Nintendo_-_Nintendo_DS"}
 MIN_ROM = {"atari": 1024, "gb": 8 * 1024, "gbc": 8 * 1024, "sms": 8 * 1024, "gg": 8 * 1024}
 REGIONS = {"u": "USA", "usa": "USA", "e": "Europe", "europe": "Europe", "j": "Japan", "japan": "Japan", "ue": "USA, Europe", "w": "World", "world": "World"}
 MAX_ROM = 64 * 1024 * 1024
@@ -188,29 +193,77 @@ def _apply_art(gid: str, art: dict) -> None:
         _save(games)
 
 
+def _sniff(src, ext: str) -> str:
+    """Which console a file is for, read from the disc or cartridge header. Empty when the file does not say."""
+    if isinstance(src, Path):
+        with src.open("rb") as f:
+            head = f.read(1 << 20)
+            if ext == ".chd":
+                # A compressed disc: only a Dreamcast GD-ROM is marked as such. A plain CD could be PlayStation or Saturn.
+                if head[:8] != b"MComprHD" or int.from_bytes(head[12:16], "big") != 5:
+                    return ""
+                off = int.from_bytes(head[48:56], "big")
+                for _ in range(64):
+                    if not off:
+                        break
+                    f.seek(off)
+                    entry = f.read(16)
+                    if len(entry) < 16:
+                        break
+                    if entry[:4] == b"CHGD":
+                        return "dc"
+                    off = int.from_bytes(entry[8:16], "big")
+                return ""
+    else:
+        head = src[: 1 << 20]
+    if b"SEGA SEGAKATANA" in head:
+        return "dc"
+    if b"SEGA SEGASATURN" in head:
+        return "sat"
+    if b"PSP GAME" in head:
+        return "psp"
+    if b"PLAYSTATION" in head:
+        return "ps1"
+    if ext == ".bin" and (b"SEGA MEGA DRIVE" in head[:0x200] or b"SEGA GENESIS" in head[:0x200]):
+        return "md"
+    return ""
+
+
+def _sys_of(name: str, src, loose: str) -> str:
+    ext = Path(name).suffix.lower()
+    return SYSTEMS.get(ext) or (ext in UNMARKED and (_sniff(src, ext) or loose)) or ""
+
+
 def _roms_in(z: zipfile.ZipFile, depth: int = 0, loose: str = ""):
-    """Every game file in a zip, looking inside zips within it too. Yields (name, bytes)."""
+    """Every game file in a zip, looking inside zips within it too. Yields (name, bytes), or (name, Path) for a game too big to hold in memory."""
     for info in z.infolist():
-        if info.is_dir() or info.file_size > MAX_ROM * 4:
+        if info.is_dir():
             continue
-        ext = Path(info.filename).suffix.lower()
-        if (ext in SYSTEMS or (loose and ext in UNMARKED)) and info.file_size <= MAX_ROM:
-            yield Path(info.filename).name, z.read(info)
-        elif ext == ".zip" and depth < 2:
+        ext, base = Path(info.filename).suffix.lower(), Path(info.filename).name
+        if (ext in SYSTEMS or ext in UNMARKED) and info.file_size <= MAX_ROM:
+            yield base, z.read(info)
+        elif (SYSTEMS.get(ext) in BIG or ext in UNMARKED) and info.file_size <= MAX_BIG:
+            (_dir / "tmp").mkdir(parents=True, exist_ok=True)
+            out = _dir / "tmp" / f"{time.time_ns()}{ext}"
+            with z.open(info) as i, out.open("wb") as o:
+                shutil.copyfileobj(i, o, 1 << 20)
+            yield base, out
+        elif ext == ".zip" and depth < 2 and info.file_size <= MAX_ROM * 4:
             try:
                 with zipfile.ZipFile(io.BytesIO(z.read(info))) as inner:
                     yield from _roms_in(inner, depth + 1, loose)
             except zipfile.BadZipFile:
-                yield Path(info.filename).name, None
+                yield base, None
         else:
-            yield Path(info.filename).name, None
+            yield base, None
 
 
 def _import(path: Path, name: str, loose: str = "") -> dict:
     loose = loose if loose in THUMBS else ""
-    found: list[tuple[str, bytes]] = []
-    ignored = 0
-    if Path(name).suffix.lower() == ".zip":
+    found: list[tuple[str, object]] = []
+    ignored, unsure = 0, 0
+    ext0 = Path(name).suffix.lower()
+    if ext0 == ".zip":
         try:
             with zipfile.ZipFile(path) as z:
                 for n, data in _roms_in(z, 0, loose):
@@ -222,12 +275,10 @@ def _import(path: Path, name: str, loose: str = "") -> dict:
             raise HTTPException(400, f"{name}: this zip file is damaged")
         if not found:
             raise HTTPException(400, f"{name}: no game files found inside this zip")
-    elif Path(name).suffix.lower() in SYSTEMS or (loose and Path(name).suffix.lower() in UNMARKED):
-        found.append((name, path.read_bytes()))
+    elif ext0 in SYSTEMS or ext0 in UNMARKED:
+        found.append((name, path))
     else:
-        if Path(name).suffix.lower() in UNMARKED:
-            raise HTTPException(400, f"{name}: a .bin file doesn't say which console it is for. Pick the console in the list above the drop area, then add it again")
-        raise HTTPException(400, f"{name}: not a game file this library knows ({' '.join(sorted(SYSTEMS))}, or a zip of them)")
+        raise HTTPException(400, f"{name}: not a game file this library knows ({' '.join(sorted(set(SYSTEMS) | UNMARKED))}, or a zip of them)")
     # The same game in several regions: keep one, American first.
     found.sort(key=lambda f: (0 if re.search(r"\((U|USA)[\),]", f[0]) else 1 if re.search(r"\((E|Europe|W|World|UE)[\),]", f[0]) else 2, f[0].lower()))
     (_dir / "roms").mkdir(parents=True, exist_ok=True)
@@ -236,20 +287,29 @@ def _import(path: Path, name: str, loose: str = "") -> dict:
         games = {g["id"]: g for g in _load()}
         for n, data in found:
             stem, ext = Path(n).stem, Path(n).suffix.lower()
-            sys, title = SYSTEMS.get(ext) or loose, title_of(stem)
+            sys, title = _sys_of(n, data, loose), title_of(stem)
+            size = data.stat().st_size if isinstance(data, Path) else len(data)
             gid = f"{sys}-" + (re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")[:50] or "game")
-            if gid in seen or len(data) < MIN_ROM.get(sys, 16 * 1024):
+            if not sys or gid in seen or size < MIN_ROM.get(sys, 16 * 1024) or size > (MAX_BIG if sys in BIG else MAX_ROM):
                 ignored += 1
+                unsure += 0 if sys else 1
+                if isinstance(data, Path) and data != path:
+                    data.unlink(missing_ok=True)
                 continue
             seen.add(gid)
             old = games.get(gid) or {}
             fname = f"{gid}{ext}"
             if old.get("file") and old["file"] != fname:
                 (_dir / "roms" / old["file"]).unlink(missing_ok=True)
-            (_dir / "roms" / fname).write_bytes(data)
-            games[gid] = {**old, "id": gid, "title": old.get("title") or title, "sys": sys, "file": fname, "size": len(data), "added": int(time.time()), "source": stem}
+            if isinstance(data, Path):
+                shutil.move(str(data), str(_dir / "roms" / fname))
+            else:
+                (_dir / "roms" / fname).write_bytes(data)
+            games[gid] = {**old, "id": gid, "title": old.get("title") or title, "sys": sys, "file": fname, "size": size, "added": int(time.time()), "source": stem}
             added.append(games[gid])
         _save(list(games.values()))
+    if not added and unsure:
+        raise HTTPException(400, f"{name}: this file doesn't say which console it is for. Pick the console in the list above the drop area, then add it again")
     return {"games": added, "ignored": ignored}
 
 
