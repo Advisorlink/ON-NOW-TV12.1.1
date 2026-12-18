@@ -5440,6 +5440,8 @@ configure_collections(_tmdb_get, cache)
 from vod_match import router as vod_router, configure_vod  # noqa: E402
 app.include_router(vod_router)
 configure_vod(db, _tmdb_get)
+from ios_play import router as ios_play_router  # noqa: E402
+app.include_router(ios_play_router)
 from vod_test_provider import router as vod_test_router  # noqa: E402
 app.include_router(vod_test_router)
 

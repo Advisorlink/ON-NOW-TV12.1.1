@@ -1,0 +1,189 @@
+"""Plays ON NOW TV Direct films in a phone browser (iPhone / iPad).
+
+Most films on the line are .mkv, which Safari will not play. The picture is passed through untouched,
+the sound is turned into AAC, and the result is handed over as an HLS stream the phone plays natively.
+"""
+import asyncio
+import json
+import os
+import re
+import secrets
+import shutil
+import signal
+import tempfile
+import time
+from pathlib import Path
+from typing import Any, Dict, Optional
+
+from fastapi import APIRouter, Header, HTTPException
+from fastapi.responses import FileResponse, Response
+from pydantic import BaseModel
+
+import vod_match
+
+router = APIRouter(prefix="/api/ios", tags=["ios"])
+
+BASE = Path(tempfile.gettempdir()) / "onnow_ios_hls"
+shutil.rmtree(BASE, ignore_errors=True)
+UA = "Vesper-ExoPlayer/2.7.43"
+AHEAD = 20        # segments prepared beyond the one the phone last asked for
+KEEP_BEHIND = 40  # segments kept behind it
+IDLE = 90         # seconds without a request before a session is closed
+_sessions: Dict[str, Dict[str, Any]] = {}
+
+
+class PlayIn(BaseModel):
+    id: str
+    title: str = ""
+    year: Optional[int] = None
+    t: float = 0
+
+
+def _seg_no(name: str) -> int:
+    m = re.match(r"s(\d+)\.m4s$", name)
+    return int(m.group(1)) if m else -1
+
+
+def _close(sid: str) -> None:
+    s = _sessions.pop(sid, None)
+    if not s:
+        return
+    p = s["proc"]
+    if p.returncode is None:
+        try:
+            p.send_signal(signal.SIGCONT)
+            p.kill()
+        except ProcessLookupError:
+            pass
+    shutil.rmtree(s["dir"], ignore_errors=True)
+
+
+async def _mind(sid: str) -> None:
+    """Keeps the converter a little ahead of the phone, clears what has been watched, closes idle sessions."""
+    while sid in _sessions:
+        await asyncio.sleep(1)
+        s = _sessions.get(sid)
+        if not s:
+            return
+        if time.time() - s["seen"] > IDLE:
+            _close(sid)
+            return
+        try:
+            made = [_seg_no(n) for n in os.listdir(s["dir"])]
+        except FileNotFoundError:
+            return
+        newest = max(made, default=-1)
+        p = s["proc"]
+        if p.returncode is None:
+            want_stop = newest - s["last"] > AHEAD
+            if want_stop != s["stopped"]:
+                try:
+                    p.send_signal(signal.SIGSTOP if want_stop else signal.SIGCONT)
+                    s["stopped"] = want_stop
+                except ProcessLookupError:
+                    pass
+        for n in made:
+            if 0 <= n < s["last"] - KEEP_BEHIND:
+                (s["dir"] / f"s{n:05d}.m4s").unlink(missing_ok=True)
+
+
+async def _probe(url: str) -> Dict[str, Any]:
+    p = await asyncio.create_subprocess_exec(
+        "ffprobe", "-v", "error", "-user_agent", UA, "-show_entries",
+        "format=duration:stream=index,codec_type,codec_name:stream_tags=language", "-of", "json", url,
+        stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
+    try:
+        out, _ = await asyncio.wait_for(p.communicate(), 30)
+        return json.loads(out or b"{}")
+    except (asyncio.TimeoutError, ValueError):
+        if p.returncode is None:
+            p.kill()
+        return {}
+
+
+@router.post("/play")
+async def play(body: PlayIn, authorization: Optional[str] = Header(default=None)) -> Dict[str, Any]:
+    account = vod_match._account_from_bearer(authorization)
+    if not account:
+        raise HTTPException(401, "Sign in again")
+    sid_in = body.id.strip()
+    if sid_in.count(":") >= 2:
+        found = await vod_match.vod_match_episode(id=sid_in, title=body.title, year=body.year, authorization=authorization)
+    else:
+        found = await vod_match.vod_match(imdb_id=sid_in, title=body.title, year=body.year, authorization=authorization)
+    streams = found.get("streams") or []
+    if not streams:
+        return {"ok": False, "reason": found.get("reason") or "not found"}
+    url = streams[0]["url"]
+
+    for old in [k for k, v in _sessions.items() if v["account"] == account]:
+        _close(old)
+
+    info = await _probe(url)
+    vids = [x for x in info.get("streams", []) if x.get("codec_type") == "video" and x.get("codec_name") not in ("mjpeg", "png")]
+    auds = [x for x in info.get("streams", []) if x.get("codec_type") == "audio"]
+    if not vids:
+        return {"ok": False, "reason": "unreadable"}
+    codec = vids[0].get("codec_name")
+    if codec not in ("h264", "hevc"):
+        return {"ok": False, "reason": "format"}
+    duration = float((info.get("format") or {}).get("duration") or 0)
+    start = max(0.0, min(float(body.t or 0), max(0.0, duration - 20)))
+    audio = next((a for a in auds if (a.get("tags") or {}).get("language", "").lower() in ("eng", "en")), auds[0] if auds else None)
+
+    sid = secrets.token_urlsafe(18)
+    d = BASE / sid
+    d.mkdir(parents=True)
+    cmd = ["ffmpeg", "-nostdin", "-loglevel", "error", "-user_agent", UA,
+           "-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "10"]
+    if start > 0:
+        cmd += ["-ss", f"{start:.2f}"]
+    cmd += ["-i", url, "-map", f"0:{vids[0]['index']}"]
+    if audio:
+        cmd += ["-map", f"0:{audio['index']}", "-c:a", "aac", "-ac", "2", "-b:a", "160k"]
+    cmd += ["-c:v", "copy"] + (["-tag:v", "hvc1"] if codec == "hevc" else [])
+    cmd += ["-sn", "-dn", "-f", "hls", "-hls_time", "4", "-hls_list_size", "0", "-hls_playlist_type", "event",
+            "-hls_segment_type", "fmp4", "-hls_fmp4_init_filename", "init.mp4", "-hls_flags", "independent_segments+temp_file",
+            "-hls_segment_filename", str(d / "s%05d.m4s"), str(d / "index.m3u8")]
+    proc = await asyncio.create_subprocess_exec(*cmd, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE)
+    _sessions[sid] = {"proc": proc, "dir": d, "account": account, "seen": time.time(), "last": 0, "stopped": False}
+
+    for _ in range(100):
+        if (d / "index.m3u8").exists() and (d / "s00000.m4s").exists():
+            break
+        if proc.returncode is not None:
+            err = (await proc.stderr.read()).decode("utf-8", "replace")[-300:]
+            _close(sid)
+            return {"ok": False, "reason": "could not open", "detail": err}
+        await asyncio.sleep(0.25)
+    else:
+        _close(sid)
+        return {"ok": False, "reason": "too slow"}
+    asyncio.create_task(_mind(sid))
+    return {"ok": True, "sid": sid, "url": f"/api/ios/hls/{sid}/index.m3u8", "start": start, "duration": duration, "video": codec}
+
+
+@router.get("/hls/{sid}/{name}")
+async def hls(sid: str, name: str):
+    s = _sessions.get(sid)
+    if not s or not re.fullmatch(r"index\.m3u8|init\.mp4|s\d{5}\.m4s", name):
+        raise HTTPException(404, "gone")
+    s["seen"] = time.time()
+    f = s["dir"] / name
+    if name == "index.m3u8":
+        text = f.read_text()
+        # Without this a phone starts at the newest part instead of the beginning.
+        text = text.replace("#EXTM3U\n", "#EXTM3U\n#EXT-X-START:TIME-OFFSET=0,PRECISE=YES\n", 1)
+        return Response(text, media_type="application/vnd.apple.mpegurl", headers={"Cache-Control": "no-store"})
+    n = _seg_no(name)
+    if n >= 0:
+        s["last"] = max(s["last"], n) if n - s["last"] < 200 else n
+    if not f.exists():
+        raise HTTPException(404, "gone")
+    return FileResponse(f, media_type="video/mp4", headers={"Cache-Control": "no-store"})
+
+
+@router.post("/stop/{sid}")
+async def stop(sid: str) -> Dict[str, Any]:
+    _close(sid)
+    return {"ok": True}
