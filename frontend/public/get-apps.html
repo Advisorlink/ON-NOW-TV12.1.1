@@ -27,6 +27,8 @@ h1{font-weight:800;letter-spacing:-.045em;line-height:.95;font-size:clamp(44px,7
 h1 span{background:linear-gradient(180deg,#fff,var(--ice));-webkit-background-clip:text;background-clip:text;color:transparent}
 .lead{font-size:clamp(16px,1.6vw,19px);line-height:1.55;color:var(--txt2);max-width:34em}
 .private{display:flex;align-items:center;gap:10px;margin-top:20px;padding:11px 14px;border-radius:12px;background:rgba(109,93,246,.14);border:1px solid rgba(139,123,255,.45);color:#D9D4FF;font-size:14px;line-height:1.4;max-width:32em}.private svg{width:18px;height:18px;flex:none}
+.need{margin-top:26px;font-size:clamp(17px,1.7vw,20px);font-weight:600;line-height:1.4;color:var(--txt);max-width:30em}
+.keep{margin-top:8px;font-size:14px;line-height:1.5;color:var(--txt3,#8A93A8);max-width:34em}
 .note{display:none;margin-top:14px;font-size:14px;color:#FFB4C0}
 h2{font-weight:800;letter-spacing:-.035em;font-size:clamp(28px,4vw,44px);line-height:1.05;margin-top:8px}
 .sec{margin-top:72px}
@@ -85,8 +87,8 @@ footer{margin-top:72px;padding-top:22px;border-top:1px solid var(--hair);font-si
     <span class="mono in d1" data-testid="get-apps-kicker">Private invite  /  From Jason to you</span>
     <h1 class="in d1" data-testid="get-apps-title">Everything.<br><span>In your pocket.</span></h1>
     <p class="lead in d2" data-testid="get-apps-message">Three apps from Jason, set up especially for you: movies and shows, live TV and sport, and all your music. Pick one or grab all three.</p>
-    <div class="private in d3" data-testid="get-apps-private"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Just for you. Please keep this link to yourself and don't share it around.</span></div>
-    <div class="private in d3" style="margin-top:10px;background:rgba(159,227,250,.10);border-color:rgba(159,227,250,.45);color:#D6F3FC" data-testid="get-apps-needs-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/></svg><span>You must already have an ON NOW TV box or subscription to use these apps.</span></div>
+    <p class="need in d3" data-testid="get-apps-needs-box">For ON NOW TV members only. You must already have an ON NOW TV box or subscription.</p>
+    <p class="keep in d3" data-testid="get-apps-private">This invite is just for you, so please keep the link to yourself.</p>
     <p class="note" id="note" data-testid="get-apps-note"></p>
   </section>
 
@@ -166,6 +168,8 @@ footer{margin-top:72px;padding-top:22px;border-top:1px solid var(--hair);font-si
         </div>
       </div>
     </div>
+    <p class="need" style="text-align:center;margin-left:auto;margin-right:auto" data-testid="pricing-needs-box">For ON NOW TV members only. You must already have an ON NOW TV box or subscription.</p>
+    <p class="keep" style="text-align:center;margin-left:auto;margin-right:auto" data-testid="pricing-private">This invite is just for you, so please keep the link to yourself.</p>
   </section>
 
   <footer data-testid="get-apps-footer">ON NOW TV  ·  Movies, Live TV and Tunes are for Android phones.</footer>
