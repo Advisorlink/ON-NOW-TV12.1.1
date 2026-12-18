@@ -160,7 +160,7 @@ fun MHome() {
     LazyColumn(Modifier.fillMaxSize().testTag("home-screen"), contentPadding = PaddingValues(bottom = 26.dp)) {
         item {
             Row(Modifier.fillMaxWidth().padding(start = mp - 6.dp, end = mp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                OtgLogo(118.dp); Spacer(Modifier.weight(1f)); AvatarButton()
+                OtgLogo(96.dp); Spacer(Modifier.weight(1f)); AvatarButton()
             }
         }
         item {
