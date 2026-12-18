@@ -199,7 +199,7 @@ private fun MHome() {
     LazyColumn(Modifier.fillMaxSize().testTag("home-screen"), contentPadding = PaddingValues(bottom = 24.dp)) {
         item {
             Row(Modifier.fillMaxWidth().padding(start = mp, end = mp, top = 14.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                OtgLogo(112.dp, Modifier.weight(1f)) { Logo(false) }; DjButton(38.dp); Spacer(Modifier.width(10.dp)); AvatarButton(38.dp)
+                OtgLogo(112.dp, Modifier.weight(1f)); DjButton(38.dp); Spacer(Modifier.width(10.dp)); AvatarButton(38.dp)
             }
         }
         item {
@@ -487,15 +487,8 @@ private fun MPlayer() {
     }
 }
 
-/** The On The Go mark shown on phones. Its artwork sits on black, so it is laid over the page with a screen blend. */
+/** The On The Go mark shown on phones. */
 @Composable
-fun OtgLogo(width: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier, fallback: @Composable () -> Unit) {
-    var failed by remember { mutableStateOf(false) }
-    Box(modifier) {
-        if (failed) fallback()
-        else coil.compose.AsyncImage(coil.request.ImageRequest.Builder(androidx.compose.ui.platform.LocalContext.current).data("https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/artifacts/92bb3e24ac9a12cd_Screenshot_20261218_190615_ChatGPT.jpg").size(900).build(), "On The Go. Powered by On Now TV",
-            Modifier.size(width, width * 0.514f).testTag("on-the-go-logo").drawWithContent {
-                drawIntoCanvas { c -> c.saveLayer(androidx.compose.ui.geometry.Rect(0f, 0f, size.width, size.height), androidx.compose.ui.graphics.Paint().apply { blendMode = androidx.compose.ui.graphics.BlendMode.Screen }); drawContent(); c.restore() }
-            }, contentScale = androidx.compose.ui.layout.ContentScale.Fit, onError = { failed = true })
-    }
+fun OtgLogo(width: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier) {
+    Box(modifier) { androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.otg_logo), "On The Go. Powered by On Now TV", Modifier.size(width, width * 0.514f).testTag("on-the-go-logo"), contentScale = androidx.compose.ui.layout.ContentScale.Fit) }
 }

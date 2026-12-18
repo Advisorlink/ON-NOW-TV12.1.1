@@ -160,7 +160,7 @@ fun MHome() {
     LazyColumn(Modifier.fillMaxSize().testTag("home-screen"), contentPadding = PaddingValues(bottom = 26.dp)) {
         item {
             Row(Modifier.fillMaxWidth().padding(start = mp - 6.dp, end = mp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                OtgLogo(118.dp) { Logo(false, width = 124.dp) }; Spacer(Modifier.weight(1f)); AvatarButton()
+                OtgLogo(118.dp); Spacer(Modifier.weight(1f)); AvatarButton()
             }
         }
         item {
@@ -455,7 +455,7 @@ fun MLogin() {
     val scope = rememberCoroutineScope()
     val go = { if (!busy) { if (u.isBlank() || p.isEmpty()) err = "Enter your username and password" else { busy = true; err = ""; scope.launch { err = Account.login(u.trim(), p) ?: ""; busy = false } } } }
     Column(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0xFF1A1440), 0.6f to Color.Transparent)).verticalScroll(rememberScrollState()).padding(horizontal = 26.dp, vertical = 40.dp).testTag("login-screen"), verticalArrangement = Arrangement.Center) {
-        OtgLogo(230.dp) { Logo(true, width = 230.dp) }; Spacer(Modifier.height(18.dp))
+        OtgLogo(230.dp); Spacer(Modifier.height(18.dp))
         T("Sign in to watch", 30.sp, FontWeight.ExtraBold, spacing = (-0.9).sp); Spacer(Modifier.height(8.dp))
         T("Use the same username and password as ON NOW TV V2.", 14.sp, FontWeight.Normal, Txt2, lines = 2); Spacer(Modifier.height(26.dp))
         Field(u, { u = it }, "Username", "login-username")
@@ -496,15 +496,8 @@ fun MPhotoPick(back: () -> Unit, done: (String) -> Unit) {
     }
 }
 
-/** The On The Go mark shown on phones. Its artwork sits on black, so it is laid over the page with a screen blend. */
+/** The On The Go mark shown on phones. */
 @Composable
-fun OtgLogo(width: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier, fallback: @Composable () -> Unit) {
-    var failed by remember { mutableStateOf(false) }
-    Box(modifier) {
-        if (failed) fallback()
-        else coil.compose.AsyncImage(coil.request.ImageRequest.Builder(androidx.compose.ui.platform.LocalContext.current).data("https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/artifacts/92bb3e24ac9a12cd_Screenshot_20261218_190615_ChatGPT.jpg").size(900).build(), "On The Go. Powered by On Now TV",
-            Modifier.size(width, width * 0.514f).testTag("on-the-go-logo").drawWithContent {
-                drawIntoCanvas { c -> c.saveLayer(androidx.compose.ui.geometry.Rect(0f, 0f, size.width, size.height), androidx.compose.ui.graphics.Paint().apply { blendMode = androidx.compose.ui.graphics.BlendMode.Screen }); drawContent(); c.restore() }
-            }, contentScale = androidx.compose.ui.layout.ContentScale.Fit, onError = { failed = true })
-    }
+fun OtgLogo(width: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier) {
+    Box(modifier) { androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(tv.vesper.app.R.drawable.otg_logo), "On The Go. Powered by On Now TV", Modifier.size(width, width * 0.514f).testTag("on-the-go-logo"), contentScale = androidx.compose.ui.layout.ContentScale.Fit) }
 }

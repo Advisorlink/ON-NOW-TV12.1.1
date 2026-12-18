@@ -84,7 +84,7 @@ fun ProfilesScreen() {
     BackHandler { manage = false }
     val real = Store.profiles.any { it.id != "global" }
     Column(page.testTag("profiles-screen"), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Logo(false, width = 210.dp); Spacer(Modifier.height(18.dp))
+        if (Device.phone) OtgLogo(210.dp) else Logo(false, width = 210.dp); Spacer(Modifier.height(18.dp))
         T(if (manage) "Manage profiles" else "Who's watching?", 38.sp, FontWeight.ExtraBold, modifier = Modifier.testTag("profiles-title"))
         T(if (manage) "Choose a profile to change or delete it" else "", 14.sp, FontWeight.Normal, Txt2, Modifier.padding(top = 6.dp).height(22.dp)); Spacer(Modifier.height(20.dp))
         val av = if (Device.phone) 92.dp else 118.dp

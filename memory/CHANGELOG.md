@@ -12626,3 +12626,8 @@ User picked the final setup after testing; Settings → Performance section, HUD
 
 ## 2026-12-18 — On The Go logo inside the mock-ups
 - get-apps.html tablet bars and the phone mock-ups in get-movies/get-livetv/get-tunes now show the On The Go logo (public upload URL, img.otg, mix-blend-mode:screen) beside the app name. Real apps unchanged. iPhone: answered only (page cannot open Add to Home Screen itself; needs web-app versions first) - nothing built.
+
+## 2026-12-18 On The Go branding in the Android apps
+- Movies 1.20.5-40, Live TV 2.13.4-202, Tunes 4.6.4-412: On The Go logo bundled inside each app (res/drawable-nodpi/otg_logo.png, Live TV phone UI assets/phone/otg.png) on phone top bar + phone sign-in (+ Movies phone profile picker). Launcher icon = blue "On" mark on black in all three; TV banners left as before (Live TV banner now @mipmap/ic_banner = old icon). No layout/player changes. NOT verified on a device. Preview only, not live.
+- iPhone draft (frontend/public/otg-movies.html + backend/ios_play.py) is unlinked; user rejected its new design, awaiting decision: delete or redo as exact copy of Movies phone app.
+- /app volume ~98% full (.git 4.6G); builds fail silently when full. Supervisor/apt logs were truncated to recover space.
