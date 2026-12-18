@@ -1,0 +1,32 @@
+{
+  "summary": "Tested /otg-movies.html (iPhone web app) and /get-apps.html on Chromium 390x844 (and 820x1180 for iPad). Covered remaining untested areas from the briefing: trailer, person page, account dialog/sign out, iPad width, episode playback + Next episode, My List reload persistence, iOS install guide, and get-apps page changes. Most flows work. Found two likely bugs around episode handling on the Breaking Bad title page.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Detail/Breaking Bad episode-0 (Pilot)", "issue": "Tapping Pilot (known-missing at provider) produces no visible feedback in Chromium – no launch-screen, no 'could not be started' toast within 8s and no state change. Spec says it should show a toast rather than hang. Likely the provider-missing path doesn’t raise the user-facing toast for series before launch.", "selector": "[data-testid=\"episode-0\"]", "priority": "HIGH"},
+      {"component": "Detail/Breaking Bad main play button after watching S01E02", "issue": "After closing the player with ~5s progress on S01E02, the detail-play-button label reverts to 'Play S01E01' instead of 'Resume S01E02' (spec explicitly expects 'Resume S01E02 or similar'). The next-episode-to-watch logic is overriding the last-watched-resume logic.", "selector": "[data-testid=\"detail-play-button\"]", "priority": "HIGH"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Person screen (Tim Robbins, films and shows)", "issues": ["Film/show tiles on person-screen have no data-testid (no result-N or tile-N). Hurts testability; clicking visible tiles still works."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Ensure ios_play / startPlay failure for a missing episode shows the 'This episode could not be started' toast (and closes any launch-screen) rather than silently doing nothing.",
+    "Fix detail-play-button logic so that after partial playback of an episode the main button reads 'Resume SxxEyy' for the last watched episode (currently it picks the first unwatched episode instead).",
+    "Add data-testid tags like person-film-{i} on tiles inside person-screen for testability."
+  ],
+  "critical_code_review_comments": [
+    "otg/app.js is a single ~400-line file that mixes auth, store, home builders, detail, trailer and player. Consider splitting into modules for maintainability.",
+    "Series main-button label logic should prefer the episode with saved progress over 'first unwatched' when the user has partial progress."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "~90% of listed flows pass"},
+  "test_credentials": "TRAV26 / TRAV26 (profile Ninja). Reads /app/memory/test_credentials.md not required for this preview-only login.",
+  "seed_data_creation": "Added 'Breaking Bad' to My List during test and removed it again at the end; no leftover test data.",
+  "retest_needed": true,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Verified in this iteration: login (empty/wrong/correct), profiles, home hero/rows, bottom nav, Movies/TV browse chips, search, detail screen for movie (Shawshank) + trailer (youtube-nocookie iframe) + cast lane + person screen navigation + drill into another title, box sets screen, anime chip, Netflix brand screen with TV/Movie tabs, My List add + reload persistence after ~2.5s sync + cleanup, account dialog/switch-profile/sign-out, iPad 820x1180 layout, iOS install guide (iPhone UA) + ios-guide-skip, get-apps iphone-movies-link + dl-movies 'Open on iPhone' with iPhone UA, episode-1 playback of Breaking Bad S01E02 with player-next visible. NOT retested: far-seek and resume-popup (already self-verified by owner), long-press gestures, PIN-gated profile, Live TV/Tunes gate button text on normal UA (only href='#' presence confirmed).",
+  "rca of the issue": "episode-0 silent failure: The flow for a missing stream (provider 404) likely resolves inside api()/startPlay() before the launch-screen is appended, and the error branch for series doesn't call toast() with the 'could not be started' message. Main-button regressing to 'Play S01E01' after watching S01E02: detail() rebuilds label = 'Play S01E01' from firstUnwatched(eps) rather than picking the latest entry in continueWatching for this series."
+}

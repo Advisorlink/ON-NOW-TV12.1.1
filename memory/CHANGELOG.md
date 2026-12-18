@@ -12637,3 +12637,11 @@ User picked the final setup after testing; Settings → Performance section, HUD
 - Movies 1.20.7-42: Logo() (TV screens) = owner "ON NOW TV V2.1" art bundled as v21_logo.png; phone keeps On The Go; phone top logo 96dp.
 - LIVE App Store: Movies entry is now id 3c7d1cd0e1b5 (lite 1.20.7, V2.1 icon); old 706ff4c5e542 deleted. Upload host that works: onnowtv.duckdns.org/launcher, chunk init total = number of chunks.
 - None of it seen on a device. Web downloads are preview-only until Save to GitHub.
+
+## 2026-12-18 (evening) iPhone / iPad Movies web app, rebuilt as a copy of the Movies phone app
+- Files: frontend/public/otg-movies.html (markup + CSS, 1rem = 1dp on a 390-wide canvas like PhoneCanvas), otg/app.js (whole app, vanilla JS), otg/data.js (generated from Brands.kt / Profiles.kt / Ui.kt: networks, studios, box sets, avatar ids, themes), hub-assets/otg-logo.png + otg-icon-180/512.png, backend/ios_play.py (/api/ios/play|hls|stop: ffmpeg copies video, AAC stereo audio, fMP4 HLS; one session per account; probe retried once).
+- Mirrors MobileUi.kt: sign in, Who's watching (+PIN gate), Home (hero pager, chips, Top 10, Continue Watching, For You, By Network, 6 shelves, Studios, Upcoming), Search, Movies / TV Shows browse, My List, Box Sets, Anime, network/studio pages, title page (Play/Resume, Trailer, My List, episodes with seasons, cast, more like this), person page, account dialog, launch screen, resume popup, player dock (10s skips, scrubber, next episode, full screen). Profile theme colours apply. Same cloud keys as V2 (/api/vesper/sync pull+push: My List, Continue Watching, watched).
+- NOT in the iPhone version: add/manage profiles, Streams picker and non-Direct sources, subtitle / audio pickers. Trailer = YouTube embed.
+- get-apps.html: "Movies now on iPhone and iPad" chip, iphone-movies-link, on iOS the Movies button becomes "Open on iPhone" (class ios, skipped by gate.js).
+- Tested in Chromium only (hls.js path; iteration_138 + self tests): all flows incl. play, skip, far seek, resume, next episode. NEVER run on a real iPhone: native Safari HLS path, HEVC/Dolby Vision files, autoplay-after-tap and Home Screen mode are unverified. Breaking Bad S01E01 file is 404 at the provider (shows a toast).
+- Live already has /api/ios/* from an earlier Save to GitHub; page goes live on the next one.

@@ -2229,3 +2229,6 @@ Recording: https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/
 ## 2026-12-17 Phone versions (latest)
 - Movies 1.20.1 and Live TV 2.13.0 each ship one APK that shows a phone layout on handsets and the TV layout on boxes. Download pages: /get-movies.html, /get-livetv.html, /get-tunes.html (static, in frontend/public, go live on onnowhub.com via Save to GitHub). Neither phone layout has been run on a real phone yet; see CHANGELOG 2026-12-17 for what was and was not checked.
 - Open: user feedback from a real phone for both apps; Live TV Settings / Catch Up / full Sports Hub still use the TV screens on a phone; Tunes page still says "Trav".
+
+## On The Go for iPhone/iPad (Dec 2026)
+Movies runs as a Home Screen web app at /otg-movies.html, a copy of the Movies phone UI (see CHANGELOG 2026-12-18 evening). Pending: real-iPhone verification; Live TV and Tunes for Apple not started.
