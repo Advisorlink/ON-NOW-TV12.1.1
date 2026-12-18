@@ -12596,3 +12596,9 @@ User picked the final setup after testing; Settings → Performance section, HUD
 - Swap stream: StallHelpDialog canSwap (button + title wording) and PlayerOverlay info sheet canSwap = streamList.size > 1 -> gone in Reborn (one source), kept in Movies when several streams.
 - Reborn resume: launchPlayer default startAtMs = resumePoint(ctx, cwId) (2 %..95 % watched).
 - Reborn link /api/dl/one/<code> serves 3.9.113 (sha match). Movies phone page parts = 1.20.2. Lite HK1 Movies build still 1.19.0. Not run on any device.
+
+## 2026-12-18 — Phone: Movies black screen after loading (UNSOLVED) + players not full screen (Movies 1.20.3-38, Live TV 2.13.2-200)
+- Black screen: NOT reproduced, cause unknown. Phone = samsung SM-F966B (Fold) / Android 16. Last report in preview reborn_diag is 1.20.1-36 at 12-17 16:14 UTC (played fine, Torrentio mp4). Nothing since; onnowhub.com still serves 1.20.1, so 1.20.2 reconnect change is probably not on the phone. Diag falls back to onnowhub.com/api/reborn/diag when preview is asleep -> today's reports may be in the LIVE db.
+- Added GET /api/reborn/diag/recent/{code}?hours=&limit= (code = first 16 of urlsafe b64 HMAC-SHA256(APK_DOWNLOAD_CAPABILITY_TOKEN, "diag:read")); works on preview, live 404 until Save to GitHub (and only if live has that env var).
+- Leads not proven: fatal Exo decoder error restarts player with MPV engine (ExoPlayerActivity ~1512); earlier 1.20.0 direct mkv hevc+eac3 session had no frame_ms and was closed after 4 s.
+- Full screen: Live TV PlayerActivity had no code hiding system bars -> PhoneMode.fullScreen() (onCreate/onResume/onWindowFocusChanged, phones only). Movies ExoPlayerActivity: onWindowFocusChanged re-hides bars + cutout SHORT_EDGES. Not run on a phone.

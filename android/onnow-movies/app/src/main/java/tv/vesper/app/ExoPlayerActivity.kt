@@ -2633,7 +2633,11 @@ class ExoPlayerActivity : ComponentActivity(),
     // Cosmetic only — must never abort playback. One UI / Android 16
     // (Fold 7, Samsung tablets) throws IllegalStateException from these
     // calls before the DecorView exists; MainActivity guards the same.
+    override fun onWindowFocusChanged(hasFocus: Boolean) { super.onWindowFocusChanged(hasFocus); if (hasFocus) hideSystemUi() }
+
     private fun hideSystemUi() {
+        // Phones: draw under the camera cut-out too, otherwise a strip with the clock and battery stays on screen.
+        if (Build.VERSION.SDK_INT >= 28) runCatching { window.attributes = window.attributes.apply { layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES } }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             try { window.setDecorFitsSystemWindows(false) } catch (t: Throwable) { Log.w(TAG, "setDecorFitsSystemWindows", t) }
             try {

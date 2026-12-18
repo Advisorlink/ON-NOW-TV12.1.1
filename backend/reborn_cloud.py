@@ -102,6 +102,20 @@ async def crash(body: CrashReport):
     return {"ok": True}
 
 
+@router.get("/diag/recent/{code}")
+async def diag_recent(code: str, hours: float = 24, limit: int = 200):
+    """What boxes and phones reported lately. Needs the owner's capability code."""
+    import hmac, hashlib, base64, os, secrets as _s
+    secret = os.environ.get("APK_DOWNLOAD_CAPABILITY_TOKEN")
+    if not secret:
+        raise HTTPException(status_code=404)
+    want = base64.urlsafe_b64encode(hmac.new(secret.encode(), b"diag:read", hashlib.sha256).digest()).rstrip(b"=").decode()[:16]
+    if not _s.compare_digest(code.encode(), want.encode()):
+        raise HTTPException(status_code=404)
+    rows = await _db().reborn_diag.find({"ts": {"$gt": time.time() - hours * 3600}}, {"_id": 0}).sort("ts", -1).to_list(min(limit, 1000))
+    return {"rows": rows}
+
+
 @router.post("/diag")
 async def diag(body: dict):
     doc = {k: (v if isinstance(v, (int, float, bool)) else str(v)[:200]) for k, v in list(body.items())[:32]}

@@ -246,6 +246,7 @@ open class PlayerActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_player)
+        PhoneMode.fullScreen(this)
         if (overlayMode) {
             // The guide's own video window is already full screen underneath us.
             (findViewById<ViewGroup>(android.R.id.content).getChildAt(0)).background = null
@@ -2117,8 +2118,11 @@ open class PlayerActivity : AppCompatActivity() {
         super.onStop()
     }
 
+    override fun onWindowFocusChanged(hasFocus: Boolean) { super.onWindowFocusChanged(hasFocus); if (hasFocus) PhoneMode.fullScreen(this) }
+
     override fun onResume() {
         super.onResume()
+        PhoneMode.fullScreen(this)
         if (sportsExitStopped) { finish(); return }
         sportsBackgrounded = false
         // v2.18.9 — (re)arm the frozen-frame watchdog every time we

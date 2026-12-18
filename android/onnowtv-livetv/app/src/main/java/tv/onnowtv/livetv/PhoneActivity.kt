@@ -46,6 +46,20 @@ object PhoneMode {
     /** Screens built for the TV (settings, catch up) are shown on their side on a phone, where they fit. */
     fun sideways(a: android.app.Activity) { if (isPhone(a)) a.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE }
 
+    /** Phones: the picture fills the whole screen, with the clock, battery and navigation bars hidden (swipe from an edge to peek at them). */
+    fun fullScreen(a: android.app.Activity) {
+        if (!isPhone(a)) return
+        runCatching {
+            val w = a.window
+            if (android.os.Build.VERSION.SDK_INT >= 28) w.attributes = w.attributes.apply { layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES }
+            androidx.core.view.WindowCompat.setDecorFitsSystemWindows(w, false)
+            androidx.core.view.WindowInsetsControllerCompat(w, w.decorView).apply {
+                systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+            }
+        }
+    }
+
     fun upright(a: android.app.Activity) { if (isPhone(a)) a.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT }
 
     private fun detect(ctx: Context): Boolean {
