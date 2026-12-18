@@ -12651,3 +12651,8 @@ User picked the final setup after testing; Settings → Performance section, HUD
 - otg/manifest.json (standalone, scope /otg) + Install as an app button (beforeinstallprompt) so Android installs it full screen.
 - /api/ios/play falls back to the other sources (/api/streams, Premiumize-ready http links, same ordering as Api.kt, no 4K) when a title is not on Direct or its Direct file is unreadable; returns source direct|other.
 - Buffering on owner Galaxy NOT reproduced (live: 3 films, 40s each, no stalls in Chromium; server makes 2.5x realtime). Added POST /api/ios/note -> reborn_diag (app=otg-web) after 3 stalls, hls.js buffer 60s. Cause unknown.
+
+## 2026-12-18 (night) On The Go web buffering: cause found
+- Owner phone report (reborn_diag, app=otg-web, read on the VPS via Mongo): Spider-Man Homecoming, Direct, HEVC, phone download 3-4.8 Mbps. The Direct file is 4K HDR, 20.7 GB = 20.7 Mbps. Film needs ~4x what the phone was receiving.
+- Fix: /api/ios/play takes max_kbps (default 8000); if Direct is heavier (or missing) it picks the best-fitting ready source (1080p, English, largest that fits) and returns kbps. Client remembers a cap (otg-cap), checks speed after 4 parts and after 3 stalls, and reopens at the same spot with a lighter copy (toast). Verified in Chromium throttled to 3.5 Mbps: switched once, then 40s smooth. Not verified on the Galaxy. Unknown whether 3-5 Mbps is the phone link or the VPS->phone route. Opening a non-Direct copy takes 12-17s.
+- Live has no APK_DOWNLOAD_CAPABILITY_TOKEN so /api/reborn/diag/recent 404s there.

@@ -350,26 +350,32 @@ function startPlay(m, ep, fresh) {
   function size() { var w = window.innerWidth, tall = window.innerHeight > w; p.classList.toggle('tall', tall); p.style.setProperty('--u', (w / (tall ? 900 : 1890)) + 'px'); }
   function wake() { dock.classList.remove('hide'); clearTimeout(hideT); hideT = setTimeout(function () { if (!v.paused && !drag) dock.classList.add('hide'); }, 4000); }
   function paint(x) { var f = dur ? Math.min(1, Math.max(0, x / dur)) : 0; $('s', track).style.width = f * 100 + '%'; $('b', track).style.left = f * 100 + '%'; $('#cur', p).textContent = fmt(x); $('#rem', p).textContent = '-' + fmt(dur - x); }
-  var stalls = 0, src = '', codec = '';
-  function tell() { api('/api/ios/note', { method: 'POST', body: JSON.stringify({ what: 'stalls', id: sid, title: t.name, stalls: stalls, at: Math.round(pos()), source: src, video: codec, speed: hls ? Math.round(hls.bandwidthEstimate / 1000) : 0, net: (navigator.connection || {}).effectiveType || '', ua: navigator.userAgent }) }).catch(function () {}); }
+  var stalls = 0, src = '', codec = '', kbps = 0, cap = LS('cap') || 6000, frags = 0;
+  /** The film needs more than this connection carries: carry on from the same spot with a lighter copy. */
+  function lighter(want) {
+    want = Math.max(700, Math.round(want)); if (!kbps || want >= kbps * 0.9 || kbps <= 900) return;
+    cap = want; LS('cap', cap); stalls = 0; tell('lighter'); toast('Switching to a lighter copy for your connection'); open(pos());
+  }
+  var speed = function () { return hls ? hls.bandwidthEstimate / 1000 : 0; };
+  function tell(what) { api('/api/ios/note', { method: 'POST', body: JSON.stringify({ what: what || 'stalls', kbps: kbps, cap: cap, id: sid, title: t.name, stalls: stalls, at: Math.round(pos()), source: src, video: codec, speed: hls ? Math.round(hls.bandwidthEstimate / 1000) : 0, net: (navigator.connection || {}).effectiveType || '', ua: navigator.userAgent }) }).catch(function () {}); }
   function save() { if (ses && dur > 0 && pos() > 5) record(sid, m, code, pos() * 1000, dur * 1000); }
   function stop() { if (ses) fetch('/api/ios/stop/' + ses, { method: 'POST' }).catch(function () {}); ses = ''; if (hls) { hls.destroy(); hls = null; } else if (v.getAttribute('src')) { v.removeAttribute('src'); v.load(); } }
-  function close(msg) { dead = true; if (stalls > 3) tell(); save(); stop(); clearTimeout(hideT); window.removeEventListener('resize', size); v.pause(); v.removeAttribute('src'); v.load(); p.remove(); closeLaunch(); if (msg) toast(msg); refresh(); }
+  function close(msg) { dead = true; if (stalls > 3) tell(); if (hls && frags > 6) LS('cap', Math.max(700, Math.min(8000, Math.round(speed() * 0.7)))); save(); stop(); clearTimeout(hideT); window.removeEventListener('resize', size); v.pause(); v.removeAttribute('src'); v.load(); p.remove(); closeLaunch(); if (msg) toast(msg); refresh(); }
   function open(at) {
     stop(); wait.hidden = !shown;
-    api('/api/ios/play', { method: 'POST', auth: true, body: JSON.stringify({ id: sid, title: t.name, year: parseInt(t.year) || null, t: at || 0 }) }).then(function (d) {
+    api('/api/ios/play', { method: 'POST', auth: true, body: JSON.stringify({ id: sid, title: t.name, year: parseInt(t.year) || null, t: at || 0, max_kbps: cap }) }).then(function (d) {
       if (dead) { if (d.sid) fetch('/api/ios/stop/' + d.sid, { method: 'POST' }); return; }
       if (!d.ok) return close(d.reason === 'format' ? 'This one is in a format that can\'t be played on an iPhone yet' : d.reason === 'not found' || d.reason === 'not on the line' ? t.name + ' isn\'t on your ON NOW line yet' : 'This one could not be started. Please try again in a moment');
-      ses = d.sid; start = d.start; dur = d.duration; src = d.source || ''; codec = d.video || ''; paint(start);
+      ses = d.sid; start = d.start; dur = d.duration; src = d.source || ''; codec = d.video || ''; kbps = d.kbps || 0; frags = 0; paint(start);
       if (!p.parentNode) { document.body.appendChild(p); size(); }
       var go = function () { v.play().catch(function () { closeLaunch(); shown = true; wait.hidden = true; $('.big', p).innerHTML = I.playf; dock.classList.remove('hide'); }); };
       if (isApple() && v.canPlayType('application/vnd.apple.mpegurl')) { v.src = d.url; go(); }
-      else { var mk = function () { hls = new Hls({ startPosition: 0, backBufferLength: 30, maxBufferLength: 60, maxMaxBufferLength: 120 }); hls.loadSource(d.url); hls.attachMedia(v); hls.on(Hls.Events.MANIFEST_PARSED, go); hls.on(Hls.Events.ERROR, function (_, x) { if (x.fatal && !dead) close('This one could not be played on this device'); }); }; if (window.Hls) mk(); else { var sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js'; sc.onload = mk; sc.onerror = function () { close('This browser can\'t play the film'); }; document.head.appendChild(sc); } }
+      else { var mk = function () { hls = new Hls({ startPosition: 0, backBufferLength: 30, maxBufferLength: 60, maxMaxBufferLength: 120 }); hls.loadSource(d.url); hls.attachMedia(v); hls.on(Hls.Events.MANIFEST_PARSED, go); hls.on(Hls.Events.FRAG_LOADED, function () { if (++frags === 4 && speed() < kbps * 1.15) lighter(speed() * 0.7); }); hls.on(Hls.Events.ERROR, function (_, x) { if (x.fatal && !dead) close('This one could not be played on this device'); }); }; if (window.Hls) mk(); else { var sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js'; sc.onload = mk; sc.onerror = function () { close('This browser can\'t play the film'); }; document.head.appendChild(sc); } }
     }).catch(function () { if (!dead) close('Can\'t reach ON NOW right now. Check the internet'); });
   }
   function to(x) { x = Math.max(0, Math.min(dur ? dur - 5 : x, x)); paint(x); var rel = x - start, end = v.seekable && v.seekable.length ? v.seekable.end(v.seekable.length - 1) : 0; if (ses && rel >= 0 && rel <= end - 1) v.currentTime = rel; else open(x); }
   v.addEventListener('playing', function () { closeLaunch(); shown = true; wait.hidden = true; $('.big', p).innerHTML = I.pause; wake(); });
-  v.addEventListener('waiting', function () { if (!shown) return; wait.hidden = false; if (!v.seeking && ++stalls === 3) tell(); });
+  v.addEventListener('waiting', function () { if (!shown) return; wait.hidden = false; if (!v.seeking && ++stalls === 3) { tell(); lighter(hls ? speed() * 0.7 : kbps * 0.5); } });
   v.addEventListener('pause', function () { $('.big', p).innerHTML = I.playf; dock.classList.remove('hide'); save(); });
   v.addEventListener('timeupdate', function () { if (!ses) return; if (!drag) paint(pos()); if (Date.now() - lastSave > 15000) { lastSave = Date.now(); save(); } });
   v.addEventListener('error', function () { if (!dead && ses && !hls && v.error && v.error.code !== 1) close('This one could not be played on this device'); });

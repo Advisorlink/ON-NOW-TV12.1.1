@@ -56,8 +56,12 @@ async def _others(sid_in: str) -> list:
         band = 3 if gb is None else 1 if gb < 1 else 2 if gb > 4 else 0
         fhd = 0 if "1080" in text and not re.search(r"\bav1\b", text, re.I) else 1
         key = (0 if o.get("_pm_cached") else 4) + (0 if o.get("_english_strict") else 2) + (0 if o.get("_is_english", True) else 1)
-        out.append(((key >= 4, fhd, band, gb or 1e9, key, i), url))
-    return [u for _, u in sorted(out)]
+        out.append(((key >= 4, fhd, band, gb or 1e9, key, i), url, gb, fhd))
+    return sorted(out)
+
+
+def _kbps(info: Dict[str, Any]) -> float:
+    return float((info.get("format") or {}).get("bit_rate") or 0) / 1000
 
 
 def _usable(info: Dict[str, Any]) -> bool:
@@ -69,6 +73,7 @@ class PlayIn(BaseModel):
     title: str = ""
     year: Optional[int] = None
     t: float = 0
+    max_kbps: Optional[float] = None   # what the phone's connection can carry
 
 
 def _seg_no(name: str) -> int:
@@ -122,7 +127,7 @@ async def _mind(sid: str) -> None:
 async def _probe(url: str) -> Dict[str, Any]:
     p = await asyncio.create_subprocess_exec(
         "ffprobe", "-v", "error", "-user_agent", UA, "-show_entries",
-        "format=duration:stream=index,codec_type,codec_name:stream_tags=language", "-of", "json", url,
+        "format=duration,bit_rate:stream=index,codec_type,codec_name:stream_tags=language", "-of", "json", url,
         stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
     try:
         out, _ = await asyncio.wait_for(p.communicate(), 30)
@@ -155,16 +160,30 @@ async def play(body: PlayIn, authorization: Optional[str] = Header(default=None)
         if not info.get("streams"):   # the line may still be letting go of the last film
             await asyncio.sleep(2)
             info = await _probe(url)
-    if not _usable(info):
-        # Not on ON NOW Direct (or its file can't be read): use the other sources, like the Android app does.
-        for other in (await _others(sid_in))[:4]:
-            got = await _probe(other)
-            if _usable(got):
-                url, info, source = other, got, "other"
+    cap = min(40000.0, max(700.0, float(body.max_kbps or 8000)))
+    if not _usable(info) or _kbps(info) > cap * 1.15:
+        # Not on ON NOW Direct, its file can't be read, or it is too heavy for this phone's connection
+        # (many Direct films are 4K at 20 Mbps): use the other sources, like the Android app does.
+        secs = float((info.get("format") or {}).get("duration") or 0) or (2700 if sid_in.count(":") >= 2 else 6600)
+        fit_gb = cap * secs / 8 / 1024 / 1024
+        rows = await _others(sid_in)
+        fits = sorted([r for r in rows if r[2] and r[2] <= fit_gb and not r[0][0]], key=lambda r: (r[3], r[0][4], -r[2]))
+        rest = [r for r in rows if r not in fits]
+        if _usable(info):   # a lighter copy is wanted: smallest first when nothing fits
+            rest = sorted([r for r in rest if r[2] and not r[0][0]], key=lambda r: r[2])
+        best = None
+        for r in (fits[:3] + rest[:3])[:5]:
+            got = await _probe(r[1])
+            if not _usable(got):
+                continue
+            if best is None or _kbps(got) < _kbps(best[1]):
+                best = (r[1], got)
+            if _kbps(got) <= cap * 1.15:
                 break
-        else:
-            if not streams:
-                return {"ok": False, "reason": found.get("reason") or "not found"}
+        if best and (not _usable(info) or _kbps(best[1]) < _kbps(info)):
+            url, info, source = best[0], best[1], "other"
+        elif not streams:
+            return {"ok": False, "reason": found.get("reason") or "not found"}
     vids = [x for x in info.get("streams", []) if x.get("codec_type") == "video" and x.get("codec_name") not in ("mjpeg", "png")]
     auds = [x for x in info.get("streams", []) if x.get("codec_type") == "audio"]
     if not vids:
@@ -205,7 +224,7 @@ async def play(body: PlayIn, authorization: Optional[str] = Header(default=None)
         _close(sid)
         return {"ok": False, "reason": "too slow"}
     asyncio.create_task(_mind(sid))
-    return {"ok": True, "sid": sid, "url": f"/api/ios/hls/{sid}/index.m3u8", "start": start, "duration": duration, "video": codec, "source": source}
+    return {"ok": True, "sid": sid, "url": f"/api/ios/hls/{sid}/index.m3u8", "start": start, "duration": duration, "video": codec, "source": source, "kbps": round(_kbps(info))}
 
 
 @router.get("/hls/{sid}/{name}")
