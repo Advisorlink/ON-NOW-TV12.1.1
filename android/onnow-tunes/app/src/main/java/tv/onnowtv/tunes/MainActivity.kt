@@ -155,7 +155,7 @@ fun App() {
     LaunchedEffect(Playback.playing, Nav.nowOpen) { act?.keepOn(Playback.playing && Nav.nowOpen) }
     LaunchedEffect(Nav.nowOpen, Nav.pickFor, Nav.newList, Nav.importLink, Nav.exitAsk, Nav.dj, Nav.account) { if (Nav.pickFor == null && !Nav.newList && Nav.importLink == null && !Nav.exitAsk && !Nav.dj && !Nav.account) { delay(140); runCatching { (if (Nav.nowOpen) Focus.play else LastFocus.fr)?.requestFocus() } } }
     val line = hints().second
-    Box(Modifier.fillMaxSize().background(Bg).background(Brush.verticalGradient(0f to Color(0xFF1A1440), 0.45f to Color.Transparent))) {
+    Box(Modifier.fillMaxSize().background(Bg).background(Brush.verticalGradient(0f to Color(0xFF0F2C50), 0.45f to Color.Transparent))) {
         Box(Modifier.fillMaxSize().padding(top = 96.dp, bottom = 30.dp)) {
             Screens()
             androidx.compose.animation.AnimatedVisibility(Playback.current != null && !Nav.nowOpen, Modifier.align(Alignment.BottomEnd).padding(end = pad, bottom = 12.dp), enter = fadeIn() + slideInVertically { it }, exit = fadeOut()) { MiniChip() }
@@ -209,21 +209,7 @@ private fun Screens() {
 /** The ON NOW TUNES mark: sound bars, plus the framed badge on Home. */
 @Composable
 fun Logo(big: Boolean, modifier: Modifier = Modifier) {
-    val bars: @Composable (Dp) -> Unit = { h ->
-        Row(horizontalArrangement = Arrangement.spacedBy(h * 0.09f), verticalAlignment = Alignment.CenterVertically) {
-            listOf(0.42f, 0.78f, 1f, 0.66f, 0.36f).forEach { f -> Box(Modifier.width(h * 0.085f).height(h * f).clip(CircleShape).background(Brush.verticalGradient(listOf(Brand, Color(0xFF8B7BFF))))) }
-        }
-    }
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        if (big) Box(Modifier.size(78.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xFF14123A)).border(2.dp, Brush.linearGradient(listOf(Color(0xFF8B7BFF), Brand)), RoundedCornerShape(20.dp)), contentAlignment = Alignment.Center) { bars(44.dp) }
-        else bars(22.dp)
-        Spacer(Modifier.width(if (big) 14.dp else 9.dp))
-        Column {
-            Mono("ON NOW", if (big) 15.sp else 8.5.sp, Txt, spacing = if (big) 3.sp else 2.sp)
-            androidx.compose.material3.Text("TUNES", fontFamily = Pjs, fontWeight = FontWeight.ExtraBold, fontSize = if (big) 50.sp else 23.sp, letterSpacing = (-1).sp, lineHeight = if (big) 50.sp else 24.sp,
-                style = androidx.compose.ui.text.TextStyle(brush = Brush.verticalGradient(listOf(Color.White, Color(0xFFB9B4FF)))))
-        }
-    }
+    OtgLogo(if (big) 150.dp else 100.dp, modifier)
 }
 
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
@@ -242,12 +228,12 @@ private fun TopBar(big: Boolean) {
         Logo(big, Modifier.align(Alignment.TopStart).padding(start = if (big) 64.dp else pad, top = if (big) 56.dp else 28.dp))
         Box(Modifier.align(Alignment.TopCenter).padding(top = 26.dp).height(46.dp)
             .drawBehind {
-                drawRoundRect(Brush.verticalGradient(listOf(Color.Transparent, Color(0x556D5DF6), Color.Transparent), -8.dp.toPx(), size.height + 26.dp.toPx()), androidx.compose.ui.geometry.Offset(-14.dp.toPx(), 4.dp.toPx()), androidx.compose.ui.geometry.Size(size.width + 28.dp.toPx(), size.height + 20.dp.toPx()), androidx.compose.ui.geometry.CornerRadius(40.dp.toPx()))
+                drawRoundRect(Brush.verticalGradient(listOf(Color.Transparent, Color(0x552190E3), Color.Transparent), -8.dp.toPx(), size.height + 26.dp.toPx()), androidx.compose.ui.geometry.Offset(-14.dp.toPx(), 4.dp.toPx()), androidx.compose.ui.geometry.Size(size.width + 28.dp.toPx(), size.height + 20.dp.toPx()), androidx.compose.ui.geometry.CornerRadius(40.dp.toPx()))
             }
             .background(glass, CircleShape).border(1.dp, bevel, CircleShape)) {
             if (idx >= 0) Box(Modifier.align(Alignment.CenterStart).offset(x = x).size(36.dp)
                 .drawBehind { drawCircle(Brush.radialGradient(listOf(Brand.copy(alpha = 0.55f * lit), Color.Transparent), radius = size.minDimension), size.minDimension) }
-                .background(Brush.linearGradient(listOf(Brand.copy(alpha = 0.22f + 0.78f * lit), Color(0xFF8B7BFF).copy(alpha = 0.22f + 0.78f * lit))), CircleShape).border(1.5.dp, Color.White.copy(alpha = 0.35f + 0.5f * lit), CircleShape))
+                .background(Brush.linearGradient(listOf(Brand.copy(alpha = 0.22f + 0.78f * lit), Color(0xFF48BBFA).copy(alpha = 0.22f + 0.78f * lit))), CircleShape).border(1.5.dp, Color.White.copy(alpha = 0.35f + 0.5f * lit), CircleShape))
             // The name rides under the highlight, outside the row, so it can never push the icons sideways.
             if (idx >= 0) Box(Modifier.align(Alignment.CenterStart).offset(x = x - 42.dp, y = 40.dp).width(120.dp), contentAlignment = Alignment.Center) {
                 Box(Modifier.background(Color(0xF2121733), RoundedCornerShape(8.dp)).border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 4.dp)) { T(TABS[idx].label, 10.5.sp, FontWeight.Bold, BrandHi) }

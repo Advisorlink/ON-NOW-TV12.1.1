@@ -140,11 +140,11 @@ fun LoginScreen() {
         }
     }
     val pitch: @Composable () -> Unit = {
-        if (tv) Logo(tv) else OtgLogo(190.dp)
+        OtgLogo(if (tv) 260.dp else 190.dp)
         T("All your music,\nin one place.", if (tv) 44.sp else 30.sp, FontWeight.ExtraBold, modifier = Modifier.padding(top = if (tv) 26.dp else 18.dp), lines = 2, spacing = (-1.4).sp)
         T("Original recordings, charts, radio, podcasts and your own playlists.", if (tv) 15.sp else 13.5.sp, FontWeight.Normal, Txt2, Modifier.padding(top = 12.dp), lines = 3)
     }
-    Box(Modifier.fillMaxSize().background(Bg).background(Brush.verticalGradient(0f to Color(0xFF1A1440), 0.6f to Color.Transparent)).testTag("login-screen")) {
+    Box(Modifier.fillMaxSize().background(Bg).background(Brush.verticalGradient(0f to Color(0xFF0F2C50), 0.6f to Color.Transparent)).testTag("login-screen")) {
         if (tv) Row(Modifier.fillMaxSize().padding(horizontal = 80.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) { pitch() }
             Spacer(Modifier.width(60.dp))
@@ -192,7 +192,7 @@ suspend fun speedTest(): Double = withContext(Dispatchers.IO) {
 @Composable
 fun AvatarButton(size: androidx.compose.ui.unit.Dp = 46.dp) {
     Press({ Nav.account = true }, tag = "account-button", shape = androidx.compose.foundation.shape.CircleShape, lift = 1.08f) { f ->
-        Box(Modifier.size(size).background(Brush.linearGradient(listOf(Color(0xFF2A3260), Color(0xFF14123A)))).then(if (f) Modifier else Modifier.border(1.5.dp, Brush.linearGradient(listOf(Color(0xFF8B7BFF), Brand)), androidx.compose.foundation.shape.CircleShape)), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(size).background(Brush.linearGradient(listOf(Color(0xFF2A3260), Color(0xFF0D2A4A)))).then(if (f) Modifier else Modifier.border(1.5.dp, Brush.linearGradient(listOf(Color(0xFF48BBFA), Brand)), androidx.compose.foundation.shape.CircleShape)), contentAlignment = Alignment.Center) {
             T(Account.user.take(1).uppercase().ifEmpty { "?" }, (size.value * 0.4f).sp, FontWeight.ExtraBold, BrandHi)
         }
     }
@@ -213,7 +213,7 @@ fun AccountPanel() {
         Column(Modifier.padding(horizontal = 20.dp).widthIn(max = 440.dp).fillMaxWidth().clip(shape).background(Color(0xFF10162C)).border(1.5.dp, Brand.copy(alpha = 0.55f), shape)
             .pointerInput(Unit) { detectTapGestures { } }.padding(20.dp).focusProperties { exit = { FocusRequester.Cancel } }.focusGroup().testTag("account-panel")) {
             Row(Modifier.padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(52.dp).background(Brush.linearGradient(listOf(Color(0xFF8B7BFF), Brand)), androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) { T(Account.user.take(1).uppercase().ifEmpty { "?" }, 22.sp, FontWeight.ExtraBold, Ink) }
+                Box(Modifier.size(52.dp).background(Brush.linearGradient(listOf(Color(0xFF48BBFA), Brand)), androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) { T(Account.user.take(1).uppercase().ifEmpty { "?" }, 22.sp, FontWeight.ExtraBold, Ink) }
                 Spacer(Modifier.width(14.dp))
                 Column { Kicker("Signed in as"); T(Account.user.ifEmpty { "Your account" }, 22.sp, FontWeight.Bold, modifier = Modifier.padding(top = 4.dp).testTag("account-username"), spacing = (-0.4).sp) }
             }

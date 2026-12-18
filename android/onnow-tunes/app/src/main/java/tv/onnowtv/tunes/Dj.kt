@@ -56,7 +56,7 @@ import kotlin.math.sin
 
 val DjPink = Color(0xFFFF4FD8)
 val DjBlue = Color(0xFF39D5FF)
-val DjBrush = Brush.horizontalGradient(listOf(DjPink, Color(0xFF8B7BFF), DjBlue))
+val DjBrush = Brush.horizontalGradient(listOf(DjPink, Color(0xFF48BBFA), DjBlue))
 
 /** My DJ: learns from a playlist or the liked songs, then plays those mixed with new songs by the same and related artists, and keeps going. */
 object Dj {
@@ -144,7 +144,7 @@ private fun Bars(clock: State<Float>, modifier: Modifier) {
         val n = 16; val gap = size.width * 0.02f; val bw = (size.width - gap * (n - 1)) / n; val t = clock.value
         for (i in 0 until n) {
             val v = 0.18f + 0.82f * abs(sin(t * (2.6f + (i * 7 % 5) * 0.55f) + i * 0.9f)) * (0.55f + 0.45f * abs(sin(t * 1.1f + i * 0.4f)))
-            drawRoundRect(Brush.verticalGradient(listOf(DjPink, Color(0xFF8B7BFF), DjBlue), size.height * (1f - v), size.height), Offset(i * (bw + gap), size.height * (1f - v)), Size(bw, size.height * v), CornerRadius(bw / 2))
+            drawRoundRect(Brush.verticalGradient(listOf(DjPink, Color(0xFF48BBFA), DjBlue), size.height * (1f - v), size.height), Offset(i * (bw + gap), size.height * (1f - v)), Size(bw, size.height * v), CornerRadius(bw / 2))
         }
     }
 }
@@ -172,7 +172,7 @@ private fun DjLearning(tv: Boolean, src: DjSource, clock: State<Float>) {
         })
         AnimatedContent(step, Modifier.padding(top = if (tv) 26.dp else 30.dp), transitionSpec = { (fadeIn(tween(300)) + slideInVertically { it / 2 }) togetherWith fadeOut(tween(200)) }, label = "djstep") { i ->
             androidx.compose.material3.Text(steps[i] + "…", fontFamily = Pjs, fontWeight = FontWeight.ExtraBold, fontSize = if (tv) 34.sp else 23.sp, letterSpacing = (-0.8).sp, textAlign = TextAlign.Center, lineHeight = if (tv) 40.sp else 28.sp,
-                style = TextStyle(brush = Brush.horizontalGradient(listOf(Color.White, Color(0xFFE9D5FF), DjBlue))), modifier = Modifier.testTag("dj-learning-text"))
+                style = TextStyle(brush = Brush.horizontalGradient(listOf(Color.White, Color(0xFFDFF6FF), DjBlue))), modifier = Modifier.testTag("dj-learning-text"))
         }
         Box(Modifier.padding(top = 20.dp).size(if (tv) 360.dp else 250.dp, 5.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.12f)).drawBehind { drawRect(DjBrush, size = Size(size.width * prog.value, size.height)) })
         T("Your songs, plus new ones picked to match.", 13.sp, FontWeight.Medium, Txt2, Modifier.padding(top = 14.dp))
@@ -184,7 +184,7 @@ private fun SourceRow(s: DjSource, tag: String, requester: FocusRequester?, onCl
     val shape = RoundedCornerShape(14.dp)
     Press(onClick, Modifier.fillMaxWidth().padding(vertical = 5.dp), tag, shape = shape, lift = 1.02f, requester = requester) { f ->
         Row(Modifier.fillMaxWidth().height(62.dp).background(if (f) Color(0xFF2A1F52) else Color.White.copy(alpha = 0.06f)).then(if (f) Modifier else Modifier.border(1.dp, Color.White.copy(alpha = 0.10f), shape)).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(38.dp).background(Brush.linearGradient(listOf(DjPink, Color(0xFF8B7BFF), DjBlue)), CircleShape), contentAlignment = Alignment.Center) { Icon(s.icon, null, Modifier.size(17.dp), tint = Color.White) }
+            Box(Modifier.size(38.dp).background(Brush.linearGradient(listOf(DjPink, Color(0xFF48BBFA), DjBlue)), CircleShape), contentAlignment = Alignment.Center) { Icon(s.icon, null, Modifier.size(17.dp), tint = Color.White) }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) { T(s.title, 15.5.sp, FontWeight.Bold); T(s.sub, 11.5.sp, FontWeight.Normal, Txt2, Modifier.padding(top = 2.dp)) }
             Icon(Lucide.Play, null, Modifier.size(15.dp), tint = if (f) Color.White else Txt3)

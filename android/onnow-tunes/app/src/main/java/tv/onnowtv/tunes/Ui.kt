@@ -72,7 +72,7 @@ val Surface = Color(0xFF0D1224)
 val Elev = Color(0xFF151B33)
 val Brand = Color(0xFF9FE3FA)
 val BrandHi = Color(0xFFDFF6FF)
-val Violet = Color(0xFF6D5DF6)
+val Violet = Color(0xFF2190E3)
 val Ink = Color(0xFF07101C)
 val Coral = Color(0xFFFF385C)
 val Cyan = Color(0xFF00E5FF)
@@ -231,7 +231,7 @@ fun Cover(url: String, modifier: Modifier = Modifier, shape: Shape = RoundedCorn
 @Composable
 fun PillButton(label: String, icon: ImageVector? = null, primary: Boolean = false, tag: String = "", modifier: Modifier = Modifier, requester: FocusRequester? = null, violet: Boolean = false, onClick: () -> Unit) {
     Press(onClick, modifier, tag, shape = CircleShape, lift = 1.06f, requester = requester) { f ->
-        val bg = when { violet -> Brush.horizontalGradient(listOf(Color(0xFF5B4BE0), Color(0xFF8B7BFF))); primary -> Brush.verticalGradient(listOf(Color.White, BrandHi)); else -> Brush.verticalGradient(listOf(Color(0xFF151A2E).copy(alpha = if (f) 1f else 0.82f), Color(0xFF151A2E).copy(alpha = if (f) 1f else 0.82f))) }
+        val bg = when { violet -> Brush.horizontalGradient(listOf(Color(0xFF1B7FD0), Color(0xFF48BBFA))); primary -> Brush.verticalGradient(listOf(Color.White, BrandHi)); else -> Brush.verticalGradient(listOf(Color(0xFF151A2E).copy(alpha = if (f) 1f else 0.82f), Color(0xFF151A2E).copy(alpha = if (f) 1f else 0.82f))) }
         Row(Modifier.height(38.dp).background(bg).then(if (primary || violet || f) Modifier else Modifier.border(1.dp, Color.White.copy(alpha = 0.22f), CircleShape)).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
             val fg = if (primary) Ink else Txt
             if (icon != null) { Icon(icon, null, Modifier.size(14.dp), tint = fg); Spacer(Modifier.width(8.dp)) }

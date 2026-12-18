@@ -68,7 +68,7 @@ private val M_TABS = listOf(
 @Composable
 fun MobileApp() {
     BackHandler { if (!Nav.back()) Nav.exitAsk = true }
-    Box(Modifier.fillMaxSize().background(Bg).background(Brush.verticalGradient(0f to Color(0xFF1A1440), 0.35f to Color.Transparent))) {
+    Box(Modifier.fillMaxSize().background(Bg).background(Brush.verticalGradient(0f to Color(0xFF0F2C50), 0.35f to Color.Transparent))) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             Box(Modifier.weight(1f)) { MScreens() }
             AnimatedVisibility(Playback.current != null, enter = fadeIn() + slideInVertically { it }, exit = fadeOut()) { MMini() }
@@ -199,11 +199,11 @@ private fun MHome() {
     LazyColumn(Modifier.fillMaxSize().testTag("home-screen"), contentPadding = PaddingValues(bottom = 24.dp)) {
         item {
             Row(Modifier.fillMaxWidth().padding(start = mp, end = mp, top = 14.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                OtgLogo(112.dp, Modifier.weight(1f)); DjButton(38.dp); Spacer(Modifier.width(10.dp)); AvatarButton(38.dp)
+                OtgLogo(88.dp, Modifier.weight(1f)); DjButton(38.dp); Spacer(Modifier.width(10.dp)); AvatarButton(38.dp)
             }
         }
         item {
-            Box(Modifier.padding(horizontal = mp).fillMaxWidth().height(214.dp).clip(hero).background(Surface).border(1.5.dp, Brush.linearGradient(listOf(Color(0xFF8B7BFF), Brand.copy(alpha = 0.5f))), hero).testTag("home-hero")) {
+            Box(Modifier.padding(horizontal = mp).fillMaxWidth().height(214.dp).clip(hero).background(Surface).border(1.5.dp, Brush.linearGradient(listOf(Color(0xFF48BBFA), Brand.copy(alpha = 0.5f))), hero).testTag("home-hero")) {
                 Image(painterResource(R.drawable.tunes_christmas), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = Alignment.CenterEnd)
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x660B0A2A), 1f to Color(0xF20B0A2A))))
                 Column(Modifier.align(Alignment.BottomStart).padding(16.dp)) {
@@ -490,5 +490,5 @@ private fun MPlayer() {
 /** The On The Go mark shown on phones. */
 @Composable
 fun OtgLogo(width: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier) {
-    Box(modifier) { androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.otg_logo), "On The Go. Powered by On Now TV", Modifier.size(width, width * 0.514f).testTag("on-the-go-logo"), contentScale = androidx.compose.ui.layout.ContentScale.Fit) }
+    Box(modifier) { androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.otg_logo), "On The Go. Powered by On Now TV", Modifier.size(width, width * 0.69f).testTag("on-the-go-logo"), contentScale = androidx.compose.ui.layout.ContentScale.Fit) }
 }

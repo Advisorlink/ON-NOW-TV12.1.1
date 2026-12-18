@@ -119,7 +119,7 @@ fun Art(t: Track, s: Dp, modifier: Modifier = Modifier) {
             val arm by animateFloatAsState(if (p.value >= 1f && Playback.playing) 24f else -6f, tween(900), label = "arm")
             Box(Modifier.align(Alignment.TopEnd).padding(top = s * 0.07f, end = s * 0.075f).size(s * 0.03f, s * 0.62f).graphicsLayer { rotationZ = arm; transformOrigin = TransformOrigin(0.5f, 0f); alpha = p.value }) {
                 Box(Modifier.fillMaxSize().background(Color(0xFFCFD3DA), CircleShape))
-                Box(Modifier.align(Alignment.BottomCenter).requiredSize(s * 0.075f, s * 0.11f).background(Color(0xFF8B7BFF), RoundedCornerShape(4.dp)).border(1.dp, Color.White.copy(alpha = 0.5f), RoundedCornerShape(4.dp)))
+                Box(Modifier.align(Alignment.BottomCenter).requiredSize(s * 0.075f, s * 0.11f).background(Color(0xFF48BBFA), RoundedCornerShape(4.dp)).border(1.dp, Color.White.copy(alpha = 0.5f), RoundedCornerShape(4.dp)))
             }
             Box(Modifier.align(Alignment.TopEnd).padding(top = s * 0.035f, end = s * 0.045f).size(s * 0.09f).graphicsLayer { alpha = p.value }.background(Color(0xFF2A2F3F), CircleShape).border(2.dp, Color(0xFFCFD3DA), CircleShape))
         }

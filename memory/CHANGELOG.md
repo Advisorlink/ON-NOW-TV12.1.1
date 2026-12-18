@@ -12631,3 +12631,9 @@ User picked the final setup after testing; Settings → Performance section, HUD
 - Movies 1.20.5-40, Live TV 2.13.4-202, Tunes 4.6.4-412: On The Go logo bundled inside each app (res/drawable-nodpi/otg_logo.png, Live TV phone UI assets/phone/otg.png) on phone top bar + phone sign-in (+ Movies phone profile picker). Launcher icon = blue "On" mark on black in all three; TV banners left as before (Live TV banner now @mipmap/ic_banner = old icon). No layout/player changes. NOT verified on a device. Preview only, not live.
 - iPhone draft (frontend/public/otg-movies.html + backend/ios_play.py) is unlinked; user rejected its new design, awaiting decision: delete or redo as exact copy of Movies phone app.
 - /app volume ~98% full (.git 4.6G); builds fail silently when full. Supervisor/apt logs were truncated to recover space.
+
+## 2026-12-18 (later) New logos from owner
+- Tunes 4.6.7-415: icon + every in-app logo = owner "On The Go + note" art (res/drawable-nodpi/otg_logo.png, ic_on.png); Logo() now draws that image on TV too; purples swapped for logo blues (2190E3/48BBFA).
+- Movies 1.20.7-42: Logo() (TV screens) = owner "ON NOW TV V2.1" art bundled as v21_logo.png; phone keeps On The Go; phone top logo 96dp.
+- LIVE App Store: Movies entry is now id 3c7d1cd0e1b5 (lite 1.20.7, V2.1 icon); old 706ff4c5e542 deleted. Upload host that works: onnowtv.duckdns.org/launcher, chunk init total = number of chunks.
+- None of it seen on a device. Web downloads are preview-only until Save to GitHub.

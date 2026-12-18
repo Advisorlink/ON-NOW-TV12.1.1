@@ -133,7 +133,7 @@ fun HomeScreen() {
     fun show(i: Int) { row = i; scope.launch { scroll.animateScrollTo((i * rowPx).toInt(), androidx.compose.animation.core.tween(220)) } }
     Column(Modifier.fillMaxSize().testTag("home-screen")) {
         Row(Modifier.padding(horizontal = pad).padding(top = 8.dp).height(300.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Box(Modifier.weight(1f).fillMaxHeight().clip(card).background(Surface).border(1.5.dp, Brush.linearGradient(listOf(Color(0xFF8B7BFF), Brand.copy(alpha = 0.5f))), card).testTag("home-hero")) {
+            Box(Modifier.weight(1f).fillMaxHeight().clip(card).background(Surface).border(1.5.dp, Brush.linearGradient(listOf(Color(0xFF48BBFA), Brand.copy(alpha = 0.5f))), card).testTag("home-hero")) {
                 androidx.compose.animation.Crossfade(hero?.cover, animationSpec = androidx.compose.animation.core.tween(320), label = "hero") { c ->
                     if (c == null) Image(painterResource(R.drawable.tunes_christmas), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                     else Box(Modifier.fillMaxSize()) {
@@ -247,7 +247,7 @@ fun MixScreen(mixes: List<Mix>, kicker: String, title: String) {
         BackChip("Back")
         Row(Modifier.weight(1f).padding(top = 10.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
             val shown = look ?: tracks?.firstOrNull()
-            Box(Modifier.width(312.dp).fillMaxHeight().clip(card).background(Surface).border(1.dp, Color(0xFF8B7BFF).copy(alpha = 0.35f), card).testTag("mix-art-panel")) {
+            Box(Modifier.width(312.dp).fillMaxHeight().clip(card).background(Surface).border(1.dp, Color(0xFF48BBFA).copy(alpha = 0.35f), card).testTag("mix-art-panel")) {
                 // The panel wears the artwork of whichever song is highlighted.
                 androidx.compose.animation.Crossfade(shown?.cover ?: "", animationSpec = androidx.compose.animation.core.tween(350), label = "panel") { c -> Cover(c, Modifier.fillMaxSize().graphicsLayer { alpha = 0.55f; scaleX = 1.9f; scaleY = 1.9f }, RoundedCornerShape(0.dp), 24) }
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0xD90D1026), 0.45f to Color(0x800D1026), 1f to Color(0xE60D1026))))
