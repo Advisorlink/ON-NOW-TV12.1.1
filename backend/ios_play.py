@@ -120,6 +120,9 @@ async def play(body: PlayIn, authorization: Optional[str] = Header(default=None)
         _close(old)
 
     info = await _probe(url)
+    if not info.get("streams"):   # the line may still be letting go of the last film
+        await asyncio.sleep(2)
+        info = await _probe(url)
     vids = [x for x in info.get("streams", []) if x.get("codec_type") == "video" and x.get("codec_name") not in ("mjpeg", "png")]
     auds = [x for x in info.get("streams", []) if x.get("codec_type") == "audio"]
     if not vids:
