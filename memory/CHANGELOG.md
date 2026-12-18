@@ -12611,3 +12611,7 @@ User picked the final setup after testing; Settings → Performance section, HUD
 
 ## 2026-12-18 — Download pages: progress in button + "Tap Open" prompt
 - frontend/public/hub-assets/install.js (included in get-apps/get-movies/get-livetv/get-tunes): direct .apk buttons are fetched in-page (button fills, "Downloading N%"), saved as blob, then overlay install-prompt ("Downloaded. Now tap Open", testids install-prompt, -title, -again, -done). Movies handlers call window.onnowInstall after save(). Prompt only shows on Android UA (window.onnowInstallAlways=true to force in tests). A web page cannot launch the installer itself; this only points at Chrome's Open. Playwright (desktop Chromium, forced): Tunes 4929148 bytes, Live TV 68559562 bytes, prompt shown, Download again works. Not tried on a real phone.
+
+## 2026-12-18 — Movies in live App Store + harmful-app note
+- Built lite Movies 1.20.3-38 (/root/movies_lite.sh: -Pabi=armeabi-v7a, hand-signed -> android/onnow-movies/lite/test-artifacts). Uploaded to LIVE launcher App Store via chunk API (kind apk, name "ON NOW Movies") -> id 706ff4c5e542, package tv.onnow.movies; dock untouched (12 tiles). Download from live sha == local. Not installed from the store on a box. Next normal Movies build rebuilds both ABIs.
+- hub-assets/install.js v2: "harmful app" reassurance box in the install prompt (testid install-prompt-safe); same line in get-apps step 02.
