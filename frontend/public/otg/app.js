@@ -421,6 +421,10 @@ function guide() {
   var d = page('<img src="' + LOGO + '" alt="On The Go" style="width:230rem;height:118rem;object-fit:contain;object-position:left"><h1 style="margin-top:18rem;font-size:30rem;letter-spacing:-.9rem;line-height:1.15">Add it to your Home Screen</h1><p style="margin:10rem 0 20rem;font-size:14rem;font-weight:400;line-height:1.5;color:var(--t2)">On The Go Movies runs as an app on your iPhone or iPad. Apple needs you to add it yourself; it takes three taps in Safari.</p>' + [[I.share, 'Tap the Share button'], [I.add, 'Choose "Add to Home Screen"'], [I.play, 'Tap Add, then open On The Go']].map(function (x) { return '<div style="display:flex;align-items:center;margin-bottom:12rem;font-size:15rem;font-weight:600"><span class="rnd" style="margin-right:12rem;color:var(--brand)">' + x[0] + '</span>' + x[1] + '</div>'; }).join('') + '<div style="margin-top:14rem">' + pill('Continue in the browser instead', '', '', 'ios-guide-skip') + '</div>', 'l', 'ios-install-guide');
   $('.pill', d).onclick = function () { sessionStorage.setItem('otg-skip', '1'); boot(); };
 }
+/* A link can't open full screen by itself; phones only allow it on a touch, so the first touch does it. */
+if (!ios && !alone && navigator.maxTouchPoints > 0 && document.documentElement.requestFullscreen) document.addEventListener('click', function () {
+  if (!document.fullscreenElement) { var r = document.documentElement.requestFullscreen({ navigationUI: 'hide' }); if (r && r.catch) r.catch(function () {}); }
+}, true);
 function boot() {
   clearPages(); stage.innerHTML = ''; tabEls = {}; stack = []; tabsEl.hidden = true;
   if (ios && !alone && !sessionStorage.getItem('otg-skip') && !/[?&]noguide/.test(location.search)) return guide();
