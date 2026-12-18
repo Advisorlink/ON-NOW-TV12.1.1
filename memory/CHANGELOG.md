@@ -12620,3 +12620,6 @@ User picked the final setup after testing; Settings → Performance section, HUD
 - Live App Store: icon of ON NOW Movies entry 706ff4c5e542 replaced with owner's "on" mark (cropped/padded 512px from upload 2ff7b067, POST /api/admin/apks/{id}/icon). Icon URL has no cache-buster, boxes may show the old icon until their cache refreshes.
 - get-apps.html: logo = owner upload a85d6c50 made public (URL in the img tag, mix-blend-mode:screen to drop its black background; header lost class "in" because its stacking context broke the blend). Title/og/footer = "On The Go · Powered by On Now TV". AI logo hub-assets/onnow-tv-logo.webp deleted.
 - install.js v3 + step 02: warning text now "If your phone asks, or shows a warning, give it permission to install".
+
+## 2026-12-18 — Download pages recoloured to the On The Go blue
+- All purples in get-apps/get-movies/get-livetv/get-tunes + hub-assets/gate.js, install.js swapped for logo blues (#6D5DF6->#2190E3, #8B7BFF->#48BBFA, deep purple panels -> navy). Mock-ups recoloured too (they no longer match the real apps' purple). Apps themselves unchanged. Screenshots at 1500px OK.
