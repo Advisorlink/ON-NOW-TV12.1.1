@@ -35,6 +35,9 @@ IDLE = 90         # seconds without a request before a session is closed
 _sessions: Dict[str, Dict[str, Any]] = {}
 
 
+KINDS = [(n, re.compile(p, re.I)) for n, p in (("Blu-ray Remux", r"remux"), ("Blu-ray", r"blu-?ray|bdrip|brrip|\bbd\b"), ("Web", r"web-?dl|web-?rip|\bweb\b|amzn|\bnf\b"),
+                                                ("TV recording", r"hdtv|pdtv"), ("Cinema recording", r"\bcam\b|hdcam|telesync|\bts\b|hdts|telecine"), ("DVD", r"dvd"))]
+BY = re.compile(r"\u2699\ufe0f?\s*([\w.\-]{2,24})")
 UHD = re.compile(r"2160p|\b4k\b|\buhd\b", re.I)
 
 
@@ -57,7 +60,7 @@ async def _others(sid_in: str) -> list:
         fhd = 0 if "1080" in text and not re.search(r"\bav1\b", text, re.I) else 1
         key = (0 if o.get("_pm_cached") else 4) + (0 if o.get("_english_strict") else 2) + (0 if o.get("_is_english", True) else 1)
         label = re.sub(r"\s+", " ", str(o.get("_quality_label") or o.get("name") or "")).strip()[:40]
-        out.append(((key >= 4, fhd, band, gb or 1e9, key, i), url, gb, fhd, label, i))
+        out.append(((key >= 4, fhd, band, gb or 1e9, key, i), url, gb, fhd, label, i, text))
     return sorted(out)
 
 
@@ -270,7 +273,14 @@ async def sources(item: str, authorization: Optional[str] = Header(default=None)
     if not vod_match._account_from_bearer(authorization):
         raise HTTPException(401, "Sign in again")
     rows = [r for r in await _others(item.strip()) if not r[0][0]][:30]
-    return {"sources": [{"pick": "direct", "label": "ON NOW Direct", "gb": None}] + [{"pick": str(r[5]), "label": r[4] or "Stream", "gb": r[2]} for r in rows]}
+    out, recs = [{"pick": "direct", "label": "ON NOW Direct", "gb": None, "kind": "", "by": "", "rec": False}], 0
+    for r in rows:
+        kind = next((n for n, rx in KINDS if rx.search(r[6])), "")
+        by = BY.search(r[6])
+        rec = recs < 3 and r[0][1:3] == (0, 0) and r[0][4] == 0 and kind != "Cinema recording"
+        recs += rec
+        out.append({"pick": str(r[5]), "label": r[4] or "Stream", "gb": r[2], "kind": kind, "by": by.group(1) if by else "", "rec": bool(rec)})
+    return {"sources": out[:1] + [o for o in out[1:] if o["rec"]] + [o for o in out[1:] if not o["rec"]]}
 
 
 @router.get("/subs/{item}")

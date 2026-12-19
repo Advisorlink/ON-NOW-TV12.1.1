@@ -361,7 +361,7 @@ function startPlay(m, ep, fresh) {
   if (ios) range.hidden = true;   // an iPhone only lets its own buttons change the volume
   function sheet(title, rows, cb, tag) {
     var o = $('.psheet', p); if (o) o.remove();
-    o = el('<div class="psh"><h4>' + esc(title) + '</h4><div class="ls">' + rows.map(function (r, i) { return '<button data-i="' + i + '" class="' + (r.on ? 'on' : '') + (cb ? '' : ' plain') + '"><b>' + esc(r.label) + '</b>' + (r.sub ? '<small>' + esc(r.sub) + '</small>' : '') + '</button>'; }).join('') + '</div></div>', 'psheet');
+    o = el('<div class="psh"><h4>' + esc(title) + '</h4><div class="ls">' + rows.map(function (r, i) { return '<button data-i="' + i + '" class="' + (r.on ? 'on' : '') + (cb ? '' : ' plain') + '"><b>' + esc(r.label) + '</b>' + (r.sub ? '<small' + (r.rec ? ' style="color:var(--brand)"' : '') + '>' + esc(r.sub) + '</small>' : '') + '</button>'; }).join('') + '</div></div>', 'psheet');
     o.setAttribute('data-testid', tag); p.appendChild(o);
     o.onclick = function (e) { e.stopPropagation(); var b = e.target.closest('[data-i]'); if (b && cb) { o.remove(); cb(rows[b.dataset.i]); } else if (e.target === o) o.remove(); };
   }
@@ -384,7 +384,7 @@ function startPlay(m, ep, fresh) {
     api('/api/ios/subs/' + encodeURIComponent(sid)).then(function (d) { subList = d.subs || []; if ($('.psheet', p)) go(); }).catch(function () { sheet('Subtitles', [{ label: 'Subtitles are not answering right now' }], null, 'subs-sheet'); });
   }
   function swapSheet() {
-    var go = function () { sheet('Swap stream', srcList.map(function (r) { return { label: r.label, sub: r.gb ? r.gb.toFixed(2) + ' GB' : '', pick: r.pick, on: pick ? pick === r.pick : r.pick === 'direct' && src === 'direct' }; }), function (r) { pick = r.pick; stalls = 0; open(pos()); }, 'swap-sheet'); };
+    var go = function () { sheet('Swap stream', srcList.map(function (r) { return { label: r.pick === 'direct' ? r.label : [r.label, r.kind].filter(Boolean).join(' ') + (r.by ? ' from ' + r.by : ''), sub: [r.rec ? 'Recommended' : '', r.pick === 'direct' ? 'Our own copy, tried first' : '', r.gb ? r.gb.toFixed(2) + ' GB' : ''].filter(Boolean).join('  \u00b7  '), rec: r.rec, pick: r.pick, on: pick ? pick === r.pick : r.pick === 'direct' && src === 'direct' }; }), function (r) { pick = r.pick; stalls = 0; open(pos()); }, 'swap-sheet'); };
     if (srcList) return go(); sheet('Swap stream', [{ label: 'Looking for streams…' }], null, 'swap-sheet');
     api('/api/ios/sources/' + encodeURIComponent(sid)).then(function (d) { srcList = d.sources || []; if ($('.psheet', p)) go(); }).catch(function () { sheet('Swap stream', [{ label: 'Streams are not answering right now' }], null, 'swap-sheet'); });
   }

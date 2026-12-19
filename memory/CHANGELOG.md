@@ -12713,3 +12713,6 @@ User picked the final setup after testing; Settings → Performance section, HUD
 - New src/tunes/back.js: browser Back closes the open layer (PIN ask, sheets, Join the Mix screens, My DJ, Now Playing, album/artist pages, then returns to Home tab) before leaving the app. Verified in preview browser only.
 - get-apps.html: added "iPhone or iPad? Open Music here" link (data-testid iphone-tunes-link).
 - OPEN: report that Movies did not play on an iPad in Thailand while a TV show did. Could NOT read production: live diag endpoint returns 404 with the preview secret and testuser does not exist on onnowhub.com. In preview, 6 movies + 2 episodes all started via /api/ios/play (source other, 5-7.5 Mbps, video copied not shrunk, mostly HEVC). Failed starts are not recorded anywhere (only stalls via /api/ios/note). Need from user: which film, what the screen showed.
+
+## 2026-12-19 Movies (Apple web) Swap stream list
+- /api/ios/sources now returns kind (Blu-ray/Web/...), by (site the copy came from), rec (top 3 ready, English, 1080p, 1-4 GB); recommended rows listed right after ON NOW Direct. otg/app.js swap sheet shows e.g. "1080p Web from 1337x" with "Recommended · 1.39 GB". Backend verified by curl in preview; sheet not visually checked on a device. Needs Save to GitHub.
