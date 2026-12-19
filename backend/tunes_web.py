@@ -122,7 +122,7 @@ def _match(artist: str, title: str, seconds: int) -> dict[str, Any] | None:
             ids.append(c["id"])
     if not ids:
         return None
-    return {"ids": ids[:3], "how": "official" if ranked[0][0] >= 100 else "same recording"}
+    return {"ids": ids[:5], "how": "official" if ranked[0][0] >= 100 else "same recording"}
 
 
 @tunes_web.get("/match")
