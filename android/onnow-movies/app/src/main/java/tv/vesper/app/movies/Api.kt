@@ -162,7 +162,9 @@ object Sources {
     private val AV1 = Regex("\\bav1\\b", RegexOption.IGNORE_CASE)
     private val SIZE = Regex("(\\d+(?:[.,]\\d+)?)\\s*(GB|MB)\\b", RegexOption.IGNORE_CASE)
 
-    private class Row(val s: Stream, val group: Int, val fhd: Int, val band: Int, val gb: Double, val key: Int, val i: Int)
+    private class Row(val s: Stream, val group: Int, val fhd: Int, val band: Int, val gb: Double, val key: Int, val i: Int, val cam: Boolean)
+    private val BY = Regex("\u2699\uFE0F?\\s*([\\w.\\-]{2,24})")
+    private val CAM = Regex("\\b(cam|hdcam|telesync|ts|hdts|telecine)\\b", RegexOption.IGNORE_CASE)
 
     private fun row(o: JSONObject, i: Int): Row? {
         val url = o.s("url").ifEmpty { o.s("externalUrl") }.trim()
@@ -180,9 +182,9 @@ object Sources {
         val fhd = if ("1080" in all && !AV1.containsMatchIn(all)) 0 else 1
         val key = (if (o.optBoolean("_pm_cached", false)) 0 else 4) + (if (o.optBoolean("_english_strict", false)) 0 else 2) + (if (o.optBoolean("_is_english", true)) 0 else 1)
         val size = SIZE.find(all)?.let { "${it.groupValues[1].replace(',', '.')} ${it.groupValues[2].uppercase()}" } ?: gb?.let { "%.1f GB".format(it) } ?: ""
-        val name = o.s("_addon_source").ifEmpty { o.s("_addon_name") }.ifEmpty { o.s("name").substringBefore('\n') }
+        val name = o.s("_addon_source").ifEmpty { o.s("_addon_name") }.ifEmpty { o.s("name").substringBefore('\n') }.let { n -> BY.find(all)?.groupValues?.get(1)?.let { "$n from $it" } ?: n }
         val st = Stream(url, title.ifBlank { "Stream" }.take(200), name, o.s("_quality_label"), o.optBoolean("_pm_cached", false), o.optBoolean("_is_english", false), size, o.optInt("_seeders", o.optInt("seeders", 0)).coerceAtLeast(0))
-        return Row(st, if (o.optBoolean("_pm_uncached", false)) 5 else src, if (direct) 0 else fhd, if (direct) 0 else band, if (direct) 0.0 else gb ?: Double.MAX_VALUE, if (direct) 0 else key, i)
+        return Row(st, if (o.optBoolean("_pm_uncached", false)) 5 else src, if (direct) 0 else fhd, if (direct) 0 else band, if (direct) 0.0 else gb ?: Double.MAX_VALUE, if (direct) 0 else key, i, CAM.containsMatchIn(title))
     }
 
     private fun order(lists: List<JSONObject?>): List<Stream> {
@@ -191,7 +193,10 @@ object Sources {
             val arr = j?.optJSONArray("streams") ?: continue
             for (i in 0 until arr.length()) arr.optJSONObject(i)?.let { o -> row(o, rows.size)?.let { rows += it } }
         }
-        return rows.sortedWith(compareBy({ it.group }, { it.fhd }, { it.band }, { it.gb }, { it.key }, { it.i })).map { it.s }.distinctBy { it.url }
+        val sorted = rows.sortedWith(compareBy({ it.group }, { it.fhd }, { it.band }, { it.gb }, { it.key }, { it.i })).distinctBy { it.s.url }
+        // Up to three ready, English, 1080p, sensibly sized copies go straight under ON NOW Direct, marked Recommended.
+        val rec = sorted.filter { it.group in 1..4 && it.fhd == 0 && it.band == 0 && it.key == 0 && !it.cam }.take(3)
+        return sorted.filter { it.group == 0 }.map { it.s } + rec.map { it.s.copy(source = "Recommended · " + it.s.source) } + sorted.filter { it.group != 0 && it !in rec }.map { it.s }
     }
 
     /** Names and years of titles seen, so the server can find the file even when its own name look-up is down. */

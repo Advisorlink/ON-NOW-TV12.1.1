@@ -12716,3 +12716,7 @@ User picked the final setup after testing; Settings → Performance section, HUD
 
 ## 2026-12-19 Movies (Apple web) Swap stream list
 - /api/ios/sources now returns kind (Blu-ray/Web/...), by (site the copy came from), rec (top 3 ready, English, 1080p, 1-4 GB); recommended rows listed right after ON NOW Direct. otg/app.js swap sheet shows e.g. "1080p Web from 1337x" with "Recommended · 1.39 GB". Backend verified by curl in preview; sheet not visually checked on a device. Needs Save to GitHub.
+
+## 2026-12-19 Android Movies 1.20.12-47: supplier + Recommended in stream lists
+- movies/Api.kt: source text now "<addon> from <site>" (site read from the gear line of the stream title); up to 3 ready/English-strict/1080p/1-4 GB non-cam copies are moved directly under ON NOW Direct and prefixed "Recommended · ". Shown by all three pickers (Detail StreamPicker, in-player sheet chip, phone remote sheet) since they print source. Side effect: with no Direct copy, the first (auto-played) stream is now a Recommended one.
+- Built OK, phone download parts in frontend/public/downloads/movies (movies.json 1.20.12). NOT run on any device. NOT on live site until Save to GitHub. Box App Store listing still 1.20.9 lite (051bfe350430): lite build + upload NOT done, awaiting user go-ahead.
