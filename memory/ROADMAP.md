@@ -57,3 +57,7 @@
 - Iteration100 additionally observed backend lockout counter/proxy-origin behaviour in unrequested security tests. Original report retained; security task remains deferred. Same-origin login/navigation tests pass.
 - Some external music streaming sources fail403/decode in browser; navigation/playback-state changes do not guarantee upstream playback availability.
 - Legacy hook-dependency lint warnings in unrelated suite components remain technical debt; standard APK workflow already uses CI=false.
+## Live TV web (iPhone/iPad) next
+- P0: user verifies playback on real iPad/iPhone after Save to GitHub (native HLS, sound start, rotation to TV layout).
+- P1: Catch Up (provider timeshift via ios_live proxy), full Sports Hub pages, match pages, What's On Live list.
+- P2: sync favourites with the Android app (livetv_sync), Music web app for Apple.
