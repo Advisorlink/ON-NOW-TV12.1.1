@@ -3051,7 +3051,7 @@ if (_restoreBtn) _restoreBtn.addEventListener('click', async () => {
 (function setupRetro() {
     const zone = $('#rgDropZone'), input = $('#rgFile'), prog = $('#rgProgress'), list = $('#rgList'), coverInput = $('#rgCoverFile');
     if (!zone || !input) return;
-    const SYS = { snes: 'Super Nintendo', nes: 'NES', gb: 'Game Boy', gbc: 'Game Boy Color', gba: 'Game Boy Advance', md: 'Mega Drive', sms: 'Master System', gg: 'Game Gear', atari: 'Atari 2600', n64: 'Nintendo 64', ps1: 'PlayStation', sat: 'Sega Saturn', dc: 'Dreamcast', psp: 'PSP', nds: 'Nintendo DS' };
+    const SYS = { snes: 'Super Nintendo', nes: 'NES', gb: 'Game Boy', gbc: 'Game Boy Color', gba: 'Game Boy Advance', md: 'Sega Genesis / Mega Drive', sms: 'Master System', gg: 'Game Gear', atari: 'Atari 2600', n64: 'Nintendo 64', ps1: 'PlayStation', sat: 'Sega Saturn', dc: 'Dreamcast', psp: 'PSP', nds: 'Nintendo DS' };
     const PLAYS = Object.keys(SYS);   // every console has a player from Games Night 3.24.0
     const pick = $('#rgSys'), tabs = $('#rgTabs'); let folder = localStorage.getItem('rgFolder') || '';
     if (pick) pick.innerHTML = '<option value="">Work it out from each file</option>' + Object.keys(SYS).map((k) => `<option value="${k}">${SYS[k]}</option>`).join('');

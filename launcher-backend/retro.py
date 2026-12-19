@@ -224,7 +224,7 @@ def _sniff(src, ext: str) -> str:
         return "psp"
     if b"PLAYSTATION" in head:
         return "ps1"
-    if ext == ".bin" and (b"SEGA MEGA DRIVE" in head[:0x200] or b"SEGA GENESIS" in head[:0x200]):
+    if ext == ".bin" and b"SEGA" in head[0x100:0x110] and b"32X" not in head[0x100:0x110]:
         return "md"
     return ""
 
