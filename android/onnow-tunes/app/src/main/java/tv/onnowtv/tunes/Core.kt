@@ -160,6 +160,7 @@ object Playback {
                 hasVideo = false
                 videoOnlyFor(current)
                 current?.let { if (it.kind != "karaoke") Store.played(it) }
+                JoinMix.advanced()
                 Dj.advanced()
             }
             override fun onVideoSizeChanged(v: VideoSize) { hasVideo = v.width > 0 }
@@ -192,8 +193,10 @@ object Playback {
         player.seekTo(i, 0); player.prepare(); player.play()
     }
 
-    fun play(list: List<Track>, start: Int = 0, dj: Boolean = false) {
+    fun play(list: List<Track>, start: Int = 0, dj: Boolean = false, force: Boolean = false) {
         if (list.isEmpty()) return
+        if (!force && JoinMix.blocked { play(list, start, dj) }) return
+        JoinMix.pending = 0
         Dj.active = dj
         fails = 0; alt.clear()
         queue.clear(); queue.addAll(list)
@@ -207,26 +210,41 @@ object Playback {
     }
     fun shuffled(list: List<Track>) { if (list.isNotEmpty()) play(list.shuffled()) }
     fun toggle() { if (player.playbackState == Player.STATE_IDLE) player.prepare(); if (player.isPlaying) player.pause() else player.play() }
-    fun next() { if (player.hasNextMediaItem()) player.seekToNextMediaItem() }
-    fun prev() { if (player.currentPosition > 4000 || !player.hasPreviousMediaItem()) player.seekTo(0) else player.seekToPreviousMediaItem() }
+    fun next() { if (JoinMix.blocked { next() }) return; if (player.hasNextMediaItem()) player.seekToNextMediaItem() }
+    fun prev() { if (JoinMix.blocked { prev() }) return; if (player.currentPosition > 4000 || !player.hasPreviousMediaItem()) player.seekTo(0) else player.seekToPreviousMediaItem() }
     /** Straight to the song before this one (a swipe), without first restarting the current song. */
-    fun back() { if (player.hasPreviousMediaItem()) player.seekToPreviousMediaItem() else player.seekTo(0) }
-    fun jump(i: Int) { if (i in queue.indices) { player.seekTo(i, 0); player.play() } }
+    fun back() { if (JoinMix.blocked { back() }) return; if (player.hasPreviousMediaItem()) player.seekToPreviousMediaItem() else player.seekTo(0) }
+    fun jump(i: Int) { if (JoinMix.blocked { jump(i) }) return; if (i in queue.indices) { player.seekTo(i, 0); player.play() } }
     fun playNext(t: Track) {
+        if (JoinMix.blocked { playNext(t) }) return
         if (queue.isEmpty()) { play(listOf(t)); return }
         queue.add(index + 1, t); player.addMediaSource(index + 1, source(t)); message = "Playing next: ${t.title}"
     }
-    fun toggleShuffle() { shuffle = !shuffle; player.shuffleModeEnabled = shuffle }
-    fun cycleRepeat() { repeat = (repeat + 1) % 3; player.repeatMode = when (repeat) { 1 -> Player.REPEAT_MODE_ALL; 2 -> Player.REPEAT_MODE_ONE; else -> Player.REPEAT_MODE_OFF } }
+    fun toggleShuffle() { if (JoinMix.blocked { toggleShuffle() }) return; shuffle = !shuffle; player.shuffleModeEnabled = shuffle }
+    fun cycleRepeat() { if (JoinMix.blocked { cycleRepeat() }) return; repeat = (repeat + 1) % 3; player.repeatMode = when (repeat) { 1 -> Player.REPEAT_MODE_ALL; 2 -> Player.REPEAT_MODE_ONE; else -> Player.REPEAT_MODE_OFF } }
     fun add(list: List<Track>) { queue.addAll(list); player.addMediaSources(list.map { source(it) }) }
-    fun stop() { Dj.active = false; player.stop(); player.clearMediaItems(); queue.clear(); index = -1 }
+    /** Moving about inside a song; while a mix is on that is the host's call (dragging to the end is a skip). */
+    fun seek(ms: Long) { if (JoinMix.blocked { seek(ms) }) return; player.seekTo(ms) }
+    /** Puts a song into the line at `i` without saying so. */
+    fun slip(i: Int, t: Track) { val at = i.coerceIn(0, queue.size); queue.add(at, t); player.addMediaSource(at, source(t)) }
+    fun drop(i: Int) { if (i in queue.indices && i != index) { queue.removeAt(i); player.removeMediaItem(i) } }
+    fun stop() { JoinMix.end(); Dj.active = false; player.stop(); player.clearMediaItems(); queue.clear(); index = -1 }
 }
 
 class PlaybackService : MediaSessionService() {
     private var session: MediaSession? = null
     override fun onCreate() {
         super.onCreate()
-        session = MediaSession.Builder(this, Playback.player).build().also { addSession(it) }
+        // Headset and notification buttons can't skip or scrub while a mix is on.
+        val guarded = object : androidx.media3.common.ForwardingPlayer(Playback.player) {
+            override fun seekToNext() { if (!JoinMix.on) super.seekToNext() }
+            override fun seekToNextMediaItem() { if (!JoinMix.on) super.seekToNextMediaItem() }
+            override fun seekToPrevious() { if (!JoinMix.on) super.seekToPrevious() }
+            override fun seekToPreviousMediaItem() { if (!JoinMix.on) super.seekToPreviousMediaItem() }
+            override fun seekTo(positionMs: Long) { if (!JoinMix.on) super.seekTo(positionMs) }
+            override fun seekTo(mediaItemIndex: Int, positionMs: Long) { if (!JoinMix.on) super.seekTo(mediaItemIndex, positionMs) }
+        }
+        session = MediaSession.Builder(this, guarded).build().also { addSession(it) }
     }
     override fun onGetSession(info: MediaSession.ControllerInfo) = session
     override fun onTaskRemoved(rootIntent: Intent?) { if (!Playback.player.isPlaying) stopSelf() }

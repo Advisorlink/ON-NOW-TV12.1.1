@@ -79,6 +79,7 @@ fun MobileApp() {
         if (Nav.newList) PlaylistPicker(null) { Nav.newList = false }
         Nav.importLink?.let { SpotifyImport(it) { Nav.importLink = null } }
         AnimatedVisibility(Nav.dj, enter = fadeIn(tween(250)), exit = fadeOut(tween(200))) { DjScreen() }
+        MixLayer()
         if (Nav.account) AccountPanel()
         if (Nav.exitAsk) ExitAsk()
         MToast()
@@ -443,13 +444,13 @@ private fun MPlayer() {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 22.dp)) {
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconBtn(Lucide.ChevronDown, "player-close-button", 42.dp) { Nav.nowOpen = false }
-                Mono(if (live) "Live radio" else if (Dj.active) "My DJ" else "Now playing", 10.sp, if (Dj.active && !live) DjBlue else Brand, Modifier.weight(1f).wrapContentWidth(Alignment.CenterHorizontally), spacing = 2.6.sp)
+                Mono(if (JoinMix.on) "Join the Mix  ·  ${JoinMix.code}" else if (live) "Live radio" else if (Dj.active) "My DJ" else "Now playing", 10.sp, if (JoinMix.on || Dj.active && !live) DjBlue else Brand, Modifier.weight(1f).wrapContentWidth(Alignment.CenterHorizontally), spacing = 2.6.sp)
                 IconBtn(Lucide.Disc3, "player-skin-button", 42.dp) { Store.cycleSkin() }
                 Spacer(Modifier.width(8.dp))
                 IconBtn(Lucide.Heart, "player-like-button", 42.dp, if (Store.liked(t)) Brand else Txt) { Store.toggleLike(t) }
             }
             Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
-                when (if (song) pane else if (pane == "queue") "queue" else "art") {
+                when (if (JoinMix.on && pane == "queue") "art" else if (song) pane else if (pane == "queue") "queue" else "art") {
                     "lyrics" -> LyricsPane(t, pos, Modifier.fillMaxSize())
                     "queue" -> LazyColumn(Modifier.fillMaxSize().testTag("queue-list")) {
                         val from = Playback.index + 1
@@ -479,8 +480,9 @@ private fun MPlayer() {
             }
             Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
                 if (song) MChip("Lyrics", pane == "lyrics", "player-lyrics-button", Lucide.Info) { pane = if (pane == "lyrics") "art" else "lyrics" }
-                MChip("Up Next", pane == "queue", "player-queue-button", Lucide.ListMusic) { pane = if (pane == "queue") "art" else "queue" }
-                if (song) MChip("Playlist", false, "player-add-button", Lucide.Plus) { Nav.pickFor = Pick.song(t) }
+                if (JoinMix.on) { MChip("Add Song", true, "mix-add-button", Lucide.Plus) { JoinMix.screen = "add" }; MChip("Mix", false, "mix-hub-button", Lucide.Users) { JoinMix.screen = "hub" } }
+                else MChip("Up Next", pane == "queue", "player-queue-button", Lucide.ListMusic) { pane = if (pane == "queue") "art" else "queue" }
+                if (song && !JoinMix.on) MChip("Playlist", false, "player-add-button", Lucide.Plus) { Nav.pickFor = Pick.song(t) }
             }
         }
         Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) { DjNextCard(pos, 58.dp) }

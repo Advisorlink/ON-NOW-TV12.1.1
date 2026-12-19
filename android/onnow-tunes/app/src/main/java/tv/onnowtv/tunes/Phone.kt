@@ -47,7 +47,7 @@ object Phone {
         if (t != null) {
             o.put("id", t.id).put("title", t.title).put("artist", t.artist).put("album", t.album).put("cover", t.cover).put("kind", t.kind).put("liked", Store.liked(t))
                 .put("pos", Playback.player.currentPosition.coerceAtLeast(0)).put("dur", Playback.player.duration.coerceAtLeast(0))
-            o.put("next", brief(Playback.queue.drop(Playback.index + 1).take(12))).put("index", Playback.index)
+            o.put("next", brief(if (JoinMix.on) emptyList() else Playback.queue.drop(Playback.index + 1).take(12))).put("index", Playback.index)
         }
         o
     }
@@ -62,7 +62,7 @@ object Phone {
                     "/state" -> json(state())
                     "/cmd" -> {
                         runBlocking(Dispatchers.Main) {
-                            when (q["a"]) {
+                            when (q["a"].takeIf { !JoinMix.on || it == "toggle" || it == "like" }) {
                                 "toggle" -> Playback.toggle(); "next" -> Playback.next(); "prev" -> Playback.prev(); "back" -> Playback.back()
                                 "shuffle" -> Playback.toggleShuffle(); "repeat" -> Playback.cycleRepeat()
                                 "seek" -> Playback.player.seekTo(q["v"]?.toLongOrNull() ?: 0)

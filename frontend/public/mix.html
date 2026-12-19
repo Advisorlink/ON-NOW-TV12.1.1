@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#05060F">
+<title>Join the Mix · On The Go</title>
+<link rel="icon" href="hub-assets/otg-icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+body{min-height:100dvh;font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:#fff;background:#05060F;background-image:radial-gradient(70% 45% at 15% 0,rgba(255,79,216,.28),transparent),radial-gradient(70% 45% at 90% 100%,rgba(57,213,255,.26),transparent);background-attachment:fixed}
+main{max-width:560px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 26px) 20px 40px}
+.k{font:700 11px/1 ui-monospace,Menlo,monospace;letter-spacing:3px;text-transform:uppercase;color:#39D5FF}
+h1{margin-top:10px;font-size:44px;font-weight:800;letter-spacing:-2px;line-height:1.05;background:linear-gradient(90deg,#FF4FD8,#48BBFA,#39D5FF);-webkit-background-clip:text;background-clip:text;color:transparent}
+p{margin-top:10px;font-size:14.5px;line-height:1.5;color:rgba(255,255,255,.72)}
+.now{display:flex;align-items:center;gap:12px;margin-top:20px;padding:10px;border-radius:16px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12)}
+.now img{width:52px;height:52px;border-radius:10px;object-fit:cover;background:#111}.now b{display:block;font-size:15px}.now small{font-size:12.5px;color:rgba(255,255,255,.7)}
+.now span{font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:2px;color:#39D5FF;text-transform:uppercase;display:block;margin-bottom:5px}
+input{width:100%;height:54px;margin-top:20px;padding:0 18px;border-radius:16px;border:1.5px solid rgba(72,187,250,.7);background:#0A0E1C;color:#fff;font:600 17px 'Plus Jakarta Sans',sans-serif;outline:none}
+input::placeholder{color:rgba(255,255,255,.4)}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+.go{width:100%;height:52px;margin-top:12px;border-radius:99px;font-weight:800;font-size:16px;background:linear-gradient(90deg,#FF4FD8,#48BBFA,#39D5FF)}
+.row{display:flex;align-items:center;gap:12px;width:100%;margin-top:8px;padding:8px;border-radius:14px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.09);text-align:left;transition:transform .12s,background-color .12s}
+.row:active{transform:scale(.98);background:rgba(72,187,250,.2)}
+.row img{flex:none;width:48px;height:48px;border-radius:9px;object-fit:cover;background:#111}.row div{flex:1;min-width:0}
+.row b,.row small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.row b{font-size:15px}.row small{margin-top:2px;font-size:12.5px;color:rgba(255,255,255,.7)}
+.row i{flex:none;font-style:normal;font-weight:800;font-size:12.5px;padding:8px 13px;border-radius:99px;background:linear-gradient(90deg,#1B7FD0,#48BBFA)}
+#msg{position:fixed;left:20px;right:20px;bottom:calc(env(safe-area-inset-bottom) + 24px);max-width:520px;margin:0 auto;padding:14px 18px;border-radius:16px;background:#101730;border:1.5px solid #48BBFA;font-weight:700;font-size:14.5px;text-align:center;opacity:0;transform:translateY(12px);transition:opacity .25s,transform .25s;pointer-events:none}
+#msg.on{opacity:1;transform:none}
+.hint{margin-top:18px;font-size:12.5px;color:rgba(255,255,255,.5)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <div class="k">On The Go Music</div>
+  <h1>Join the Mix</h1>
+
+  <section id="enter" hidden data-testid="mix-code-screen">
+    <p>Type the code showing on the host's screen to add songs to the music.</p>
+    <input id="code" maxlength="8" autocomplete="off" autocapitalize="characters" placeholder="Mix code" data-testid="mix-code-input">
+    <button class="go" id="join" data-testid="mix-code-join">Join</button>
+  </section>
+
+  <section id="room" hidden data-testid="mix-room">
+    <p>Search for any song and add it. It goes into the mix as a surprise: nobody sees what's coming up.</p>
+    <div class="now" id="now" hidden data-testid="mix-now-playing"><img id="nowc" alt=""><div><span>Playing now</span><b id="nowt"></b><small id="nowa"></small></div></div>
+    <input id="q" type="search" autocomplete="off" placeholder="Search a song or artist" data-testid="mix-search-input">
+    <div id="list" data-testid="mix-results"></div>
+    <div class="hint" id="hint"></div>
+  </section>
+</main>
+<div id="msg" data-testid="mix-message"></div>
+<script>
+(function () {
+  var $ = function (s) { return document.querySelector(s); };
+  var code = (new URLSearchParams(location.search).get('c') || '').toUpperCase().replace(/[^A-Z0-9]/g, ''), songs = [], timer, seq = 0;
+  function say(m) { var e = $('#msg'); e.textContent = m; e.classList.add('on'); clearTimeout(say.t); say.t = setTimeout(function () { e.classList.remove('on'); }, 3200); }
+  function esc(s) { return String(s || '').replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function api(p, o) { return fetch('/api/mix/' + p, o).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.detail || 'Something went wrong'); return j; }); }); }
+  function look() {
+    return api(code).then(function (d) {
+      var n = d.now; $('#now').hidden = !n; if (n) { $('#nowt').textContent = n.title; $('#nowa').textContent = n.artist; $('#nowc').src = n.cover || 'hub-assets/otg-icon-192.png'; }
+    });
+  }
+  function open() {
+    look().then(function () { $('#enter').hidden = true; $('#room').hidden = false; setInterval(function () { look().catch(function () {}); }, 15000); })
+      .catch(function () { code = ''; $('#room').hidden = true; $('#enter').hidden = false; say('That mix isn\'t running. Check the code on the host\'s screen'); });
+  }
+  $('#join').onclick = function () { code = $('#code').value.toUpperCase().replace(/[^A-Z0-9]/g, ''); if (code.length < 4) return say('Type the code from the host\'s screen'); history.replaceState(null, '', '?c=' + code); open(); };
+  $('#code').onkeydown = function (e) { if (e.key === 'Enter') $('#join').click(); };
+  $('#q').oninput = function () {
+    clearTimeout(timer); var q = $('#q').value.trim(), mine = ++seq;
+    if (q.length < 2) { $('#list').innerHTML = ''; $('#hint').textContent = ''; return; }
+    timer = setTimeout(function () {
+      $('#hint').textContent = 'Searching…';
+      api(code + '/search?q=' + encodeURIComponent(q)).then(function (d) {
+        if (mine !== seq) return; songs = d.songs || []; $('#hint').textContent = songs.length ? '' : 'Nothing found. Try the artist\'s name too';
+        $('#list').innerHTML = songs.map(function (s, i) { return '<button class="row" data-i="' + i + '" data-testid="mix-result-' + i + '"><img loading="lazy" src="' + esc(s.cover) + '" alt=""><div><b>' + esc(s.title) + '</b><small>' + esc(s.artist) + '</small></div><i>Add</i></button>'; }).join('');
+      }).catch(function (e) { if (mine === seq) $('#hint').textContent = e.message; });
+    }, 350);
+  };
+  $('#list').onclick = function (e) {
+    var b = e.target.closest('[data-i]'); if (!b || b.disabled) return; var s = songs[b.dataset.i]; b.disabled = true;
+    api(code + '/add', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ song: s }) })
+      .then(function () { b.querySelector('i').textContent = 'Added'; say('"' + s.title + '" is in the mix'); $('#q').value = ''; setTimeout(function () { $('#list').innerHTML = ''; }, 900); })
+      .catch(function (err) { b.disabled = false; say(err.message); });
+  };
+  if (code) open(); else $('#enter').hidden = false;
+})();
+</script>
+</body>
+</html>

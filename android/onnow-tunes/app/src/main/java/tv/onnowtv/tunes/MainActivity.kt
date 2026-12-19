@@ -153,7 +153,7 @@ fun App() {
     val act = androidx.compose.ui.platform.LocalContext.current as? MainActivity
     BackHandler { if (!Nav.back()) Nav.exitAsk = true }
     LaunchedEffect(Playback.playing, Nav.nowOpen) { act?.keepOn(Playback.playing && Nav.nowOpen) }
-    LaunchedEffect(Nav.nowOpen, Nav.pickFor, Nav.newList, Nav.importLink, Nav.exitAsk, Nav.dj, Nav.account) { if (Nav.pickFor == null && !Nav.newList && Nav.importLink == null && !Nav.exitAsk && !Nav.dj && !Nav.account) { delay(140); runCatching { (if (Nav.nowOpen) Focus.play else LastFocus.fr)?.requestFocus() } } }
+    LaunchedEffect(Nav.nowOpen, Nav.pickFor, Nav.newList, Nav.importLink, Nav.exitAsk, Nav.dj, Nav.account, JoinMix.screen, JoinMix.ask) { if (JoinMix.screen.isEmpty() && JoinMix.ask == null && Nav.pickFor == null && !Nav.newList && Nav.importLink == null && !Nav.exitAsk && !Nav.dj && !Nav.account) { delay(140); runCatching { (if (Nav.nowOpen) Focus.play else LastFocus.fr)?.requestFocus() } } }
     val line = hints().second
     Box(Modifier.fillMaxSize().background(Bg).background(Brush.verticalGradient(0f to Color(0xFF0F2C50), 0.45f to Color.Transparent))) {
         Box(Modifier.fillMaxSize().padding(top = 96.dp, bottom = 30.dp)) {
@@ -173,6 +173,7 @@ fun App() {
         if (Nav.newList) PlaylistPicker(null) { Nav.newList = false }
         Nav.importLink?.let { SpotifyImport(it) { Nav.importLink = null } }
         androidx.compose.animation.AnimatedVisibility(Nav.dj, enter = fadeIn(tween(250)), exit = fadeOut(tween(200))) { DjScreen() }
+        MixLayer()
         if (Nav.account) AccountPanel()
         if (Nav.exitAsk) ExitAsk()
         Toast()

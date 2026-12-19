@@ -211,7 +211,7 @@ fun DjScreen() {
     var error by remember { mutableStateOf("") }
     val fr = remember { FocusRequester() }
     LaunchedEffect(learning) { if (learning == null) { delay(150); runCatching { fr.requestFocus() } } }
-    BackHandler { Nav.dj = false }
+    BackHandler { JoinMix.armed = null; Nav.dj = false }
     val pick: (DjSource) -> Unit = { src ->
         learning = src; error = ""
         scope.launch {
@@ -219,7 +219,7 @@ fun DjScreen() {
             val learned = runCatching { src.load() }.getOrDefault(emptyList())
             val set = runCatching { Dj.build(learned) }.getOrDefault(emptyList())
             delay((5400 - (System.currentTimeMillis() - began)).coerceAtLeast(0))
-            if (set.isEmpty()) { error = "Your DJ couldn't build a set just now. Check the internet and try again."; learning = null } else { Nav.dj = false; Dj.start(src.title, learned, set) }
+            if (set.isEmpty()) { error = "Your DJ couldn't build a set just now. Check the internet and try again."; learning = null } else { Nav.dj = false; Dj.start(src.title, learned, set); JoinMix.armedGo() }
         }
     }
     Box(Modifier.fillMaxSize().background(Color(0xFF05060F)).pointerInput(Unit) { detectTapGestures { } }.focusProperties { exit = { FocusRequester.Cancel } }.focusGroup().testTag("dj-screen")) {
@@ -229,6 +229,7 @@ fun DjScreen() {
         else {
             val list: @Composable (Modifier) -> Unit = { m ->
                 LazyColumn(m.testTag("dj-source-list")) {
+                    item { MixEntry() }
                     if (error.isNotEmpty()) item { T(error, 13.sp, FontWeight.SemiBold, Color(0xFFFF9B9B), Modifier.padding(bottom = 8.dp).testTag("dj-error"), lines = 3) }
                     itemsIndexed(sources) { i, s -> SourceRow(s, "dj-source-$i", if (i == 0) fr else null) { pick(s) } }
                 }
@@ -248,7 +249,7 @@ fun DjScreen() {
                     list(Modifier.heightIn(max = 380.dp))
                 }
             } else Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 20.dp)) {
-                Row(Modifier.fillMaxWidth().padding(top = 10.dp)) { Box(Modifier.offset(x = (-8).dp)) { IconBtn(Lucide.ChevronDown, "dj-close-button", 42.dp) { Nav.dj = false } } }
+                Row(Modifier.fillMaxWidth().padding(top = 10.dp)) { Box(Modifier.offset(x = (-8).dp)) { IconBtn(Lucide.ChevronDown, "dj-close-button", 42.dp) { JoinMix.armed = null; Nav.dj = false } } }
                 Spacer(Modifier.height(8.dp))
                 DjTitle(false)
                 Bars(clock, Modifier.padding(top = 18.dp).fillMaxWidth().height(54.dp))
@@ -278,7 +279,7 @@ fun BoxScope.DjNextCard(pos: Pos, top: Dp) {
     var shown by remember { mutableStateOf<Track?>(null) }
     if (next != null) shown = next
     val shape = RoundedCornerShape(16.dp)
-    AnimatedVisibility(Dj.active && next != null && pos.dur > 0 && pos.dur - pos.ms < 12_000, Modifier.align(Alignment.TopCenter).padding(top = top, start = 16.dp, end = 16.dp), enter = fadeIn() + slideInVertically { -it }, exit = fadeOut()) {
+    AnimatedVisibility(!JoinMix.on && Dj.active && next != null && pos.dur > 0 && pos.dur - pos.ms < 12_000, Modifier.align(Alignment.TopCenter).padding(top = top, start = 16.dp, end = 16.dp), enter = fadeIn() + slideInVertically { -it }, exit = fadeOut()) {
         val t = shown ?: return@AnimatedVisibility
         Row(Modifier.widthIn(max = 420.dp).clip(shape).background(Color(0xF2140F2E)).border(1.5.dp, DjBrush, shape).padding(start = 8.dp, end = 16.dp, top = 8.dp, bottom = 8.dp).testTag("dj-next-card"), verticalAlignment = Alignment.CenterVertically) {
             Cover(t.cover, Modifier.size(44.dp), RoundedCornerShape(9.dp), 140)

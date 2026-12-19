@@ -12676,3 +12676,9 @@ User picked the final setup after testing; Settings → Performance section, HUD
 - Header logo: .top .lg with hub-assets/otg-logo-on.png mask tinted by --lg1/--lg2 (set with the profile look), 82x42rem.
 - Chromium here cannot decode HEVC, so test playback with localStorage otg-q="best" (Shawshank Direct h264).
 - NEVER tail backend.err.log raw: httpx lines carry the provider login. Filter out player_api.
+
+## 2026-12-19 Join the Mix (Tunes 4.7.0-417)
+- backend/mix.py (router /api/mix: start, pull, end, {code}, {code}/search, {code}/add; Mongo mix_parties via reborn_cloud._db(), soft end flag, no hard deletes). Server is a letterbox: guests never get the list. PIN never leaves the host device.
+- frontend/public/mix.html guest page (?c=CODE or type the code); no login.
+- android/onnow-tunes JoinMix.kt: object JoinMix (blocked()/unlock PIN gate, slip hidden songs after current, pending count, 4s poll to https://onnowhub.com) + screens setup/hub/add/panel/pin (MixLayer in both app roots), MixEntry on My DJ screen, MixSide on TV now-playing. Core.kt gates next/prev/back/jump/play/playNext/shuffle/repeat/seek; media-session ForwardingPlayer blocks skip/seek; Phone.kt remote limited to pause/like during a mix; Up Next + DJ next card hidden.
+- Tested: API + guest page on preview. App screens NOT run on any device (build only). App needs mix.py live on onnowhub.com first.

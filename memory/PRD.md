@@ -2232,3 +2232,5 @@ Recording: https://customer-assets-jt897jd0.emergentagent.net/job_rebrand-app-5/
 
 ## On The Go for iPhone/iPad (Dec 2026)
 Movies runs as a Home Screen web app at /otg-movies.html, a copy of the Movies phone UI (see CHANGELOG 2026-12-18 evening). Pending: real-iPhone verification; Live TV and Tunes for Apple not started.
+
+- Join the Mix (Tunes, under My DJ): room adds hidden songs by QR/code web page or Add Song on the host device; host PIN needed to skip, view/remove, change music, end. Built 2026-12-19, device-unverified.

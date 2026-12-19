@@ -140,12 +140,12 @@ fun Scrubber(pos: Pos, live: Boolean, modifier: Modifier = Modifier) {
             .onFocusChanged { focused = it.isFocused }
             .onKeyEvent { e ->
                 if (live || e.type != KeyEventType.KeyDown) return@onKeyEvent false
-                when (e.key) { Key.DirectionRight -> { Playback.player.seekTo((Playback.player.currentPosition + 10_000).coerceAtMost(pos.dur)); true }; Key.DirectionLeft -> { Playback.player.seekTo((Playback.player.currentPosition - 10_000).coerceAtLeast(0)); true }; else -> false }
+                when (e.key) { Key.DirectionRight -> { Playback.seek((Playback.player.currentPosition + 10_000).coerceAtMost(pos.dur)); true }; Key.DirectionLeft -> { Playback.seek((Playback.player.currentPosition - 10_000).coerceAtLeast(0)); true }; else -> false }
             }
             .focusable()
-            .pointerInput(live, pos.dur) { if (!live && pos.dur > 0) detectTapGestures { o -> Playback.player.seekTo((o.x / w * pos.dur).toLong()) } }
+            .pointerInput(live, pos.dur) { if (!live && pos.dur > 0) detectTapGestures { o -> Playback.seek((o.x / w * pos.dur).toLong()) } }
             .pointerInput(live, pos.dur) {
-                if (!live && pos.dur > 0) detectHorizontalDragGestures(onDragStart = { o -> drag = (o.x / w).coerceIn(0f, 1f) }, onDragEnd = { Playback.player.seekTo((drag * pos.dur).toLong()); drag = -1f }, onDragCancel = { drag = -1f }) { c, _ -> drag = (c.position.x / w).coerceIn(0f, 1f) }
+                if (!live && pos.dur > 0) detectHorizontalDragGestures(onDragStart = { o -> drag = (o.x / w).coerceIn(0f, 1f) }, onDragEnd = { Playback.seek((drag * pos.dur).toLong()); drag = -1f }, onDragCancel = { drag = -1f }) { c, _ -> drag = (c.position.x / w).coerceIn(0f, 1f) }
             }, contentAlignment = Alignment.CenterStart) {
             Box(Modifier.fillMaxWidth().height(thick.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.16f)))
             Box(Modifier.fillMaxWidth(frac).height(thick.dp).clip(CircleShape).background(Brush.horizontalGradient(listOf(Brand, BrandHi))))
@@ -214,7 +214,7 @@ fun NowPlaying() {
                 }
                 Spacer(Modifier.width(30.dp))
                 Column(Modifier.weight(1f).padding(top = 10.dp)) {
-                    Kicker(if (live) "Live radio" else if (Dj.active) "My DJ  /  ${Dj.from}" else "Now playing", color = if (Dj.active && !live) DjBlue else Brand)
+                    Kicker(if (JoinMix.on) "Join the Mix  /  ${JoinMix.code}" else if (live) "Live radio" else if (Dj.active) "My DJ  /  ${Dj.from}" else "Now playing", color = if (JoinMix.on || Dj.active && !live) DjBlue else Brand)
                     T(t.title, if (t.title.length > 20) 34.sp else 50.sp, FontWeight.ExtraBold, modifier = Modifier.padding(top = 10.dp).testTag("player-title"), lines = 2, spacing = (-1.8).sp)
                     T(t.artist, 24.sp, FontWeight.SemiBold, Color(0xFFF3E9DC), Modifier.padding(top = 10.dp).testTag("player-artist"))
                     T(if (Playback.buffering) "Loading…" else t.album, 14.sp, FontWeight.Normal, Txt2, Modifier.padding(top = 8.dp))
@@ -234,6 +234,7 @@ fun NowPlaying() {
                         Chip(if (Store.liked(t)) "Favourited" else "Favourite", Lucide.Heart, Store.liked(t), "player-like-button") { Store.toggleLike(t) }
                         if (song) Chip("Lyrics", Lucide.Info, lyrics, "player-lyrics-button") { lyrics = !lyrics }
                         if (song) Chip("Playlist", Lucide.Plus, false, "player-add-button") { Nav.pickFor = Pick.song(t) }
+                        if (JoinMix.on) { Chip("Add Song", Lucide.Plus, true, "mix-add-button") { JoinMix.screen = "add" }; Chip("Host", Lucide.Lock, false, "mix-host-button") { JoinMix.host() } }
                         Chip(listOf("CD", "Vinyl", "Cover")[Store.skin], Lucide.Disc3, false, "player-skin-button") { Store.cycleSkin() }
                     }
                 }
@@ -241,15 +242,16 @@ fun NowPlaying() {
                 Column(Modifier.width(362.dp).fillMaxHeight().padding(bottom = 40.dp).clip(panel).background(Color(0xB30D1226)).border(1.dp, Color.White.copy(alpha = 0.12f), panel).padding(18.dp)) {
                     Row(Modifier.padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) { Icon(Lucide.ListMusic, null, Modifier.size(16.dp), tint = Txt); Spacer(Modifier.width(10.dp)); T(if (lyrics && song) "Lyrics" else "Up Next", 24.sp, FontWeight.Bold, spacing = (-0.5).sp) }
-                            Kicker(if (lyrics && song) t.title else "${(Playback.queue.size - Playback.index - 1).coerceAtLeast(0)} songs to go", Modifier.padding(top = 10.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) { Icon(Lucide.ListMusic, null, Modifier.size(16.dp), tint = Txt); Spacer(Modifier.width(10.dp)); T(if (lyrics && song) "Lyrics" else if (JoinMix.on) "Join the Mix" else "Up Next", 24.sp, FontWeight.Bold, spacing = (-0.5).sp) }
+                            Kicker(if (lyrics && song) t.title else if (JoinMix.on) "Add songs from any phone" else "${(Playback.queue.size - Playback.index - 1).coerceAtLeast(0)} songs to go", Modifier.padding(top = 10.dp))
                         }
-                        if (Phone.url.isNotEmpty()) Column(Modifier.testTag("player-phone-qr"), horizontalAlignment = Alignment.CenterHorizontally) {
+                        if (Phone.url.isNotEmpty() && !JoinMix.on) Column(Modifier.testTag("player-phone-qr"), horizontalAlignment = Alignment.CenterHorizontally) {
                             QrCode(Phone.url, Modifier.size(80.dp))
                             Mono("Scan for phone remote", 6.5.sp, Txt2, Modifier.padding(top = 5.dp), spacing = 1.sp)
                         }
                     }
                     if (lyrics && song) LyricsPane(t, pos, Modifier.fillMaxSize())
+                    else if (JoinMix.on) MixSide(Modifier.fillMaxSize())
                     else LazyColumn(Modifier.fillMaxSize().testTag("queue-list")) {
                         val from = Playback.index + 1
                         itemsIndexed(Playback.queue.drop(from), key = { i, x -> "$i${x.id}" }) { i, x ->
