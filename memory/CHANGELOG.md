@@ -12708,3 +12708,8 @@ User picked the final setup after testing; Settings → Performance section, HUD
 - Arrow pointer and note removed from a2hs.js at user request; device-specific step wording and in-app-browser "Open in Safari" box kept.
 - /api/tunes/match now returns up to 5 YouTube candidates (was 3); player.js falls through candidates on embed error.
 - Testing agent iteration_139: backend 11/11, frontend guide/login/phone nav/TV bar/My DJ/Join the Mix (guest add, PIN gate, Resume-Reset) pass. NOT covered by the report: library/playlists, lyrics, radio, podcasts playback, iPad portrait fit. Real audio on a real iPhone/iPad still UNVERIFIED (headless autoplay blocked; YouTube error 150 seen on first candidate for ~4 of 6 chart songs, second candidate loaded). Not live until Save to GitHub.
+
+## 2026-12-19 Music back button + Music link
+- New src/tunes/back.js: browser Back closes the open layer (PIN ask, sheets, Join the Mix screens, My DJ, Now Playing, album/artist pages, then returns to Home tab) before leaving the app. Verified in preview browser only.
+- get-apps.html: added "iPhone or iPad? Open Music here" link (data-testid iphone-tunes-link).
+- OPEN: report that Movies did not play on an iPad in Thailand while a TV show did. Could NOT read production: live diag endpoint returns 404 with the preview secret and testuser does not exist on onnowhub.com. In preview, 6 movies + 2 episodes all started via /api/ios/play (source other, 5-7.5 Mbps, video copied not shrunk, mostly HEVC). Failed starts are not recorded anywhere (only stalls via /api/ios/note). Need from user: which film, what the screen showed.

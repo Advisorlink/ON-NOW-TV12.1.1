@@ -17,6 +17,7 @@ export function set(patch) {
     subs.forEach((f) => f());
 }
 const subscribe = (f) => { subs.add(f); return () => subs.delete(f); };
+export const watch = subscribe;
 export const useT = (sel) => useSyncExternalStore(subscribe, () => sel(S));
 export const current = () => S.queue[S.index] || null;
 

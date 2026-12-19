@@ -6,6 +6,7 @@ import { useT, nav, loadLibrary, set } from './state';
 import { stop, warmUp } from './player';
 import { end as endMix } from './mix';
 import { watchLayout } from './layout';
+import { watchBack } from './back';
 import { Press } from './ui';
 import { Home, Mix, Album, Artist } from './screens';
 import { Charts, Radio, Library, Search, Artists, SavedList, PodcastList, PodcastShow } from './tabs';
@@ -57,7 +58,8 @@ export default function TunesApp() {
         watchLayout(GUIDE);
         const out = () => { endMix(true); stop(); set({ stack: [{ t: 'tab', id: 'home' }], nowOpen: false, dj: false, importOpen: false }); setUser(''); };
         window.addEventListener('tunes-signed-out', out);
-        return () => window.removeEventListener('tunes-signed-out', out);
+        const offBack = watchBack();
+        return () => { window.removeEventListener('tunes-signed-out', out); offBack(); };
     }, []);
     useEffect(() => {
         if (!user || GUIDE) return;
