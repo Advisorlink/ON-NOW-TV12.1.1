@@ -12685,3 +12685,5 @@ User picked the final setup after testing; Settings → Performance section, HUD
 
 ## 2026-12-19 Join the Mix resume (Tunes 4.7.1-418)
 - Party (code,key,pin,fill) saved in prefs "mix" via Store.mixSave; MixLayer calls JoinMix.check() on open -> "resume" screen (Resume / Reset). Resume reuses the code if the server still has it (6h), else starts a new one; fill mode sends the host to pick a My DJ source first. Exit button / sign-out still end the mix. Build only, not device tested.
+
+- 2026-12-19: LIVE App Store Tunes listing replaced: new id 373f4ff81976 (4.7.1, icon = On Music), old 0f32056f6fd4 removed. Old package listing fbe6b849c82b (tv.onnowtv.tunes 2.10.75) untouched.
