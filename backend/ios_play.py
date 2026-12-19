@@ -56,7 +56,8 @@ async def _others(sid_in: str) -> list:
         band = 3 if gb is None else 1 if gb < 1 else 2 if gb > 4 else 0
         fhd = 0 if "1080" in text and not re.search(r"\bav1\b", text, re.I) else 1
         key = (0 if o.get("_pm_cached") else 4) + (0 if o.get("_english_strict") else 2) + (0 if o.get("_is_english", True) else 1)
-        out.append(((key >= 4, fhd, band, gb or 1e9, key, i), url, gb, fhd))
+        label = re.sub(r"\s+", " ", str(o.get("_quality_label") or o.get("name") or "")).strip()[:40]
+        out.append(((key >= 4, fhd, band, gb or 1e9, key, i), url, gb, fhd, label, i))
     return sorted(out)
 
 
@@ -76,6 +77,8 @@ class PlayIn(BaseModel):
     year: Optional[int] = None
     t: float = 0
     max_kbps: Optional[float] = None   # what the phone's connection can carry
+    pick: Optional[str] = None         # a source the person chose: "direct" or a row number from /sources
+    audio: Optional[int] = None        # a sound track the person chose
 
 
 def _seg_no(name: str) -> int:
@@ -129,7 +132,7 @@ async def _mind(sid: str) -> None:
 async def _probe(url: str) -> Dict[str, Any]:
     p = await asyncio.create_subprocess_exec(
         "ffprobe", "-v", "error", "-user_agent", UA, "-show_entries",
-        "format=duration,bit_rate:stream=index,codec_type,codec_name,width,height:stream_tags=language", "-of", "json", url,
+        "format=duration,bit_rate:stream=index,codec_type,codec_name,width,height,channels:stream_tags=language,title", "-of", "json", url,
         stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
     try:
         out, _ = await asyncio.wait_for(p.communicate(), 30)
@@ -163,7 +166,16 @@ async def play(body: PlayIn, authorization: Optional[str] = Header(default=None)
             await asyncio.sleep(2)
             info = await _probe(url)
     cap = min(40000.0, max(700.0, float(body.max_kbps or 8000)))
-    if not _usable(info) or _kbps(info) > cap * 1.15:
+    if body.pick and body.pick.isdigit():
+        row = next((r for r in await _others(sid_in) if r[5] == int(body.pick)), None)
+        got = await _probe(row[1]) if row else {}
+        if not _usable(got):
+            return {"ok": False, "reason": "format"}
+        url, info, source = row[1], got, "other"
+    elif body.pick == "direct":
+        if not _usable(info):
+            return {"ok": False, "reason": "format" if info.get("streams") else found.get("reason") or "not found"}
+    elif not _usable(info) or _kbps(info) > cap * 1.15:
         # Not on ON NOW Direct, its file can't be read, or it is too heavy for this phone's connection
         # (many Direct films are 4K at 20 Mbps): use the other sources, like the Android app does.
         secs = float((info.get("format") or {}).get("duration") or 0) or (2700 if sid_in.count(":") >= 2 else 6600)
@@ -195,7 +207,8 @@ async def play(body: PlayIn, authorization: Optional[str] = Header(default=None)
         return {"ok": False, "reason": "format"}
     duration = float((info.get("format") or {}).get("duration") or 0)
     start = max(0.0, min(float(body.t or 0), max(0.0, duration - 20)))
-    audio = next((a for a in auds if (a.get("tags") or {}).get("language", "").lower() in ("eng", "en")), auds[0] if auds else None)
+    audio = next((a for a in auds if a.get("index") == body.audio), None) or next((a for a in auds if (a.get("tags") or {}).get("language", "").lower() in ("eng", "en")), auds[0] if auds else None)
+    tracks = [{"index": a.get("index"), "lang": (a.get("tags") or {}).get("language", ""), "name": (a.get("tags") or {}).get("title", ""), "codec": a.get("codec_name", ""), "channels": a.get("channels") or 0} for a in auds]
 
     sid = secrets.token_urlsafe(18)
     d = BASE / sid
@@ -227,7 +240,8 @@ async def play(body: PlayIn, authorization: Optional[str] = Header(default=None)
         _close(sid)
         return {"ok": False, "reason": "too slow"}
     asyncio.create_task(_mind(sid))
-    return {"ok": True, "sid": sid, "url": f"/api/ios/hls/{sid}/index.m3u8", "start": start, "duration": duration, "video": codec, "source": source, "kbps": round(_kbps(info))}
+    return {"ok": True, "sid": sid, "url": f"/api/ios/hls/{sid}/index.m3u8", "start": start, "duration": duration, "video": codec, "source": source, "kbps": round(_kbps(info)),
+            "width": vids[0].get("width") or 0, "height": vids[0].get("height") or 0, "audios": tracks, "audio": audio.get("index") if audio else None}
 
 
 @router.get("/hls/{sid}/{name}")
@@ -248,6 +262,35 @@ async def hls(sid: str, name: str):
     if not f.exists():
         raise HTTPException(404, "gone")
     return FileResponse(f, media_type="video/mp4", headers={"Cache-Control": "no-store"})
+
+
+@router.get("/sources/{item}")
+async def sources(item: str, authorization: Optional[str] = Header(default=None)) -> Dict[str, Any]:
+    """What the Swap stream list shows: ON NOW Direct first, then the ready-to-play copies from the other sources."""
+    if not vod_match._account_from_bearer(authorization):
+        raise HTTPException(401, "Sign in again")
+    rows = [r for r in await _others(item.strip()) if not r[0][0]][:30]
+    return {"sources": [{"pick": "direct", "label": "ON NOW Direct", "gb": None}] + [{"pick": str(r[5]), "label": r[4] or "Stream", "gb": r[2]} for r in rows]}
+
+
+@router.get("/subs/{item}")
+async def subs(item: str, n: Optional[int] = None, authorization: Optional[str] = Header(default=None)):
+    """The subtitle list for a film or episode, or with n the words of one of them."""
+    if not vod_match._account_from_bearer(authorization):
+        raise HTTPException(401, "Sign in again")
+    item = item.strip()
+    kind = "series" if item.count(":") >= 2 else "movie"
+    try:
+        async with httpx.AsyncClient(timeout=30, follow_redirects=True) as c:
+            rows = (await c.get(f"http://127.0.0.1:8001/api/subtitles/{kind}/{item}")).json().get("subtitles") or []
+            if n is None:
+                return {"subs": [{"n": i, "lang": str(o.get("lang") or ""), "name": str(o.get("subtitleFileName") or o.get("movieReleaseName") or "")[:60]} for i, o in enumerate(rows)][:200]}
+            if not 0 <= n < len(rows):
+                raise HTTPException(404, "gone")
+            r = await c.get(str(rows[n]["url"]))
+            return Response(r.content.decode("utf-8", "replace")[:2_000_000], media_type="text/plain; charset=utf-8")
+    except httpx.HTTPError:
+        raise HTTPException(502, "Subtitles are not answering")
 
 
 @router.post("/stop/{sid}")

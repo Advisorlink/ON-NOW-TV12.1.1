@@ -12670,3 +12670,9 @@ User picked the final setup after testing; Settings → Performance section, HUD
 
 ## 2026-12-19 iPhone entry needs the download code
 - gate.js now gates a.dl (including the iOS "Open on iPhone" button) and a.gated (iphone-movies-link). Direct otg-movies.html URL is not gated (sign-in still required). Screenshot sheet for owner: frontend/public/iphone-preview.jpg (iPhone-emulated Chromium, not a real iPhone).
+
+## 2026-12-19 Web player controls + themed header logo
+- otg/app.js player: mute + volume slider (slider hidden on iOS), Swap stream (GET /api/ios/sources/{id}, PlayIn.pick), Subs (GET /api/ios/subs/{id}[?n=], drawn by the page in .cue), Audio (PlayIn.audio, response audios/audio), Info, Settings = picture quality (LS q: auto/saver/best), fullscreen button = enter fullscreen + landscape lock, then Fit/Fill. Sheets are .psheet inside the player; Back closes a sheet first. No episode strip yet.
+- Header logo: .top .lg with hub-assets/otg-logo-on.png mask tinted by --lg1/--lg2 (set with the profile look), 82x42rem.
+- Chromium here cannot decode HEVC, so test playback with localStorage otg-q="best" (Shawshank Direct h264).
+- NEVER tail backend.err.log raw: httpx lines carry the provider login. Filter out player_api.
