@@ -73,6 +73,9 @@ object Store {
     /** Player look: 0 = CD under the cover, 1 = record player, 2 = cover only. */
     var skin by mutableIntStateOf(0)
     fun cycleSkin() { skin = (skin + 1) % 3; prefs.edit().putInt("skin", skin).apply(); Playback.message = "Player style: " + listOf("Spinning CD", "Record player", "Cover only")[skin] }
+    /** A Join the Mix party that was running, kept so it can be picked up after the app was shut down. */
+    fun mixSaved(): String = prefs.getString("mix", "").orEmpty()
+    fun mixSave(s: String?) { prefs.edit().putString("mix", s.orEmpty()).apply() }
     fun liked(t: Track) = likes.any { it.id == t.id }
     fun toggleLike(t: Track) { if (!likes.removeAll { it.id == t.id }) likes.add(0, t); save() }
     fun played(t: Track) { recents.removeAll { it.id == t.id }; recents.add(0, t); while (recents.size > 40) recents.removeAt(recents.size - 1); save() }

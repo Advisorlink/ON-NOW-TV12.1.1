@@ -12682,3 +12682,6 @@ User picked the final setup after testing; Settings → Performance section, HUD
 - frontend/public/mix.html guest page (?c=CODE or type the code); no login.
 - android/onnow-tunes JoinMix.kt: object JoinMix (blocked()/unlock PIN gate, slip hidden songs after current, pending count, 4s poll to https://onnowhub.com) + screens setup/hub/add/panel/pin (MixLayer in both app roots), MixEntry on My DJ screen, MixSide on TV now-playing. Core.kt gates next/prev/back/jump/play/playNext/shuffle/repeat/seek; media-session ForwardingPlayer blocks skip/seek; Phone.kt remote limited to pause/like during a mix; Up Next + DJ next card hidden.
 - Tested: API + guest page on preview. App screens NOT run on any device (build only). App needs mix.py live on onnowhub.com first.
+
+## 2026-12-19 Join the Mix resume (Tunes 4.7.1-418)
+- Party (code,key,pin,fill) saved in prefs "mix" via Store.mixSave; MixLayer calls JoinMix.check() on open -> "resume" screen (Resume / Reset). Resume reuses the code if the server still has it (6h), else starts a new one; fill mode sends the host to pick a My DJ source first. Exit button / sign-out still end the mix. Build only, not device tested.

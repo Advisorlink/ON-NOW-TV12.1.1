@@ -74,17 +74,24 @@ object JoinMix {
     }
     private fun asHost(f: () -> Unit) { pass = true; try { f() } finally { pass = false } }
 
-    fun begin(p: String, fill: Boolean) {
+    private var armedOld: JSONObject? = null
+    /** `old` = a party from before the app was shut down: its code is kept if the server still has it. */
+    fun begin(p: String, fill: Boolean, old: JSONObject? = null) {
         if (busy) return
         busy = true
         MainScope().launch {
-            val o = runCatching { Net.post("$HOST/api/mix/start") }.getOrNull()
+            var first = emptyList<Track>()
+            val o = old?.let { runCatching { first = Track.list(Net.post("$HOST/api/mix/pull", JSONObject().put("code", it.optString("code")).put("key", it.optString("key"))).optJSONArray("songs")); it }.getOrNull() }
+                ?: runCatching { Net.post("$HOST/api/mix/start") }.getOrNull()
             busy = false
             if (o == null || o.optString("code").isEmpty()) { Playback.message = "Couldn't start the mix. Check the internet and try again."; return@launch }
             if (!fill) Playback.stop()
             if (Playback.shuffle) Playback.toggleShuffle()
             while (Playback.repeat != 0) Playback.cycleRepeat()
-            pin = p; code = o.optString("code"); key = o.optString("key"); pending = 0; armed = null; on = true; screen = "hub"
+            pin = p; code = o.optString("code"); key = o.optString("key"); pending = 0; armed = null; armedOld = null; on = true; screen = "hub"
+            Store.mixSave(JSONObject().put("code", code).put("key", key).put("pin", pin).put("fill", fill).toString())
+            if (old != null && old.optString("code") != code) Playback.message = "Your old code had run out. The new code is $code"
+            first.forEach { add(it) }
             job = launch {
                 while (on) {
                     runCatching {
@@ -99,7 +106,18 @@ object JoinMix {
     }
 
     /** Once My DJ has started with a PIN waiting, the mix goes live. */
-    fun armedGo() { armed?.let { begin(it, true) } }
+    fun armedGo() { armed?.let { begin(it, true, armedOld) } }
+    private fun saved(): JSONObject? = Store.mixSaved().takeIf { it.isNotEmpty() }?.let { runCatching { JSONObject(it) }.getOrNull() }?.takeIf { it.optString("pin").length == 4 }
+    /** On opening the app: was a party running when it was last shut down? */
+    fun check() { if (!on && saved() != null) screen = "resume" }
+    fun resume() {
+        val s = saved() ?: run { screen = ""; return }
+        if (s.optBoolean("fill")) { armed = s.optString("pin"); armedOld = s; screen = ""; Nav.dj = true } else begin(s.optString("pin"), false, s)
+    }
+    fun reset() {
+        val s = saved(); Store.mixSave(null); screen = ""
+        if (s != null) MainScope().launch { runCatching { Net.post("$HOST/api/mix/end", JSONObject().put("code", s.optString("code")).put("key", s.optString("key"))) } }
+    }
 
     fun add(t: Track) {
         if (!on) return
@@ -115,7 +133,7 @@ object JoinMix {
     fun host() { ask = { screen = "panel" } }
     fun end() {
         if (!on) return
-        on = false; job?.cancel(); job = null; pending = 0; screen = ""; ask = null
+        on = false; job?.cancel(); job = null; pending = 0; screen = ""; ask = null; Store.mixSave(null)
         val c = code; val k = key; code = ""; key = ""; pin = ""
         MainScope().launch { runCatching { Net.post("$HOST/api/mix/end", JSONObject().put("code", c).put("key", k)) } }
     }
@@ -357,10 +375,25 @@ private fun MixPin() {
     }
 }
 
+@Composable
+private fun MixResume() {
+    val fr = remember { FocusRequester() }
+    LaunchedEffect(Unit) { delay(150); runCatching { fr.requestFocus() } }
+    MixShell("mix-resume-screen", { JoinMix.screen = "" }) { tv ->
+        MixTitle(tv, "Resume your party?", "Would you like to resume your Join the Mix party or reset? Resuming keeps the same code and PIN.")
+        Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PillButton("Resume", Lucide.Play, tag = "mix-resume-button", requester = fr, violet = true) { JoinMix.resume() }
+            PillButton("Reset", Lucide.X, tag = "mix-reset-button") { JoinMix.reset() }
+        }
+        if (JoinMix.busy) T("Getting your party back…", 13.sp, FontWeight.SemiBold, Txt2, Modifier.padding(top = 12.dp))
+    }
+}
+
 /** Every Join the Mix screen; sits above the rest of the app. */
 @Composable
 fun MixLayer() {
-    when (JoinMix.screen) { "setup" -> MixSetup(); "hub" -> MixHub(); "add" -> MixAdd(); "panel" -> MixPanel() }
+    LaunchedEffect(Unit) { JoinMix.check() }
+    when (JoinMix.screen) { "resume" -> MixResume(); "setup" -> MixSetup(); "hub" -> MixHub(); "add" -> MixAdd(); "panel" -> MixPanel() }
     if (JoinMix.ask != null) MixPin()
 }
 
