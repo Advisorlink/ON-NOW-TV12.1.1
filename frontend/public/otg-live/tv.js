@@ -3,9 +3,12 @@
   var O = window.OTG, esc = O.esc, qs = new URLSearchParams(location.search), vp = document.querySelector('meta[name=viewport]');
   var VP_TV = 'width=1280,user-scalable=no,viewport-fit=cover', land = window.matchMedia('(orientation: landscape)');
   var isTv = false, built = false, T = { cats: [], cat: '', list: [], sel: null, now: {}, shown: 0, rems: {} };
-  function want() { if (qs.has('tv')) return qs.get('tv') === '1'; return land.matches && Math.min(screen.width, screen.height) >= 600; }
+  var lo = Math.min(screen.width, screen.height), hi = Math.max(screen.width, screen.height), tablet = lo >= 600;
+  function want() { if (O.guide) return false; if (qs.has('tv')) return qs.get('tv') === '1'; return land.matches && tablet; }
+  /* The phone screens are drawn 390 across; on an iPad that would be hugely zoomed, so they get a wider canvas there. */
+  function pw() { return tablet ? Math.round((land.matches ? hi : lo) / 1.45) : 390; }
   O.tv = function () { return isTv; };
-  O.vp = function () { return isTv ? VP_TV : 'width=390,user-scalable=no,viewport-fit=cover'; };
+  O.vp = function () { return isTv ? VP_TV : 'width=' + pw() + ',user-scalable=no,viewport-fit=cover'; };
   var P = function (d) { return '<svg viewBox="0 0 24 24">' + d + '</svg>'; };
   var IC = { home: P('<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>'), search: P('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>'), refresh: P('<path d="M20 11a8 8 0 1 0-2.3 6.3M20 4v7h-7"/>'),
     lib: P('<path d="M6 3h12v18l-6-4-6 4z"/>'), back: P('<path d="M3 12a9 9 0 1 0 3-6.700L3 8M3 3v5h5M12 8v4l3 2"/>'), full: P('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'),

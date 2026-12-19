@@ -50,12 +50,13 @@
     vol: P('<path d="M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/>'), mute: P('<path d="M4 9v6h4l5 4V5L8 9zM17 9l5 6M22 9l-5 6"/>'), full: P('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'),
     star: P('<path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.2 6.1L12 16.8 6.5 19.7l1.2-6.1L3.2 9.4l6.1-.8z"/>'), air: P('<path d="M5 17H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-1M12 15l5 6H7z"/>'), back: P('<path d="m15 6-6 6 6 6"/>') };
 
+  var APPLE_SVG = '<svg viewBox="0 0 24 24"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>';
   /* ---------- sign in ---------- */
   function signOut() { tok = ''; LS('tok', null); closePlayer(); login(); }
   function login() {
     if (document.querySelector('.ov')) return;
     var d = document.createElement('form'); d.className = 'ov'; d.setAttribute('data-testid', 'login-page');
-    d.innerHTML = '<div class="ap" data-testid="apple-logo"><svg viewBox="0 0 24 24"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>Apple</div>' +
+    d.innerHTML = '<div class="ap" data-testid="apple-logo">' + APPLE_SVG + 'Apple</div>' +
       '<img src="otg-live/otg.png" alt="On The Go" style="width:230px;height:118px;object-fit:contain;object-position:left" data-testid="on-the-go-logo"><h1>Sign in to watch Live TV</h1><p>Use the same username and password as ON NOW TV V2.</p>' +
       '<input name="u" placeholder="Username" autocapitalize="none" autocorrect="off" autocomplete="username" data-testid="login-username"><input name="p" type="password" placeholder="Password" autocomplete="current-password" data-testid="login-password">' +
       '<button class="go press" type="submit" data-testid="login-submit">Sign in</button><div class="er" data-testid="login-error" role="alert"></div>';
@@ -224,5 +225,13 @@
     open: function (what) { if (what === 'settings') settings(); else if (what === 'reload') location.reload(); else say(what === 'catchup' ? 'Catch Up is coming to iPhone and iPad soon' : 'Standings, teams and replays are coming to iPhone and iPad soon'); },
     game: function (json) { try { game(JSON.parse(json)); } catch (e) { } }
   };
-  if (tok) signedIn(); else login();
+  var ios = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1), alone = navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
+  function guide() {
+    var d = document.createElement('div'); d.className = 'ov'; d.setAttribute('data-testid', 'ios-install-guide');
+    var sv = function (p) { return '<svg viewBox="0 0 24 24" style="width:22px;height:22px;fill:none;stroke:#9FE3FA;stroke-width:2;stroke-linecap:round;stroke-linejoin:round">' + p + '</svg>'; };
+    d.innerHTML = '<div class="ap" data-testid="apple-logo">' + APPLE_SVG + 'Apple</div><img src="otg-live/otg.png" alt="On The Go" style="width:230px;height:118px;object-fit:contain;object-position:left" data-testid="on-the-go-logo"><h1 style="line-height:1.15">Add it to your Home Screen</h1><p>On The Go Live TV runs as an app on your iPhone or iPad. Apple needs you to add it yourself; it takes three taps in Safari.</p>' +
+      [[sv('<path d="M12 15V3M8 7l4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/>'), 'Tap the Share button'], [sv('<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/>'), 'Choose "Add to Home Screen"'], [sv('<path d="M8 5v14l11-7z"/>'), 'Tap Add, then open Live TV']].map(function (x, i) { return '<div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;font-size:15px;font-weight:600" data-testid="install-step-' + (i + 1) + '"><span style="width:44px;height:44px;flex:none;border-radius:50%;background:rgba(255,255,255,.08);display:flex;align-items:center;justify-content:center">' + x[0] + '</span>' + x[1] + '</div>'; }).join('');
+    OTG.guide = true; document.body.appendChild(d);
+  }
+  if (ios && !alone && !/[?&]noguide/.test(location.search)) guide(); else if (tok) signedIn(); else login();
 })();
