@@ -1,0 +1,44 @@
+{
+  "summary": "Tested the new iPhone/iPad Music web app at /tunes — backend (tunes_web catalogue proxy, match, lyrics, podcasts, Join-the-Mix) and frontend (A2HS guide on iOS UA, desktop login, phone bottom-nav, TV top-bar, full My-DJ → Join-the-Mix flow including guest add via /mix.html, host PIN gating, Resume/Reset). All critical acceptance criteria pass. Backend: 11/11 pytest. Frontend: all core flows work end to end.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_tunes_music_web.py",
+    "/app/test_reports/pytest/tunes_music_web.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "mix.py /api/mix/end silently no-ops on wrong host key (returns 200) — that's intentional (letterbox design: guests can't detect valid codes via end) but worth noting. All sensitive ops (pull/end) require the host-issued secret `key`, which is only ever returned to the host from /start — confirmed guests cannot read or kill the queue.",
+    "tunes_web.py uses a shared process-wide _cache dict with no lock; fine for current scale but would need an LRU/eviction policy before heavy concurrency.",
+    "mix.js: when fill=none and no song is currently playing, the first guest-added song is routed through playNow instead of appending to mixPending, so mixPending stays 0 for that first add. Behaviour matches spec but worth remembering for future hidden-count assertions."
+  ],
+  "updated_files": ["/app/backend/tests/test_tunes_music_web.py"],
+  "success_rate": {"backend": "100% (11/11)", "frontend": "100% on tested flows"},
+  "test_credentials": "testuser / testpass123 (from /app/memory/test_credentials.md)",
+  "seed_data_creation": "Created and cleaned up one transient mix party (code RJBPQ) via the normal API; reset via UI Reset button leaves no residue.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Backend regression file is /app/backend/tests/test_tunes_music_web.py (11 tests, covers auth guard on /api/tunes/*, deezer proxy, match, lyrics, podcasts top/search/episodes, and the whole /api/mix/* flow including guest-cannot-pull). For UI, iOS Add-to-Home-Screen guide is forced by any iPhone/iPad UA (navigator.userAgent /iphone|ipad|ipod/i or MacIntel+touch) — override with ?noguide=1. Use ?tv=1 to force TV layout, ?tv=0 to force phone layout regardless of viewport. YouTube autoplay is blocked in headless so songs often stop at a 'Tap the video once to start the music' overlay — this is expected and NOT a bug.",
+  "detailed_frontend_coverage": {
+    "ios_guide_iphone_ua": "PASS — [data-testid=ios-install-guide] visible, login screen hidden, exactly 3 [data-step] rows, [data-testid=a2hs-pointer] count = 0.",
+    "desktop_login_form": "PASS — login screen visible; submitting testuser/testpass123 lands on Home with hero, Trending Now, Top Charts.",
+    "phone_bottom_nav_390x844": "PASS — all 6 tunes-nav-{home,search,charts,radio,podcasts,playlists} buttons present and clickable, no horizontal overflow (scrollW=clientW=390).",
+    "tv_top_bar_1180x820": "PASS — [data-testid=tv-top-bar] visible, bottom BottomBar not rendered (only TopBar uses the tunes-nav-* testids, matches spec).",
+    "my_dj_and_mix": "PASS — [data-testid=my-dj-button] → DJ screen; [data-testid=join-the-mix-button] → mix-setup-screen; 4-digit PIN via mix-pin-key-N; mix-fill-none → mix-hub-screen with [data-testid=mix-code]=RJBPQ and QR.",
+    "guest_add_via_mix_html": "PASS — guest in separate context, no login, /mix.html?c=RJBPQ reaches mix-room, search returns results, clicking mix-result-0 shows toast '\"Bohemian Rhapsody\" is in the mix'. Guest has no mix-hidden-list element (count 0).",
+    "host_pin_gate": "PASS — pressing mix-host-button opens [data-testid=mix-pin-screen]. Wrong PIN shows 'That's not the PIN' in mix-pin-error. Correct PIN opens [data-testid=mix-host-screen] with Skip/End/Done pills and mix-hidden-count.",
+    "resume_and_reset": "PASS — page reload after a mix shows [data-testid=mix-resume-screen]. Reset button ends the party; GET /api/mix/RJBPQ now returns 404 as required."
+  },
+  "detailed_backend_coverage": {
+    "auth_guard": "PASS — all /api/tunes/* return 401 without bearer token.",
+    "dz_chart_and_blocked": "PASS — /api/tunes/dz/chart/0/tracks returns data array; /api/tunes/dz/user/1 is 404 (not in allowlist regex).",
+    "match_queen": "PASS — returns ids (1-5) of Queen 'Bohemian Rhapsody' originals.",
+    "lyrics": "PASS — returns synced+plain, content present.",
+    "podcasts": "PASS — top / search / episodes all return populated lists.",
+    "mix_api_security": "PASS — guest can look / search / add but POST /api/mix/pull with wrong key returns 404 (cannot read queue). POST /api/mix/end with wrong key is a silent no-op; mix stays alive. Host key correctly ends the mix and GET /api/mix/{code} then returns 404."
+  }
+}
