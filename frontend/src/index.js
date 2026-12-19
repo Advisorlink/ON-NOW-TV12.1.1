@@ -21,7 +21,7 @@ import App from "@/App";
 const IS_TUNES = typeof window !== "undefined" && /^\/tunes(\/|$)/.test(window.location.pathname);
 const TunesApp = React.lazy(() => import("@/tunes/TunesApp"));
 if (IS_TUNES) {
-    document.title = "ON NOW Tunes";
+    document.title = "On The Go Music";
     const head = document.head;
     const tag = (name, attrs) => { const el = document.createElement(name); Object.entries(attrs).forEach(([k, v]) => el.setAttribute(k, v)); head.appendChild(el); };
     head.querySelectorAll('link[rel="manifest"], link[rel="apple-touch-icon"], meta[name="theme-color"], meta[name="viewport"]').forEach((el) => el.remove());
@@ -32,7 +32,7 @@ if (IS_TUNES) {
     tag("meta", { name: "apple-mobile-web-app-capable", content: "yes" });
     tag("meta", { name: "mobile-web-app-capable", content: "yes" });
     tag("meta", { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" });
-    tag("meta", { name: "apple-mobile-web-app-title", content: "Tunes" });
+    tag("meta", { name: "apple-mobile-web-app-title", content: "MUSIC" });
 }
 
 // ── Phone-remote keyboard bridge ─────────────────────────────────

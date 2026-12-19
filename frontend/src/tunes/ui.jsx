@@ -52,7 +52,7 @@ export function IconBtn({ icon: Icon, onClick, size = 44, filled, tint, testid, 
 }
 
 export function Pill({ label, icon: Icon, primary, violet, onClick, testid }) {
-    const bg = violet ? 'linear-gradient(90deg,#5B4BE0,#8B7BFF)' : primary ? 'linear-gradient(180deg,#fff,var(--brand-hi))' : 'rgba(21,26,46,.82)';
+    const bg = violet ? 'linear-gradient(90deg,#1B7FD0,#48BBFA)' : primary ? 'linear-gradient(180deg,#fff,var(--brand-hi))' : 'rgba(21,26,46,.82)';
     return (
         <Press onClick={onClick} testid={testid} className={`h-[38px] px-[18px] rounded-full flex items-center gap-2 ${primary || violet ? '' : 'border border-white/20'}`} style={{ background: bg }}>
             {Icon ? <Icon className="w-4 h-4" style={{ color: primary ? 'var(--ink)' : '#fff' }} fill={primary ? 'var(--ink)' : 'none'} /> : null}
@@ -77,6 +77,19 @@ export const EqBars = ({ playing, size = 14 }) => (
 export const Spinner = ({ size = 28 }) => (
     <div className="rounded-full border-2 border-white/15 border-t-[var(--brand)]" style={{ width: size, height: size, animation: 'tnSpin .8s linear infinite' }} />
 );
+
+/** The On The Go mark shown on phones and upright tablets. */
+export const OtgLogo = ({ width }) => <img src="/tunes-assets/otg.png" alt="On The Go. Powered by On Now TV" data-testid="on-the-go-logo" draggable={false} style={{ width, height: width * 0.69, objectFit: 'contain', objectPosition: 'left', display: 'block' }} />;
+/** Sideways on a tablet: the ON NOW TV V2.1 mark with the app's name beside it, as on the box. */
+export function TvLogo({ big }) {
+    const w = big ? 146 : 96;
+    return (
+        <div className="flex items-center" data-testid="app-logo">
+            <img src="/tunes-assets/v21.png" alt="ON NOW TV V2.1" draggable={false} style={{ width: w, height: w / 2, objectFit: 'contain' }} />
+            <span className="font-extrabold tracking-[-.6px]" style={{ fontSize: big ? 24 : 16, marginLeft: big ? 4 : 2 }}>Music</span>
+        </div>
+    );
+}
 
 export function Logo() {
     const bars = [0.42, 0.78, 1, 0.66, 0.36];

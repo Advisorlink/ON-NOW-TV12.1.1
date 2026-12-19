@@ -1,11 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ChevronDown, Heart, Shuffle, SkipBack, SkipForward, Play, Pause, Repeat, Repeat1, Info, ListMusic, Plus } from 'lucide-react';
+import { ChevronDown, Heart, Shuffle, SkipBack, SkipForward, Play, Pause, Repeat, Repeat1, Info, ListMusic, Plus, Users, Lock } from 'lucide-react';
 import { useT, set, lib, pickFor, Pick } from './state';
 import { toggle, next, prev, back, jump, seek, position, toggleShuffle, cycleRepeat } from './player';
 import { lyrics } from './api';
 import { Press, Cover, IconBtn, Chip, Spinner, mmss } from './ui';
 import { Row } from './blocks';
 import { DjNextCard } from './Dj';
+import { MixSide } from './Mix';
+import { host } from './mix';
 
 function usePos() {
     const [p, setP] = useState(position());
@@ -79,31 +81,37 @@ export function NowPlaying() {
     const shuffle = useT((s) => s.shuffle);
     const repeat = useT((s) => s.repeat);
     const dj = useT((s) => s.djActive);
+    const tv = useT((s) => s.tv);
+    const mixOn = useT((s) => s.mixOn);
+    const mixCode = useT((s) => s.mixCode);
     useT((s) => s.likes);
     const { pos, dur } = usePos();
     const [pane, setPane] = useState('art');
     if (!t) return null;
     const song = t.kind === 'song';
     const live = t.kind === 'radio';
-    const view = song ? pane : pane === 'queue' ? 'queue' : 'art';
+    const view = tv || (mixOn && pane === 'queue') ? 'art' : song ? pane : pane === 'queue' ? 'queue' : 'art';
+    const side = !tv ? '' : mixOn ? 'mix' : song && pane === 'lyrics' ? 'lyrics' : 'queue';
+    const upNext = (
+        <div className="tn-scroll w-full" data-testid="queue-list">
+            <div className="text-[22px] font-bold pb-2 px-4">Up Next</div>
+            {queue.slice(index + 1).map((x, i) => <Row key={`${i}${x.id}`} testid={`queue-row-${i}`} title={x.title} sub={x.artist} cover={x.cover} number={index + i + 2} onClick={() => jump(index + 1 + i)} onLong={() => pickFor(Pick.song(x))} />)}
+        </div>
+    );
     return (
         <div data-testid="now-playing-screen" className="fixed inset-0 z-40 bg-[var(--bg)] overflow-hidden tn-up">
             {t.cover ? <img src={t.cover} alt="" className="absolute inset-0 w-full h-full object-cover opacity-50 blur-3xl scale-150" /> : null}
             <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg,rgba(6,9,20,.6),rgba(6,9,20,.55),rgba(6,9,20,.94))' }} />
-            {dj && !live && dur > 0 && dur - pos < 12 ? <DjNextCard t={queue[index + 1]} playing={playing} /> : null}
-            <div className="relative h-full flex flex-col px-[22px]" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 8px)', paddingBottom: 'calc(env(safe-area-inset-bottom) + 14px)' }}>
+            {dj && !mixOn && !live && dur > 0 && dur - pos < 12 ? <DjNextCard t={queue[index + 1]} playing={playing} /> : null}
+            <div className={tv ? 'relative h-full flex' : 'relative h-full'} style={tv ? { padding: '96px 64px 30px', gap: 48 } : undefined}>
+            <div className={tv ? 'h-full flex flex-col flex-1 min-w-0' : 'h-full flex flex-col px-[22px]'} style={tv ? undefined : { paddingTop: 'calc(env(safe-area-inset-top) + 8px)', paddingBottom: 'calc(env(safe-area-inset-bottom) + 14px)' }}>
                 <div className="flex items-center">
                     <IconBtn icon={ChevronDown} size={42} onClick={() => set({ nowOpen: false })} testid="player-close-button" />
-                    <div className="flex-1 text-center tn-mono text-[10px] tracking-[2.6px]" data-testid="player-kicker" style={{ color: dj && !live ? '#39D5FF' : 'var(--brand)' }}>{live ? 'Live radio' : t.kind === 'episode' ? 'Podcast' : dj ? 'My DJ' : 'Now playing'}</div>
+                    <div className="flex-1 text-center tn-mono text-[10px] tracking-[2.6px]" data-testid="player-kicker" style={{ color: mixOn || (dj && !live) ? '#39D5FF' : 'var(--brand)' }}>{mixOn ? `Join the Mix  ·  ${mixCode}` : live ? 'Live radio' : t.kind === 'episode' ? 'Podcast' : dj ? 'My DJ' : 'Now playing'}</div>
                     <IconBtn icon={Heart} size={42} tint={lib.liked(t) ? 'var(--brand)' : '#fff'} onClick={() => lib.toggleLike(t)} testid="player-like-button" />
                 </div>
                 <div className="flex-1 min-h-0 py-[14px] flex items-center justify-center">
-                    {view === 'lyrics' ? <Lyrics t={t} pos={pos} /> : view === 'queue' ? (
-                        <div className="tn-scroll w-full -mx-4" data-testid="queue-list">
-                            <div className="text-[22px] font-bold pb-2 px-4">Up Next</div>
-                            {queue.slice(index + 1).map((x, i) => <Row key={`${i}${x.id}`} testid={`queue-row-${i}`} title={x.title} sub={x.artist} cover={x.cover} number={index + i + 2} onClick={() => jump(index + 1 + i)} onLong={() => pickFor(Pick.song(x))} />)}
-                        </div>
-                    ) : <Art t={t} />}
+                    {view === 'lyrics' ? <Lyrics t={t} pos={pos} /> : view === 'queue' ? <div className="w-full h-full -mx-4">{upNext}</div> : <Art t={t} />}
                 </div>
                 <div data-testid="player-title" className="font-extrabold tracking-[-.8px] line-clamp-2" style={{ fontSize: t.title.length > 26 ? 21 : 26 }}>{t.title}</div>
                 <div data-testid="player-artist" className="tn-ell text-[16px] text-[var(--txt2)] mt-1 mb-3">{buffering ? 'Loading…' : t.artist}</div>
@@ -125,9 +133,12 @@ export function NowPlaying() {
                 </div>
                 <div className="flex justify-center gap-2 pt-4">
                     {song ? <Chip label="Lyrics" icon={Info} on={pane === 'lyrics'} testid="player-lyrics-button" onClick={() => setPane(pane === 'lyrics' ? 'art' : 'lyrics')} /> : null}
-                    <Chip label="Up Next" icon={ListMusic} on={pane === 'queue'} testid="player-queue-button" onClick={() => setPane(pane === 'queue' ? 'art' : 'queue')} />
-                    {song ? <Chip label="Playlist" icon={Plus} testid="player-add-button" onClick={() => pickFor(Pick.song(t))} /> : null}
+                    {mixOn ? <><Chip label="Add Song" icon={Plus} on testid="mix-add-button" onClick={() => set({ mixScreen: 'add' })} />{tv ? <Chip label="Host" icon={Lock} testid="mix-host-button" onClick={host} /> : <Chip label="Mix" icon={Users} testid="mix-hub-button" onClick={() => set({ mixScreen: 'hub' })} />}</>
+                        : tv ? null : <Chip label="Up Next" icon={ListMusic} on={pane === 'queue'} testid="player-queue-button" onClick={() => setPane(pane === 'queue' ? 'art' : 'queue')} />}
+                    {song && !mixOn ? <Chip label="Playlist" icon={Plus} testid="player-add-button" onClick={() => pickFor(Pick.song(t))} /> : null}
                 </div>
+            </div>
+            {tv ? <div className="w-[440px] shrink-0 h-full rounded-[18px] p-5 overflow-hidden" data-testid="player-side" style={{ background: 'rgba(13,18,36,.72)', border: '1px solid rgba(255,255,255,.1)' }}>{side === 'mix' ? <MixSide /> : side === 'lyrics' ? <Lyrics t={t} pos={pos} /> : <div className="h-full -mx-4">{upNext}</div>}</div> : null}
             </div>
         </div>
     );

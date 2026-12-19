@@ -167,7 +167,8 @@ svg{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2;stroke-lin
  </div>
  <nav id="tabs" data-testid="mobile-tabs"></nav>
 </div>
-<script src="otg-live/box.js?v=1797669784"></script>
+<script src="hub-assets/a2hs.js?v=1797674067"></script>
+<script src="otg-live/box.js?v=1797674067"></script>
 <script>
 const P=d=>'<svg viewBox="0 0 24 24">'+d+'</svg>';
 const I={home:P('<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>'),guide:P('<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M7 13h4M7 17h7"/>'),
@@ -328,5 +329,5 @@ setInterval(()=>{if(document.hidden)return;const ids=new Set();document.querySel
  $('q-ic').innerHTML=I.search;document.querySelector('[data-close]').innerHTML=I.x;document.querySelector('[data-mode=list]').innerHTML=I.list+'List';document.querySelector('[data-mode=grid]').innerHTML=I.grid+'Timeline';
  const b=S.boot=await ask('boot');S.favs=new Set(b.favs);S.rem=new Set(b.reminders);await home();tab('home')})();
 </script>
-<script src="otg-live/tv.js?v=1797669784"></script>
+<script src="otg-live/tv.js?v=1797674067"></script>
 </body></html>

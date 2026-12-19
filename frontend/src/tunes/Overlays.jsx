@@ -137,7 +137,7 @@ export function TapToStart() {
     return (
         <div className="fixed inset-0 z-[80] tn-fade flex flex-col items-center justify-end pb-[16vh]" style={{ background: 'rgba(3,5,12,.85)' }} data-testid="tap-to-start">
             <div className="text-[18px] font-bold text-center px-8">Tap the video once to start the music</div>
-            <div className="text-[13px] text-[var(--txt2)] mt-2 text-center px-8">Your iPhone asks for this the first time. After that, songs play on their own.</div>
+            <div className="text-[13px] text-[var(--txt2)] mt-2 text-center px-8">Your iPhone or iPad asks for this the first time. After that, songs play on their own.</div>
             <Press onClick={() => set({ needTap: false })} testid="tap-to-start-close" className="mt-5 text-[13px] font-bold text-[var(--brand)]">Close</Press>
         </div>
     );

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Search as SearchIcon, X, Heart, Clock, User, LogOut, Plus, ChevronRight, Trash2, Download, Headphones, Mic } from 'lucide-react';
+import { Search as SearchIcon, X, Heart, Clock, User, LogOut, Plus, ChevronRight, Trash2, Download, Mic } from 'lucide-react';
 import { Deezer, Podcasts, radio, signOut } from './api';
 import { eras, genres, moods } from './catalogue';
 import { nav, pickFor, Pick, useLoad, useT, set, lib } from './state';
@@ -12,7 +12,7 @@ export function Charts() {
     return (
         <div className="tn-scroll pb-6 tn-fade" data-testid="charts-screen">
             <Head title="Charts" kicker="Top 100" />
-            <div className="grid grid-cols-2 gap-x-3 gap-y-[14px] px-4">
+            <div className="tn-grid grid grid-cols-2 gap-x-3 gap-y-[14px] px-4">
                 <ChristmasTile testid="tunes-chart-christmas" width="100%" />
                 {eras.map((e) => <EraTile key={e.id} e={e} width="100%" />)}
                 <div className="col-span-2 text-[20px] font-bold pt-[10px]">Genres</div>
@@ -38,7 +38,7 @@ export function Radio() {
 function Link({ title, sub, icon: Icon, onClick, testid }) {
     return (
         <Press onClick={onClick} testid={testid} className="flex items-center h-[62px] px-4 rounded-[10px]">
-            <div className="w-[46px] h-[46px] rounded-[9px] flex items-center justify-center" style={{ background: 'linear-gradient(135deg,#2A2470,#123847)' }}><Icon className="w-[19px] h-[19px] text-[var(--brand-hi)]" /></div>
+            <div className="w-[46px] h-[46px] rounded-[9px] flex items-center justify-center" style={{ background: 'linear-gradient(135deg,#143A66,#123847)' }}><Icon className="w-[19px] h-[19px] text-[var(--brand-hi)]" /></div>
             <div className="flex-1 min-w-0 ml-3"><div className="text-[14.5px] font-bold">{title}</div><div className="text-[12px] font-normal text-[var(--txt2)] mt-[2px] tn-ell">{sub}</div></div>
             <ChevronRight className="w-4 h-4 text-[var(--txt3)]" />
         </Press>
@@ -67,8 +67,7 @@ export function Library() {
                 <Pill label="New" icon={Plus} primary testid="new-playlist-button" onClick={() => set({ newList: true })} />
             </div>
             <Link title="Import from Spotify" sub="Paste a playlist's Share link" icon={Download} testid="import-spotify-button" onClick={() => set({ importOpen: true })} />
-            <Link title="My DJ" sub="Your songs mixed with new ones that fit" icon={Headphones} testid="library-dj-button" onClick={() => set({ dj: true })} />
-            {!lists.length ? <div className="px-4 py-[10px] text-[13.5px] text-[var(--txt3)]">No playlists yet. Tap New, or hold any song, album or artist to add it to a playlist.</div> : null}
+            {!lists.length ? <div className="px-4 py-[10px] text-[13.5px] text-[var(--txt3)]">No playlists yet. Tap New, or use Playlist in the player while a song is on.</div> : null}
             {lists.map((x, i) => <Row key={x.id} testid={`user-playlist-${i}`} title={x.name} sub={`${x.tracks.length} songs`} cover={x.tracks[0]?.cover} onClick={() => nav.go({ t: 'list', id: x.id })} onLong={() => pickFor(Pick.songs(x.name, x.tracks))} />)}
             <Link title="Sign Out" sub={user ? `Signed in as ${user}` : 'Switch account'} icon={LogOut} testid="sign-out-button" onClick={signOut} />
             <Shelf title="Editor mixes" kicker="Moods">{moods.map((m, i) => <MoodCard key={m.id} m={m} i={i} />)}</Shelf>
@@ -82,7 +81,7 @@ export function PodcastList({ tab }) {
         <div className="tn-scroll pb-6 tn-fade" data-testid="podcasts-screen">
             <Head title="Podcasts" kicker="Popular shows" back={!tab} />
             <Loaded load={l}>
-                <div className="grid grid-cols-2 gap-x-[13px] gap-y-[18px] px-4 pt-2">
+                <div className="tn-grid many grid grid-cols-2 gap-x-[13px] gap-y-[18px] px-4 pt-2">
                     {(l.value || []).map((p, i) => <CoverCard key={p.id} title={p.title} sub={p.author} cover={p.cover} width="100%" testid={`podcast-${i}`} onClick={() => nav.go({ t: 'podcast', p })} onLong={() => pickFor(Pick.podcast(p))} />)}
                 </div>
             </Loaded>
@@ -95,13 +94,13 @@ export function PodcastShow({ p }) {
     return <SongPage testid="podcast-screen" kicker="Podcast" title={p.title} sub={l.value ? `${p.author} · ${l.value.length} episodes` : p.author} cover={p.cover} tracks={l.value} load={l} empty="No episodes found for this show." />;
 }
 
-export function Artists() {
+export function Artists({ tab }) {
     const l = useLoad('artists', Deezer.topArtists);
     return (
         <div className="tn-scroll pb-6 tn-fade" data-testid="artists-screen">
-            <Head title="Artists" kicker="Popular right now" back />
+            <Head title="Artists" kicker="Popular right now" back={!tab} />
             <Loaded load={l}>
-                <div className="grid grid-cols-3 gap-x-[13px] gap-y-[18px] px-4 pt-2">
+                <div className="tn-grid many grid grid-cols-3 gap-x-[13px] gap-y-[18px] px-4 pt-2">
                     {(l.value || []).map((a, i) => <CoverCard key={a.id} title={a.name} cover={a.picture} width="100%" round testid={`artist-${i}`} onClick={() => nav.go({ t: 'artist', id: a.id })} onLong={() => pickFor(Pick.artist(a.id, a.name))} />)}
                 </div>
             </Loaded>

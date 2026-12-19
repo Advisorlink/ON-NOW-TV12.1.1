@@ -20,7 +20,7 @@ export function Shelf({ title, kicker, children, testid }) {
     return (
         <section data-testid={testid}>
             <div className="flex items-center gap-[10px] px-4 pt-[22px] pb-[10px]">
-                <div className="text-[20px] font-bold tracking-[-.4px]">{title}</div>
+                <div className="tn-shelf-title text-[20px] font-bold tracking-[-.4px]">{title}</div>
                 <div className="tn-mono text-[8px] tracking-[1.8px] text-[var(--brand)]">{kicker}</div>
             </div>
             <div className="tn-row-scroll">{children}</div>
@@ -56,7 +56,8 @@ export function CoverCard({ title, sub, cover, width = 136, round, badge, playin
     );
 }
 
-export function PhotoTile({ title, badge, image, width = 200, onClick, onLong, testid }) {
+export function PhotoTile({ title, badge, image, width, onClick, onLong, testid }) {
+    width = width || 200;
     return (
         <Press onClick={onClick} onLong={onLong} testid={testid} className="relative shrink-0 overflow-hidden rounded-[10px] bg-[var(--elev)] border border-white/10" style={{ width, height: 120 }}>
             <img src={image} alt="" loading="lazy" draggable={false} className="absolute inset-0 w-full h-full object-cover" />
@@ -77,9 +78,10 @@ export function SongList({ tracks }) {
 
 export function SongPage({ testid, kicker, title, sub, cover, tracks, load, empty, round, chips, footer, rowLong }) {
     const list = tracks || [];
+    const tv = useT((s) => s.tv);
     return (
-        <div className="tn-scroll pb-6 tn-fade" data-testid={testid}>
-            <div className="relative">
+        <div className={tv ? 'h-full flex tn-fade' : 'tn-scroll pb-6 tn-fade'} data-testid={testid}>
+            <div className={tv ? 'relative w-[400px] shrink-0' : 'relative'}>
                 {cover ? <img src={cover} alt="" className="absolute inset-x-0 top-0 w-full h-[300px] object-cover opacity-40 blur-2xl scale-110" /> : null}
                 <div className="absolute inset-x-0 top-0 h-[300px]" style={{ background: 'linear-gradient(180deg,rgba(6,9,20,.3),var(--bg))' }} />
                 <div className="relative flex flex-col items-center px-4">
@@ -96,12 +98,14 @@ export function SongPage({ testid, kicker, title, sub, cover, tracks, load, empt
                     ) : null}
                 </div>
             </div>
+            <div className={tv ? 'tn-scroll flex-1 min-w-0 pb-16' : 'contents'}>
             {chips}
             {tracks == null ? (load ? <Loaded load={load}>{null}</Loaded> : null)
                 : !list.length ? <div className="px-6 py-6 text-[14px] text-[var(--txt3)]">{empty}</div>
                     : rowLong ? list.map((t, i) => <Row key={`${i}-${t.id}`} testid={`track-row-${i}`} title={t.title} sub={t.artist} cover={t.cover} number={i + 1} trailing={t.duration ? mmss(t.duration) : ''} onClick={() => playNow(list, i)} onLong={() => rowLong(t)} />)
                         : <SongList tracks={list} />}
             {footer}
+            </div>
         </div>
     );
 }

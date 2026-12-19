@@ -1,6 +1,8 @@
 const API = process.env.REACT_APP_BACKEND_URL;
-const TK = 'tunes-web-token';
-const UK = 'tunes-web-user';
+// The same sign-in as On The Go Movies and Live TV on this device.
+const TK = 'otg-tok';
+const UK = 'otg-user';
+if (!localStorage.getItem(TK) && localStorage.getItem('tunes-web-token')) { localStorage.setItem(TK, localStorage.getItem('tunes-web-token')); localStorage.setItem(UK, localStorage.getItem('tunes-web-user') || ''); }
 
 export const auth = {
     token: () => localStorage.getItem(TK),

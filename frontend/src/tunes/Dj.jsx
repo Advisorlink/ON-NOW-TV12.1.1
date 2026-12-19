@@ -5,6 +5,8 @@ import { Deezer } from './api';
 import { heroMix } from './catalogue';
 import { buildSet, startDj } from './djEngine';
 import { Press, Cover, EqBars, IconBtn } from './ui';
+import { armedGo } from './mix';
+import { MixEntry } from './Mix';
 
 const PINK = '#FF4FD8';
 const BLUE = '#39D5FF';
@@ -29,7 +31,7 @@ function sources() {
     return out;
 }
 
-function Backdrop() {
+export function Backdrop() {
     return (
         <div className="absolute inset-0 overflow-hidden pointer-events-none">
             <div className="dj-blob" style={{ left: '-30vw', top: '2vh', background: `radial-gradient(circle, ${PINK}55, transparent 65%)` }} />
@@ -106,6 +108,7 @@ function DjPanel() {
         if (!get().dj) return;
         if (!made.length) { setError("Your DJ couldn't build a set just now. Check the internet and try again."); setLearning(null); return; }
         startDj(src.title, learned, made);
+        armedGo();
     };
     return (
         <div className="fixed inset-0 z-[45] bg-[#05060F] tn-fade" data-testid="dj-screen">
@@ -119,6 +122,7 @@ function DjPanel() {
                     <Bars height={54} className="w-full mt-[18px]" />
                     <div className="tn-mono text-[9.5px] tracking-[2.4px] text-[var(--txt2)] mt-5 mb-[6px]">Learn from</div>
                     <div className="tn-scroll flex-1 min-h-0 pb-4" data-testid="dj-source-list">
+                        <MixEntry />
                         {error ? <div data-testid="dj-error" className="text-[13px] font-semibold text-[#FF9B9B] pb-2">{error}</div> : null}
                         {list.map((s, i) => <SourceRow key={`${i}${s.title}`} s={s} testid={`dj-source-${i}`} onClick={() => pick(s)} />)}
                     </div>
@@ -134,11 +138,11 @@ export function DjScreen() {
 }
 
 /** The My DJ button on the home screen. */
-export function DjButton() {
+export function DjButton({ height = 38 }) {
     const active = useT((s) => s.djActive);
     const playing = useT((s) => s.playing);
     return (
-        <Press onClick={() => set({ dj: true })} testid="my-dj-button" className="dj-brush h-[38px] px-[14px] rounded-full flex items-center gap-2 border border-white/35">
+        <Press onClick={() => set({ dj: true })} testid="my-dj-button" style={{ height }} className="dj-brush px-[14px] rounded-full flex items-center gap-2 border border-white/35">
             <Headphones className="w-[14px] h-[14px] text-white" />
             <span className="text-[12.5px] font-extrabold tracking-[.2px] text-white whitespace-nowrap">My DJ</span>
             {active ? <EqBars playing={playing} size={12} /> : null}

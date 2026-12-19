@@ -15,7 +15,7 @@ head = ('<title>On The Go Live TV</title>\n<meta name="theme-color" content="#06
         '<link rel="manifest" href="otg-live/manifest.json">\n<link rel="apple-touch-icon" href="hub-assets/otg-live-icon-180.png">')
 assert '<title>ON NOW Live TV</title>' in s; s = s.replace('<title>ON NOW Live TV</title>', head)
 mock = """<script>if(!window.Box)document.write('<script src="mock.js"><\\/script>')</script>"""
-assert mock in s; s = s.replace(mock, '<script src="otg-live/box.js?v=%s"></script>' % v)
+assert mock in s; s = s.replace(mock, '<script src="hub-assets/a2hs.js?v=%s"></script>\n<script src="otg-live/box.js?v=%s"></script>' % (v, v))
 assert "Live TV '+esc(b.version)+'  /  Phone" in s; s = s.replace("Live TV '+esc(b.version)+'  /  Phone", "Live TV '+esc(b.version)+'")
 end = '</script>\n</body></html>'
 assert end in s; s = s.replace(end, '</script>\n<script src="otg-live/tv.js?v=%s"></script>\n</body></html>' % v)

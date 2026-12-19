@@ -5,8 +5,11 @@ import { Deezer, Podcasts } from './api';
 let S = {
     user: '', stack: [{ t: 'tab', id: 'home' }], nowOpen: false, pick: null, newList: false, account: false, toast: null, dj: false, djActive: false, djFrom: '', importOpen: false,
     queue: [], index: -1, playing: false, buffering: false, shuffle: false, repeat: 0, needTap: false,
-    likes: [], recents: [], lists: [],
+    likes: [], recents: [], lists: [], tv: false, ended: false,
+    mixOn: false, mixCode: '', mixPending: 0, mixScreen: '', mixAsk: false, mixArmed: null, mixBusy: false,
 };
+// Join the Mix fills this in: true when the host's PIN is needed before `retry` may run.
+export const gate = { blocked: () => false };
 const subs = new Set();
 export const get = () => S;
 export function set(patch) {

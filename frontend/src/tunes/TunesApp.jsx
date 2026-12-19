@@ -4,20 +4,24 @@ import './tunes.css';
 import { auth, checkLogin } from './api';
 import { useT, nav, loadLibrary, set } from './state';
 import { stop, warmUp } from './player';
+import { end as endMix } from './mix';
+import { watchLayout } from './layout';
 import { Press } from './ui';
 import { Home, Mix, Album, Artist } from './screens';
 import { Charts, Radio, Library, Search, Artists, SavedList, PodcastList, PodcastShow } from './tabs';
 import { Mini, NowPlaying } from './NowPlaying';
 import { PlaylistPicker, AccountPanel, Toast, TapToStart, SpotifyImport } from './Overlays';
 import { DjScreen } from './Dj';
-import { Login, InstallHint } from './Login';
+import { MixLayer } from './Mix';
+import { TopBar, MiniChip } from './Tv';
+import { Login, Guide, needsGuide } from './Login';
 
 const TABS = [['home', 'Home', House], ['search', 'Search', SearchIcon], ['charts', 'Charts', ListOrdered], ['radio', 'Radio', RadioIcon], ['podcasts', 'Podcasts', Mic], ['playlists', 'Library', LibraryIcon]];
 
 function Screen() {
     const r = useT((s) => s.stack[s.stack.length - 1]);
     const key = JSON.stringify(r);
-    const view = r.t === 'tab' ? ({ search: <Search />, charts: <Charts />, radio: <Radio />, podcasts: <PodcastList tab />, playlists: <Library /> }[r.id] || <Home />)
+    const view = r.t === 'tab' ? ({ search: <Search />, charts: <Charts />, radio: <Radio />, podcasts: <PodcastList tab />, playlists: <Library />, artists: <Artists tab /> }[r.id] || <Home />)
         : r.t === 'mix' ? <Mix r={r} /> : r.t === 'album' ? <Album id={r.id} /> : r.t === 'artist' ? <Artist id={r.id} />
             : r.t === 'artists' ? <Artists /> : r.t === 'podcasts' ? <PodcastList /> : r.t === 'podcast' ? <PodcastShow p={r.p} /> : <SavedList r={r} />;
     return <div key={key} className="h-full">{view}</div>;
@@ -42,31 +46,35 @@ function BottomBar() {
     );
 }
 
+const GUIDE = needsGuide();
+
 export default function TunesApp() {
     const [user, setUser] = useState(() => (auth.token() ? auth.user() : ''));
     const nowOpen = useT((s) => s.nowOpen);
+    const tv = useT((s) => s.tv);
     useEffect(() => {
         document.documentElement.classList.add('tunes');
-        const out = () => { stop(); set({ stack: [{ t: 'tab', id: 'home' }], nowOpen: false, dj: false, importOpen: false }); setUser(''); };
+        watchLayout(GUIDE);
+        const out = () => { endMix(true); stop(); set({ stack: [{ t: 'tab', id: 'home' }], nowOpen: false, dj: false, importOpen: false }); setUser(''); };
         window.addEventListener('tunes-signed-out', out);
         return () => window.removeEventListener('tunes-signed-out', out);
     }, []);
     useEffect(() => {
-        if (!user) return;
+        if (!user || GUIDE) return;
         loadLibrary(user);
         warmUp();
         checkLogin().catch(() => {});
     }, [user]);
+    if (GUIDE) return <div className="tn" data-testid="tunes-app"><Guide /></div>;
     return (
-        <div className="tn" data-testid="tunes-app">
+        <div className={`tn ${tv && user ? 'tv' : ''}`} data-testid="tunes-app">
             {!user ? <Login onDone={setUser} /> : (
                 <>
-                    <div className="flex-1 min-h-0"><Screen /></div>
-                    <InstallHintOnce />
-                    <Mini />
-                    <BottomBar />
+                    <div className="flex-1 min-h-0" style={tv ? { paddingTop: 96 } : undefined}><Screen /></div>
+                    {tv ? <><TopBar /><MiniChip /></> : <><Mini /><BottomBar /></>}
                     {nowOpen ? <NowPlaying /> : null}
                     <DjScreen />
+                    <MixLayer />
                     <PlaylistPicker />
                     <SpotifyImport />
                     <AccountPanel />
@@ -77,12 +85,6 @@ export default function TunesApp() {
             <YtHost />
         </div>
     );
-}
-
-function InstallHintOnce() {
-    const [hide, setHide] = useState(() => sessionStorage.getItem('tunes-hint') === '1');
-    if (hide) return null;
-    return <div onClick={() => { sessionStorage.setItem('tunes-hint', '1'); setHide(true); }}><InstallHint /></div>;
 }
 
 function YtHost() {

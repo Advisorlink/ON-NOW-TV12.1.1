@@ -1,4 +1,4 @@
-import { get, set, current, lib, toast } from './state';
+import { get, set, current, lib, toast, gate } from './state';
 import { match } from './api';
 import { djAdvanced } from './djEngine';
 
@@ -65,17 +65,17 @@ function ended() {
 
 function skipOn() {
     const s = get();
-    if (s.index + 1 < s.queue.length) jump(s.index + 1);
-    else if (s.repeat === 1 && s.queue.length) jump(0);
-    else set({ playing: false, buffering: false });
+    if (s.index + 1 < s.queue.length) go(s.index + 1);
+    else if (s.repeat === 1 && s.queue.length) go(0);
+    else set({ playing: false, buffering: false, ended: true });
 }
 
 function mediaSession(t) {
     if (!('mediaSession' in navigator)) return;
     try {
         navigator.mediaSession.metadata = new window.MediaMetadata({ title: t.title, artist: t.artist, album: t.album || 'ON NOW Tunes', artwork: t.cover ? [{ src: t.cover, sizes: '500x500' }] : [] });
-        navigator.mediaSession.setActionHandler('nexttrack', next);
-        navigator.mediaSession.setActionHandler('previoustrack', prev);
+        navigator.mediaSession.setActionHandler('nexttrack', () => { if (!get().mixOn) next(); });
+        navigator.mediaSession.setActionHandler('previoustrack', () => { if (!get().mixOn) prev(); });
     } catch { /* not supported */ }
 }
 
@@ -87,7 +87,7 @@ async function start() {
     lib.played(t);
     mediaSession(t);
     djAdvanced();
-    set({ buffering: true, playing: false });
+    set({ buffering: true, playing: false, ended: false });
     if (direct(t)) {
         yt?.stopVideo?.();
         audio.src = t.url;
@@ -112,17 +112,22 @@ async function start() {
     watchdog = setTimeout(() => { if (my === run && p.getPlayerState() !== 1) set({ needTap: true, buffering: false }); }, 3500);
 }
 
-export function playNow(list, i = 0, dj = false) {
+export function playNow(list, i = 0, dj = false, force = false) {
     if (!list?.length) return;
+    if (!force && gate.blocked(() => playNow(list, i, dj))) return;
     const mix = get().shuffle && !dj;
     const q = mix ? [list[i], ...shuffled(list.filter((_, k) => k !== i))] : list;
     set({ queue: q, index: mix ? 0 : i, djActive: dj });
     start();
 }
-export function jump(i) { set({ index: i }); start(); }
-export function next() { const s = get(); if (s.index + 1 < s.queue.length) jump(s.index + 1); else if (s.queue.length) jump(0); }
-export function back() { const s = get(); if (s.index > 0) jump(s.index - 1); else seek(0); }
-export function prev() { if (position().pos > 4) seek(0); else back(); }
+// Moving on uses up the hidden Join the Mix songs that sat in between.
+function go(i) { const s = get(); set({ index: i, mixPending: s.mixOn && i > s.index ? Math.max(0, s.mixPending - (i - s.index)) : s.mixPending }); start(); }
+export function jump(i) { if (gate.blocked(() => jump(i))) return; go(i); }
+export function next() { if (gate.blocked(next)) return; const s = get(); if (s.index + 1 < s.queue.length) go(s.index + 1); else if (s.queue.length && !s.mixOn) go(0); }
+export function back() { if (gate.blocked(back)) return; const s = get(); if (s.index > 0) go(s.index - 1); else seek(0); }
+export function prev() { if (gate.blocked(prev)) return; if (position().pos > 4) seek(0); else back(); }
+export function slip(i, t) { set((s) => ({ queue: [...s.queue.slice(0, i), t, ...s.queue.slice(i)] })); }
+export function drop(i) { set((s) => ({ queue: s.queue.filter((_, k) => k !== i) })); }
 export function toggle() {
     const t = current();
     if (!t) return;
@@ -130,7 +135,7 @@ export function toggle() {
     if (!yt) return;
     if (yt.getPlayerState() === 1) yt.pauseVideo(); else yt.playVideo();
 }
-export function seek(sec) { const t = current(); if (t?.kind === 'episode') audio.currentTime = sec; else if (t?.kind === 'song') yt?.seekTo?.(sec, true); }
+export function seek(sec) { if (gate.blocked(() => seek(sec))) return; const t = current(); if (t?.kind === 'episode') audio.currentTime = sec; else if (t?.kind === 'song') yt?.seekTo?.(sec, true); }
 export function position() {
     const t = current();
     if (t?.kind === 'episode') return { pos: audio.currentTime || 0, dur: (Number.isFinite(audio.duration) && audio.duration) || t.duration || 0 };
@@ -138,12 +143,13 @@ export function position() {
     return { pos: yt.getCurrentTime?.() || 0, dur: yt.getDuration?.() || current()?.duration || 0 };
 }
 export function toggleShuffle() {
+    if (gate.blocked(toggleShuffle)) return;
     const s = get();
     const on = !s.shuffle;
     if (on && s.queue.length > s.index + 1) set({ queue: [...s.queue.slice(0, s.index + 1), ...shuffled(s.queue.slice(s.index + 1))] });
     set({ shuffle: on });
 }
-export const cycleRepeat = () => set((s) => ({ repeat: (s.repeat + 1) % 3 }));
+export function cycleRepeat() { if (gate.blocked(cycleRepeat)) return; set((s) => ({ repeat: (s.repeat + 1) % 3 })); }
 export function stop() { run += 1; clearTimeout(watchdog); audio?.pause(); yt?.stopVideo?.(); set({ queue: [], index: -1, playing: false, buffering: false, needTap: false, djActive: false }); }
 
 export function shuffled(a) {

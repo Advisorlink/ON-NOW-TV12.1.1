@@ -1,17 +1,42 @@
-import React, { useState } from 'react';
-import { LogIn, Eye, EyeOff, Share } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { LogIn, Eye, EyeOff, Share, SquarePlus, Play } from 'lucide-react';
 import { login } from './api';
-import { Logo, Spinner } from './ui';
+import { OtgLogo, Spinner } from './ui';
 
-export const isStandalone = () => window.navigator.standalone === true || window.matchMedia?.('(display-mode: standalone)').matches;
+const isStandalone = () => window.navigator.standalone === true || window.matchMedia?.('(display-mode: standalone)').matches;
 const isIos = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+/** iPhone and iPad run Music from the Home Screen, the same as Movies and Live TV. */
+export const needsGuide = () => isIos() && !isStandalone() && !/[?&]noguide/.test(window.location.search);
 
-export function InstallHint() {
-    if (isStandalone() || !isIos()) return null;
+const Apple = () => (
+    <div className="flex items-center gap-[6px] text-[17px] font-semibold ml-[6px] mb-[6px]" data-testid="apple-logo">
+        <svg viewBox="0 0 24 24" className="w-[26px] h-[26px]" fill="#fff"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701" /></svg>
+        Apple
+    </div>
+);
+
+export function Guide() {
+    const steps = [[Share, 'Tap the Share button'], [SquarePlus, 'Choose "Add to Home Screen"'], [Play, 'Tap Add, then open Music']];
+    const root = useRef(null);
+    useEffect(() => {
+        // The same "where is the Share button" help as Movies and Live TV.
+        const go = () => window.A2HS && root.current && window.A2HS.enhance(root.current, [...root.current.querySelectorAll('[data-step]')]);
+        if (window.A2HS) { go(); return; }
+        const sc = document.createElement('script');
+        sc.src = '/hub-assets/a2hs.js?v=4'; sc.onload = go;
+        document.head.appendChild(sc);
+    }, []);
     return (
-        <div data-testid="install-hint" className="mx-4 mt-4 rounded-[14px] px-4 py-3 bg-[#10162C] border border-[rgba(159,227,250,.35)] text-[13px] leading-snug">
-            <div className="font-bold mb-1">Put Tunes on your Home Screen</div>
-            <div className="text-[var(--txt2)]">Tap <Share className="inline w-4 h-4 -mt-1 text-[var(--brand)]" /> Share at the bottom of Safari, then <b className="text-white">Add to Home Screen</b>. It then opens full screen like an app.</div>
+        <div ref={root} className="h-full flex flex-col justify-center px-[26px]" data-testid="ios-install-guide">
+            <Apple />
+            <OtgLogo width={230} />
+            <div className="text-[30px] font-extrabold tracking-[-.9px] leading-[1.15] mt-[18px]">Add it to your Home Screen</div>
+            <div className="text-[14px] font-normal leading-normal text-[var(--txt2)] mt-2 mb-[22px]">On The Go Music runs as an app on your iPhone or iPad. Apple needs you to add it yourself; it takes three taps in Safari.</div>
+            {steps.map(([Icon, text], i) => (
+                <div key={text} className="flex items-center gap-3 mb-3 text-[15px] font-semibold" data-step data-testid={`install-step-${i + 1}`}>
+                    <span className="w-11 h-11 shrink-0 rounded-full bg-white/[.08] flex items-center justify-center"><Icon className="w-[22px] h-[22px] text-[var(--brand)]" /></span><span data-a2hs>{text}</span>
+                </div>
+            ))}
         </div>
     );
 }
@@ -28,25 +53,25 @@ export function Login({ onDone }) {
         setBusy(true); setErr('');
         try { onDone(await login(u.trim(), p)); } catch (x) { setErr(x.message); setBusy(false); }
     };
-    const field = 'w-full h-[52px] rounded-[14px] bg-[#10162C] border border-white/15 px-4 text-[16px] font-semibold text-white outline-none focus:border-[var(--brand)] placeholder:text-[var(--txt3)] placeholder:font-medium';
+    const field = 'w-full h-[52px] rounded-[14px] bg-white/[.06] border border-white/15 px-4 text-[16px] font-medium text-white outline-none focus:border-[var(--brand)] placeholder:text-[var(--txt3)]';
     return (
         <div className="tn-scroll" data-testid="login-screen">
-            <div className="min-h-full flex flex-col justify-center px-6 py-10 max-w-[440px] mx-auto">
-                <Logo />
-                <div className="text-[30px] font-extrabold tracking-[-1px] mt-8 leading-tight">Sign in to listen</div>
-                <div className="text-[14px] text-[var(--txt2)] mt-2">Use the same username and password as your ON NOW TV box.</div>
-                <form onSubmit={submit} className="mt-7 flex flex-col gap-3">
+            <div className="min-h-full flex flex-col justify-center px-[26px] py-10 max-w-[520px]">
+                <Apple />
+                <OtgLogo width={230} />
+                <div className="text-[30px] font-extrabold tracking-[-.9px] mt-[18px] leading-tight">Sign in to listen</div>
+                <div className="text-[14px] font-normal text-[var(--txt2)] mt-2">Use the same username and password as ON NOW TV V2.</div>
+                <form onSubmit={submit} className="mt-[22px] flex flex-col gap-3">
                     <input data-testid="login-username" className={field} placeholder="Username" autoCapitalize="none" autoCorrect="off" autoComplete="username" value={u} onChange={(e) => setU(e.target.value)} />
                     <div className="relative">
                         <input data-testid="login-password" className={`${field} pr-12`} placeholder="Password" type={show ? 'text' : 'password'} autoComplete="current-password" value={p} onChange={(e) => setP(e.target.value)} />
                         <button type="button" data-testid="login-show-password" onClick={() => setShow(!show)} className="absolute right-3 top-1/2 -translate-y-1/2 p-1">{show ? <EyeOff className="w-5 h-5 text-[var(--txt2)]" /> : <Eye className="w-5 h-5 text-[var(--txt2)]" />}</button>
                     </div>
-                    {err ? <div data-testid="login-error" className="text-[13px] font-semibold text-[#FF8FA3]">{err}</div> : null}
-                    <button type="submit" data-testid="login-submit" disabled={busy} className="tn-press h-[52px] rounded-full mt-2 flex items-center justify-center gap-2 text-[15px] font-bold text-[var(--ink)]" style={{ background: 'linear-gradient(180deg,#fff,var(--brand-hi))' }}>
+                    <button type="submit" data-testid="login-submit" disabled={busy} className="tn-press h-[52px] rounded-full mt-[6px] flex items-center justify-center gap-2 text-[16px] font-bold text-white" style={{ background: 'linear-gradient(180deg,#48BBFA,#1B7FD0)' }}>
                         {busy ? <Spinner size={20} /> : <><LogIn className="w-5 h-5" /> Sign in</>}
                     </button>
+                    <div data-testid="login-error" role="alert" className="min-h-[20px] text-[13px] font-semibold text-[#FFB4C0]">{err}</div>
                 </form>
-                <div className="-mx-4"><InstallHint /></div>
             </div>
         </div>
     );
