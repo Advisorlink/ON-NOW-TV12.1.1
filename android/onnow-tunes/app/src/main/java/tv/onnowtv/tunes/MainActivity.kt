@@ -212,10 +212,10 @@ private fun Screens() {
 fun Logo(big: Boolean, modifier: Modifier = Modifier) {
     // On the box: the ON NOW TV V2.1 mark with the app's name beside it. Phones keep On The Go.
     if (!LocalTv.current) { OtgLogo(if (big) 150.dp else 100.dp, modifier); return }
-    val w = if (big) 186.dp else 112.dp
+    val w = if (big) 146.dp else 96.dp
     Row(modifier.testTag("app-logo"), verticalAlignment = Alignment.CenterVertically) {
         androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.v21_logo), "ON NOW TV V2.1", Modifier.size(w, w / 2), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
-        T("Music", if (big) 30.sp else 19.sp, FontWeight.ExtraBold, Color.White, Modifier.padding(start = if (big) 4.dp else 2.dp), spacing = (-0.6).sp)
+        T("Music", if (big) 24.sp else 16.sp, FontWeight.ExtraBold, Color.White, Modifier.padding(start = if (big) 4.dp else 2.dp), spacing = (-0.6).sp)
     }
 }
 
