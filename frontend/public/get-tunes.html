@@ -88,6 +88,8 @@ footer{margin-top:56px;color:var(--txt3);font-size:12px}
 <script>if(/[?&]embed/.test(location.search))document.documentElement.className+=" embed"</script>
 <style>.embed,.embed body{background:transparent!important;overflow:hidden}.embed body:before,.embed body:after{display:none!important}.embed body *{visibility:hidden}.embed .stage,.embed .stage *{visibility:visible}.embed .stage{position:fixed!important;inset:0;margin:0!important;align-items:center;opacity:1!important;transform:none!important;animation:none!important}.embed .phone{width:300px!important;transform:none!important;animation:none!important}.abar img.otg{height:34px;width:auto;flex:none;margin:-4px 2px -4px -2px;mix-blend-mode:screen;object-fit:contain}
 </style>
+<style>.apple body:before{display:none!important}.apple .stage:before{filter:none!important;-webkit-filter:none!important}.apple img.otg{mix-blend-mode:normal!important}.apple .gate{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(4,6,14,.92)}.apple .gate.on,.apple .gate form{animation:none}</style>
+<script>(function(){var u=navigator.userAgent;if(/iPhone|iPad|iPod/.test(u)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)||(/Safari/.test(u)&&!/Chrome|Chromium|Android|Edg\//.test(u)))document.documentElement.className+=' apple';})();</script>
 </head>
 <body>
 <div class="wrap" data-testid="get-tunes-page">
@@ -162,5 +164,6 @@ else if (!/Android/i.test(navigator.userAgent)) { document.getElementById('meta'
 </script>
 <script src="hub-assets/gate.js?v=3"></script>
 <script src="hub-assets/install.js?v=4"></script>
+<script>if(/\bapple\b/.test(document.documentElement.className))document.querySelectorAll('img.otg').forEach(function(i){i.src='hub-assets/otg-logo.png';});</script>
 </body>
 </html>
