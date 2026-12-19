@@ -12693,3 +12693,4 @@ User picked the final setup after testing; Settings → Performance section, HUD
 - Box App Store: ON NOW Music 4.7.2 (1f5765826be6) and ON NOW Movies 1.20.9 lite (051bfe350430) uploaded, hash-verified, new V2.1 icons (Movies smaller, Music same position + "Music"). Old listings 373f4ff81976 / 3c7d1cd0e1b5 removed. Live TV box listing untouched.
 - gate.js: non-Chrome Android browsers reopen the page in Chrome (intent://) and resume the tapped download. Not tested on a real phone.
 - get-apps.html: removed dependence on container-query units / aspect-ratio / inset (broke on older iPad Safari); sizes now set by JS. Reveal fallback after 4s. Unverified on real iPad.
+- Movies 1.20.11 (phone): On The Go logo smaller on Home (78dp, gap before hero) and profile picker (168dp), tinted to profile theme. Preview website only; not seen on a phone.

@@ -286,9 +286,9 @@ internal fun Screens() {
 }
 
 /** Turns the teal logo into the theme's colour: its hue is swung round to the accent's and its strength follows the accent's (grey on a grey theme). */
-private fun logoTint(accent: Color): androidx.compose.ui.graphics.ColorFilter {
+internal fun logoTint(accent: Color, base: Float = 195f): androidx.compose.ui.graphics.ColorFilter {
     val hsv = FloatArray(3); android.graphics.Color.colorToHSV(android.graphics.Color.argb(255, (accent.red * 255).toInt(), (accent.green * 255).toInt(), (accent.blue * 255).toInt()), hsv)
-    val r = Math.toRadians((hsv[0] - 195f).toDouble()); val c = kotlin.math.cos(r).toFloat(); val n = kotlin.math.sin(r).toFloat(); val k = (hsv[1] / 0.8f).coerceAtMost(1.15f)
+    val r = Math.toRadians((hsv[0] - base).toDouble()); val c = kotlin.math.cos(r).toFloat(); val n = kotlin.math.sin(r).toFloat(); val k = (hsv[1] / 0.8f).coerceAtMost(1.15f)
     val lr = 0.213f; val lg = 0.715f; val lb = 0.072f
     val hue = androidx.compose.ui.graphics.ColorMatrix(floatArrayOf(
         lr + c * (1 - lr) - n * lr, lg - c * lg - n * lg, lb - c * lb + n * (1 - lb), 0f, 0f,

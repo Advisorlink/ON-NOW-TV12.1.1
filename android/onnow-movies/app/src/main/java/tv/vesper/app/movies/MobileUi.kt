@@ -159,8 +159,8 @@ fun MHome() {
     val art = HomeData.art
     LazyColumn(Modifier.fillMaxSize().testTag("home-screen"), contentPadding = PaddingValues(bottom = 26.dp)) {
         item {
-            Row(Modifier.fillMaxWidth().padding(start = mp - 6.dp, end = mp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                OtgLogo(96.dp); Spacer(Modifier.weight(1f)); AvatarButton()
+            Row(Modifier.fillMaxWidth().padding(start = mp - 4.dp, end = mp, top = 6.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                OtgLogo(78.dp); Spacer(Modifier.weight(1f)); AvatarButton()
             }
         }
         item {
@@ -499,5 +499,5 @@ fun MPhotoPick(back: () -> Unit, done: (String) -> Unit) {
 /** The On The Go mark shown on phones. */
 @Composable
 fun OtgLogo(width: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier) {
-    Box(modifier) { androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(tv.vesper.app.R.drawable.otg_logo), "On The Go. Powered by On Now TV", Modifier.size(width, width * 0.514f).testTag("on-the-go-logo"), contentScale = androidx.compose.ui.layout.ContentScale.Fit) }
+    Box(modifier) { androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(tv.vesper.app.R.drawable.otg_logo), "On The Go. Powered by On Now TV", Modifier.size(width, width * 0.514f).testTag("on-the-go-logo"), contentScale = androidx.compose.ui.layout.ContentScale.Fit, colorFilter = logoTint(Brand, 200f)) }
 }
