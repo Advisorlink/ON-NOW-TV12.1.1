@@ -12667,3 +12667,6 @@ User picked the final setup after testing; Settings → Performance section, HUD
 
 ## 2026-12-19 New owner icons
 - Owner art in /root/work/lg/n (a=Live TV, b=Music, c=Movies & TV icons, d=On The Go sports logo). Icons -> res/drawable-nodpi/ic_on.png adaptive foreground in all three apps (Movies got mipmap-anydpi-v26 xmls + regenerated legacy PNGs); web app home-screen icons hub-assets/otg-icon-180/192/512 = Movies & TV icon. Live TV in-app logo (assets/phone/otg.png + drawable-nodpi/otg_logo.png) = sports On The Go logo, top-bar height 56px. Built Tunes 4.6.8-416, Live TV 2.13.6-204, Movies 1.20.8-43. Not device tested.
+
+## 2026-12-19 iPhone entry needs the download code
+- gate.js now gates a.dl (including the iOS "Open on iPhone" button) and a.gated (iphone-movies-link). Direct otg-movies.html URL is not gated (sign-in still required). Screenshot sheet for owner: frontend/public/iphone-preview.jpg (iPhone-emulated Chromium, not a real iPhone).

@@ -38,6 +38,6 @@ addEventListener('keydown',function(e){if(e.key==='Escape')shut();});
 f.addEventListener('submit',function(e){e.preventDefault();
   if(fp(inp.value.trim())===WANT){ok=true;try{sessionStorage.setItem(KEY,'1');}catch(x){}var b=pending;shut();if(b)b.click();}
   else{er.textContent=inp.value.trim()?'That code is not right. Contact Jason for the code.':'Type the code Jason gave you.';f.classList.remove('shake');void f.offsetWidth;f.classList.add('shake');inp.select();}});
-document.addEventListener('click',function(e){if(ok)return;var b=e.target.closest&&e.target.closest('a.dl:not(.ios)');if(!b)return;
+document.addEventListener('click',function(e){if(ok)return;var b=e.target.closest&&e.target.closest('a.dl,a.gated');if(!b)return;
   e.preventDefault();e.stopImmediatePropagation();pending=b;inp.value='';er.textContent='';g.classList.add('on');setTimeout(function(){inp.focus();},60);},true);
 })();
