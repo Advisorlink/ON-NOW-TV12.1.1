@@ -140,7 +140,7 @@ fun LoginScreen() {
         }
     }
     val pitch: @Composable () -> Unit = {
-        OtgLogo(if (tv) 260.dp else 190.dp)
+        if (tv) Logo(true) else OtgLogo(190.dp)
         T("All your music,\nin one place.", if (tv) 44.sp else 30.sp, FontWeight.ExtraBold, modifier = Modifier.padding(top = if (tv) 26.dp else 18.dp), lines = 2, spacing = (-1.4).sp)
         T("Original recordings, charts, radio, podcasts and your own playlists.", if (tv) 15.sp else 13.5.sp, FontWeight.Normal, Txt2, Modifier.padding(top = 12.dp), lines = 3)
     }

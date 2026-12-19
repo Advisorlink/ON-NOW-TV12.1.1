@@ -210,7 +210,13 @@ private fun Screens() {
 /** The ON NOW TUNES mark: sound bars, plus the framed badge on Home. */
 @Composable
 fun Logo(big: Boolean, modifier: Modifier = Modifier) {
-    OtgLogo(if (big) 150.dp else 100.dp, modifier)
+    // On the box: the ON NOW TV V2.1 mark with the app's name beside it. Phones keep On The Go.
+    if (!LocalTv.current) { OtgLogo(if (big) 150.dp else 100.dp, modifier); return }
+    val w = if (big) 186.dp else 112.dp
+    Row(modifier.testTag("app-logo"), verticalAlignment = Alignment.CenterVertically) {
+        androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.v21_logo), "ON NOW TV V2.1", Modifier.size(w, w / 2), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+        T("Music", if (big) 30.sp else 19.sp, FontWeight.ExtraBold, Color.White, Modifier.padding(start = if (big) 4.dp else 2.dp), spacing = (-0.6).sp)
+    }
 }
 
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
@@ -226,7 +232,7 @@ private fun TopBar(big: Boolean) {
     val bevel = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.42f), Color.White.copy(alpha = 0.05f)))
     Box(Modifier.fillMaxWidth().height(150.dp)
         .focusProperties { exit = { d -> if (Nav.nowOpen && d == androidx.compose.ui.focus.FocusDirection.Down) Focus.play else FocusRequester.Default } }.focusGroup()) {
-        Logo(big, Modifier.align(Alignment.TopStart).padding(start = if (big) 64.dp else pad, top = if (big) 56.dp else 28.dp))
+        Logo(big, Modifier.align(Alignment.TopStart).padding(start = if (big) 36.dp else pad - 8.dp, top = 14.dp))
         Box(Modifier.align(Alignment.TopCenter).padding(top = 26.dp).height(46.dp)
             .drawBehind {
                 drawRoundRect(Brush.verticalGradient(listOf(Color.Transparent, Color(0x552190E3), Color.Transparent), -8.dp.toPx(), size.height + 26.dp.toPx()), androidx.compose.ui.geometry.Offset(-14.dp.toPx(), 4.dp.toPx()), androidx.compose.ui.geometry.Size(size.width + 28.dp.toPx(), size.height + 20.dp.toPx()), androidx.compose.ui.geometry.CornerRadius(40.dp.toPx()))

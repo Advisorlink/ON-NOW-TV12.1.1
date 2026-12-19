@@ -302,7 +302,7 @@ private const val LOGO_ART = "https://customer-assets-jt897jd0.emergentagent.net
 
 /** The ON NOW TV Movies badge, in the theme's colour. Until the picture is on the box (or with no internet) the plain drawn mark stands in. */
 @Composable
-fun Logo(big: Boolean, modifier: Modifier = Modifier, width: androidx.compose.ui.unit.Dp = if (big) 220.dp else 132.dp) {
+fun Logo(big: Boolean, modifier: Modifier = Modifier, width: androidx.compose.ui.unit.Dp = if (big) 186.dp else 112.dp) {
     Box(modifier) { androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(tv.vesper.app.R.drawable.v21_logo), "ON NOW TV V2.1", Modifier.size(width, width / 2).testTag("app-logo"), contentScale = androidx.compose.ui.layout.ContentScale.Fit) }
 }
 
