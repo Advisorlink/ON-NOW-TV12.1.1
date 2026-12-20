@@ -196,7 +196,7 @@ async def play(body: PlayIn, authorization: Optional[str] = Header(default=None)
         secs = float((info.get("format") or {}).get("duration") or 0) or (2700 if sid_in.count(":") >= 2 else 6600)
         fit_gb = cap * secs / 8 / 1024 / 1024
         rows = await _others(sid_in)
-        fits = sorted([r for r in rows if r[2] and r[2] <= fit_gb and not r[0][0]], key=lambda r: (r[3], r[0][4], -r[2]))
+        fits = _fits(rows, fit_gb)
         rest = [r for r in rows if r not in fits]
         if _usable(info):   # a lighter copy is wanted: smallest first when nothing fits
             rest = sorted([r for r in rest if r[2] and not r[0][0]], key=lambda r: r[2])
@@ -281,18 +281,27 @@ async def hls(sid: str, name: str):
     return FileResponse(f, media_type="video/mp4", headers={"Cache-Control": "no-store"})
 
 
+def _fits(rows: list, fit_gb: float) -> list:
+    """The ready-to-play copies this connection can carry, in the order they are tried. The first three are the ones marked Recommended:
+    English, 1080p, not filmed in a cinema, smallest first; then the rest, best picture first."""
+    fits = [r for r in rows if r[2] and r[2] <= fit_gb and not r[0][0]]
+    first = [r for r in fits if r[0][1] == 0 and r[0][4] == 0 and not KINDS[4][1].search(r[6])]
+    return first + sorted([r for r in fits if r not in first], key=lambda r: (r[3], r[0][4], -r[2]))
+
+
 @router.get("/sources/{item}")
-async def sources(item: str, authorization: Optional[str] = Header(default=None)) -> Dict[str, Any]:
+async def sources(item: str, kbps: float = 2000, secs: float = 0, using: str = "", authorization: Optional[str] = Header(default=None)) -> Dict[str, Any]:
     """What the Swap stream list shows: ON NOW Direct first, then the ready-to-play copies from the other sources."""
     if not vod_match._account_from_bearer(authorization):
         raise HTTPException(401, "Sign in again")
-    rows = [r for r in await _others(item.strip()) if not r[0][0]][:30]
-    out, recs = [{"pick": "direct", "label": "ON NOW Direct", "gb": None, "kind": "", "by": "", "rec": False}], 0
+    every = await _others(item.strip())
+    rows = [r for r in every if not r[0][0]][:30]
+    rows += [r for r in every if str(r[5]) == using and r not in rows]   # the copy in use is always in the list
+    out, top = [{"pick": "direct", "label": "ON NOW Direct", "gb": None, "kind": "", "by": "", "rec": False}], [r[5] for r in _fits(rows, min(40000.0, max(700.0, kbps)) * (secs or (2700 if item.count(":") >= 2 else 6600)) / 8 / 1024 / 1024)[:3]]
     for r in rows:
         kind = next((n for n, rx in KINDS if rx.search(r[6])), "")
         by = BY.search(r[6])
-        rec = recs < 3 and r[0][1:3] == (0, 0) and r[0][4] == 0 and kind != "Cinema recording"
-        recs += rec
+        rec = r[5] in top
         out.append({"pick": str(r[5]), "label": r[4] or "Stream", "gb": r[2], "kind": kind, "by": by.group(1) if by else "", "rec": bool(rec)})
     return {"sources": out[:1] + [o for o in out[1:] if o["rec"]] + [o for o in out[1:] if not o["rec"]]}
 
@@ -320,7 +329,7 @@ async def subs(item: str, n: Optional[int] = None, authorization: Optional[str] 
 @router.get("/version")
 async def version() -> Dict[str, Any]:
     """Which build of the iPhone player this server is running, so a release can be checked from outside."""
-    return {"build": "2026-12-20c", "pid": os.getpid()}
+    return {"build": "2026-12-20d", "pid": os.getpid()}
 
 
 @router.post("/stop/{sid}")

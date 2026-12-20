@@ -344,13 +344,19 @@ function launchFor(t, title, facts, bd, onClose) {
   document.body.appendChild(launchEl); $('.x', launchEl).onclick = function () { closeLaunch(); if (onClose) onClose(); };
 }
 var fmt = function (s) { s = Math.max(0, Math.floor(s)); var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + (m < 10 ? '0' : '') : '') + m + ':' + (x < 10 ? '0' : '') + x; };
+/* One video element for every film. iPhones only let a film start by itself on an element the person has touched the screen for,
+   and the film is ready seconds after their tap: every tap marks this element as allowed while it is idle. */
+var VID = document.createElement('video'); VID.setAttribute('playsinline', ''); VID.setAttribute('webkit-playsinline', ''); VID.setAttribute('data-testid', 'player-video');
+document.addEventListener('click', function () { if (!isApple() || VID.getAttribute('src') || VID.src || !VID.paused) return; try { var r = VID.play(); if (r && r.catch) r.catch(function () {}); VID.pause(); } catch (e) {} }, true);
 function startPlay(m, ep, fresh) {
   var t = m.t, sid = ep ? ep.id : t.id, code = ep ? 'S' + ('0' + ep.season).slice(-2) + 'E' + ('0' + ep.number).slice(-2) : '';
   var c = cw.filter(function (x) { return x.id === sid; })[0], at = fresh || !c ? 0 : c.pos / 1000, dead = false;
   launchFor(t, ep ? t.name + ' · ' + code : t.name, m.runtime, (ep && ep.thumb) || t.backdrop, function () { dead = true; });
   var p = el('<video playsinline webkit-playsinline data-testid="player-video"></video><div class="pwait" hidden><div class="spin"></div></div><div class="dock"><button class="pb cl" data-c="x" data-testid="player-close">' + I.x + '</button><div class="info">' + (t.poster ? '<i class="cov img"' + bgi(wimg(t.poster, 'w342')) + '></i>' : '') + '<div><h2 class="one">' + esc(t.name) + '</h2>' + (ep ? '<div class="me" style="color:#5DC8FF;font-weight:700">S' + ep.season + ' E' + ep.number + '  ·  ' + esc(ep.name) + '</div>' : '') + '<div class="ab c2">' + esc((ep && ep.overview) || t.synopsis) + '</div><div class="me">' + esc([t.year, m.runtime ? 'Runtime ' + m.runtime : ''].filter(Boolean).join('  ·  ')) + '</div></div></div><div class="scrub"><span id="cur">0:00</span><div class="track" data-testid="player-seek"><i><s></s></i><b></b></div><span id="rem">-0:00</span></div><div class="ctl"><button class="pb" data-c="b" data-testid="player-back10">' + I.rew + '10s</button><button class="pb big" data-c="p" data-testid="player-playpause">' + I.pause + '</button><button class="pb" data-c="f" data-testid="player-fwd10">' + I.fwd + '10s</button><span class="vol"><button class="pb" data-c="m" data-testid="player-mute">' + I.vol + '</button><input type="range" min="0" max="1" step="0.05" value="1" data-testid="player-volume"></span><span class="sp"></span><button class="pp" data-c="n" data-testid="player-next" hidden>' + I.next + 'Next episode</button><button class="pp" data-c="sw" data-testid="player-swap">' + I.swap + 'Swap stream</button><button class="pp" data-c="cc" data-testid="player-subs">' + I.cc + 'Subs</button><button class="pp" data-c="au" data-testid="player-audio">' + I.note + '<span id="aul">Audio</span></button><button class="pb" data-c="i" data-testid="player-info">' + I.info + '</button><button class="pb" data-c="set" data-testid="player-settings">' + I.cog + '</button><button class="pb" data-c="fs" data-testid="player-fullscreen">' + I.full + '</button></div></div><div class="cue" data-testid="player-subtitle" hidden></div>', 'player');
   p.setAttribute('data-testid', 'player');
-  var v = $('video', p), dock = $('.dock', p), wait = $('.pwait', p), track = $('.track', p), ses = '', start = 0, dur = 0, hls = null, drag = null, hideT, lastSave = 0, shown = false;
+  var v0 = $('video', p); v0.parentNode.replaceChild(VID, v0); VID.muted = false; VID.style.objectFit = '';
+  var offs = [], von = function (e, f) { VID.addEventListener(e, f); offs.push([e, f]); }, purl = '', relost = 0;
+  var v = VID, dock = $('.dock', p), wait = $('.pwait', p), track = $('.track', p), ses = '', start = 0, dur = 0, hls = null, drag = null, hideT, lastSave = 0, shown = false;
   var nextEp = ep ? m.episodes[m.episodes.indexOf(ep) + 1] : null; if (nextEp) $('[data-c="n"]', p).hidden = false;
   var pos = function () { return start + (v.currentTime || 0); };
   function size() { var w = window.innerWidth, tall = window.innerHeight > w; p.classList.toggle('tall', tall); p.style.setProperty('--u', (w / (tall ? 900 : 1890)) + 'px'); }
@@ -384,9 +390,9 @@ function startPlay(m, ep, fresh) {
     api('/api/ios/subs/' + encodeURIComponent(sid)).then(function (d) { subList = d.subs || []; if ($('.psheet', p)) go(); }).catch(function () { sheet('Subtitles', [{ label: 'Subtitles are not answering right now' }], null, 'subs-sheet'); });
   }
   function swapSheet() {
-    var go = function () { sheet('Swap stream', srcList.map(function (r) { return { label: r.pick === 'direct' ? r.label : [r.label, r.kind].filter(Boolean).join(' ') + (r.by ? ' from ' + r.by : ''), sub: [r.pick === using ? 'Playing now' : '', r.rec ? 'Recommended' : '', r.pick === 'direct' ? 'Our own copy, tried first' : '', r.gb ? r.gb.toFixed(2) + ' GB' : ''].filter(Boolean).join('  \u00b7  '), rec: r.rec, pick: r.pick, on: r.pick === using }; }), function (r) { pick = r.pick; stalls = 0; open(pos()); }, 'swap-sheet'); };
+    var go = function () { srcList.sort(function (a, b) { return (b.pick === using && b.pick !== 'direct') - (a.pick === using && a.pick !== 'direct'); }); if (srcList[0] && srcList[0].pick !== 'direct') { var dr = srcList.filter(function (r) { return r.pick === 'direct'; })[0]; if (dr) { srcList.splice(srcList.indexOf(dr), 1); srcList.unshift(dr); } } sheet('Swap stream', srcList.map(function (r) { return { label: r.pick === 'direct' ? r.label : [r.label, r.kind].filter(Boolean).join(' ') + (r.by ? ' from ' + r.by : ''), sub: [r.pick === using ? 'Playing now' : '', r.rec ? 'Recommended' : '', r.pick === 'direct' ? 'Our own copy, tried first' : '', r.gb ? r.gb.toFixed(2) + ' GB' : ''].filter(Boolean).join('  \u00b7  '), rec: r.rec, pick: r.pick, on: r.pick === using }; }), function (r) { pick = r.pick; stalls = 0; open(pos()); }, 'swap-sheet'); };
     if (srcList) return go(); sheet('Swap stream', [{ label: 'Looking for streams…' }], null, 'swap-sheet');
-    api('/api/ios/sources/' + encodeURIComponent(sid)).then(function (d) { srcList = d.sources || []; if ($('.psheet', p)) go(); }).catch(function () { sheet('Swap stream', [{ label: 'Streams are not answering right now' }], null, 'swap-sheet'); });
+    api('/api/ios/sources/' + encodeURIComponent(sid) + '?kbps=' + cap + '&secs=' + Math.round(dur || 0) + '&using=' + encodeURIComponent(using)).then(function (d) { srcList = d.sources || []; if ($('.psheet', p)) go(); }).catch(function () { sheet('Swap stream', [{ label: 'Streams are not answering right now' }], null, 'swap-sheet'); });
   }
   var chan = function (a) { return a.channels >= 8 ? '7.1' : a.channels >= 6 ? '5.1' : a.channels === 2 ? 'Stereo' : a.channels === 1 ? 'Mono' : ''; };
   function lockLand() { try { if (document.fullscreenElement && screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(function () {}); } catch (e) {} }
@@ -399,9 +405,9 @@ function startPlay(m, ep, fresh) {
   function tell(what) { api('/api/ios/note', { method: 'POST', body: JSON.stringify({ what: what || 'stalls', kbps: kbps, cap: cap, id: sid, title: t.name, stalls: stalls, at: Math.round(pos()), source: src, video: codec, speed: hls ? Math.round(hls.bandwidthEstimate / 1000) : 0, net: (navigator.connection || {}).effectiveType || '', ua: navigator.userAgent }) }).catch(function () {}); }
   function save() { if (ses && dur > 0 && pos() > 5) record(sid, m, code, pos() * 1000, dur * 1000); }
   function stop() { if (ses) fetch('/api/ios/stop/' + ses, { method: 'POST' }).catch(function () {}); ses = ''; if (hls) { hls.destroy(); hls = null; } else if (v.getAttribute('src')) { v.removeAttribute('src'); v.load(); } }
-  function close(msg) { dead = true; clearTimeout(wd); try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (e) {} if (stalls > 3) tell(); if (hls && frags > 6 && q === 'auto' && !pick) LS('cap', Math.max(700, Math.min(2500, Math.round(speed() * 0.7)))); save(); stop(); clearTimeout(hideT); window.removeEventListener('resize', size); v.pause(); v.removeAttribute('src'); v.load(); p.remove(); closeLaunch(); if (msg) toast(msg); refresh(); }
+  function close(msg) { dead = true; clearTimeout(wd); offs.forEach(function (o) { v.removeEventListener(o[0], o[1]); }); try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (e) {} if (stalls > 3) tell(); if (hls && frags > 6 && q === 'auto' && !pick) LS('cap', Math.max(700, Math.min(2500, Math.round(speed() * 0.7)))); save(); stop(); clearTimeout(hideT); window.removeEventListener('resize', size); v.pause(); v.removeAttribute('src'); v.load(); p.remove(); closeLaunch(); if (msg) toast(msg); refresh(); }
   function open(at) {
-    stop(); wait.hidden = !shown;
+    stop(); srcList = null; wait.hidden = !shown;
     api('/api/ios/play', { method: 'POST', auth: true, body: JSON.stringify({ id: sid, title: t.name, year: parseInt(t.year) || null, t: at || 0, max_kbps: cap, pick: pick, audio: audio }) }).then(function (d) {
       if (dead) { if (d.sid) fetch('/api/ios/stop/' + d.sid, { method: 'POST' }); return; }
       if (!d.ok && ses === '' && shown && pick) { pick = null; toast('That stream could not be opened'); return open(at); }
@@ -411,17 +417,17 @@ function startPlay(m, ep, fresh) {
       if (!p.parentNode) lockLand();
       if (!p.parentNode) { document.body.appendChild(p); size(); }
       var go = function () { v.play().catch(function () { closeLaunch(); shown = true; wait.hidden = true; $('.big', p).innerHTML = I.playf; dock.classList.remove('hide'); }); };
-      if (isApple() && v.canPlayType('application/vnd.apple.mpegurl')) { v.src = d.url; go(); watch(d.url, d.sid); }
+      if (isApple() && v.canPlayType('application/vnd.apple.mpegurl')) { purl = d.url; v.src = d.url; go(); watch(d.url, d.sid); }
       else { var mk = function () { hls = new window.Hls({ startPosition: 0, backBufferLength: 30, maxBufferLength: 60, maxMaxBufferLength: 120 }); hls.loadSource(d.url); hls.attachMedia(v); hls.on(window.Hls.Events.MANIFEST_PARSED, go); hls.on(window.Hls.Events.FRAG_LOADED, function () { if (++frags === 4 && speed() < kbps * 1.15) lighter(speed() * 0.7); }); hls.on(window.Hls.Events.ERROR, function (_, x) { if (x.fatal && !dead) close('This one could not be played on this device'); }); }; if (window.Hls) mk(); else { var sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js'; sc.onload = mk; sc.onerror = function () { close('This browser can\'t play the film'); }; document.head.appendChild(sc); } }
     }).catch(function () { if (!dead) close('Can\'t reach ON NOW right now. Check the internet'); });
   }
   /** Nothing on screen 12 seconds after opening: find out why, say so, and try a lighter copy when the connection is the reason. */
   function watch(url, mine) {
     clearTimeout(wd); wd = setTimeout(function () {
-      if (dead || ses !== mine || v.currentTime > 0 || (v.paused && shown)) return;
+      if (dead || ses !== mine || v.currentTime > 0 || v.paused) return;
       var t0 = Date.now(), why = function (code, msg) { tell('nostart ' + code + ' rs' + v.readyState + ' ns' + v.networkState + (v.error ? ' e' + v.error.code : '')); toast(msg + ' (' + code + ')'); };
       fetch(url, { cache: 'no-store' }).then(function (r) {
-        if (!r.ok) return why('L' + r.status, 'The film was lost on the way to this phone. Close it and press Play again');
+        if (!r.ok) { if (!relost++) { tell('nostart L' + r.status + ' reopened'); return open(pos()); } return why('L' + r.status, 'The film was lost on the way to this phone. Close it and press Play again'); }
         return fetch(url.replace('index.m3u8', 's00000.m4s'), { cache: 'no-store' }).then(function (r2) {
           if (!r2.ok || !r2.body) return why('P' + r2.status, 'The film could not be read on this connection');
           var rd = r2.body.getReader(), n = 0, t1 = Date.now(), end = function () { try { rd.cancel(); } catch (e) {} var sp = Math.round(n * 8 / Math.max(0.2, (Date.now() - t1) / 1000) / 1000); if (dead || ses !== mine || v.currentTime > 0) return; if (kbps && sp < kbps * 1.2 && kbps > 900 && q === 'auto' && !pick) { tell('nostart S' + sp); lighter(sp * 0.7); } else why('S' + sp + 'k' + kbps + 'w' + (t1 - t0), 'This phone is not starting the film'); };
@@ -431,12 +437,13 @@ function startPlay(m, ep, fresh) {
     }, 12000);
   }
   function to(x) { x = Math.max(0, Math.min(dur ? dur - 5 : x, x)); paint(x); var rel = x - start, end = v.seekable && v.seekable.length ? v.seekable.end(v.seekable.length - 1) : 0; if (ses && rel >= 0 && rel <= end - 1) v.currentTime = rel; else open(x); }
-  v.addEventListener('playing', function () { closeLaunch(); shown = true; wait.hidden = true; $('.big', p).innerHTML = I.pause; wake(); });
-  v.addEventListener('waiting', function () { if (!shown) return; wait.hidden = false; if (!v.seeking && ++stalls === 3) { tell(); lighter(hls ? speed() * 0.7 : kbps * 0.5); } });
-  v.addEventListener('pause', function () { $('.big', p).innerHTML = I.playf; dock.classList.remove('hide'); save(); });
-  v.addEventListener('timeupdate', function () { if (!ses) return; if (!drag) paint(pos()); if (cues.length) showCue(); if (Date.now() - lastSave > 15000) { lastSave = Date.now(); save(); } });
-  v.addEventListener('error', function () { if (!dead && ses && !hls && v.error && v.error.code !== 1) close('This one could not be played on this device'); });
-  v.addEventListener('ended', function () { if (nextEp) { var n = nextEp; close(); startPlay(m, n, true); } else close(); });
+  von('playing', function () { closeLaunch(); shown = true; wait.hidden = true; $('.big', p).innerHTML = I.pause; wake(); });
+  von('waiting', function () { if (!shown) return; wait.hidden = false; if (!v.seeking && ++stalls === 3) { tell(); lighter(hls ? speed() * 0.7 : kbps * 0.5); } });
+  von('play', function () { if (!hls && ses && purl && v.currentTime === 0) watch(purl, ses); });
+  von('pause', function () { $('.big', p).innerHTML = I.playf; dock.classList.remove('hide'); save(); });
+  von('timeupdate', function () { if (!ses) return; if (!drag) paint(pos()); if (cues.length) showCue(); if (Date.now() - lastSave > 15000) { lastSave = Date.now(); save(); } });
+  von('error', function () { if (!dead && ses && !hls && v.error && v.error.code !== 1) close('This one could not be played on this device'); });
+  von('ended', function () { if (nextEp) { var n = nextEp; close(); startPlay(m, n, true); } else close(); });
   function where(e) { var r = track.getBoundingClientRect(), x = (e.touches ? e.touches[0] || e.changedTouches[0] : e).clientX; return Math.min(1, Math.max(0, (x - r.left) / r.width)) * dur; }
   track.addEventListener('pointerdown', function (e) { if (!dur) return; drag = where(e); paint(drag); track.setPointerCapture(e.pointerId); wake(); });
   track.addEventListener('pointermove', function (e) { if (drag != null) { drag = where(e); paint(drag); } });
