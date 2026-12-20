@@ -356,7 +356,7 @@ function startPlay(m, ep, fresh) {
   function size() { var w = window.innerWidth, tall = window.innerHeight > w; p.classList.toggle('tall', tall); p.style.setProperty('--u', (w / (tall ? 900 : 1890)) + 'px'); }
   function wake() { dock.classList.remove('hide'); clearTimeout(hideT); hideT = setTimeout(function () { if (!v.paused && !drag) dock.classList.add('hide'); }, 4000); }
   function paint(x) { var f = dur ? Math.min(1, Math.max(0, x / dur)) : 0; $('s', track).style.width = f * 100 + '%'; $('b', track).style.left = f * 100 + '%'; $('#cur', p).textContent = fmt(x); $('#rem', p).textContent = '-' + fmt(dur - x); }
-  var q = LS('q') || 'auto', stalls = 0, src = '', codec = '', kbps = 0, cap = q === 'best' ? 8000 : q === 'saver' ? 1200 : Math.min(2500, LS('cap') || 2000), frags = 0;
+  var wd = 0, q = LS('q') || 'auto', stalls = 0, src = '', codec = '', kbps = 0, cap = q === 'best' ? 8000 : q === 'saver' ? 1200 : Math.min(2500, LS('cap') || 2000), frags = 0;
   var pick = null, audio = null, audios = [], dims = '', cues = [], subN = -1, subList = null, srcList = null, cueEl = $('.cue', p), range = $('.vol input', p);
   if (ios) range.hidden = true;   // an iPhone only lets its own buttons change the volume
   function sheet(title, rows, cb, tag) {
@@ -399,7 +399,7 @@ function startPlay(m, ep, fresh) {
   function tell(what) { api('/api/ios/note', { method: 'POST', body: JSON.stringify({ what: what || 'stalls', kbps: kbps, cap: cap, id: sid, title: t.name, stalls: stalls, at: Math.round(pos()), source: src, video: codec, speed: hls ? Math.round(hls.bandwidthEstimate / 1000) : 0, net: (navigator.connection || {}).effectiveType || '', ua: navigator.userAgent }) }).catch(function () {}); }
   function save() { if (ses && dur > 0 && pos() > 5) record(sid, m, code, pos() * 1000, dur * 1000); }
   function stop() { if (ses) fetch('/api/ios/stop/' + ses, { method: 'POST' }).catch(function () {}); ses = ''; if (hls) { hls.destroy(); hls = null; } else if (v.getAttribute('src')) { v.removeAttribute('src'); v.load(); } }
-  function close(msg) { dead = true; try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (e) {} if (stalls > 3) tell(); if (hls && frags > 6 && q === 'auto' && !pick) LS('cap', Math.max(700, Math.min(2500, Math.round(speed() * 0.7)))); save(); stop(); clearTimeout(hideT); window.removeEventListener('resize', size); v.pause(); v.removeAttribute('src'); v.load(); p.remove(); closeLaunch(); if (msg) toast(msg); refresh(); }
+  function close(msg) { dead = true; clearTimeout(wd); try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (e) {} if (stalls > 3) tell(); if (hls && frags > 6 && q === 'auto' && !pick) LS('cap', Math.max(700, Math.min(2500, Math.round(speed() * 0.7)))); save(); stop(); clearTimeout(hideT); window.removeEventListener('resize', size); v.pause(); v.removeAttribute('src'); v.load(); p.remove(); closeLaunch(); if (msg) toast(msg); refresh(); }
   function open(at) {
     stop(); wait.hidden = !shown;
     api('/api/ios/play', { method: 'POST', auth: true, body: JSON.stringify({ id: sid, title: t.name, year: parseInt(t.year) || null, t: at || 0, max_kbps: cap, pick: pick, audio: audio }) }).then(function (d) {
@@ -411,9 +411,24 @@ function startPlay(m, ep, fresh) {
       if (!p.parentNode) lockLand();
       if (!p.parentNode) { document.body.appendChild(p); size(); }
       var go = function () { v.play().catch(function () { closeLaunch(); shown = true; wait.hidden = true; $('.big', p).innerHTML = I.playf; dock.classList.remove('hide'); }); };
-      if (isApple() && v.canPlayType('application/vnd.apple.mpegurl')) { v.src = d.url; go(); }
+      if (isApple() && v.canPlayType('application/vnd.apple.mpegurl')) { v.src = d.url; go(); watch(d.url, d.sid); }
       else { var mk = function () { hls = new window.Hls({ startPosition: 0, backBufferLength: 30, maxBufferLength: 60, maxMaxBufferLength: 120 }); hls.loadSource(d.url); hls.attachMedia(v); hls.on(window.Hls.Events.MANIFEST_PARSED, go); hls.on(window.Hls.Events.FRAG_LOADED, function () { if (++frags === 4 && speed() < kbps * 1.15) lighter(speed() * 0.7); }); hls.on(window.Hls.Events.ERROR, function (_, x) { if (x.fatal && !dead) close('This one could not be played on this device'); }); }; if (window.Hls) mk(); else { var sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js'; sc.onload = mk; sc.onerror = function () { close('This browser can\'t play the film'); }; document.head.appendChild(sc); } }
     }).catch(function () { if (!dead) close('Can\'t reach ON NOW right now. Check the internet'); });
+  }
+  /** Nothing on screen 12 seconds after opening: find out why, say so, and try a lighter copy when the connection is the reason. */
+  function watch(url, mine) {
+    clearTimeout(wd); wd = setTimeout(function () {
+      if (dead || ses !== mine || v.currentTime > 0 || (v.paused && shown)) return;
+      var t0 = Date.now(), why = function (code, msg) { tell('nostart ' + code + ' rs' + v.readyState + ' ns' + v.networkState + (v.error ? ' e' + v.error.code : '')); toast(msg + ' (' + code + ')'); };
+      fetch(url, { cache: 'no-store' }).then(function (r) {
+        if (!r.ok) return why('L' + r.status, 'The film was lost on the way to this phone. Close it and press Play again');
+        return fetch(url.replace('index.m3u8', 's00000.m4s'), { cache: 'no-store' }).then(function (r2) {
+          if (!r2.ok || !r2.body) return why('P' + r2.status, 'The film could not be read on this connection');
+          var rd = r2.body.getReader(), n = 0, t1 = Date.now(), end = function () { try { rd.cancel(); } catch (e) {} var sp = Math.round(n * 8 / Math.max(0.2, (Date.now() - t1) / 1000) / 1000); if (dead || ses !== mine || v.currentTime > 0) return; if (kbps && sp < kbps * 1.2 && kbps > 900 && q === 'auto' && !pick) { tell('nostart S' + sp); lighter(sp * 0.7); } else why('S' + sp + 'k' + kbps + 'w' + (t1 - t0), 'This phone is not starting the film'); };
+          (function pump() { rd.read().then(function (x) { if (x.done || Date.now() - t1 > 3000) return end(); n += x.value.length; pump(); }).catch(end); })();
+        });
+      }).catch(function () { why('N0', 'This connection is blocking the film'); });
+    }, 12000);
   }
   function to(x) { x = Math.max(0, Math.min(dur ? dur - 5 : x, x)); paint(x); var rel = x - start, end = v.seekable && v.seekable.length ? v.seekable.end(v.seekable.length - 1) : 0; if (ses && rel >= 0 && rel <= end - 1) v.currentTime = rel; else open(x); }
   v.addEventListener('playing', function () { closeLaunch(); shown = true; wait.hidden = true; $('.big', p).innerHTML = I.pause; wake(); });
