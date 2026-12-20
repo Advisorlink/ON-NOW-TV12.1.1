@@ -58,7 +58,11 @@ svg{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2;stroke-lin
 
 /* logo plate */
 .lg{position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;background:linear-gradient(145deg,#1b2242,#0e1328);border:1px solid var(--hair);flex:none}
-.lg i{font-style:normal;font-weight:800;letter-spacing:-.02em;color:rgba(255,255,255,.28)}.lg img{position:absolute;inset:14%;width:72%;height:72%;object-fit:contain}.lg.ok i{display:none}.lg.cl img{inset:12% 10%;width:80%;height:76%}
+.lg i{font-style:normal;font-weight:800;letter-spacing:-.02em;color:rgba(255,255,255,.28)}.lg img{position:absolute;inset:14%;width:72%;height:72%;object-fit:contain}.lg.ok i{display:none}.won{display:flex;align-items:center;justify-content:center;gap:10px;width:calc(100% - 2*var(--p));margin:14px var(--p) 0;height:54px;border-radius:99px;font-size:16.5px;font-weight:800;letter-spacing:.01em;color:#fff;
+ background:linear-gradient(180deg,#ffb23e 0,#ff7a1a 52%,#f0530a 100%);border:1px solid #ffd08a;box-shadow:0 0 14px rgba(255,138,30,.75),0 0 38px rgba(255,110,20,.45),inset 0 2px 3px rgba(255,255,255,.45),inset 0 -6px 10px rgba(160,50,0,.35);animation:wglow 2.4s ease-in-out infinite}
+.won .dot{background:#fff;box-shadow:none;animation:none;width:8px;height:8px}.won em{font-style:normal;font:500 9px GeistMono;letter-spacing:.14em;padding:4px 8px;border-radius:99px;background:rgba(90,30,0,.35)}
+@keyframes wglow{50%{box-shadow:0 0 20px rgba(255,150,40,.95),0 0 54px rgba(255,110,20,.6),inset 0 2px 3px rgba(255,255,255,.5),inset 0 -6px 10px rgba(160,50,0,.35)}}
+.lg.cl img{inset:12% 10%;width:80%;height:76%}
 .bar{height:3px;border-radius:9px;background:rgba(255,255,255,.14);overflow:hidden}.bar i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,var(--violet-hi),var(--ice))}
 .dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--live);box-shadow:0 0 0 0 rgba(255,77,94,.7);animation:pulse 1.8s infinite;vertical-align:middle}
 @keyframes pulse{70%{box-shadow:0 0 0 7px rgba(255,77,94,0)}100%{box-shadow:0 0 0 0 rgba(255,77,94,0)}}
@@ -167,9 +171,9 @@ svg{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2;stroke-lin
  </div>
  <nav id="tabs" data-testid="mobile-tabs"></nav>
 </div>
-<script src="otg-live/logos.js?v=1797782288"></script>
-<script src="hub-assets/a2hs.js?v=1797782288"></script>
-<script src="otg-live/box.js?v=1797782288"></script>
+<script src="otg-live/logos.js?v=1797785922"></script>
+<script src="hub-assets/a2hs.js?v=1797785922"></script>
+<script src="otg-live/box.js?v=1797785922"></script>
 <script>
 const P=d=>'<svg viewBox="0 0 24 24">'+d+'</svg>';
 const I={home:P('<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>'),guide:P('<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M7 13h4M7 17h7"/>'),
@@ -230,6 +234,7 @@ function paintHero(){const c=S.hero;if(!c)return;const n=S.now[c.id],cur=n&&n.v&
 async function home(){const b=S.boot,h=$('home');S.hero=b.hero;S.C[b.hero&&b.hero.id]=b.hero;
  h.innerHTML='<div class="top"><img class="otg" data-testid="on-the-go-logo" src="otg-live/otg.png" alt="On The Go" onerror="this.outerHTML=\'<div class=&quot;mark&quot;>\'+I.tv+\'</div>\'"><div class="brand"><b>Live TV</b></div><button class="rnd press" data-open="settings" data-testid="settings-button">'+I.gear+'</button></div>'+
   '<div class="hero" id="hero" data-testid="home-hero"></div>'+
+  '<button class="won press" data-won="1" data-testid="home-whats-on-live"><i class="dot"></i>What\'s On Live<em id="won-n" hidden></em></button>'+
   '<div class="hs" style="margin-top:14px;gap:8px"><button class="chip press" data-tab="guide" data-testid="home-chip-guide">'+I.guide+'TV Guide</button><button class="chip press" data-tab="sports" data-testid="home-chip-sports">'+I.trophy+'Sports Hub</button><button class="chip press" data-open="catchup" data-testid="home-chip-catchup">'+I.back+'Catch Up</button><button class="chip press" data-tab="favs" data-testid="home-chip-favs">'+I.star+'Favourites</button></div>'+
   '<div id="h-sport"></div><div id="h-live"></div><div id="h-fav"></div><div id="h-cats"></div>'+
   '<div class="sh"><b>All channels</b><span class="mono">'+b.total+' channels</span></div><div data-testid="home-categories">'+b.cats.map(c=>'<div class="catrow press" data-cat="'+esc(c.id)+'">'+esc(c.name)+'<em>'+c.n+'</em>'+I.chev+'</div>').join('')+'</div><p class="mono" data-testid="app-version" style="text-align:center;color:var(--txt3);padding:22px 0 4px">Live TV '+esc(b.version)+'</p>';
@@ -254,16 +259,19 @@ async function homeSport(){const l=await loadSport(),e=$('h-sport');if(!e||!l||!
 async function loadLive(){if(S.live&&Date.now()-S.liveAt<60000)return S.live;const l=await ask('livenow');if(l){S.live=l;S.liveAt=Date.now();l.forEach(x=>S.C[x.ch.id]=x.ch)}return S.live||[]}
 const liveCard=x=>'<div class="cc press" data-play="'+esc(x.ch.id)+'" data-scope="" data-testid="live-now-'+esc(x.ch.id)+'"><div style="position:relative">'+logo(x.ch)+'<span class="lv"><i class="dot"></i>LIVE</span><div class="bar"><i style="width:'+frac([0,x.s,x.e])*100+'%"></i></div></div><b>'+esc(x.t)+'</b><span class="mono">'+esc(x.sport+'  /  '+x.ch.n)+'</span></div>';
 const liveRow=l=>'<div class="sh" data-testid="live-now-head"><b>What\'s on live now</b><span class="mono">'+l.length+' live</span></div><div class="hs" data-testid="live-now-row">'+l.map(liveCard).join('')+'</div>';
-async function homeLive(){const l=await loadLive(),e=$('h-live');if(e)e.innerHTML=l.length?liveRow(l):''}
+async function homeLive(){const l=await loadLive(),e=$('h-live');if(e)e.innerHTML=l.length?liveRow(l):'';const n=$('won-n');if(n){n.hidden=!l.length;n.textContent=l.length+' LIVE'}}
+const wonBtn=n=>'<button class="won press" data-won="1" data-testid="sports-whats-on-live" style="margin-top:0;margin-bottom:12px"><i class="dot"></i>What\'s On Live'+(n?'<em>'+n+' LIVE</em>':'')+'</button>';
+const liveItem=x=>'<div class="row" data-play="'+esc(x.ch.id)+'" data-scope="" data-testid="live-item-'+esc(x.ch.id)+'">'+logo(x.ch)+'<div class="rb"><div style="font-size:15.5px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(x.t)+'</div><div class="bar" style="margin:7px 0 6px"><i style="width:'+frac([0,x.s,x.e])*100+'%"></i></div><div style="font-size:12px;color:var(--txt2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(x.sport)+'  ·  '+esc(x.ch.n)+'  ·  '+left([0,x.s,x.e])+'</div></div></div>';
 async function sports(){const e=$('sports');if(!e.innerHTML)e.innerHTML='<div class="head"><span class="mono">Scores and fixtures</span><h1>Sports Hub</h1></div><div class="spin"></div>';
  const l=await loadSport();if(!l){e.innerHTML='<div class="head"><span class="mono">Scores and fixtures</span><h1>Sports Hub</h1></div><div class="empty">'+I.trophy+'<b>Scores are not loading</b>Check your connection, then open this tab again.</div><div style="padding:0 var(--p)"><button class="pill wide press" data-open="sports">Open the full Sports Hub</button></div>';return}
  const lv=await loadLive(),kinds=[...new Set(l.map(g=>g.sportLabel).filter(Boolean))],live=l.filter(g=>g.state=='in').length;
  const f=S.sport=='all'?l:S.sport=='live'?l.filter(g=>g.state=='in'):l.filter(g=>g.sportLabel==S.sport);
  e.innerHTML='<div class="head"><span class="mono">'+(live?live+' live now  /  ':'')+l.length+' games</span><h1>Sports Hub</h1></div>'+
+  wonBtn(lv.length)+(S.sport=='won'?'<div class="sh" data-testid="whats-on-live-list"><b>What\'s on live now</b><a data-sport="all">Scores</a></div>'+(lv.length?lv.map(liveItem).join(''):'<div class="empty">'+I.trophy+'<b>No live sport on your channels right now</b>Check the scores for what is coming up.</div>'):
   '<div style="padding:0 var(--p) 6px"><button class="pill wide press" data-open="sports" data-testid="sports-open-full">'+I.trophy+'Standings, teams and replays</button></div>'+
   (lv.length?liveRow(lv):'')+'<div class="sh"><b>Scores and fixtures</b></div>'+
   '<div class="hs" style="gap:8px;padding-bottom:14px" data-testid="sports-filters"><button class="chip press'+(S.sport=='all'?' on':'')+'" data-sport="all">All</button>'+(live?'<button class="chip press'+(S.sport=='live'?' on':'')+'" data-sport="live"><i class="dot"></i>Live</button>':'')+kinds.map(k=>'<button class="chip press'+(S.sport==k?' on':'')+'" data-sport="'+esc(k)+'">'+esc(k)+'</button>').join('')+'</div>'+
-  (f.length?f.slice(0,80).map(g=>game(g,1)).join(''):'<div class="empty">'+I.trophy+'<b>Nothing here right now</b>Try another sport.</div>')}
+  (f.length?f.slice(0,80).map(g=>game(g,1)).join(''):'<div class="empty">'+I.trophy+'<b>Nothing here right now</b>Try another sport.</div>'))}
 
 /* ---- guide ---- */
 const PX=3.6,ROWS=18;
@@ -334,6 +342,7 @@ document.addEventListener('click',e=>{const t=e.target,q=s=>t.closest(s);let x;
  if(x=q('[data-prog]'))return openSheet(x.dataset.prog,+x.dataset.s);
  if(x=q('[data-more]'))return x.classList.toggle('open');
  if(x=q('[data-game]')){const g=(S.games||[]).find(g=>g.id==x.dataset.game);if(g)Box.game(JSON.stringify(g));return}
+ if(x=q('[data-won]')){S.sport='won';if(S.tab!='sports')return tab('sports');$('sports').scrollTop=0;return sports()}
  if(x=q('[data-sport]')){S.sport=x.dataset.sport;return sports()}
  if(x=q('[data-mode]')){S.mode=localStorage.gmode=x.dataset.mode;return guide()}
  if(x=q('[data-gcat]')){S.cat=x.dataset.gcat;return guide()}
@@ -348,5 +357,5 @@ setInterval(()=>{if(document.hidden)return;const ids=new Set();document.querySel
  $('q-ic').innerHTML=I.search;document.querySelector('[data-close]').innerHTML=I.x;document.querySelector('[data-mode=list]').innerHTML=I.list+'List';document.querySelector('[data-mode=grid]').innerHTML=I.grid+'Timeline';
  const b=S.boot=await ask('boot');S.favs=new Set(b.favs);S.cn={};b.cats.forEach(c=>S.cn[c.id]=c.name);S.rem=new Set(b.reminders);await home();tab('home')})();
 </script>
-<script src="otg-live/tv.js?v=1797782288"></script>
+<script src="otg-live/tv.js?v=1797785922"></script>
 </body></html>
