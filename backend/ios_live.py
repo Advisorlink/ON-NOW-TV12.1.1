@@ -131,7 +131,7 @@ async def livenow(authorization: Optional[str] = Header(default=None)) -> Dict[s
     _need(authorization)
     if _live_now["v"] is None or time.time() - _live_now["at"] > 60:
         d = await asyncio.to_thread(ios_live_sport.events, _channels(), instant_bundle._state.get("epg") or {})
-        d["l"] = [{"ch": _ch(x["c"]), "t": x["t"], "sport": ios_live_sport.LABEL.get(x["b"], "Other Sport"), "col": ios_live_sport.COLOUR.get(x["b"], "#8FA1BF"),
+        d["l"] = [{"ch": _ch(x["c"]), "b": x["b"], "src": [_ch(c) for c in x["src"]], "t": x["t"], "sport": ios_live_sport.LABEL.get(x["b"], "Other Sport"), "col": ios_live_sport.COLOUR.get(x["b"], "#8FA1BF"),
                    "s": x["s"], "e": x["e"], "n": x["n"]} for x in d.pop("events")]
         _live_now.update(at=time.time(), v=d)
     return _live_now["v"]

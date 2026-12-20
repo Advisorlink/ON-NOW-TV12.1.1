@@ -106,7 +106,7 @@ def events(channels: List[Dict[str, Any]], epg: Dict[str, List[Dict[str, Any]]],
     for g in groups.values():
         g["src"].sort(key=lambda x: (_lcn(x[0]), x[0].get("name") or ""))
         c, p = g["src"][0]
-        out.append({"c": c, "b": g["b"], "t": (p.get("title") or "").replace(SUPER, "").strip(), "s": int(p.get("startTimestamp") or 0) * 1000,
+        out.append({"c": c, "b": g["b"], "src": [x[0] for x in g["src"][:40]], "t": (p.get("title") or "").replace(SUPER, "").strip(), "s": int(p.get("startTimestamp") or 0) * 1000,
                     "e": int(p.get("stopTimestamp") or 0) * 1000, "n": len({str(x[0].get("stream_id")) for x in g["src"]})})
     out.sort(key=lambda x: (ORDER.index(x["b"]) if x["b"] in ORDER else 99, _lcn(x["c"]), x["c"].get("name") or ""))
     return {"ch": len(channels), "g": with_guide, "n": live, "events": out[:80]}

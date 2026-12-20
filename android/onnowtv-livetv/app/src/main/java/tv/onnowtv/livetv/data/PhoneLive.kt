@@ -15,7 +15,7 @@ object PhoneLive {
     fun events(entries: List<SportsLiveGuide.Entry>, ch: (Channel) -> JSONObject): JSONArray = JSONArray().also { a ->
         SportsLiveEvents.group(entries).take(80).forEach { ev ->
             val r = ev.representative
-            a.put(JSONObject().put("ch", ch(r.channel)).put("t", ev.title.replace("\u1D38\u1DA6\u1D5B\u1D49", "").trim()).put("sport", LiveSportsClassifier.labelOf(ev.bucket))
+            a.put(JSONObject().put("ch", ch(r.channel)).put("b", ev.bucket).put("src", JSONArray().also { l -> ev.sources.take(40).forEach { l.put(ch(it.channel)) } }).put("t", ev.title.replace("\u1D38\u1DA6\u1D5B\u1D49", "").trim()).put("sport", LiveSportsClassifier.labelOf(ev.bucket))
                 .put("col", String.format("#%06X", 0xFFFFFF and LiveSportsClassifier.colorOf(ev.bucket))).put("s", r.programme.startMs).put("e", r.programme.stopMs).put("n", ev.sources.size))
         }
     }
