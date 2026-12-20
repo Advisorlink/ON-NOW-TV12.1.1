@@ -219,6 +219,13 @@ class PhoneActivity : AppCompatActivity() {
                 c.connectTimeout = 5000; c.readTimeout = 10000
                 try { if (c.responseCode in 200..299) JSONObject(c.inputStream.bufferedReader().use { it.readText() }).let { o -> o.optString("backdrop").ifBlank { o.optString("poster") } } else "" } finally { c.disconnect() }
             }.getOrDefault(""))
+            // Sport that is on a channel right now, one entry per game (the first channel showing it).
+            "livenow" -> JSONArray().also { a ->
+                tv.onnowtv.livetv.data.SportsLiveEvents.group(tv.onnowtv.livetv.data.SportsLiveGuide.current(bundle, now = now)).take(40).forEach { ev ->
+                    val r = ev.representative
+                    a.put(JSONObject().put("ch", chJson(r.channel)).put("t", ev.title).put("sport", tv.onnowtv.livetv.data.LiveSportsClassifier.labelOf(ev.bucket)).put("s", r.programme.startMs).put("e", r.programme.stopMs).put("n", ev.sources.size))
+                }
+            }.toString()
             "sports" -> runCatching { runBlocking { SportsHubApi.live() } }.getOrNull()?.toString() ?: "null"
             else -> "null"
         }

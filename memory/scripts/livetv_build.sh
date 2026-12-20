@@ -17,5 +17,5 @@ cd $D && ./gradlew assembleRelease -q -PversionCode=${VC} -PversionName=${VN} \
 cp $D/app/build/outputs/apk/release/app-release.apk /app/android/onnowtv-livetv/test-artifacts/onnowtv-livetv-${VN}-${VC}.apk && echo "LT COPIED"
 # The phone download page (frontend/public/get-livetv.html) serves this copy.
 APK=/app/android/onnowtv-livetv/test-artifacts/onnowtv-livetv-${VN}-${VC}.apk
-if [ -f "$APK" ]; then cp "$APK" /app/frontend/public/downloads/ON-NOW-Live-TV.apk && python3 -c "import os,json,sys; json.dump({'version': sys.argv[1], 'size': os.path.getsize(sys.argv[2])}, open('/app/frontend/public/downloads/livetv.json','w'))" "$VN" "$APK" && echo "LT WEB COPY OK"; fi
+if [ -f "$APK" ]; then ln -f "$APK" /app/frontend/public/downloads/ON-NOW-Live-TV.apk && python3 -c "import os,json,sys; json.dump({'version': sys.argv[1], 'size': os.path.getsize(sys.argv[2])}, open('/app/frontend/public/downloads/livetv.json','w'))" "$VN" "$APK" && echo "LT WEB COPY OK"; fi
 echo "== done $(date)"
