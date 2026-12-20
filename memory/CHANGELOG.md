@@ -12789,3 +12789,10 @@ User picked the final setup after testing; Settings → Performance section, HUD
 - PhoneActivity.hydrate() now mirrors EpgActivity.kickOffSportsNetworkPrewarm: memory -> EpgCache.loadAllChannels (disk) -> XtreamRepository.fetchEpgOnlyMap(8h) for channels still without a current programme; stale lists (nothing ending after now) are reloaded. liveNow returns {l, ch, g, disk, net, n, err}; errors caught and reported.
 - index.html: loadLive handles object answer, single in-flight request, scores no longer wait for the scan; empty state shows line data-testid live-now-check "Checked X channels / guide on Y / Z live" (or the error) for diagnosis.
 - Build note: killing Gradle mid-build caused an R8 failure; rerun clean passed. /app 81MB free.
+
+## 2026-12-21 Live TV 2.13.12-210 (phone) What is On Live third fix
+- Extracted rule to data/PhoneLive.kt (entries + events). New unit test PhoneLiveRealGuideTest ran it over a real download of onnowhub.com/api/xtream/instant-bundle/epg-only?window_hours=8 (3989 channels): 358 live sport channels -> 33 games. Run: /root/lttest.sh (gradle :app:testDebugUnitTest, needs /root/chk/eo.json, skipped if absent).
+- PhoneActivity.hydrate now ONLY uses that same server download (refresh 5 min) with in-memory guide as fallback; disk scan removed. Empty state on Home and Sports shows grey line "Checked X channels / guide on Y / Z live / net N".
+- STILL NOT VERIFIED ON A PHONE. If still empty need version at bottom of Home + the grey line.
+- DISK FULL incident: cp of APK failed with no space (64MB left after deleting android/*/.gradle caches). Every Live TV build adds ~70MB to .git. No more APK builds possible until user approves removing old APKs.
+- Disk fix: removed a 64MB half-written temp object and ran `git prune --expire=2.hours.ago` (unreachable leftover blobs only; fsck clean). /app now ~1GB free. No app files deleted.

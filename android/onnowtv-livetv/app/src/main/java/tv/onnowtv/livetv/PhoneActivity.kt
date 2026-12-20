@@ -160,27 +160,18 @@ class PhoneActivity : AppCompatActivity() {
         return disk
     }
 
-    @Volatile private var hydratedAt = 0L
-    @Volatile private var netAt = 0L
+    @Volatile private var liveGuide: Map<String, List<Programme>> = emptyMap()
+    @Volatile private var liveGuideAt = 0L
     private val hydrateLock = Any()
-    /** Live sport has to look at every channel. Same three steps as the TV guide's What's On: what is in memory, then the guide on disk, then the server for channels still without a guide. */
+    /** Live sport looks at every channel, so it uses the server's whole-guide download for the next few hours (refreshed every 5 minutes); channels it lacks fall back to what the app already holds. */
     private fun hydrate(now: Long): IntArray = synchronized(hydrateLock) {
+        var net = 0
+        if (now - liveGuideAt > 5 * 60_000L || liveGuide.isEmpty()) {
+            val got = runCatching { runBlocking { XtreamRepository.fetchEpgOnlyMap(windowHours = 8) } }.getOrDefault(emptyMap())
+            if (got.isNotEmpty()) { liveGuide = if (Settings.epgOffsetMinutes != 0) got.mapValues { EpgCache.shift(it.value) } else got; liveGuideAt = now; net = got.size }
+        }
         val sids = bundle.channels.mapNotNull { it.epgChannelId?.takeIf { s -> s.isNotBlank() } }.distinct()
-        fun stale(sid: String) = epg[sid]?.any { it.stopMs > now } != true
-        var disk = 0; var net = 0
-        if (now - hydratedAt > 10 * 60_000L) {
-            val need = sids.filter { stale(it) }
-            val got = runCatching { EpgCache.loadAllChannels(applicationContext, need) }.getOrDefault(emptyMap())
-            got.forEach { (sid, l) -> if (l.any { it.stopMs > now }) { epg[sid] = if (Settings.epgOffsetMinutes != 0) EpgCache.shift(l) else l; disk++ } }
-            hydratedAt = now
-        }
-        val missing = sids.filter { stale(it) }.toHashSet()
-        if (missing.isNotEmpty() && now - netAt > 10 * 60_000L) {
-            netAt = now
-            val got = runCatching { runBlocking { XtreamRepository.fetchEpgOnlyMap(windowHours = 8, keepIds = missing) } }.getOrDefault(emptyMap())
-            got.forEach { (sid, l) -> if (l.isNotEmpty()) { epg[sid] = if (Settings.epgOffsetMinutes != 0) EpgCache.shift(l) else l; net++; runCatching { EpgCache.mergeChannel(applicationContext, sid, l) } } }
-        }
-        intArrayOf(sids.size, sids.count { !stale(it) }, disk, net)
+        intArrayOf(sids.size, sids.count { s -> (liveGuide[s] ?: epg[s])?.any { it.isLiveAt(now) } == true }, 0, net)
     }
 
     /** Sport that is on a channel right now, one entry per game (the first channel showing it). Same rule as the TV guide's What's On. */
@@ -189,17 +180,9 @@ class PhoneActivity : AppCompatActivity() {
         try {
             val h = hydrate(now)
             out.put("ch", h[0]).put("g", h[1]).put("disk", h[2]).put("net", h[3])
-            val entries = bundle.channels.mapNotNull { ch ->
-                val p = epg[ch.epgChannelId ?: return@mapNotNull null]?.firstOrNull { it.isLiveAt(now) } ?: return@mapNotNull null
-                val b = tv.onnowtv.livetv.data.LiveSportsClassifier.liveBucket(p, ch.name, now) ?: return@mapNotNull null
-                tv.onnowtv.livetv.data.SportsLiveGuide.Entry(ch, p, b)
-            }.sortedWith(compareBy<tv.onnowtv.livetv.data.SportsLiveGuide.Entry> { tv.onnowtv.livetv.data.LiveSportsClassifier.DISPLAY_ORDER.indexOf(it.bucket) }.thenBy { it.channel.lcn?.toIntOrNull() ?: Int.MAX_VALUE }.thenBy { it.channel.name })
+            val entries = liveGuide.let { g -> tv.onnowtv.livetv.data.PhoneLive.entries(bundle.channels, object : AbstractMap<String, List<Programme>>() { override val entries get() = g.entries; override fun get(key: String) = g[key] ?: epg[key] }, now) }
             out.put("n", entries.size)
-            tv.onnowtv.livetv.data.SportsLiveEvents.group(entries).take(60).forEach { ev ->
-                val r = ev.representative
-                a.put(JSONObject().put("ch", chJson(r.channel)).put("t", ev.title.replace("\u1D38\u1DA6\u1D5B\u1D49", "").trim()).put("sport", tv.onnowtv.livetv.data.LiveSportsClassifier.labelOf(ev.bucket))
-                    .put("col", String.format("#%06X", 0xFFFFFF and tv.onnowtv.livetv.data.LiveSportsClassifier.colorOf(ev.bucket))).put("s", r.programme.startMs).put("e", r.programme.stopMs).put("n", ev.sources.size))
-            }
+            tv.onnowtv.livetv.data.PhoneLive.events(entries, ::chJson).let { l -> for (x in 0 until l.length()) a.put(l.get(x)) }
         } catch (t: Throwable) { android.util.Log.w("PhoneActivity", "live now failed", t); out.put("err", (t.javaClass.simpleName + " " + (t.message ?: "")).take(120)) }
         return out.put("l", a)
     }
