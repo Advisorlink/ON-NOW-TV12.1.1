@@ -317,6 +317,12 @@ async def subs(item: str, n: Optional[int] = None, authorization: Optional[str] 
         raise HTTPException(502, "Subtitles are not answering")
 
 
+@router.get("/version")
+async def version() -> Dict[str, Any]:
+    """Which build of the iPhone player this server is running, so a release can be checked from outside."""
+    return {"build": "2026-12-20c", "pid": os.getpid()}
+
+
 @router.post("/stop/{sid}")
 async def stop(sid: str) -> Dict[str, Any]:
     if sid not in _sessions and re.fullmatch(r"[\w-]{16,40}", sid) and (BASE / sid).is_dir():
