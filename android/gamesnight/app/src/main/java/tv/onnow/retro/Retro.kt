@@ -422,6 +422,8 @@ class MainActivity : Activity() {
         w.webViewClient = WebViewClient(); w.webChromeClient = WebChromeClient()
         w.addJavascriptInterface(object {
             @JavascriptInterface fun close() { ui.post { finish() } }
+            @JavascriptInterface fun about(): String = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull().orEmpty() + " · " +
+                (if (android.os.Process.is64Bit()) "64-bit" else "32-bit") + " · DS " + (if (File(applicationInfo.nativeLibraryDir, "libmelonds_libretro_android.so").isFile) "fast" else "standard")
             @JavascriptInterface fun warm(id: String) { Thread { runCatching { h.warm(id) } }.start() }
             @JavascriptInterface fun ready() { ui.post { pageReady = true; if (artReady) f.removeView(wait) } }
             @JavascriptInterface fun look(sys: String) { h.look(sys.take(8)) }
