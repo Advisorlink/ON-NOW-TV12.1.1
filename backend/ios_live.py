@@ -18,7 +18,9 @@ from fastapi import APIRouter, Header, HTTPException
 from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel
 
+import asyncio
 import instant_bundle
+import ios_live_sport
 import vod_match
 
 router = APIRouter(prefix="/api/ioslive", tags=["ioslive"])
@@ -118,6 +120,21 @@ async def now(ids: str, authorization: Optional[str] = Header(default=None)) -> 
         else:
             out[str(c["stream_id"])] = [None, _p(r[i], False)]
     return out
+
+
+_live_now: Dict[str, Any] = {"at": 0.0, "v": None}
+
+
+@router.get("/livenow")
+async def livenow(authorization: Optional[str] = Header(default=None)) -> Dict[str, Any]:
+    """Live sport on the channels right now, one entry per game; same rule as the TV guide's What's On."""
+    _need(authorization)
+    if _live_now["v"] is None or time.time() - _live_now["at"] > 60:
+        d = await asyncio.to_thread(ios_live_sport.events, _channels(), instant_bundle._state.get("epg") or {})
+        d["l"] = [{"ch": _ch(x["c"]), "t": x["t"], "sport": ios_live_sport.LABEL.get(x["b"], "Other Sport"), "col": ios_live_sport.COLOUR.get(x["b"], "#8FA1BF"),
+                   "s": x["s"], "e": x["e"], "n": x["n"]} for x in d.pop("events")]
+        _live_now.update(at=time.time(), v=d)
+    return _live_now["v"]
 
 
 @router.get("/grid")

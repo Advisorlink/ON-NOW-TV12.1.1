@@ -41,6 +41,10 @@ val CORES = mapOf("snes" to "snes9x", "nes" to "fceumm", "gb" to "gambatte", "gb
     "gg" to "genesis_plus_gx", "atari" to "stella2014", "n64" to "mupen64plus_next_gles3",
     "ps1" to "pcsx_rearmed", "sat" to "yabasanshiro", "dc" to "flycast", "psp" to "ppsspp", "nds" to "desmume")
 /** Disc and big-cartridge consoles: their saved states are large, so they are written on leaving the game, not every minute. */
+/** Nintendo DS on a TV box: the fast processor mode, the console's own picture size, a 32-bit picture (the 16-bit one came up black), every other frame drawn and the costly timing extras off. */
+val NDS_LIGHT = mapOf("desmume_cpu_mode" to "jit", "desmume_internal_resolution" to "256x192", "desmume_color_depth" to "32-bit", "desmume_frameskip" to "1",
+    "desmume_num_cores" to "4", "desmume_advanced_timing" to "disabled", "desmume_opengl_mode" to "disabled", "desmume_gfx_edgemark" to "disabled",
+    "desmume_gfx_texture_scaling" to "1", "desmume_gfx_texture_smoothing" to "disabled", "desmume_gfx_texture_deposterize" to "disabled", "desmume_screens_layout" to "top/bottom")
 val HEAVY = setOf("ps1", "sat", "dc", "psp", "nds")
 val STICKS = setOf("n64", "dc", "psp")
 val N64_LIGHT = mapOf("mupen64plus-43screensize" to "320x240", "mupen64plus-aspect" to "4:3", "mupen64plus-FrameDuping" to "True", "mupen64plus-cpucore" to "dynamic_recompiler",
@@ -354,6 +358,7 @@ class MainActivity : Activity() {
                 saveRAMState = h.nativeState(id, "srm").takeIf { it.length() > 0 }?.readBytes()
                 rumbleEventsEnabled = false; preferLowLatencyAudio = false
                 // Nintendo 64 is the heaviest cartridge console for these boxes: draw at the console's own size and leave out the costly extras.
+                if (sys == "nds") variables = NDS_LIGHT.map { com.swordfish.libretrodroid.Variable(it.key, it.value) }.toTypedArray()
                 if (sys == "n64") variables = N64_LIGHT.map { com.swordfish.libretrodroid.Variable(it.key, it.value) }.toTypedArray()
             }
             val v = GLRetroView(this, data); val made = Native(id, v, sys); n = made

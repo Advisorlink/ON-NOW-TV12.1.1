@@ -12796,3 +12796,8 @@ User picked the final setup after testing; Settings → Performance section, HUD
 - STILL NOT VERIFIED ON A PHONE. If still empty need version at bottom of Home + the grey line.
 - DISK FULL incident: cp of APK failed with no space (64MB left after deleting android/*/.gradle caches). Every Live TV build adds ~70MB to .git. No more APK builds possible until user approves removing old APKs.
 - Disk fix: removed a 64MB half-written temp object and ran `git prune --expire=2.hours.ago` (unreachable leftover blobs only; fsck clean). /app now ~1GB free. No app files deleted.
+
+## 2026-12-21 Live TV web (iPhone/iPad) What is On Live + Games Night 3.27.1-53 (DS)
+- ROOT CAUSE of user still seeing nothing after Save to GitHub: they were on the browser/Home Screen web version, which had no live-now source at all (box.js returned null). Added backend/ios_live_sport.py (Python port of LiveSportsClassifier/SportsSportIdentity/SportsLiveEvents; word lists generated from the Kotlin) + GET /api/ioslive/livenow (60s cache) + box.js kind livenow; rebuilt otg-live.html. Preview with real guide: 365 live channels -> 63 games, home row + list render (browser test PASS). Needs Save to GitHub (backend deploy too).
+- Games Night 3.27.1: NDS_LIGHT core options for desmume in Retro.kt (jit, 256x192, 32-bit colour, frameskip 1, 4 cores, advanced timing off). GUESS for black screen/choppy audio; untested on box. If jit crashes revert desmume_cpu_mode to interpreter.
+- Pod replaced again mid-session (java missing on first build attempt).

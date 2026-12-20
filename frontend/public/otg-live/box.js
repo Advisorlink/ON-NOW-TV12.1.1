@@ -111,6 +111,7 @@
     if (kind === 'epg') return get('/epg/' + encodeURIComponent(arg));
     if (kind === 'search') return get('/search?q=' + encodeURIComponent(arg)).then(function (d) { keep(d.ch); d.pr.forEach(function (x) { C[x.c.id] = x.c; }); return d; });
     if (kind === 'art') return fetch('/api/epg/art?title=' + encodeURIComponent(arg)).then(function (r) { return r.json(); }).then(function (o) { return o.backdrop || o.poster || ''; });
+    if (kind === 'livenow') return get('/livenow').then(function (d) { d.l.forEach(function (x) { C[x.ch.id] = x.ch; }); return d; });
     if (kind === 'sports') return fetch('/api/sportshub/live?tier=3').then(function (r) { return r.json(); });
     return Promise.resolve(null);
   }
