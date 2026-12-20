@@ -12749,3 +12749,8 @@ User picked the final setup after testing; Settings → Performance section, HUD
 
 ## 2026-12-20 Retro library: archives Python cannot open
 - User: Sega Saturn game refused as "this zip file is damaged". Cause NOT identified (file not seen). retro.py: when zipfile refuses (Deflate64/LZMA zips, odd headers, 7z renamed .zip) the archive is now opened with 7-Zip (_unpack); .7z and .rar accepted directly; a truly cut-short archive is refused with the size received and 7-Zip reason. Fake-file tests pass in preview. Live VPS needs 7z installed (p7zip-full) - UNKNOWN whether it is; without it the message says so. Multi-track disc games (cue + several bin) still import only the data track. Needs Save to GitHub.
+
+## 2026-12-20 Games Night 3.26.1-48: phone wears the console controller in the game list
+- User: phone does not turn into the Mega Drive controller. Finding: pad.html only re-dressed when a game had STARTED (hub.now); while browsing a console it stayed the SNES pad. pad.html itself dresses correctly for md/sat when told (checked in browser with a fake socket).
+- Retro.kt: hub.look(sys) + JS A.look(); "you" message sends sys or the browsed console. tv/index.html: openCon -> look(sys), back to consoles -> look(""); menu also accepts key 1 (the A button on Mega Drive/Saturn pads) as select.
+- Built OK (unit tests in build passed): android/gamesnight/test-artifacts/onnow-gamesnight-3.26.1-48.apk. NOT run on a box or phone. NOT uploaded to the live box App Store (awaiting user go-ahead). If the pad still does not change DURING a game, the box is likely on a Games Night older than 3.25.0.

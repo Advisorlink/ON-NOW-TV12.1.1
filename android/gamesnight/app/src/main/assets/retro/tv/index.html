@@ -131,17 +131,17 @@ function noart(i,t){const p=i.parentNode;p.classList.add('no');p.textContent=t.s
 function alt(i,sys){i.onerror=null;i.src='art/con-'+sys+'.jpg'}
 function draw(){document.body.dataset.v=view;if(view=='cons')drawCons();else drawGames()}
 function players(n){$('sub').textContent=n>0?n+(n==1?' controller':' controllers')+' connected':'Use your phone as a controller'}
-function openCon(){const c=CONS[ci];if(!c.on){toast(c.name+' is coming soon');return}list=inCon(c.sys);gi=0;b0=0;view='games';draw()}
+function openCon(){const c=CONS[ci];if(!c.on){toast(c.name+' is coming soon');return}list=inCon(c.sys);gi=0;b0=0;view='games';if(N&&N.look)N.look(c.sys);draw()}
 function move(dx,dy){if(view=='cons'){if(dx){const n=Math.max(0,Math.min(CONS.length-1,ci+dx));if(n!=ci){ci=n;draw()}}}else if((dy||dx)&&list.length){if(dx){step(dx);return}const n=Math.max(0,Math.min(list.length-1,gi+dy));if(n!=gi){gi=n;draw()}}}
 function start(fresh){if(view=="cons"){openCon();return}const g=list[gi];if(!g||busy)return;const r=!(fresh||!g.saved);if(N&&N.play&&N.play(g.id,r)){busy=true;$('loadT').textContent='Loading '+g.title+'…';$('load').style.display='flex';return}location.href='index.html?play='+encodeURIComponent(g.id)+(fresh||!g.websaved?'':'&resume=1')}
 /* Called by the app for every phone button. k follows the pad layout: 0 B, 1 Y, 2 Select, 3 Start, 4 Up, 5 Down, 6 Left, 7 Right, 8 A, 9 X, 10 L, 11 R. */
 function pad(p,k,v){
  if(running){try{EJS_emulator.gameManager.simulateInput(p,k,v)}catch(e){}return}
  if(cur||!v)return;
- if(k==6)move(-1,0);else if(k==7)move(1,0);else if(k==4)move(0,-1);else if(k==5)move(0,1);else if(k==8||k==3)start(false);else if(k==0&&view=='games')start(true);else if((k==10||k==11)&&view=='games')step(k==10?-1:1)}
+ if(k==6)move(-1,0);else if(k==7)move(1,0);else if(k==4)move(0,-1);else if(k==5)move(0,1);else if(k==8||k==3||k==1)start(false);else if(k==0&&view=='games')start(true);else if((k==10||k==11)&&view=='games')step(k==10?-1:1)}
 async function save(){if(!running||!cur)return false;try{const s=await Promise.resolve(EJS_emulator.gameManager.getState());if(!s||!s.length)return false;
   const r=await fetch('/state/'+cur.id,{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:s});return r.ok}catch(e){return false}}
-async function leave(){if(!cur){if(view=='games'){view='cons';draw()}else if(N)N.close();return}if(busy)return;busy=true;$('loadT').textContent='Saving your game…';$('load').style.display='flex';await save();location.href='index.html?at='+encodeURIComponent(cur.id)}
+async function leave(){if(!cur){if(view=='games'){view='cons';if(N&&N.look)N.look('');draw()}else if(N)N.close();return}if(busy)return;busy=true;$('loadT').textContent='Saving your game…';$('load').style.display='flex';await save();location.href='index.html?at='+encodeURIComponent(cur.id)}
 function back(){leave()}
 document.addEventListener('keydown',e=>{if(cur)return;const k=e.key;if(k=='ArrowLeft')move(-1,0);else if(k=='ArrowRight')move(1,0);else if(k=='ArrowUp')move(0,-1);else if(k=='ArrowDown')move(0,1);else if(k=='Enter'||k==' ')start(false);else if(k=='Escape')back();else return;e.preventDefault()});
 function play(g,resume){

@@ -60,9 +60,12 @@ class RetroHub(port: Int, private val asset: (String) -> InputStream?, private v
     /** True while a game is on screen: nothing is downloaded behind it, so the game keeps the whole box to itself. */
     @Volatile var playing = false
     fun now(s: String, g: String) = synchronized(lock) { sys = s; game = g; playing = s.isNotEmpty(); publish() }
+    /** The console whose game list is open on the TV: phones wear its controller before a game starts. */
+    private var browse = ""
+    fun look(s: String) = synchronized(lock) { browse = s; publish() }
     private fun seatOf(id: String) = seats.indexOf(id)
     private fun publish() {
-        for ((id, c) in conns) c.push(JSONObject().put("t", "you").put("p", seatOf(id)).put("sys", sys).put("game", game).toString())
+        for ((id, c) in conns) c.push(JSONObject().put("t", "you").put("p", seatOf(id)).put("sys", sys.ifEmpty { browse }).put("game", game).toString())
         onPlayers(seats.count { it != null && conns.containsKey(it) })
     }
     private fun handle(c: Conn, text: String) {
@@ -390,6 +393,7 @@ class MainActivity : Activity() {
             @JavascriptInterface fun close() { ui.post { finish() } }
             @JavascriptInterface fun warm(id: String) { Thread { runCatching { h.warm(id) } }.start() }
             @JavascriptInterface fun ready() { ui.post { pageReady = true; if (artReady) f.removeView(wait) } }
+            @JavascriptInterface fun look(sys: String) { h.look(sys.take(8)) }
             @JavascriptInterface fun now(sys: String, title: String) { h.now(sys.take(8), title.take(60)); if (sys.isNotEmpty()) { ui.postDelayed({ tap() }, 300); ui.postDelayed({ tap() }, 2500) } }
             /** True when the built-in emulator takes the game; false sends the page to the web one. */
             @JavascriptInterface fun play(id: String, resume: Boolean): Boolean { if (!nativeOk && h.game(id)?.optString("sys") in setOf("snes", "nes")) return false; ui.post { startNative(id, resume) }; return true }
