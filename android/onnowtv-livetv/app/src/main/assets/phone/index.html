@@ -50,7 +50,16 @@ svg{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2;stroke-lin
 
 /* logo plate */
 .lg{position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;background:linear-gradient(145deg,#1b2242,#0e1328);border:1px solid var(--hair);flex:none}
-.lg i{font-style:normal;font-weight:800;letter-spacing:-.02em;color:rgba(255,255,255,.28)}.lg img{position:absolute;inset:14%;width:72%;height:72%;object-fit:contain}.lg.ok i{display:none}.won{display:flex;align-items:center;justify-content:center;gap:10px;width:calc(100% - 2*var(--p));margin:14px var(--p) 0;height:54px;border-radius:99px;font-size:16.5px;font-weight:800;letter-spacing:.01em;color:#fff;
+.lg i{font-style:normal;font-weight:800;letter-spacing:-.02em;color:rgba(255,255,255,.28)}.lg img{position:absolute;inset:14%;width:72%;height:72%;object-fit:contain}.lg.ok i{display:none}.lc{position:relative;width:266px;height:150px;border-radius:18px;overflow:hidden;border:1px solid rgba(255,255,255,.16);padding:12px 14px;display:flex;flex-direction:column;flex:none}
+.lc>*{position:relative}.lc .sd{position:absolute;inset:0;background:linear-gradient(180deg,rgba(6,9,20,.25) 0,rgba(6,9,20,.55) 55%,rgba(6,9,20,.9) 100%)}
+.bl{position:absolute!important;background:center/contain no-repeat;opacity:.3;filter:saturate(1.15);pointer-events:none}
+.bl.a{left:-26px;top:-18px;width:150px;height:150px;transform:rotate(-8deg)}.bl.b{right:-26px;bottom:-22px;width:150px;height:150px;transform:rotate(8deg)}.bl.c{right:-30px;top:-6px;width:210px;height:150px;opacity:.2}
+.gm{position:relative;overflow:hidden}.gm>*{position:relative}.gm .bl{opacity:.13}.gm .bl.a{left:auto;right:58px;top:-10px;width:110px;height:110px}.gm .bl.b{right:-24px;bottom:-24px;width:120px;height:120px}
+.lc .lt{display:flex;align-items:center;gap:8px}.lc .lt .mono{font-size:7.5px;letter-spacing:.16em;color:#fff;opacity:.85}
+.lv2{height:18px;padding:0 7px;border-radius:5px;background:rgba(6,9,20,.7);display:inline-flex;align-items:center;gap:5px;font:500 7.5px GeistMono;letter-spacing:.16em;color:#fff}
+.lc b{margin-top:auto;font-size:16px;font-weight:700;line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;text-shadow:0 2px 10px rgba(0,0,0,.6)}
+.lc .lf{display:flex;align-items:center;gap:8px;margin:8px 0 7px;font-size:11.5px;color:var(--txt2)}.lc .lf .lg{width:34px;height:22px;border-radius:6px}.lc .lf .lg i{font-size:8px}.lc .lf>span:not(.lg){flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lc .lf em{font-style:normal;white-space:nowrap}
+.won{display:flex;align-items:center;justify-content:center;gap:10px;width:calc(100% - 2*var(--p));margin:14px var(--p) 0;height:54px;border-radius:99px;font-size:16.5px;font-weight:800;letter-spacing:.01em;color:#fff;
  background:linear-gradient(180deg,#ffb23e 0,#ff7a1a 52%,#f0530a 100%);border:1px solid #ffd08a;box-shadow:0 0 14px rgba(255,138,30,.75),0 0 38px rgba(255,110,20,.45),inset 0 2px 3px rgba(255,255,255,.45),inset 0 -6px 10px rgba(160,50,0,.35);animation:wglow 2.4s ease-in-out infinite}
 .won .dot{background:#fff;box-shadow:none;animation:none;width:8px;height:8px}.won em{font-style:normal;font:500 9px GeistMono;letter-spacing:.14em;padding:4px 8px;border-radius:99px;background:rgba(90,30,0,.35)}
 @keyframes wglow{50%{box-shadow:0 0 20px rgba(255,150,40,.95),0 0 54px rgba(255,110,20,.6),inset 0 2px 3px rgba(255,255,255,.5),inset 0 -6px 10px rgba(160,50,0,.35)}}
@@ -227,12 +236,10 @@ async function home(){const b=S.boot,h=$('home');S.hero=b.hero;S.C[b.hero&&b.her
   '<div class="hero" id="hero" data-testid="home-hero"></div>'+
   '<button class="won press" data-won="1" data-testid="home-whats-on-live"><i class="dot"></i>What\'s On Live<em id="won-n" hidden></em></button>'+
   '<div class="hs" style="margin-top:14px;gap:8px"><button class="chip press" data-tab="guide" data-testid="home-chip-guide">'+I.guide+'TV Guide</button><button class="chip press" data-tab="sports" data-testid="home-chip-sports">'+I.trophy+'Sports Hub</button><button class="chip press" data-open="catchup" data-testid="home-chip-catchup">'+I.back+'Catch Up</button><button class="chip press" data-tab="favs" data-testid="home-chip-favs">'+I.star+'Favourites</button></div>'+
-  '<div id="h-sport"></div><div id="h-live"></div><div id="h-fav"></div><div id="h-cats"></div>'+
-  '<div class="sh"><b>All channels</b><span class="mono">'+b.total+' channels</span></div><div data-testid="home-categories">'+b.cats.map(c=>'<div class="catrow press" data-cat="'+esc(c.id)+'">'+esc(c.name)+'<em>'+c.n+'</em>'+I.chev+'</div>').join('')+'</div><p class="mono" data-testid="app-version" style="text-align:center;color:var(--txt3);padding:22px 0 4px">Live TV '+esc(b.version)+'  /  Phone</p>';
+  '<div id="h-live"></div><div id="h-sport"></div><div id="h-fav"></div>'+
+  '<p class="mono" data-testid="app-version" style="text-align:center;color:var(--txt3);padding:22px 0 4px">Live TV '+esc(b.version)+'  /  Phone</p>';
  paintHero();if(S.hero)needNow([S.hero.id]);homeFavs();homeSport();homeLive();
- const hc=$('h-cats');hc.innerHTML=b.cats.slice(0,8).map(c=>'<div class="lazy" data-c="'+esc(c.id)+'"><div class="sh"><b>'+esc(c.name)+'</b><span class="mono">On now</span><a data-cat="'+esc(c.id)+'">See all</a></div><div class="hs" style="min-height:150px"></div></div>').join('');
- const io=new IntersectionObserver(es=>es.forEach(async e=>{if(!e.isIntersecting)return;io.unobserve(e.target);const id=e.target.dataset.c,l=(await chans(id)).slice(0,14);e.target.querySelector('.hs').innerHTML=l.map(c=>card(c,id)).join('');needNow(l.map(c=>c.id))}),{root:h,rootMargin:'300px'});
- hc.querySelectorAll('.lazy').forEach(e=>io.observe(e))}
+}
 async function homeFavs(){const e=$('h-fav');if(!e)return;if(!S.favs.size){e.innerHTML='';return}delete S.chans.__fav__;const l=await chans('__fav__');
  e.innerHTML=l.length?'<div class="sh"><b>Favourites</b><span class="mono">'+l.length+' saved</span><a data-tab="favs">See all</a></div><div class="hs">'+l.slice(0,14).map(c=>card(c,'__fav__')).join('')+'</div>':'';needNow(l.slice(0,14).map(c=>c.id))}
 
@@ -241,16 +248,23 @@ const when=g=>{const d=new Date(g.startMs),t=new Date(),same=d.toDateString()==t
 const status=g=>g.state=='in'?'<span class="st live"><i class="dot"></i>'+esc(g.statusDetail||g.clock||'LIVE')+'</span>':g.state=='post'?'<span class="st">FINAL</span>':'<span class="st">'+when(g)+'</span>';
 function game(g,full){const t=(x,o)=>'<div class="tm'+(g.state=='post'&&o.winner&&!x.winner?' lose':'')+'">'+(x.logo?'<img src="'+esc(x.logo)+'" loading="lazy" alt="" onerror="this.outerHTML=\'<i></i>\'">':'<i></i>')+'<span>'+esc(full?x.name:x.short||x.name)+'</span>'+(g.state=='pre'?'':'<b>'+esc(x.score)+'</b>')+'</div>';
  const bc=(g.broadcasts||[]).map(b=>b.name||b).filter(Boolean).slice(0,3).join(', ');
- return '<div class="gm press'+(full?' full':'')+'" data-game="'+esc(g.id)+'" data-testid="game-'+esc(g.id)+'"><div class="gk"><span class="mono">'+esc(g.leagueName||g.sportLabel)+'</span>'+status(g)+'</div>'+t(g.away,g.home)+t(g.home,g.away)+(full?'<div class="ft">'+(bc?'<b>On '+esc(bc)+'</b>  ·  ':'')+esc((g.venue&&g.venue.name)||g.sportLabel||'')+'</div>':'')+'</div>'}
+ return '<div class="gm press'+(full?' full':'')+'" data-game="'+esc(g.id)+'" data-testid="game-'+esc(g.id)+'">'+(full?'':'<i class="bl a" style="background-image:url('+esc(g.away.logo||'')+')"></i><i class="bl b" style="background-image:url('+esc(g.home.logo||'')+')"></i>')+'<div class="gk"><span class="mono">'+esc(g.leagueName||g.sportLabel)+'</span>'+status(g)+'</div>'+t(g.away,g.home)+t(g.home,g.away)+(full?'<div class="ft">'+(bc?'<b>On '+esc(bc)+'</b>  ·  ':'')+esc((g.venue&&g.venue.name)||g.sportLabel||'')+'</div>':'')+'</div>'}
 const order=l=>l.slice().sort((a,b)=>(a.state=='in'?0:a.state=='pre'?1:2)-(b.state=='in'?0:b.state=='pre'?1:2)||(a.state=='post'?b.startMs-a.startMs:a.startMs-b.startMs));
 async function loadSport(){if(S.games&&Date.now()-S.gamesAt<45000)return S.games;const d=await ask('sports');if(d&&d.games){S.games=order(d.games);S.gamesAt=Date.now()}return S.games}
 async function homeSport(){const l=await loadSport(),e=$('h-sport');if(!e||!l||!l.length)return;const live=l.filter(g=>g.state=='in').length,top=l.filter(g=>g.state!='post').slice(0,12);if(!top.length)return;
  e.innerHTML='<div class="sh" data-testid="home-sports-hub"><b>Sports Hub</b><span class="mono">'+(live?live+' live now':'Coming up')+'</span><a data-tab="sports">See all</a></div><div class="hs">'+top.map(g=>game(g)).join('')+'</div>'}
 /* sport that is on a channel right now: tapping one starts it playing */
 async function loadLive(){if(S.live&&Date.now()-S.liveAt<60000)return S.live;const l=await ask('livenow');if(l){S.live=l;S.liveAt=Date.now();l.forEach(x=>S.C[x.ch.id]=x.ch)}return S.live||[]}
-const liveCard=x=>'<div class="cc press" data-play="'+esc(x.ch.id)+'" data-scope="" data-testid="live-now-'+esc(x.ch.id)+'"><div style="position:relative">'+logo(x.ch)+'<span class="lv"><i class="dot"></i>LIVE</span><div class="bar"><i style="width:'+frac([0,x.s,x.e])*100+'%"></i></div></div><b>'+esc(x.t)+'</b><span class="mono">'+esc(x.sport+'  /  '+x.ch.n)+'</span></div>';
-const liveRow=l=>'<div class="sh" data-testid="live-now-head"><b>What\'s on live now</b><span class="mono">'+l.length+' live</span></div><div class="hs" data-testid="live-now-row">'+l.map(liveCard).join('')+'</div>';
-async function homeLive(){const l=await loadLive(),e=$('h-live');if(e)e.innerHTML=l.length?liveRow(l):'';const n=$('won-n');if(n){n.hidden=!l.length;n.textContent=l.length+' LIVE'}}
+const nrm=t=>(t||'').toLowerCase().replace(/[^a-z0-9]+/g,' ');
+const fixt=x=>{const t=' '+nrm(x.t)+' ';return (S.games||[]).find(g=>g.home&&g.away&&[g.home,g.away].every(m=>[m.short,m.name].some(n=>n&&n.length>2&&t.includes(' '+nrm(n).trim()+' '))))};
+const hexok=c=>/^[0-9a-f]{6}$/i.test(c||'')&&!/^(0{6}|f{6})$/i.test(c)?'#'+c:'';
+const liveCard=x=>{const g=fixt(x),u=clean(x.ch,S.cn&&S.cn[x.ch.c])||x.ch.g,c1=(g&&hexok(g.away.color))||x.col||'#6d5df6',c2=(g&&hexok(g.home.color))||'#0c1124';
+ return '<div class="lc press" data-play="'+esc(x.ch.id)+'" data-scope="" data-testid="live-now-'+esc(x.ch.id)+'" style="background:linear-gradient(120deg,'+c1+' -10%,#0d1226 46%,'+c2+' 125%)">'+
+  (g?'<i class="bl a" style="background-image:url('+esc(g.away.logo)+')"></i><i class="bl b" style="background-image:url('+esc(g.home.logo)+')"></i>':u?'<i class="bl c" style="background-image:url('+esc(u)+')"></i>':'')+
+  '<div class="sd"></div><div class="lt"><span class="lv2"><i class="dot"></i>LIVE</span><span class="mono">'+esc(x.sport)+'</span></div><b>'+esc(x.t)+'</b>'+
+  '<div class="lf">'+logo(x.ch)+'<span>'+esc(x.ch.n)+'</span><em>'+left([0,x.s,x.e])+'</em></div><div class="bar"><i style="width:'+frac([0,x.s,x.e])*100+'%"></i></div></div>'};
+const liveRow=l=>'<div class="sh" data-testid="live-now-head"><b>Live now</b><span class="mono">'+l.length+' on your channels</span><a data-won="1">See all</a></div><div class="hs" data-testid="live-now-row">'+l.slice(0,20).map(liveCard).join('')+'</div>';
+async function homeLive(){await loadSport();const l=await loadLive(),e=$('h-live');if(e)e.innerHTML=l.length?liveRow(l):'';const n=$('won-n');if(n){n.hidden=!l.length;n.textContent=l.length+' LIVE'}}
 const wonBtn=n=>'<button class="won press" data-won="1" data-testid="sports-whats-on-live" style="margin-top:0;margin-bottom:12px"><i class="dot"></i>What\'s On Live'+(n?'<em>'+n+' LIVE</em>':'')+'</button>';
 const liveItem=x=>'<div class="row" data-play="'+esc(x.ch.id)+'" data-scope="" data-testid="live-item-'+esc(x.ch.id)+'">'+logo(x.ch)+'<div class="rb"><div style="font-size:15.5px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(x.t)+'</div><div class="bar" style="margin:7px 0 6px"><i style="width:'+frac([0,x.s,x.e])*100+'%"></i></div><div style="font-size:12px;color:var(--txt2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(x.sport)+'  ·  '+esc(x.ch.n)+'  ·  '+left([0,x.s,x.e])+'</div></div></div>';
 async function sports(){const e=$('sports');if(!e.innerHTML)e.innerHTML='<div class="head"><span class="mono">Scores and fixtures</span><h1>Sports Hub</h1></div><div class="spin"></div>';
@@ -258,8 +272,7 @@ async function sports(){const e=$('sports');if(!e.innerHTML)e.innerHTML='<div cl
  const lv=await loadLive(),kinds=[...new Set(l.map(g=>g.sportLabel).filter(Boolean))],live=l.filter(g=>g.state=='in').length;
  const f=S.sport=='all'?l:S.sport=='live'?l.filter(g=>g.state=='in'):l.filter(g=>g.sportLabel==S.sport);
  e.innerHTML='<div class="head"><span class="mono">'+(live?live+' live now  /  ':'')+l.length+' games</span><h1>Sports Hub</h1></div>'+
-  wonBtn(lv.length)+(S.sport=='won'?'<div class="sh" data-testid="whats-on-live-list"><b>What\'s on live now</b><a data-sport="all">Scores</a></div>'+(lv.length?lv.map(liveItem).join(''):'<div class="empty">'+I.trophy+'<b>No live sport on your channels right now</b>Check the scores for what is coming up.</div>'):
-  '<div style="padding:0 var(--p) 6px"><button class="pill wide press" data-open="sports" data-testid="sports-open-full">'+I.trophy+'Standings, teams and replays</button></div>'+
+  wonBtn(lv.length)+'<div style="padding:0 var(--p) 6px"><button class="pill wide press" data-open="sports" data-testid="sports-open-full">'+I.trophy+'Sports Hub: standings, teams and replays</button></div>'+(S.sport=='won'?'<div class="sh" data-testid="whats-on-live-list"><b>What\'s on live now</b><a data-sport="all">Scores</a></div>'+(lv.length?lv.map(liveItem).join(''):'<div class="empty">'+I.trophy+'<b>No live sport on your channels right now</b>Check the scores for what is coming up.</div>'):
   (lv.length?liveRow(lv):'')+'<div class="sh"><b>Scores and fixtures</b></div>'+
   '<div class="hs" style="gap:8px;padding-bottom:14px" data-testid="sports-filters"><button class="chip press'+(S.sport=='all'?' on':'')+'" data-sport="all">All</button>'+(live?'<button class="chip press'+(S.sport=='live'?' on':'')+'" data-sport="live"><i class="dot"></i>Live</button>':'')+kinds.map(k=>'<button class="chip press'+(S.sport==k?' on':'')+'" data-sport="'+esc(k)+'">'+esc(k)+'</button>').join('')+'</div>'+
   (f.length?f.slice(0,80).map(g=>game(g,1)).join(''):'<div class="empty">'+I.trophy+'<b>Nothing here right now</b>Try another sport.</div>'))}
@@ -339,7 +352,7 @@ document.addEventListener('click',e=>{const t=e.target,q=s=>t.closest(s);let x;
  if(x=q('[data-gcat]')){S.cat=x.dataset.gcat;return guide()}
  if(x=q('[data-cat]')){S.cat=x.dataset.cat;S.tab='';return tab('guide')}
  if(x=q('[data-open]'))return Box.open(x.dataset.open);
- if(x=q('[data-tab]'))return tab(x.dataset.tab)});
+ if(x=q('[data-tab]')){if(x.dataset.tab=='sports'&&S.sport=='won')S.sport='all';return tab(x.dataset.tab)}});
 $('q').addEventListener('input',search);$('q').addEventListener('keydown',e=>{if(e.key=='Enter')$('q').blur()});
 window.onBack=()=>{if(S.sheet){closeSheet();return true}if(S.tab!='home'){tab('home');return true}return false};
 window.onResume=async()=>{if(!S.boot)return;const b=await ask('boot');if(!b)return;S.favs=new Set(b.favs);S.rem=new Set(b.reminders);S.now={};if(b.hero&&(!S.hero||S.hero.id!=b.hero.id)){S.hero=b.hero;S.C[b.hero.id]=b.hero;S.heroArt='';S.heroFor='';paintHero();nq.add(b.hero.id)}document.querySelectorAll('[data-now]').forEach(e=>nq.add(e.dataset.now));needNow([]);homeFavs();if(S.tab=='favs')favs()};
