@@ -12757,3 +12757,6 @@ User picked the final setup after testing; Settings → Performance section, HUD
 
 ## 2026-12-20 Games Night 3.26.2-49: logo + bigger Game list button on the phone controller
 - pad.html: Games Night logo (gn.png, the logo the box already serves) top centre of every controller (#gnl, hidden if the box has no logo); GAME LIST button now large and red (was small grey). Still shown only to Player 1 while a game is running; it saves and returns to the game list. Layout checked in a browser at phone size with a stand-in picture (md and ps1). Built OK. NOT run on a box/phone, NOT uploaded to the box App Store.
+
+## 2026-12-20 Games Night 3.26.3-50: Nintendo 64 lightened
+- User: N64 loads but is jerky, audio slightly out. Retro.kt: N64_LIGHT core options for mupen64plus_next (320x240 native size, FrameDuping, legacy blending, no fragment depth write / N64 depth compare / HW lighting / LOD, no copy colour/depth/aux to RDRAM, no MSAA/FXAA/texture filters, shader storage on); the every-60-s full state save is skipped for n64 (still saved on Game list / leaving). ThreadedRenderer deliberately NOT enabled (untested with LibretroDroid). Built OK; NOT run on a box - effect on smoothness UNVERIFIED; some games may lose effects that read the screen back. Download: /downloads/onnow-gamesnight-3.26.3-50.apk (preview). Disk /app ~150 MB free: .git is 4.7 GB.

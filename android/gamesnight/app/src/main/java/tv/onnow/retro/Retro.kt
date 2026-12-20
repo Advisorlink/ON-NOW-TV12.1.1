@@ -42,6 +42,11 @@ val CORES = mapOf("snes" to "snes9x", "nes" to "fceumm", "gb" to "gambatte", "gb
     "ps1" to "pcsx_rearmed", "sat" to "yabasanshiro", "dc" to "flycast", "psp" to "ppsspp", "nds" to "desmume")
 /** Disc and big-cartridge consoles: their saved states are large, so they are written on leaving the game, not every minute. */
 val HEAVY = setOf("ps1", "sat", "dc", "psp", "nds")
+val N64_LIGHT = mapOf("mupen64plus-43screensize" to "320x240", "mupen64plus-aspect" to "4:3", "mupen64plus-FrameDuping" to "True", "mupen64plus-cpucore" to "dynamic_recompiler",
+    "mupen64plus-rdp-plugin" to "gliden64", "mupen64plus-rsp-plugin" to "hle", "mupen64plus-EnableLegacyBlending" to "True", "mupen64plus-EnableFragmentDepthWrite" to "False",
+    "mupen64plus-EnableN64DepthCompare" to "False", "mupen64plus-EnableHWLighting" to "False", "mupen64plus-EnableLODEmulation" to "False", "mupen64plus-EnableCopyColorToRDRAM" to "Off",
+    "mupen64plus-EnableCopyDepthToRDRAM" to "Off", "mupen64plus-EnableCopyAuxToRDRAM" to "False", "mupen64plus-BilinearMode" to "standard", "mupen64plus-MultiSampling" to "0",
+    "mupen64plus-FXAA" to "0", "mupen64plus-txFilterMode" to "None", "mupen64plus-txEnhancementMode" to "None", "mupen64plus-EnableShadersStorage" to "True", "mupen64plus-Framerate" to "Original")
 
 class RetroHub(port: Int, private val asset: (String) -> InputStream?, private val dir: File) : NanoWSD(port) {
     private val lock = Any()
@@ -335,6 +340,8 @@ class MainActivity : Activity() {
                 val d = File(filesDir, "retro/sys").apply { mkdirs() }.absolutePath; systemDirectory = d; savesDirectory = d
                 saveRAMState = h.nativeState(id, "srm").takeIf { it.length() > 0 }?.readBytes()
                 rumbleEventsEnabled = false; preferLowLatencyAudio = false
+                // Nintendo 64 is the heaviest cartridge console for these boxes: draw at the console's own size and leave out the costly extras.
+                if (sys == "n64") variables = N64_LIGHT.map { com.swordfish.libretrodroid.Variable(it.key, it.value) }.toTypedArray()
             }
             val v = GLRetroView(this, data); val made = Native(id, v, sys); n = made
             made.reg.addObserver(v); made.reg.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
@@ -347,7 +354,7 @@ class MainActivity : Activity() {
                 v.getGLRetroEvents().first { it is GLRetroView.GLRetroEvents.FrameRendered }
                 if (state != null) withContext(Dispatchers.IO) { runCatching { v.unserializeState(state) } }
                 made.ready = true; web?.visibility = View.INVISIBLE; h.now(sys.take(8), g.optString("title").take(60))
-                while (sys !in HEAVY) { delay(60000); withContext(Dispatchers.IO) { save(made) } }
+                while (sys !in HEAVY && sys != "n64") { delay(60000); withContext(Dispatchers.IO) { save(made) } }
             }
         } catch (t: Throwable) { fallback(n, id, sys) }
     }
