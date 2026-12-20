@@ -27,7 +27,9 @@ import vod_match
 router = APIRouter(prefix="/api/ios", tags=["ios"])
 
 BASE = Path(tempfile.gettempdir()) / "onnow_ios_hls"
-shutil.rmtree(BASE, ignore_errors=True)
+for _old in (BASE.iterdir() if BASE.is_dir() else []):   # left behind by an earlier run; another process may be using the newer ones
+    if time.time() - _old.stat().st_mtime > 6 * 3600:
+        shutil.rmtree(_old, ignore_errors=True)
 UA = "Vesper-ExoPlayer/2.7.43"
 AHEAD = 20        # segments prepared beyond the one the phone last asked for
 KEEP_BEHIND = 40  # segments kept behind it
@@ -110,7 +112,15 @@ async def _mind(sid: str) -> None:
         s = _sessions.get(sid)
         if not s:
             return
-        if time.time() - s["seen"] > IDLE:
+        try:
+            note = s["dir"] / "seen"
+            s["seen"] = max(s["seen"], note.stat().st_mtime)
+            n = int(note.read_text() or -1)
+            if n >= 0:
+                s["last"] = max(s["last"], n) if n - s["last"] < 200 else n
+        except (OSError, ValueError):
+            pass
+        if (s["dir"] / "stop").exists() or time.time() - s["seen"] > IDLE:
             _close(sid)
             return
         try:
@@ -249,19 +259,20 @@ async def play(body: PlayIn, authorization: Optional[str] = Header(default=None)
 
 @router.get("/hls/{sid}/{name}")
 async def hls(sid: str, name: str):
-    s = _sessions.get(sid)
-    if not s or not re.fullmatch(r"index\.m3u8|init\.mp4|s\d{5}\.m4s", name):
+    # The backend runs as more than one process: the files are shared on disk, the list of sessions is not.
+    d = BASE / sid
+    if not re.fullmatch(r"[\w-]{16,40}", sid) or not re.fullmatch(r"index\.m3u8|init\.mp4|s\d{5}\.m4s", name) or not d.is_dir():
         raise HTTPException(404, "gone")
-    s["seen"] = time.time()
-    f = s["dir"] / name
+    try:
+        (d / "seen").write_text(str(_seg_no(name)))
+    except OSError:
+        pass
+    f = d / name
     if name == "index.m3u8":
         text = f.read_text()
         # Without this a phone starts at the newest part instead of the beginning.
         text = text.replace("#EXTM3U\n", "#EXTM3U\n#EXT-X-START:TIME-OFFSET=0,PRECISE=YES\n", 1)
         return Response(text, media_type="application/vnd.apple.mpegurl", headers={"Cache-Control": "no-store"})
-    n = _seg_no(name)
-    if n >= 0:
-        s["last"] = max(s["last"], n) if n - s["last"] < 200 else n
     if not f.exists():
         raise HTTPException(404, "gone")
     return FileResponse(f, media_type="video/mp4", headers={"Cache-Control": "no-store"})
@@ -305,6 +316,8 @@ async def subs(item: str, n: Optional[int] = None, authorization: Optional[str] 
 
 @router.post("/stop/{sid}")
 async def stop(sid: str) -> Dict[str, Any]:
+    if sid not in _sessions and re.fullmatch(r"[\w-]{16,40}", sid) and (BASE / sid).is_dir():
+        (BASE / sid / "stop").touch()   # started by another process: it closes it within a second
     _close(sid)
     return {"ok": True}
 

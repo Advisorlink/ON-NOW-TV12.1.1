@@ -4,6 +4,10 @@ The page never sees the provider address or its login. A channel is handed over 
 fetched here and passed on, because browsers refuse the provider's plain-http delivery on a secure page.
 """
 import hashlib
+import json
+import re
+import tempfile
+from pathlib import Path
 import secrets
 import time
 from typing import Any, Dict, List, Optional
@@ -167,10 +171,40 @@ class PlayIn(BaseModel):
     id: str
 
 
+KEPT = Path(tempfile.gettempdir()) / "onnow_ios_live"
+
+
+def _keep(sid: str, s: Dict[str, Any]) -> None:
+    """The backend runs as more than one process: each session is also kept on disk so any of them can serve it."""
+    try:
+        KEPT.mkdir(exist_ok=True)
+        tmp = KEPT / f"{sid}.{secrets.token_hex(4)}.tmp"
+        tmp.write_text(json.dumps(s))
+        tmp.replace(KEPT / f"{sid}.json")
+    except OSError:
+        pass
+
+
+def _sess(sid: str, key: str = "") -> Optional[Dict[str, Any]]:
+    s = _sessions.get(sid)
+    if (s is None or (key and key not in s["segs"])) and re.fullmatch(r"[\w-]{16,40}", sid):
+        try:
+            s = _sessions[sid] = json.loads((KEPT / f"{sid}.json").read_text())
+        except (OSError, ValueError):
+            pass
+    return s
+
+
 def _sweep() -> None:
     t = time.time()
     for k in [k for k, v in _sessions.items() if t - v["seen"] > IDLE]:
         _sessions.pop(k, None)
+    for f in (KEPT.iterdir() if KEPT.is_dir() else []):
+        try:
+            if t - f.stat().st_mtime > 3600:
+                f.unlink()
+        except OSError:
+            pass
 
 
 @router.post("/play")
@@ -183,6 +217,7 @@ async def play(body: PlayIn, authorization: Optional[str] = Header(default=None)
     _sweep()
     sid = secrets.token_urlsafe(18)
     _sessions[sid] = {"account": account, "src": instant_bundle._build_stream_url(p, c["stream_id"], ext="m3u8"), "list": "", "segs": {}, "seen": time.time()}
+    _keep(sid, _sessions[sid])
     return {"ok": True, "sid": sid, "url": f"/api/ioslive/hls/{sid}/index.m3u8"}
 
 
@@ -225,11 +260,12 @@ async def _playlist(s: Dict[str, Any]) -> str:
 
 @router.get("/hls/{sid}/index.m3u8")
 async def hls_list(sid: str):
-    s = _sessions.get(sid)
+    s = _sess(sid)
     if not s:
         raise HTTPException(404, "gone")
     s["seen"] = time.time()
     text = await _playlist(s)
+    _keep(sid, s)
     if not text:
         raise HTTPException(502, "The channel is not answering")
     return Response(text, media_type="application/vnd.apple.mpegurl", headers={"Cache-Control": "no-store"})
@@ -237,7 +273,7 @@ async def hls_list(sid: str):
 
 @router.get("/hls/{sid}/seg/{key}.ts")
 async def hls_seg(sid: str, key: str):
-    s = _sessions.get(sid)
+    s = _sess(sid, key)
     url = s and s["segs"].get(key)
     if not url:
         raise HTTPException(404, "gone")
