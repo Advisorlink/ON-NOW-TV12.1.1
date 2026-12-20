@@ -20,7 +20,11 @@ body.k-n64{--p1:#c3c4ca;--p2:#a9aab1;--p3:#8a8b93;--rim:#d6d7dc;--w1:#b4b5bc;--w
 .well{position:absolute;top:60%;border-radius:50%}
 #dw{left:37vmin;width:58vmin;height:58vmin;transform:translate(-50%,-50%);background:radial-gradient(circle,var(--w1) 0,var(--w2) 100%);box-shadow:inset 0 .8vmin 1.8vmin rgba(0,0,0,.28),0 .5vmin 0 var(--rim);display:flex;align-items:center;justify-content:center}
 #dp{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);width:49vmin;height:49vmin}
-#dp i{display:block}#dp i.a,#dp i.c{background:var(--dp)}
+#dp i{display:block}
+#st{display:none;position:relative;width:46vmin;height:46vmin;border-radius:50%;background:radial-gradient(circle,#0b0b10 0,#1b1b22 70%,#2a2a33 100%);box-shadow:inset 0 1vmin 2.4vmin rgba(0,0,0,.7)}
+#kn{position:absolute;left:50%;top:50%;width:25vmin;height:25vmin;margin:-12.5vmin 0 0 -12.5vmin;border-radius:50%;background:radial-gradient(circle at 40% 32%,#6a6a78 0,#3a3a45 55%,#22222a 100%);box-shadow:0 1.2vmin 2.4vmin rgba(0,0,0,.6),inset 0 -.8vmin 0 rgba(0,0,0,.35)}
+body.stick #dp{display:none}body.stick #st{display:block}
+#tg{position:absolute;left:37vmin;bottom:1.6vmin;transform:translateX(-50%);font-size:2.4vmin;font-weight:800;letter-spacing:.06em;padding:1.1vmin 3vmin;border-radius:9vmin;background:rgba(0,0,0,.35);color:#fff;white-space:nowrap}#dp i.a,#dp i.c{background:var(--dp)}
 #dp i.a{display:flex;align-items:center;justify-content:center;font-style:normal;font-size:6vmin;color:#4c4c58;text-shadow:0 -.3vmin 0 #111}
 #dp i.u{border-radius:2.4vmin 2.4vmin 0 0;box-shadow:inset 0 .7vmin 0 #45454f}#dp i.d{border-radius:0 0 2.4vmin 2.4vmin;box-shadow:inset 0 -.9vmin 0 #17171c}#dp i.l{border-radius:2.4vmin 0 0 2.4vmin;box-shadow:inset .7vmin 0 0 #3a3a44}#dp i.r{border-radius:0 2.4vmin 2.4vmin 0;box-shadow:inset -.7vmin 0 0 #1c1c22}
 #dp i.c{background:radial-gradient(circle,rgba(0,0,0,.35) 0,rgba(0,0,0,.35) 34%,transparent 37%),var(--dp)}
@@ -55,7 +59,8 @@ body.nosh .sh,body.nolz .lz,.sm.off{display:none}
 <div id="pad" data-testid="retro-pad">
  <img id="gnl" src="gn.png" alt="" data-testid="pad-logo" onerror="this.style.display='none'">
  <div class="sh" id="bL" data-k="10" data-testid="pad-l">L</div><div class="sh" id="bR" data-k="11" data-testid="pad-r">R</div>
-  <div class="well" id="dw"><div id="dp" data-testid="pad-dpad"><i data-k="4,6"></i><i class="a u" data-k="4">&#9650;</i><i data-k="4,7"></i><i class="a l" data-k="6">&#9664;</i><i class="c"></i><i class="a r" data-k="7">&#9654;</i><i data-k="5,6"></i><i class="a d" data-k="5">&#9660;</i><i data-k="5,7"></i></div></div>
+  <div id="tg" data-testid="pad-stick-toggle">USE ARROWS</div>
+  <div class="well" id="dw"><div id="dp" data-testid="pad-dpad"><i data-k="4,6"></i><i class="a u" data-k="4">&#9650;</i><i data-k="4,7"></i><i class="a l" data-k="6">&#9664;</i><i class="c"></i><i class="a r" data-k="7">&#9654;</i><i data-k="5,6"></i><i class="a d" data-k="5">&#9660;</i><i data-k="5,7"></i></div><div id="st" data-testid="pad-stick"><div id="kn"></div></div></div>
   <div id="mid"><div id="brand"><b>SUPER</b> RETRO</div><div id="who" data-testid="pad-player">…</div>
    <div class="row"><div class="sm" data-k="2" data-testid="pad-select"><u></u><span id="smA">SELECT</span></div><div class="sm" data-k="3" data-testid="pad-start"><u></u><span id="smB">START</span></div></div>
    <div id="what" data-testid="pad-status"></div><div id="menu" data-testid="pad-menu">GAME LIST</div></div>
@@ -84,7 +89,7 @@ const G='#3a3a44',PADS={
  md:{brand:'<b>16-BIT</b> MEGA',sm:['MODE','START'],b:[['X',10,G,3,10,0,16],['Y',9,G,23,6,0,16],['Z',11,G,43,2,0,16],['A',1,G,3,32,0,16],['B',0,G,23,28,0,16],['C',8,G,43,24,0,16]]},
  sms:{brand:'<b>MASTER</b> RETRO',sm:['','PAUSE'],b:[['1',0,'#17171c',7,21],['2',8,'#17171c',35,21]]},
  atari:{brand:'<b>CLASSIC</b> RETRO',sm:['SELECT','RESET'],b:[['FIRE',0,'#e2531c',15,15,0,32]]},
- n64:{brand:'<b>RETRO</b> 64',sh:1,sm:['Z','START'],b:[['A',0,'#2450d8',24,37],['B',1,'#1fa04c',5,23],['C',9,'#f4c400',29,4,1,15],['C',8,'#f4c400',46,19,1,15]]}};
+ n64:{brand:'<b>RETRO</b> 64',sh:1,sm:['Z','START'],b:[['A',0,'#2450d8',17,39,0,17],['B',1,'#1fa04c',2,25,0,17],['C▲',14,'#f4c400',35,1,1,13],['C◀',16,'#f4c400',24,13,1,13],['C▶',17,'#f4c400',46,13,1,13],['C▼',15,'#f4c400',35,25,1,13]]}};
 /* PlayStation, Saturn, Dreamcast, PSP and Nintendo DS. shk: what the two shoulder buttons press when it is not L and R. */
 Object.assign(PADS,{
  ps1:{brand:'<b>RETRO</b> STATION',sh:1,lz:1,shn:['L1','R1'],b:[['△',9,'#1f9d6b',21,3.5],['○',8,'#d9364a',38.5,21],['✕',0,'#3f6fd1',21,38.5],['□',1,'#c05a9c',3.5,21],['L2',12,G,0,0,0,13],['R2',13,G,45,0,0,13]]},
@@ -99,7 +104,16 @@ function dress(sys){const key=PADS[sys]?sys:'snes';if(key==skin)return;skin=key;
  $('brand').innerHTML=c.brand;const sk=c.shk||[10,11],sn=c.shn||['L','R'];$('bL').dataset.k=sk[0];$('bR').dataset.k=sk[1];$('bL').textContent=sn[0];$('bR').textContent=sn[1];$('smA').textContent=sm[0];$('smB').textContent=sm[1];$('smA').parentNode.classList.toggle('off',!sm[0]);
  $('face').innerHTML=c.b.map(b=>{const z=b[6]||20;return '<div class="b'+(b[5]?' dark':'')+'" data-k="'+b[1]+'" data-testid="pad-btn-'+b[1]+'" style="background:'+b[2]+';left:'+b[3]+'vmin;top:'+b[4]+'vmin;width:'+z+'vmin;height:'+z+'vmin;font-size:'+(b[0].length>1?z*.2:z*.39)+'vmin">'+b[0]+'</div>'}).join('')}
 dress('snes');
-function state(m){me=m.p;dress(m.sys);
+const STICK=['n64','ps1','dc','psp'],ANALOG=['n64','dc','psp'];let stickOn=false,stId=null,stMouse=false,lastA=0,ax=0,ay=0;
+function mode(){const c=localStorage.padStick;stickOn=c==null?STICK.includes(skin):c=='1';document.body.classList.toggle('stick',stickOn);$('tg').textContent=stickOn?'USE ARROWS':'USE STICK';
+ if(!stickOn){knob(0,0);if(ANALOG.includes(skin))send({t:'a',off:1})}}
+function knob(x,y){$('kn').style.transform='translate('+x*10.5+'vmin,'+y*10.5+'vmin)'}
+/* Where the thumb is on the stick, as a push from -1 to 1 each way, whichever way up the phone is held. */
+function push(t){const r=$('dw').getBoundingClientRect(),R=Math.min(r.width,r.height)*.36;let dx=(t.clientX-(r.left+r.width/2))/R,dy=(t.clientY-(r.top+r.height/2))/R;
+ if(matchMedia('(orientation:portrait)').matches){const q=dx;dx=dy;dy=-q}const m=Math.hypot(dx,dy);if(m>1){dx/=m;dy/=m}return [dx,dy,Math.min(1,m)]}
+function onWell(t){const r=$('dw').getBoundingClientRect();return Math.hypot(t.clientX-(r.left+r.width/2),t.clientY-(r.top+r.height/2))<=Math.min(r.width,r.height)*.56}
+function analog(x,y,force){if(!ANALOG.includes(skin))return;const n=Date.now();if(!force&&n-lastA<33)return;if(!force&&Math.abs(x-ax)<.03&&Math.abs(y-ay)<.03)return;lastA=n;ax=x;ay=y;send({t:'a',x:+x.toFixed(2),y:+y.toFixed(2)})}
+function state(m){me=m.p;dress(m.sys);mode();
  $('who').textContent=me<0?'Watching':'Player '+(me+1);$('who').style.background=me<0?'#777784':COL[me];
  $('what').textContent=me<0?'Four controllers are already connected':m.game?m.game:'Pick a game with the arrows, then press A';
  $('menu').style.display=me==0&&m.game?'block':'none'}
@@ -120,12 +134,17 @@ $('name').value=localStorage.kName||'';
 $('go').onclick=()=>{localStorage.kName=$('name').value.trim()||'Player';full();join()};
 $('menu').addEventListener('touchstart',e=>{e.preventDefault();e.stopPropagation();send({t:'menu'})},{passive:false});$('menu').onclick=()=>send({t:'menu'});
 /* Every finger is looked up under its own position, so thumbs can slide between arrows and hold two buttons at once. */
-function scan(touches){const now=new Set();for(const t of touches){let el=document.elementFromPoint(t.clientX,t.clientY);while(el&&el!=document.body&&!el.dataset.k)el=el.parentElement;if(el&&el.dataset&&el.dataset.k)el.dataset.k.split(',').forEach(k=>now.add(+k))}
+function scan(touches){const now=new Set();let held=false;for(const t of touches){
+  if(stickOn&&(t.identifier!=null?t.identifier===stId:stMouse)){held=true;const v=push(t);knob(v[0],v[1]);analog(v[0],v[1]);
+   if(v[2]>.3){const ux=v[0]/v[2],uy=v[1]/v[2];if(ux>.38)now.add(7);if(ux<-.38)now.add(6);if(uy>.38)now.add(5);if(uy<-.38)now.add(4)}continue}
+  let el=document.elementFromPoint(t.clientX,t.clientY);while(el&&el!=document.body&&!el.dataset.k)el=el.parentElement;if(el&&el.dataset&&el.dataset.k)el.dataset.k.split(',').forEach(k=>now.add(+k))}
+ if(stickOn&&!held&&(ax||ay||$('kn').style.transform)){stId=null;knob(0,0);$('kn').style.transform='';analog(0,0,true)}
  let fresh=false;for(const k of now)if(!down.has(k)){send({t:'b',k,v:1});fresh=true}for(const k of down)if(!now.has(k))send({t:'b',k,v:0});down=now;
  document.querySelectorAll('[data-k]').forEach(el=>{const ks=el.dataset.k.split(',');el.classList.toggle('on',ks.length==1&&now.has(+ks[0]))});
  if(fresh&&navigator.vibrate)navigator.vibrate(8)}
-const pad=$('pad');['touchstart','touchmove','touchend','touchcancel'].forEach(ev=>pad.addEventListener(ev,e=>{e.preventDefault();scan(e.touches)},{passive:false}));
-let mouse=false;pad.addEventListener('mousedown',e=>{mouse=true;scan([e])});window.addEventListener('mousemove',e=>{if(mouse)scan([e])});window.addEventListener('mouseup',()=>{mouse=false;scan([])});
+const pad=$('pad');['touchstart','touchmove','touchend','touchcancel'].forEach(ev=>pad.addEventListener(ev,e=>{e.preventDefault();if(ev=='touchstart'&&stickOn&&stId==null)for(const t of e.changedTouches)if(onWell(t)){stId=t.identifier;break}scan(e.touches)},{passive:false}));
+$('tg').addEventListener('touchstart',e=>{e.preventDefault();e.stopPropagation();localStorage.padStick=stickOn?'0':'1';mode()},{passive:false});$('tg').onclick=()=>{localStorage.padStick=stickOn?'0':'1';mode()};
+let mouse=false;pad.addEventListener('mousedown',e=>{if(e.target.id=='tg')return;mouse=true;stMouse=stickOn&&onWell(e);scan([e])});window.addEventListener('mousemove',e=>{if(mouse)scan([e])});window.addEventListener('mouseup',()=>{mouse=false;stMouse=false;scan([])});
 document.addEventListener('contextmenu',e=>e.preventDefault());
 if(localStorage.kName){$('join').style.display='none';fsPrompt()}
 connect();

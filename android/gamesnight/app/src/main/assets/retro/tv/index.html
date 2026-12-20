@@ -149,7 +149,7 @@ function play(g,resume){
  window.EJS_player='#game';window.EJS_core=g.sys;window.EJS_gameUrl='/roms/'+encodeURIComponent(g.file);window.EJS_gameName=g.id;window.EJS_pathtodata='data/';
  window.EJS_startOnLoaded=true;window.EJS_volume=1;window.EJS_color='#2e9bff';window.EJS_disableDatabases=true;window.EJS_threads=false;
  if(resume)window.EJS_loadStateURL='/state/'+g.id+'?t='+Date.now();
- window.EJS_onGameStart=()=>{running=true;$('load').style.display='none';if(N)N.now(g.sys,g.title);clearInterval(saveT);saveT=setInterval(save,60000)};
+ window.EJS_onGameStart=()=>{running=true;$('load').style.display='none';if(N)N.now(g.sys,g.title);clearInterval(saveT)};
  const s=document.createElement('script');s.src='data/loader.js';s.onerror=()=>{toast('The emulator could not be loaded');cur=null};document.body.appendChild(s);
  setTimeout(()=>{if(!running){$('loadT').textContent='Still loading '+g.title+'…'}},15000)}
 fetch('/games.json?t='+Date.now()).then(r=>r.json()).then(all=>{games=all.sort((a,b)=>(a.title||'').toLowerCase()<(b.title||'').toLowerCase()?-1:1);

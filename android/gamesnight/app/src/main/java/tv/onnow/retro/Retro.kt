@@ -42,6 +42,7 @@ val CORES = mapOf("snes" to "snes9x", "nes" to "fceumm", "gb" to "gambatte", "gb
     "ps1" to "pcsx_rearmed", "sat" to "yabasanshiro", "dc" to "flycast", "psp" to "ppsspp", "nds" to "desmume")
 /** Disc and big-cartridge consoles: their saved states are large, so they are written on leaving the game, not every minute. */
 val HEAVY = setOf("ps1", "sat", "dc", "psp", "nds")
+val STICKS = setOf("n64", "dc", "psp")
 val N64_LIGHT = mapOf("mupen64plus-43screensize" to "320x240", "mupen64plus-aspect" to "4:3", "mupen64plus-FrameDuping" to "True", "mupen64plus-cpucore" to "dynamic_recompiler",
     "mupen64plus-rdp-plugin" to "gliden64", "mupen64plus-rsp-plugin" to "hle", "mupen64plus-EnableLegacyBlending" to "True", "mupen64plus-EnableFragmentDepthWrite" to "False",
     "mupen64plus-EnableN64DepthCompare" to "False", "mupen64plus-EnableHWLighting" to "False", "mupen64plus-EnableLODEmulation" to "False", "mupen64plus-EnableCopyColorToRDRAM" to "Off",
@@ -55,6 +56,7 @@ class RetroHub(port: Int, private val asset: (String) -> InputStream?, private v
     private var sys = ""; private var game = ""
     @Volatile var onButton: (Int, Int, Int) -> Unit = { _, _, _ -> }
     @Volatile var onMenu: () -> Unit = {}
+    @Volatile var onStick: (Int, Float, Float, Boolean) -> Unit = { _, _, _, _ -> }
     @Volatile var onPlayers: (Int) -> Unit = {}
     var logoFile: File? = null
     /** The scan-to-join picture for the TV screen. */
@@ -77,7 +79,9 @@ class RetroHub(port: Int, private val asset: (String) -> InputStream?, private v
         val m = runCatching { JSONObject(text) }.getOrNull() ?: return
         when (m.optString("t")) {
             "ping" -> c.push("{\"t\":\"pong\"}")
-            "b" -> { val p = c.seat; val k = m.optInt("k", -1); if (p in 0..3 && k in 0..13) onButton(p, k, if (m.optInt("v") != 0) 1 else 0) }
+            "b" -> { val p = c.seat; val k = m.optInt("k", -1); if (p in 0..3 && k in 0..17) onButton(p, k, if (m.optInt("v") != 0) 1 else 0) }
+            // The thumb stick: how far it is pushed each way, -1 to 1. "off" means the phone went back to the arrows.
+            "a" -> { val p = c.seat; if (p in 0..3) onStick(p, m.optDouble("x", 0.0).toFloat().coerceIn(-1f, 1f), m.optDouble("y", 0.0).toFloat().coerceIn(-1f, 1f), m.optInt("off") != 0) }
             "menu" -> if (c.seat == 0) onMenu()
             "join" -> synchronized(lock) {
                 val id = m.optString("id").take(40); if (id.length < 6) return
@@ -279,6 +283,8 @@ class MainActivity : Activity() {
     private inner class Native(val id: String, val view: GLRetroView, val sys: String = "") : LifecycleOwner {
         /** Nintendo 64 games steer with a stick: the arrows held by each player, turned into a stick push. */
         val held = Array(4) { BooleanArray(4) }
+        val held2 = Array(4) { BooleanArray(4) }
+        val stick = BooleanArray(4)
         val reg = LifecycleRegistry(this)
         @Volatile var ready = false
         override fun getLifecycle(): Lifecycle = reg
@@ -304,8 +310,15 @@ class MainActivity : Activity() {
     private fun tap() { val w = web ?: return; val t = SystemClock.uptimeMillis()
         for (a in intArrayOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) { val e = MotionEvent.obtain(t, t + 20, a, w.width / 2f, w.height / 2f, 0); w.dispatchTouchEvent(e); e.recycle() } }
     /** Every button, from a phone or the remote: to the running game, otherwise to the game list. */
+    private fun stick(p: Int, x: Float, y: Float, off: Boolean) { val n = game ?: return; if (n.sys !in STICKS) return
+        n.stick[p] = !off; n.view.sendMotionEvent(GLRetroView.MOTION_SOURCE_ANALOG_LEFT, if (off) 0f else x, if (off) 0f else y, p) }
     private fun press(p: Int, k: Int, v: Int) { val n = game
         if (n == null) { js("pad($p,$k,$v)"); return }
+        // The four yellow C buttons of the Nintendo 64 are the right stick to the emulator.
+        if (k in 14..17) { if (n.sys == "n64") { val h = n.held2[p]; h[k - 14] = v != 0
+            n.view.sendMotionEvent(GLRetroView.MOTION_SOURCE_ANALOG_RIGHT, (if (h[3]) 1f else 0f) - (if (h[2]) 1f else 0f), (if (h[1]) 1f else 0f) - (if (h[0]) 1f else 0f), p) }; return }
+        // A phone using the thumb stick steers by how far it is pushed, so its arrow presses are left out for these consoles.
+        if (k in 4..7 && n.stick[p] && n.sys in STICKS) return
         if (n.sys == "n64" && k in 4..7 && p in 0..3) { val h = n.held[p]; h[k - 4] = v != 0
             n.view.sendMotionEvent(GLRetroView.MOTION_SOURCE_ANALOG_LEFT, (if (h[3]) 1f else 0f) - (if (h[2]) 1f else 0f), (if (h[1]) 1f else 0f) - (if (h[0]) 1f else 0f), p); return }
         // Dreamcast and PSP games mostly steer with the stick: the arrows move it as well as the d-pad.
@@ -354,7 +367,6 @@ class MainActivity : Activity() {
                 v.getGLRetroEvents().first { it is GLRetroView.GLRetroEvents.FrameRendered }
                 if (state != null) withContext(Dispatchers.IO) { runCatching { v.unserializeState(state) } }
                 made.ready = true; web?.visibility = View.INVISIBLE; h.now(sys.take(8), g.optString("title").take(60))
-                while (sys !in HEAVY && sys != "n64") { delay(60000); withContext(Dispatchers.IO) { save(made) } }
             }
         } catch (t: Throwable) { fallback(n, id, sys) }
     }
@@ -408,6 +420,7 @@ class MainActivity : Activity() {
         h.qr = { qrPng(port) }
         h.onButton = { p, k, v -> press(p, k, v) }
         h.onMenu = { ui.post { leave() } }
+        h.onStick = { p, x, y, off -> stick(p, x, y, off) }
         h.onPlayers = { n -> js("players($n)") }
         f.addView(w, 0); ui.postDelayed({ f.removeView(wait) }, 20000)
         // A box that already holds the box art opens straight away; a first visit waits a few seconds for the one file at most.
