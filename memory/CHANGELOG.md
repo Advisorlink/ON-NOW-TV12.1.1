@@ -12783,3 +12783,9 @@ User picked the final setup after testing; Settings → Performance section, HUD
 - Home is now only: header + hero, orange What is On Live, shortcut chips, Live now cards (blended team colours + crests when a score fixture matches, else sport colour + channel logo), Sports Hub scores row (crests blended in), Favourites. Category rows and All channels list removed from Home (still in Guide).
 - Sports tab: What is On Live + Sports Hub (standings, teams, replays) buttons always at top; tapping the Sports tab always returns to scores (was stuck on the empty live list).
 - Disk: /root shares the 9.8G volume with /app. Deleted /root/cores (copies of jniLibs) and /root/zt; moved /root/work,shots,rtm to /tmp/root-scratch. Pod gets replaced now and then (/tmp wiped, java missing until setup): wrapper /root/lt.sh.
+
+## 2026-12-21 Live TV 2.13.11-209 (phone): What is On Live second fix, UNVERIFIED on device
+- 2.13.10 still empty for user. Preview check via /api/ioslive: 92 of 542 sport channels had a live-marked programme at that moment, so data exists; classifier not the suspect.
+- PhoneActivity.hydrate() now mirrors EpgActivity.kickOffSportsNetworkPrewarm: memory -> EpgCache.loadAllChannels (disk) -> XtreamRepository.fetchEpgOnlyMap(8h) for channels still without a current programme; stale lists (nothing ending after now) are reloaded. liveNow returns {l, ch, g, disk, net, n, err}; errors caught and reported.
+- index.html: loadLive handles object answer, single in-flight request, scores no longer wait for the scan; empty state shows line data-testid live-now-check "Checked X channels / guide on Y / Z live" (or the error) for diagnosis.
+- Build note: killing Gradle mid-build caused an R8 failure; rerun clean passed. /app 81MB free.

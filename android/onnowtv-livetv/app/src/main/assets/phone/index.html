@@ -236,7 +236,7 @@ async function home(){const b=S.boot,h=$('home');S.hero=b.hero;S.C[b.hero&&b.her
   '<div class="hero" id="hero" data-testid="home-hero"></div>'+
   '<button class="won press" data-won="1" data-testid="home-whats-on-live"><i class="dot"></i>What\'s On Live<em id="won-n" hidden></em></button>'+
   '<div class="hs" style="margin-top:14px;gap:8px"><button class="chip press" data-tab="guide" data-testid="home-chip-guide">'+I.guide+'TV Guide</button><button class="chip press" data-tab="sports" data-testid="home-chip-sports">'+I.trophy+'Sports Hub</button><button class="chip press" data-open="catchup" data-testid="home-chip-catchup">'+I.back+'Catch Up</button><button class="chip press" data-tab="favs" data-testid="home-chip-favs">'+I.star+'Favourites</button></div>'+
-  '<div id="h-live"></div><div id="h-sport"></div><div id="h-fav"></div>'+
+  '<div id="h-live"><p class="mono" data-testid="live-now-scanning" style="padding:18px var(--p) 0;color:var(--txt3);font-size:8px;letter-spacing:.14em">Checking your channels for live sport</p></div><div id="h-sport"></div><div id="h-fav"></div>'+
   '<p class="mono" data-testid="app-version" style="text-align:center;color:var(--txt3);padding:22px 0 4px">Live TV '+esc(b.version)+'  /  Phone</p>';
  paintHero();if(S.hero)needNow([S.hero.id]);homeFavs();homeSport();homeLive();
 }
@@ -254,7 +254,10 @@ async function loadSport(){if(S.games&&Date.now()-S.gamesAt<45000)return S.games
 async function homeSport(){const l=await loadSport(),e=$('h-sport');if(!e||!l||!l.length)return;const live=l.filter(g=>g.state=='in').length,top=l.filter(g=>g.state!='post').slice(0,12);if(!top.length)return;
  e.innerHTML='<div class="sh" data-testid="home-sports-hub"><b>Sports Hub</b><span class="mono">'+(live?live+' live now':'Coming up')+'</span><a data-tab="sports">See all</a></div><div class="hs">'+top.map(g=>game(g)).join('')+'</div>'}
 /* sport that is on a channel right now: tapping one starts it playing */
-async function loadLive(){if(S.live&&Date.now()-S.liveAt<60000)return S.live;const l=await ask('livenow');if(l){S.live=l;S.liveAt=Date.now();l.forEach(x=>S.C[x.ch.id]=x.ch)}return S.live||[]}
+let liveP=null;
+function loadLive(){if(S.live&&Date.now()-S.liveAt<60000)return Promise.resolve(S.live);if(liveP)return liveP;
+ return liveP=ask('livenow').then(d=>{liveP=null;const l=Array.isArray(d)?d:d&&d.l;if(d&&!Array.isArray(d))S.liveInfo=d;S.live=l||S.live||[];S.liveAt=Date.now();S.live.forEach(x=>S.C[x.ch.id]=x.ch);return S.live})}
+const liveWhy=()=>{const i=S.liveInfo;return i?'<span class="mono" data-testid="live-now-check" style="display:block;margin-top:12px;font-size:8px;letter-spacing:.1em;color:var(--txt3)">'+esc(i.err?'Could not check: '+i.err:'Checked '+i.ch+' channels  /  guide on '+i.g+'  /  '+(i.n||0)+' live')+'</span>':''};
 const nrm=t=>(t||'').toLowerCase().replace(/[^a-z0-9]+/g,' ');
 const fixt=x=>{const t=' '+nrm(x.t)+' ';return (S.games||[]).find(g=>g.home&&g.away&&[g.home,g.away].every(m=>[m.short,m.name].some(n=>n&&n.length>2&&t.includes(' '+nrm(n).trim()+' '))))};
 const hexok=c=>/^[0-9a-f]{6}$/i.test(c||'')&&!/^(0{6}|f{6})$/i.test(c)?'#'+c:'';
@@ -269,10 +272,10 @@ const wonBtn=n=>'<button class="won press" data-won="1" data-testid="sports-what
 const liveItem=x=>'<div class="row" data-play="'+esc(x.ch.id)+'" data-scope="" data-testid="live-item-'+esc(x.ch.id)+'">'+logo(x.ch)+'<div class="rb"><div style="font-size:15.5px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(x.t)+'</div><div class="bar" style="margin:7px 0 6px"><i style="width:'+frac([0,x.s,x.e])*100+'%"></i></div><div style="font-size:12px;color:var(--txt2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(x.sport)+'  ·  '+esc(x.ch.n)+'  ·  '+left([0,x.s,x.e])+'</div></div></div>';
 async function sports(){const e=$('sports');if(!e.innerHTML)e.innerHTML='<div class="head"><span class="mono">Scores and fixtures</span><h1>Sports Hub</h1></div><div class="spin"></div>';
  const l=await loadSport();if(!l){e.innerHTML='<div class="head"><span class="mono">Scores and fixtures</span><h1>Sports Hub</h1></div><div class="empty">'+I.trophy+'<b>Scores are not loading</b>Check your connection, then open this tab again.</div><div style="padding:0 var(--p)"><button class="pill wide press" data-open="sports">Open the full Sports Hub</button></div>';return}
- const lv=await loadLive(),kinds=[...new Set(l.map(g=>g.sportLabel).filter(Boolean))],live=l.filter(g=>g.state=='in').length;
+ const scanning=!S.live;if(scanning)loadLive().then(()=>{if(S.tab=='sports')sports();homeLive()});const lv=S.live||[],kinds=[...new Set(l.map(g=>g.sportLabel).filter(Boolean))],live=l.filter(g=>g.state=='in').length;
  const f=S.sport=='all'?l:S.sport=='live'?l.filter(g=>g.state=='in'):l.filter(g=>g.sportLabel==S.sport);
  e.innerHTML='<div class="head"><span class="mono">'+(live?live+' live now  /  ':'')+l.length+' games</span><h1>Sports Hub</h1></div>'+
-  wonBtn(lv.length)+'<div style="padding:0 var(--p) 6px"><button class="pill wide press" data-open="sports" data-testid="sports-open-full">'+I.trophy+'Sports Hub: standings, teams and replays</button></div>'+(S.sport=='won'?'<div class="sh" data-testid="whats-on-live-list"><b>What\'s on live now</b><a data-sport="all">Scores</a></div>'+(lv.length?lv.map(liveItem).join(''):'<div class="empty">'+I.trophy+'<b>No live sport on your channels right now</b>Check the scores for what is coming up.</div>'):
+  wonBtn(lv.length)+'<div style="padding:0 var(--p) 6px"><button class="pill wide press" data-open="sports" data-testid="sports-open-full">'+I.trophy+'Standings, teams and replays</button></div>'+(S.sport=='won'?'<div class="sh" data-testid="whats-on-live-list"><b>What\'s on live now</b><a data-sport="all">Scores</a></div>'+(lv.length?lv.map(liveItem).join(''):scanning?'<div class="spin"></div><p class="mono" style="text-align:center;color:var(--txt2)">Checking every channel for live sport</p>':'<div class="empty">'+I.trophy+'<b>No live sport on your channels right now</b>Check the scores for what is coming up.'+liveWhy()+'</div>'):
   (lv.length?liveRow(lv):'')+'<div class="sh"><b>Scores and fixtures</b></div>'+
   '<div class="hs" style="gap:8px;padding-bottom:14px" data-testid="sports-filters"><button class="chip press'+(S.sport=='all'?' on':'')+'" data-sport="all">All</button>'+(live?'<button class="chip press'+(S.sport=='live'?' on':'')+'" data-sport="live"><i class="dot"></i>Live</button>':'')+kinds.map(k=>'<button class="chip press'+(S.sport==k?' on':'')+'" data-sport="'+esc(k)+'">'+esc(k)+'</button>').join('')+'</div>'+
   (f.length?f.slice(0,80).map(g=>game(g,1)).join(''):'<div class="empty">'+I.trophy+'<b>Nothing here right now</b>Try another sport.</div>'))}
@@ -352,7 +355,7 @@ document.addEventListener('click',e=>{const t=e.target,q=s=>t.closest(s);let x;
  if(x=q('[data-gcat]')){S.cat=x.dataset.gcat;return guide()}
  if(x=q('[data-cat]')){S.cat=x.dataset.cat;S.tab='';return tab('guide')}
  if(x=q('[data-open]'))return Box.open(x.dataset.open);
- if(x=q('[data-tab]')){if(x.dataset.tab=='sports'&&S.sport=='won')S.sport='all';return tab(x.dataset.tab)}});
+ if(x=q('[data-tab]')){if(x.dataset.tab=='sports'&&S.sport=='won'){S.sport='all';if(S.tab=='sports')return sports()}return tab(x.dataset.tab)}});
 $('q').addEventListener('input',search);$('q').addEventListener('keydown',e=>{if(e.key=='Enter')$('q').blur()});
 window.onBack=()=>{if(S.sheet){closeSheet();return true}if(S.tab!='home'){tab('home');return true}return false};
 window.onResume=async()=>{if(!S.boot)return;const b=await ask('boot');if(!b)return;S.favs=new Set(b.favs);S.rem=new Set(b.reminders);S.now={};if(b.hero&&(!S.hero||S.hero.id!=b.hero.id)){S.hero=b.hero;S.C[b.hero.id]=b.hero;S.heroArt='';S.heroFor='';paintHero();nq.add(b.hero.id)}document.querySelectorAll('[data-now]').forEach(e=>nq.add(e.dataset.now));needNow([]);homeFavs();if(S.tab=='favs')favs()};
