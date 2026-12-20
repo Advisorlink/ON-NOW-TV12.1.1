@@ -12738,3 +12738,7 @@ User picked the final setup after testing; Settings → Performance section, HUD
 - tunes-assets/icon-180/192/512.png: mark enlarged 1.48x to match Movies/Live TV icons (105px wide at 180). Cache-busted in src/index.js. Phones that already saved Music keep the old icon until they remove and add it again.
 - a2hs.js step 2: mentions "More" / "Edit Actions" when Add to Home Screen is not in the list.
 - ios_play.py /play returns "pick" (direct or the row number in use); otg/app.js swap sheet marks that row with a green dot + "Playing now" (also for ON NOW Direct and for automatically chosen copies). Backend checked by curl (pick matched a row in /sources); sheet not seen on a device. Needs Save to GitHub.
+
+## 2026-12-20 Live check after Save to GitHub
+- New GET /api/ios/version (build stamp + pid). Live onnowhub.com returns build 2026-12-20c: backend with pick (green dot), cross-process session fix and version endpoint IS live; page otg/app.js v=1797764931 live.
+- 72 live requests (60 in parallel) all answered by ONE pid -> live backend is a single process. The "two server copies" theory for the cellular black screen is therefore NOT the cause. Cause still UNKNOWN. Next evidence needed: the on-screen code shown after 12 s (L###, P###, S..k..w.., N0) from a failing iPhone on cellular, whether a play button shows, Low Data Mode on/off.
