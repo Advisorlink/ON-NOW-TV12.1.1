@@ -356,12 +356,12 @@ function startPlay(m, ep, fresh) {
   function size() { var w = window.innerWidth, tall = window.innerHeight > w; p.classList.toggle('tall', tall); p.style.setProperty('--u', (w / (tall ? 900 : 1890)) + 'px'); }
   function wake() { dock.classList.remove('hide'); clearTimeout(hideT); hideT = setTimeout(function () { if (!v.paused && !drag) dock.classList.add('hide'); }, 4000); }
   function paint(x) { var f = dur ? Math.min(1, Math.max(0, x / dur)) : 0; $('s', track).style.width = f * 100 + '%'; $('b', track).style.left = f * 100 + '%'; $('#cur', p).textContent = fmt(x); $('#rem', p).textContent = '-' + fmt(dur - x); }
-  var wd = 0, q = LS('q') || 'auto', stalls = 0, src = '', codec = '', kbps = 0, cap = q === 'best' ? 8000 : q === 'saver' ? 1200 : Math.min(2500, LS('cap') || 2000), frags = 0;
+  var using = '', wd = 0, q = LS('q') || 'auto', stalls = 0, src = '', codec = '', kbps = 0, cap = q === 'best' ? 8000 : q === 'saver' ? 1200 : Math.min(2500, LS('cap') || 2000), frags = 0;
   var pick = null, audio = null, audios = [], dims = '', cues = [], subN = -1, subList = null, srcList = null, cueEl = $('.cue', p), range = $('.vol input', p);
   if (ios) range.hidden = true;   // an iPhone only lets its own buttons change the volume
   function sheet(title, rows, cb, tag) {
     var o = $('.psheet', p); if (o) o.remove();
-    o = el('<div class="psh"><h4>' + esc(title) + '</h4><div class="ls">' + rows.map(function (r, i) { return '<button data-i="' + i + '" class="' + (r.on ? 'on' : '') + (cb ? '' : ' plain') + '"><b>' + esc(r.label) + '</b>' + (r.sub ? '<small' + (r.rec ? ' style="color:var(--brand)"' : '') + '>' + esc(r.sub) + '</small>' : '') + '</button>'; }).join('') + '</div></div>', 'psheet');
+    o = el('<div class="psh"><h4>' + esc(title) + '</h4><div class="ls">' + rows.map(function (r, i) { return '<button data-i="' + i + '" class="' + (r.on ? 'on' : '') + (cb ? '' : ' plain') + '"><b>' + (r.on && cb ? '<i data-testid="stream-playing-dot" style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#34D36A;box-shadow:0 0 8px #34D36A;margin-right:8px"></i>' : '') + esc(r.label) + '</b>' + (r.sub ? '<small' + (r.rec ? ' style="color:var(--brand)"' : '') + '>' + esc(r.sub) + '</small>' : '') + '</button>'; }).join('') + '</div></div>', 'psheet');
     o.setAttribute('data-testid', tag); p.appendChild(o);
     o.onclick = function (e) { e.stopPropagation(); var b = e.target.closest('[data-i]'); if (b && cb) { o.remove(); cb(rows[b.dataset.i]); } else if (e.target === o) o.remove(); };
   }
@@ -384,7 +384,7 @@ function startPlay(m, ep, fresh) {
     api('/api/ios/subs/' + encodeURIComponent(sid)).then(function (d) { subList = d.subs || []; if ($('.psheet', p)) go(); }).catch(function () { sheet('Subtitles', [{ label: 'Subtitles are not answering right now' }], null, 'subs-sheet'); });
   }
   function swapSheet() {
-    var go = function () { sheet('Swap stream', srcList.map(function (r) { return { label: r.pick === 'direct' ? r.label : [r.label, r.kind].filter(Boolean).join(' ') + (r.by ? ' from ' + r.by : ''), sub: [r.rec ? 'Recommended' : '', r.pick === 'direct' ? 'Our own copy, tried first' : '', r.gb ? r.gb.toFixed(2) + ' GB' : ''].filter(Boolean).join('  \u00b7  '), rec: r.rec, pick: r.pick, on: pick ? pick === r.pick : r.pick === 'direct' && src === 'direct' }; }), function (r) { pick = r.pick; stalls = 0; open(pos()); }, 'swap-sheet'); };
+    var go = function () { sheet('Swap stream', srcList.map(function (r) { return { label: r.pick === 'direct' ? r.label : [r.label, r.kind].filter(Boolean).join(' ') + (r.by ? ' from ' + r.by : ''), sub: [r.pick === using ? 'Playing now' : '', r.rec ? 'Recommended' : '', r.pick === 'direct' ? 'Our own copy, tried first' : '', r.gb ? r.gb.toFixed(2) + ' GB' : ''].filter(Boolean).join('  \u00b7  '), rec: r.rec, pick: r.pick, on: r.pick === using }; }), function (r) { pick = r.pick; stalls = 0; open(pos()); }, 'swap-sheet'); };
     if (srcList) return go(); sheet('Swap stream', [{ label: 'Looking for streams…' }], null, 'swap-sheet');
     api('/api/ios/sources/' + encodeURIComponent(sid)).then(function (d) { srcList = d.sources || []; if ($('.psheet', p)) go(); }).catch(function () { sheet('Swap stream', [{ label: 'Streams are not answering right now' }], null, 'swap-sheet'); });
   }
@@ -406,7 +406,7 @@ function startPlay(m, ep, fresh) {
       if (dead) { if (d.sid) fetch('/api/ios/stop/' + d.sid, { method: 'POST' }); return; }
       if (!d.ok && ses === '' && shown && pick) { pick = null; toast('That stream could not be opened'); return open(at); }
       if (!d.ok) return close(d.reason === 'format' ? 'This one is in a format that can\'t be played on an iPhone yet' : d.reason === 'not found' || d.reason === 'not on the line' ? t.name + ' isn\'t on your ON NOW line yet' : 'This one could not be started. Please try again in a moment');
-      ses = d.sid; start = d.start; dur = d.duration; src = d.source || ''; codec = d.video || ''; kbps = d.kbps || 0; frags = 0; paint(start); audios = d.audios || []; audio = d.audio; dims = d.width ? d.width + ' × ' + d.height : '';
+      ses = d.sid; start = d.start; dur = d.duration; src = d.source || ''; using = d.pick || (src === 'direct' ? 'direct' : ''); codec = d.video || ''; kbps = d.kbps || 0; frags = 0; paint(start); audios = d.audios || []; audio = d.audio; dims = d.width ? d.width + ' × ' + d.height : '';
       var cur = audios.filter(function (a) { return a.index === audio; })[0]; $('#aul', p).textContent = cur && chan(cur) ? 'Audio · ' + chan(cur) : 'Audio';
       if (!p.parentNode) lockLand();
       if (!p.parentNode) { document.body.appendChild(p); size(); }

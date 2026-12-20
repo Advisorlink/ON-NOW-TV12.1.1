@@ -12733,3 +12733,8 @@ User picked the final setup after testing; Settings → Performance section, HUD
 - ios_play.py: /hls serves from the shared temp dir by sid, phone progress written to <dir>/seen (read by the owning _mind), /stop from another process drops <dir>/stop; startup no longer wipes all sessions (only >6 h old).
 - ios_live.py: session JSON also kept in tmp/onnow_ios_live/<sid>.json, loaded on miss (_sess/_keep).
 - Verified in preview with a second backend process on port 8003: play on A, playlist/init/parts 200 from B for Movies; Live TV see result in chat. Needs Save to GitHub; then real iPhone on cellular.
+
+## 2026-12-20 Music icon size, More options wording, playing-now dot
+- tunes-assets/icon-180/192/512.png: mark enlarged 1.48x to match Movies/Live TV icons (105px wide at 180). Cache-busted in src/index.js. Phones that already saved Music keep the old icon until they remove and add it again.
+- a2hs.js step 2: mentions "More" / "Edit Actions" when Add to Home Screen is not in the list.
+- ios_play.py /play returns "pick" (direct or the row number in use); otg/app.js swap sheet marks that row with a green dot + "Playing now" (also for ON NOW Direct and for automatically chosen copies). Backend checked by curl (pick matched a row in /sources); sheet not seen on a device. Needs Save to GitHub.

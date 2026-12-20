@@ -172,6 +172,7 @@ async def play(body: PlayIn, authorization: Optional[str] = Header(default=None)
         _close(old)
 
     url, info, source = "", {}, "direct"
+    using = "direct"
     if streams:
         url = streams[0]["url"]
         info = await _probe(url)
@@ -185,6 +186,7 @@ async def play(body: PlayIn, authorization: Optional[str] = Header(default=None)
         if not _usable(got):
             return {"ok": False, "reason": "format"}
         url, info, source = row[1], got, "other"
+        using = str(row[5])
     elif body.pick == "direct":
         if not _usable(info):
             return {"ok": False, "reason": "format" if info.get("streams") else found.get("reason") or "not found"}
@@ -204,11 +206,12 @@ async def play(body: PlayIn, authorization: Optional[str] = Header(default=None)
             if not _usable(got):
                 continue
             if best is None or _kbps(got) < _kbps(best[1]):
-                best = (r[1], got)
+                best = (r[1], got, r[5])
             if _kbps(got) <= cap * 1.15:
                 break
         if best and (not _usable(info) or _kbps(best[1]) < _kbps(info)):
             url, info, source = best[0], best[1], "other"
+            using = str(best[2])
         elif not streams:
             return {"ok": False, "reason": found.get("reason") or "not found"}
     vids = [x for x in info.get("streams", []) if x.get("codec_type") == "video" and x.get("codec_name") not in ("mjpeg", "png")]
@@ -253,7 +256,7 @@ async def play(body: PlayIn, authorization: Optional[str] = Header(default=None)
         _close(sid)
         return {"ok": False, "reason": "too slow"}
     asyncio.create_task(_mind(sid))
-    return {"ok": True, "sid": sid, "url": f"/api/ios/hls/{sid}/index.m3u8", "start": start, "duration": duration, "video": codec, "source": source, "kbps": round(_kbps(info)),
+    return {"ok": True, "sid": sid, "url": f"/api/ios/hls/{sid}/index.m3u8", "start": start, "duration": duration, "video": codec, "source": source, "pick": using, "kbps": round(_kbps(info)),
             "width": vids[0].get("width") or 0, "height": vids[0].get("height") or 0, "audios": tracks, "audio": audio.get("index") if audio else None}
 
 

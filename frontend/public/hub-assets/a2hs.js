@@ -15,7 +15,7 @@
         : pad ? 'Tap the Share button at the top right of Safari. If it is not there, tap \u2022\u2022\u2022 first'
           : ver >= 26 ? 'Tap \u2022\u2022\u2022 at the bottom right of Safari, then tap Share'
             : 'Tap the Share button in the bar at the bottom of Safari';
-    return [one, 'Scroll down the list and choose "Add to Home Screen"'];
+    return [one, 'Choose "Add to Home Screen". If you can\'t see it, scroll down the list, or tap "More" (or "Edit Actions") first'];
   }
 
   /* root: the guide page. rows: its step rows, each holding a [data-a2hs] span for the words. */
