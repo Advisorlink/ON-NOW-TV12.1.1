@@ -7,6 +7,7 @@ import io
 import json
 import re
 import shutil
+import subprocess
 import time
 import urllib.parse
 import urllib.request
@@ -258,6 +259,35 @@ def _roms_in(z: zipfile.ZipFile, depth: int = 0, loose: str = ""):
             yield base, None
 
 
+def _unpack(path: Path, name: str, why: str):
+    """Opens an archive with 7-Zip. Gives (game files as (name, Path), how many other files were skipped)."""
+    tool = shutil.which("7z") or shutil.which("7za") or shutil.which("7zz")
+    head = path.open("rb").read(8)
+    kind = "a 7z file" if head[:2] == b"7z" else "a rar file" if head[:4] == b"Rar!" else "a zip file" if head[:2] == b"PK" else "not an archive this library can open"
+    if not tool:
+        raise HTTPException(400, f"{name}: could not be opened ({why or kind}). This server has no 7-Zip to try it another way: unpack it on your computer and add the game file itself, or zip it again with the normal zip method")
+    out = _dir / "tmp" / f"x{time.time_ns()}"
+    out.mkdir(parents=True, exist_ok=True)
+    r = subprocess.run([tool, "x", "-y", "-bd", f"-o{out}", str(path)], capture_output=True, text=True, timeout=1800)
+    found, ignored = [], 0
+    if r.returncode > 1:   # 7-Zip hit an error: whatever it wrote may be cut short, so none of it is kept
+        shutil.rmtree(out, ignore_errors=True)
+        last = [x for x in (r.stderr or r.stdout).splitlines() if x.strip() and "ERROR" in x.upper()][:1] or [""]
+        raise HTTPException(400, f"{name}: could not be opened. It is {kind}, {path.stat().st_size / 1048576:.1f} MB as received here. Reason given: {'; '.join(x for x in (why, last[0][:160]) if x) or 'the archive is incomplete'}. If the size is smaller than the file on your computer, the upload was cut short: add it again")
+    for p in sorted(out.rglob("*")):
+        if not p.is_file():
+            continue
+        ext = p.suffix.lower()
+        if (ext in SYSTEMS or ext in UNMARKED) and p.stat().st_size <= (MAX_BIG if (SYSTEMS.get(ext) in BIG or ext in UNMARKED) else MAX_ROM):
+            keep = _dir / "tmp" / f"{time.time_ns()}{ext}"
+            shutil.move(str(p), str(keep))
+            found.append((p.name, keep))
+        else:
+            ignored += 1
+    shutil.rmtree(out, ignore_errors=True)
+    return found, ignored
+
+
 def _import(path: Path, name: str, loose: str = "") -> dict:
     loose = loose if loose in THUMBS else ""
     found: list[tuple[str, object]] = []
@@ -271,14 +301,19 @@ def _import(path: Path, name: str, loose: str = "") -> dict:
                         ignored += 1
                     else:
                         found.append((n, data))
-        except zipfile.BadZipFile:
-            raise HTTPException(400, f"{name}: this zip file is damaged")
+        except (zipfile.BadZipFile, NotImplementedError, OSError) as e:
+            # Python's own unzipper refuses some good archives (newer packing methods, odd file names): let 7-Zip try before calling it damaged.
+            found, ignored = _unpack(path, name, str(e))
         if not found:
             raise HTTPException(400, f"{name}: no game files found inside this zip")
+    elif ext0 in (".7z", ".rar"):
+        found, ignored = _unpack(path, name, "")
+        if not found:
+            raise HTTPException(400, f"{name}: no game files found inside this archive")
     elif ext0 in SYSTEMS or ext0 in UNMARKED:
         found.append((name, path))
     else:
-        raise HTTPException(400, f"{name}: not a game file this library knows ({' '.join(sorted(set(SYSTEMS) | UNMARKED))}, or a zip of them)")
+        raise HTTPException(400, f"{name}: not a game file this library knows ({' '.join(sorted(set(SYSTEMS) | UNMARKED))}, or a zip, 7z or rar of them)")
     # The same game in several regions: keep one, American first.
     found.sort(key=lambda f: (0 if re.search(r"\((U|USA)[\),]", f[0]) else 1 if re.search(r"\((E|Europe|W|World|UE)[\),]", f[0]) else 2, f[0].lower()))
     (_dir / "roms").mkdir(parents=True, exist_ok=True)
