@@ -12886,3 +12886,5 @@ User picked the final setup after testing; Settings → Performance section, HUD
 - Also seen on live, NOT fixed (outside this code): `GET /api/remote/ws/host/*` arrives as plain HTTP at 9.4/s (2 ms), i.e. the box web-socket upgrade is not reaching the app (VPS nginx Upgrade headers?), so ~110 boxes fall back to register + long-poll loops.
 - Live DS cleanup finished: library 1,933 -> 828 games, no `nds` left (8 deletes answered 502 but were applied). Backup list: /root/logs/del_nds_backup.json.
 - pad.html arcade: touchable coin door (key 2) replaces the Coin pill; two white buttons at the top, "1 PLAYER" / "2 PLAYERS", press Start for seat 0 / seat 1 from any seated phone (`{t:'b',k:3,as:0|1}`; hub `handle` honours `as` only for Start). Checked in preview browser only.
+
+- 2026-12-21: With user OK removed launcher-backend/data/apks two June onnowtv-v2-debug APKs (unreferenced by store.json) and android/vesper-tv/test-artifacts/vesper-tv-2.10.111-no-expiry.apk (gitignored, only copy). /app free 55 MB -> see df. .git loose objects grow ~100 MB per app build session (jniLibs/core changes).
