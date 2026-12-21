@@ -2235,3 +2235,5 @@ Movies runs as a Home Screen web app at /otg-movies.html, a copy of the Movies p
 
 - Join the Mix (Tunes, under My DJ): room adds hidden songs by QR/code web page or Add Song on the host device; host PIN needed to skip, view/remove, change music, end. Built 2026-12-19, device-unverified.
 Live TV runs as a web app at /otg-live.html for iPhone/iPad (2026-12-19): portrait = the Android phone UI (same page source), landscape on iPad = the TV box guide layout. Backend /api/ioslive (ios_live.py). Catch Up / full Sports Hub / match pages still to build. See CHANGELOG 2026-12-19 and ROADMAP.
+
+- 2026-12-22: Android web-app install now shows Installing/Installed on the page (a2hs.js); Games Night 3.29.0-60 console screen rebuilt to the bottom-rail reference. Details in CHANGELOG.md. Both unverified on real devices.

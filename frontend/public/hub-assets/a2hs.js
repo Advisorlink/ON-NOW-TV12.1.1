@@ -36,7 +36,21 @@
       w.style.cssText = 'font-size:' + px + 'px;margin-top:1.2em;max-width:34em';
       w.innerHTML = '<button type="button" data-testid="a2hs-install" style="display:' + (ask ? 'block' : 'none') + ';width:100%;font:800 1.05em inherit;font-family:inherit;color:#07101C;background:#9FE3FA;border:0;border-radius:99em;padding:.95em 1.4em;margin-bottom:1em">Install app</button>'
         + '<a data-testid="a2hs-skip" href="' + location.pathname + '?noguide=1" style="display:inline-block;font-weight:600;font-size:.9em;color:inherit;opacity:.65;text-decoration:underline">Not now, use it in the browser</a>';
-      w.querySelector('button').onclick = function () { if (ask) { ask.prompt(); ask = null; this.style.display = 'none'; } };
+      var btn = w.querySelector('button'), st = document.createElement('div');
+      st.setAttribute('data-testid', 'a2hs-progress'); st.style.cssText = 'display:none;margin-bottom:1em;padding:1em 1.1em;border-radius:1em;border:1.5px solid #9FE3FA;background:rgba(159,227,250,.08)';
+      w.insertBefore(st, w.firstChild);
+      if (!document.getElementById('a2hs-kf')) { var k = document.createElement('style'); k.id = 'a2hs-kf'; k.textContent = '@keyframes a2hsSpin{to{transform:rotate(360deg)}}@keyframes a2hsBar{0%{left:-40%}100%{left:100%}}'; document.head.appendChild(k); }
+      var show = function (h) { st.style.display = 'block'; st.innerHTML = h; }, done = false;
+      var busy = function () { show('<div style="display:flex;align-items:center;gap:.8em;font-weight:800;font-size:1.05em"><span style="width:1.3em;height:1.3em;flex:none;border-radius:50%;border:.2em solid rgba(159,227,250,.3);border-top-color:#9FE3FA;animation:a2hsSpin .8s linear infinite"></span>Installing\u2026</div><div style="font-weight:400;font-size:.9em;line-height:1.45;opacity:.8;margin:.5em 0 .8em">Stay on this page. It takes a few seconds, then the app appears on your Home screen.</div><div style="position:relative;height:.35em;border-radius:1em;overflow:hidden;background:rgba(255,255,255,.14)"><i style="position:absolute;top:0;bottom:0;width:40%;border-radius:1em;background:#9FE3FA;animation:a2hsBar 1.2s ease-in-out infinite"></i></div>'); };
+      var finished = function (sure) { if (done) return; done = true; show('<div style="font-weight:800;font-size:1.1em" data-testid="a2hs-installed">' + (sure ? 'Installed' : 'Nearly there') + '</div><div style="font-weight:400;font-size:.9em;line-height:1.45;opacity:.8;margin:.4em 0 .9em">' + (sure ? 'It is on your Home screen with your other apps. You can close this page.' : 'Check your Home screen or app list for the new icon. If it is not there yet, give it a few more seconds.') + '</div><a data-testid="a2hs-open" target="_blank" rel="noopener" href="' + location.pathname + '" style="display:block;text-align:center;font-weight:800;font-size:1.05em;color:#07101C;background:#9FE3FA;border-radius:99em;padding:.9em 1.4em;text-decoration:none">Open app</a>'); };
+      window.addEventListener('appinstalled', function () { finished(true); });
+      btn.onclick = function () {
+        if (!ask) return; var e = ask; ask = null; btn.style.display = 'none'; e.prompt();
+        e.userChoice.then(function (c) {
+          if (c && c.outcome === 'accepted') { busy(); setTimeout(function () { finished(false); }, 45000); }
+          else { st.style.display = 'none'; ask = e; btn.style.display = 'block'; }
+        }, function () { btn.style.display = 'block'; });
+      };
       last.parentNode.insertBefore(w, last.nextSibling);
     }
     var box = document.createElement('div');
