@@ -88,8 +88,8 @@ const G='#3a3a44',PADS={
  gb:{brand:'<b>POCKET</b> RETRO',b:[['B',0,'#8c1d55',7,28],['A',8,'#8c1d55',35,14]]},
  gba:{brand:'<b>ADVANCE</b> RETRO',sh:1,b:[['B',0,'#dcdce6',7,28,1],['A',8,'#dcdce6',35,14,1]]},
  md:{brand:'<b>16-BIT</b> MEGA',sm:['MODE','START'],b:[['X',10,G,3,10,0,16],['Y',9,G,23,6,0,16],['Z',11,G,43,2,0,16],['A',1,G,3,32,0,16],['B',0,G,23,28,0,16],['C',8,G,43,24,0,16]]},
- sms:{brand:'<b>MASTER</b> RETRO',sm:['','PAUSE'],b:[['1',0,'#17171c',7,21],['2',8,'#17171c',35,21]]},
- atari:{brand:'<b>CLASSIC</b> RETRO',sm:['SELECT','RESET'],b:[['FIRE',0,'#e2531c',15,15,0,32]]},
+ sms:{brand:'<b>MASTER</b> RETRO',sm:['','START'],b:[['1',0,'#17171c',7,21],['2',8,'#17171c',35,21]]},
+ atari:{brand:'<b>CLASSIC</b> RETRO',sm:['SELECT','START'],b:[['FIRE',0,'#e2531c',15,15,0,32]]},
  n64:{brand:'<b>RETRO</b> 64',sh:1,sm:['Z','START'],b:[['A',0,'#2450d8',17,39,0,17],['B',1,'#1fa04c',2,25,0,17],['C▲',14,'#f4c400',35,1,1,13],['C◀',16,'#f4c400',24,13,1,13],['C▶',17,'#f4c400',46,13,1,13],['C▼',15,'#f4c400',35,25,1,13]]}};
 /* PlayStation, Saturn, Dreamcast, PSP and Nintendo DS. shk: what the two shoulder buttons press when it is not L and R. */
 Object.assign(PADS,{
@@ -117,7 +117,7 @@ function analog(x,y,force){if(!ANALOG.includes(skin))return;const n=Date.now();i
 function state(m){me=m.p;dress(m.sys);mode();
  $('who').textContent=me<0?'Watching':'Player '+(me+1);$('who').style.background=me<0?'#777784':COL[me];
  $('what').textContent=me<0?'Four controllers are already connected':m.game?m.game:'Pick a game with the arrows, then press A';
- $('menu').style.display=me==0&&m.game?'block':'none'}
+ $('menu').style.display=me<0?'none':'block'}
 function lost(on){$('lost').style.display=on?'block':'none';if(!sessionStorage.gn)return;
  if(!on){clearTimeout(gnT);gnT=0}else if(!gnT)gnT=setTimeout(()=>{gnT=0;const u='http://'+location.hostname+':'+sessionStorage.gn+'/';
   fetch(u+'ping',{mode:'no-cors',cache:'no-store'}).then(()=>location.replace(u)).catch(()=>{})},2500)}

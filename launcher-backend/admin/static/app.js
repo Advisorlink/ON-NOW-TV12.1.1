@@ -3051,8 +3051,8 @@ if (_restoreBtn) _restoreBtn.addEventListener('click', async () => {
 (function setupRetro() {
     const zone = $('#rgDropZone'), input = $('#rgFile'), prog = $('#rgProgress'), list = $('#rgList'), coverInput = $('#rgCoverFile');
     if (!zone || !input) return;
-    const SYS = { snes: 'Super Nintendo', nes: 'NES', gb: 'Game Boy', gbc: 'Game Boy Color', gba: 'Game Boy Advance', md: 'Sega Genesis / Mega Drive', sms: 'Master System', gg: 'Game Gear', atari: 'Atari 2600', n64: 'Nintendo 64', ps1: 'PlayStation', sat: 'Sega Saturn', dc: 'Dreamcast', psp: 'PSP', nds: 'Nintendo DS' };
-    const PLAYS = Object.keys(SYS);   // every console has a player from Games Night 3.24.0
+    const SYS = { snes: 'Super Nintendo', nes: 'NES', gb: 'Game Boy', gbc: 'Game Boy Color', gba: 'Game Boy Advance', md: 'Sega Genesis / Mega Drive', sms: 'Master System', gg: 'Game Gear', atari: 'Atari 2600', n64: 'Nintendo 64', ps1: 'PlayStation', sat: 'Sega Saturn', dc: 'Dreamcast', psp: 'PSP', nds: 'Nintendo DS', arcade: 'Arcade Classics (zips kept whole)' };
+    const PLAYS = Object.keys(SYS).filter((k) => k !== 'arcade');   // every console has a player from Games Night 3.24.0
     const pick = $('#rgSys'), tabs = $('#rgTabs'); let folder = localStorage.getItem('rgFolder') || '';
     if (pick) pick.innerHTML = '<option value="">Work it out from each file</option>' + Object.keys(SYS).map((k) => `<option value="${k}">${SYS[k]}</option>`).join('');
     if (tabs) tabs.addEventListener('click', (e) => { const b = e.target.closest('[data-rg-folder]'); if (!b) return; folder = b.dataset.rgFolder; localStorage.setItem('rgFolder', folder); show(); });
@@ -3069,7 +3069,7 @@ if (_restoreBtn) _restoreBtn.addEventListener('click', async () => {
             if (folder && !counts[folder]) folder = '';
             if (tabs) tabs.innerHTML = [['', 'All', r.games.length], ...Object.keys(SYS).filter((k) => counts[k]).map((k) => [k, SYS[k], counts[k]])].map(([k, name, n]) =>
                 `<button type="button" class="apk-drop-link" data-rg-folder="${k}" data-testid="retro-folder-${k || 'all'}" style="${k === folder ? 'background:#2BB6FF;color:#04121f;' : ''}">${name} · ${n}${k && !PLAYS.includes(k) ? ' · not on boxes yet' : ''}</button>`).join('');
-            list.innerHTML = r.games.filter((g) => !folder || g.sys === folder).map((g) => `
+            list.innerHTML = (folder ? `<div style="margin:0 0 10px;"><button type="button" class="apk-drop-link" data-rg-wipe="${folder}" data-testid="retro-remove-all" style="color:#ff6b6b;">Remove all ${counts[folder]} ${esc(SYS[folder] || folder)} games</button></div>` : '') + r.games.filter((g) => !folder || g.sys === folder).map((g) => `
                 <div class="appstore-colors-section" data-testid="retro-game-${esc(g.id)}" style="display:flex;gap:12px;align-items:center;margin:0;">
                     <div style="flex:0 0 96px;height:96px;display:flex;align-items:center;justify-content:center;background:#0b0f1e;border-radius:8px;overflow:hidden;">
                         ${g.cover_at ? `<img src="${_abs('/api/launcher/retro/cover/' + g.id)}?v=${g.cover_at}" alt="" style="max-width:100%;max-height:100%;">` : `<span style="font-size:11px;opacity:.6;text-align:center;">${g.art_v === 2 ? 'No box art' : 'Finding box art…'}</span>`}
@@ -3125,6 +3125,7 @@ if (_restoreBtn) _restoreBtn.addEventListener('click', async () => {
         try {
             if (b.dataset.rgCover) { coverFor = b.dataset.rgCover; coverInput.click(); }
             if (b.dataset.rgFind) { b.textContent = 'Looking…'; await api('/api/admin/retro/games/' + b.dataset.rgFind + '/find-cover', { method: 'POST' }); toast('Box art added'); show(); }
+            if (b.dataset.rgWipe && confirm(`Remove ALL ${SYS[b.dataset.rgWipe] || b.dataset.rgWipe} games from the library and every box? This cannot be undone.`)) { const d = await api('/api/admin/retro/console/' + b.dataset.rgWipe, { method: 'DELETE' }); toast(`${d.removed} games removed`); show(); }
             if (b.dataset.rgDel && confirm('Remove this game from every box?')) { await api('/api/admin/retro/games/' + b.dataset.rgDel, { method: 'DELETE' }); toast('Game removed'); show(); }
         } catch (err) { toast(err.message, true); show(); }
     });

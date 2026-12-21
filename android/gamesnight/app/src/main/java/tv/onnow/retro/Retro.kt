@@ -94,7 +94,7 @@ class RetroHub(port: Int, private val asset: (String) -> InputStream?, private v
             "b" -> { val p = c.seat; val k = m.optInt("k", -1); if (p in 0..3 && k in 0..17) onButton(p, k, if (m.optInt("v") != 0) 1 else 0) }
             // The thumb stick: how far it is pushed each way, -1 to 1. "off" means the phone went back to the arrows.
             "a" -> { val p = c.seat; if (p in 0..3) onStick(p, m.optDouble("x", 0.0).toFloat().coerceIn(-1f, 1f), m.optDouble("y", 0.0).toFloat().coerceIn(-1f, 1f), m.optInt("off") != 0) }
-            "menu" -> if (c.seat == 0) onMenu()
+            "menu" -> if (c.seat in 0..3) onMenu()
             "join" -> synchronized(lock) {
                 val id = m.optString("id").take(40); if (id.length < 6) return
                 conns[id]?.takeIf { it !== c }?.let { old -> old.pid = null; runCatching { old.close(NanoWSD.WebSocketFrame.CloseCode.NormalClosure, "moved", false) } }
@@ -197,7 +197,7 @@ class RetroHub(port: Int, private val asset: (String) -> InputStream?, private v
                 }
                 var got = 0L; var last = -1; val buf = ByteArray(1 shl 16)
                 c.inputStream.use { i -> tmp.outputStream().use { o -> while (true) { val r = i.read(buf); if (r < 0) break; o.write(buf, 0, r); got += r
-                    if (total > (8L shl 20)) { val pc = (got * 100 / total).toInt(); if (pc != last) { last = pc; onFetch?.invoke(pc) } } } } }
+                    if (total > (1L shl 20)) { val pc = (got * 100 / total).toInt(); if (pc != last) { last = pc; onFetch?.invoke(pc) } } } } }
                 if (total > 0 && got != total) { tmp.delete(); return null }
             }
             tmp.renameTo(f); f.takeIf { it.length() > 0 }
@@ -404,20 +404,20 @@ class MainActivity : Activity() {
             made.reg.handleLifecycleEvent(Lifecycle.Event.ON_START); made.reg.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
             game = made
             val state = h.nativeState(id).takeIf { resume && it.length() > 0 && (sys != "nds" || dsCore() == "desmume" || h.nativeState(id, dsCore()).isFile) }?.readBytes()
-            made.lifecycleScope.launch { v.getGLRetroErrors().first(); fallback(made, id, sys) }
-            // A game that shows nothing after half a minute is not going to: back to the list, and its file is fetched afresh next time.
-            ui.postDelayed({ if (game === made && !made.ready) { close(made); file?.delete(); Toast.makeText(this, "That game did not start. Please try it again.", Toast.LENGTH_LONG).show(); toList(id) } }, 30000)
+            made.lifecycleScope.launch { val code = v.getGLRetroErrors().first(); fallback(made, id, sys, "code $code") }
+            // A game that shows nothing after half a minute is not going to: back to the list rather than a frozen screen.
+            ui.postDelayed({ if (game === made && !made.ready) { close(made); Toast.makeText(this, "That game did not start (no picture after 30 seconds).", Toast.LENGTH_LONG).show(); toList(id) } }, 30000)
             made.lifecycleScope.launch {
                 v.getGLRetroEvents().first { it is GLRetroView.GLRetroEvents.FrameRendered }
                 if (state != null) withContext(Dispatchers.IO) { runCatching { v.unserializeState(state) } }
-                made.ready = true; web?.visibility = View.INVISIBLE; menu?.let { it.visibility = View.GONE; it.loading(null) }; h.now(sys.take(8), g.optString("title").take(60))
+                made.ready = true; web?.visibility = View.INVISIBLE; menu?.let { it.visibility = View.GONE; it.loading(null); it.rest() }; h.now(sys.take(8), g.optString("title").take(60))
             }
-        } catch (t: Throwable) { fallback(n, id, sys) }
+        } catch (t: Throwable) { fallback(n, id, sys, t.javaClass.simpleName) }
     }
     /** The built-in emulator cannot run on this box: play this game, and the rest of this visit, on the web one. */
-    private fun fallback(n: Native?, id: String, sys: String = "snes") {
+    private fun fallback(n: Native?, id: String, sys: String = "snes", why: String = "") {
         // Only Super Nintendo and NES have a backup player; a newer console that will not start goes back to the list.
-        if (sys !in setOf("snes", "nes")) { if (n != null) close(n); Toast.makeText(this, "This game could not start on this box.", Toast.LENGTH_LONG).show(); toList(id); return }
+        if (sys !in setOf("snes", "nes")) { if (n != null) close(n); Toast.makeText(this, "This game could not start on this box" + (if (why.isEmpty()) "." else " ($why)."), Toast.LENGTH_LONG).show(); toList(id); return }
         nativeOk = false; if (n != null) close(n); Toast.makeText(this, "Using the backup player for this game. Sound may be rougher.", Toast.LENGTH_LONG).show(); webStart(id, false) }
     private fun save(n: Native) { if (!n.ready) return; val h = hub ?: return
         runCatching { val s = n.view.serializeState(); if (s.isNotEmpty()) File(h.nativeState(n.id).path + ".tmp").let { it.writeBytes(s); it.renameTo(h.nativeState(n.id)) } }
@@ -470,7 +470,7 @@ class MainActivity : Activity() {
         }, "A")
         h.qr = { qrPng(port) }
         h.onButton = { p, k, v -> press(p, k, v) }
-        h.onMenu = { ui.post { leave() } }
+        h.onMenu = { ui.post { if (game != null || webPlay) leave() else runCatching { menu?.list() } } }
         h.onStick = { p, x, y, off -> stick(p, x, y, off) }
         h.onPlayers = { n -> js("players($n)"); ui.post { menu?.players(n) } }
         f.addView(w, 0); ui.postDelayed({ f.removeView(wait) }, 20000)

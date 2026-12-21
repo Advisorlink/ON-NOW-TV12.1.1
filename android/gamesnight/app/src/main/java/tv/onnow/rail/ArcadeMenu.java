@@ -88,7 +88,7 @@ public final class ArcadeMenu extends FrameLayout {
    for(int id=0;id<RailState.COUNT;id++)if(library.focus(id,game)){
      if(library.active())library.close();
      state.back();state.select(id);logical=id;phase=id;pendingIndex=id;hud.removeCallbacks(tick);load(id);
-     state.open();library.enter(id);host.look(SYS[id]);hud.invalidate();return;
+     state.open();library.enter(id);rail(false);host.look(SYS[id]);hud.invalidate();return;
    }
  }
  /** A line over the menu while a game is fetched and started; null takes it away. */
@@ -121,7 +121,7 @@ public final class ArcadeMenu extends FrameLayout {
  /** Back: out of the alphabet, then out of the library; false on the rail, where Back leaves Retro Arcade. */
  public boolean back(){
    if(busy!=null)return true;
-   if(library.active()){if(library.back()){state.back();host.look("");hud.invalidate();surface.requestRender();}return true;}
+   if(library.active()){if(library.back()){state.back();rail(true);host.look("");hud.invalidate();}return true;}
    return false;
  }
  private void load(final int id){
@@ -169,7 +169,13 @@ public final class ArcadeMenu extends FrameLayout {
    if(p<1)hud.postOnAnimation(this);
  }};
  void move(int d){if(!state.move(d))return;logical+=d;pendingIndex=state.selected();startPhase=phase;started=SystemClock.uptimeMillis();hud.removeCallbacks(tick);tick.run();load(pendingIndex);}
- void browse(){int id=state.selected();if(library.count(id)==0)return;state.open(); library.enter(id);host.look(SYS[id]);}
+ void browse(){int id=state.selected();if(library.count(id)==0)return;state.open(); library.enter(id);rail(false);host.look(SYS[id]);}
+ /** The 3D rail gives up its drawing surface while the game list covers it, so a game that starts has the box's graphics to itself. */
+ void rail(boolean on){surface.setVisibility(on?VISIBLE:INVISIBLE);if(on)surface.requestRender();}
+ /** The Game List button on a phone: from the rail it opens the highlighted console's list. */
+ public void list(){if(busy==null&&!library.active())browse();}
+ /** A game is on screen: let go of the pictures the list was holding. */
+ public void rest(){library.cache.evictAll();}
  final class Veil extends View {
    final Paint p=new Paint(3);
    Veil(Context c){super(c);}

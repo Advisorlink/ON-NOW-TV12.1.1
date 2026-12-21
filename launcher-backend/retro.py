@@ -27,7 +27,7 @@ MAX_BIG = 3 * 1024 * 1024 * 1024
 THUMBS = {"snes": "Nintendo_-_Super_Nintendo_Entertainment_System", "nes": "Nintendo_-_Nintendo_Entertainment_System", "gb": "Nintendo_-_Game_Boy",
           "gbc": "Nintendo_-_Game_Boy_Color", "gba": "Nintendo_-_Game_Boy_Advance", "md": "Sega_-_Mega_Drive_-_Genesis", "sms": "Sega_-_Master_System_-_Mark_III",
           "gg": "Sega_-_Game_Gear", "atari": "Atari_-_2600", "n64": "Nintendo_-_Nintendo_64", "ps1": "Sony_-_PlayStation", "sat": "Sega_-_Saturn",
-          "dc": "Sega_-_Dreamcast", "psp": "Sony_-_PlayStation_Portable", "nds": "Nintendo_-_Nintendo_DS"}
+          "dc": "Sega_-_Dreamcast", "psp": "Sony_-_PlayStation_Portable", "nds": "Nintendo_-_Nintendo_DS", "arcade": "FBNeo_-_Arcade_Games"}
 MIN_ROM = {"atari": 1024, "gb": 8 * 1024, "gbc": 8 * 1024, "sms": 8 * 1024, "gg": 8 * 1024}
 REGIONS = {"u": "USA", "usa": "USA", "e": "Europe", "europe": "Europe", "j": "Japan", "japan": "Japan", "ue": "USA, Europe", "w": "World", "world": "World"}
 MAX_ROM = 64 * 1024 * 1024
@@ -288,11 +288,50 @@ def _unpack(path: Path, name: str, why: str):
     return found, ignored
 
 
+def _import_arcade(path: Path, name: str) -> dict:
+    """An arcade game is a zip of chip files that only works whole and under its own name: it is kept exactly as it came.
+    A zip that holds other zips is a pack of games: each inner zip is one game."""
+    if Path(name).suffix.lower() != ".zip" or not zipfile.is_zipfile(path):
+        raise HTTPException(400, f"{name}: an arcade game must be a zip file, added exactly as it is (not unpacked)")
+    sets: list[tuple[str, bytes | None]] = []
+    with zipfile.ZipFile(path) as z:
+        inner = [i for i in z.infolist() if not i.is_dir() and i.filename.lower().endswith(".zip")]
+        for i in inner:
+            if i.file_size <= MAX_ROM * 4:
+                sets.append((Path(i.filename).name, z.read(i)))
+    if not inner:
+        sets.append((Path(name).name, None))
+    (_dir / "roms").mkdir(parents=True, exist_ok=True)
+    added, ignored = [], len(inner) - len(sets) if inner else 0
+    with _lock:
+        games = {g["id"]: g for g in _load()}
+        for n, data in sets:
+            stem = re.sub(r"[^a-z0-9_]+", "", Path(n).stem.lower())[:40]
+            if not stem or (data is not None and not zipfile.is_zipfile(io.BytesIO(data))):
+                ignored += 1
+                continue
+            gid, fname = f"arcade-{stem}", f"{stem}.zip"
+            if data is None:
+                shutil.copyfile(path, _dir / "roms" / fname)
+            else:
+                (_dir / "roms" / fname).write_bytes(data)
+            old = games.get(gid) or {}
+            games[gid] = {**old, "id": gid, "title": old.get("title") or stem, "sys": "arcade", "file": fname, "size": (_dir / "roms" / fname).stat().st_size,
+                          "added": int(time.time()), "source": stem, "art_v": ART_V}
+            added.append(games[gid])
+        _save(list(games.values()))
+    if not added:
+        raise HTTPException(400, f"{name}: no arcade games found inside")
+    return {"games": added, "ignored": ignored}
+
+
 def _import(path: Path, name: str, loose: str = "") -> dict:
     loose = loose if loose in THUMBS else ""
     found: list[tuple[str, object]] = []
     ignored, unsure = 0, 0
     ext0 = Path(name).suffix.lower()
+    if loose == "arcade":
+        return _import_arcade(path, name)
     if ext0 == ".zip":
         try:
             with zipfile.ZipFile(path) as z:
@@ -502,6 +541,19 @@ def make_router(data_dir: Path, require_admin) -> APIRouter:
         if not art.get("cover"):
             raise HTTPException(404, "No box art found for this game. Upload a picture instead.")
         return find(gid)
+
+    @r.delete("/api/admin/retro/console/{sys}", dependencies=admin)
+    def delete_console(sys: str) -> dict:
+        """Removes every game filed under one console."""
+        with _lock:
+            games = _load()
+            gone = [g for g in games if g["sys"] == sys]
+            _save([g for g in games if g["sys"] != sys])
+        for g in gone:
+            (_dir / "roms" / g["file"]).unlink(missing_ok=True)
+            (_dir / "covers" / f"{g['id']}.jpg").unlink(missing_ok=True)
+            (_dir / "snaps" / f"{g['id']}.jpg").unlink(missing_ok=True)
+        return {"ok": True, "removed": len(gone)}
 
     @r.delete("/api/admin/retro/games/{gid}", dependencies=admin)
     def delete(gid: str) -> dict:
