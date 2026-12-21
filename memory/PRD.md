@@ -2242,3 +2242,5 @@ Live TV runs as a web app at /otg-live.html for iPhone/iPad (2026-12-19): portra
 
 - 2026-12-21: Games Night 3.30.0-62 = approved v6 handoff built in (native 3D console rail + CRT game library, real games/QR/launch). 9 consoles: 7 approved + N64 + Arcade Classics (tile only, "Coming soon" - no arcade emulator yet). Unverified on box. See CHANGELOG.
 - P1 next: Arcade Classics playable (FBNeo core, romset upload, pad). P2: approved-quality art for N64/Arcade backdrops.
+
+- 2026-12-21: Games Night 3.31.2-67: arcade emulator (FBNeo) + arcade library support with real titles/art, controller looks, tap-hold fix, Game List on all pads. PS1/Saturn/Dreamcast/PSP/DS emulators removed from the APK. All unverified on a box. Live launcher needs Save to GitHub + deploy for the Arcade Classics upload option. Open: why games sometimes fail to open on the box (cause unknown); live launcher VPS overloaded by /api/remote traffic; live launcher admin has no login.

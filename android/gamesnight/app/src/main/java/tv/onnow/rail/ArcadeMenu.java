@@ -71,11 +71,11 @@ public final class ArcadeMenu extends FrameLayout {
      for(int i=0;i<all.length();i++){
        JSONObject g=all.optJSONObject(i);if(g==null)continue;
        int id=system(g.optString("sys"));String key=g.optString("id"),title=g.optString("title").trim();
-       if(id<0||key.isEmpty()||title.isEmpty())continue;
+       if(id<0||key.isEmpty()||title.isEmpty()||g.optBoolean("hidden"))continue;
        String cover=text(g,"cover"),thumb=text(g,"thumb"),by=text(g,"by");
        if(cover.isEmpty()&&!by.isEmpty())cover="art/cov-"+key+".jpg";
        if(thumb.isEmpty())thumb=cover;
-       next[id].add(new GameLibraryView.Game(key,title,text(g,"genre"),text(g,"year"),by.isEmpty()?"":"Homebrew  •  "+by,cover,thumb,text(g,"snap"),g.optBoolean("saved")));
+       next[id].add(new GameLibraryView.Game(key,title,text(g,"genre"),text(g,"year"),by.isEmpty()?text(g,"maker"):"Homebrew  •  "+by,cover,thumb,text(g,"snap"),g.optBoolean("saved")));
      }
    }catch(Exception e){return;}
    ui.post(new Runnable(){public void run(){library.catalogue(next);hud.invalidate();}});
@@ -215,7 +215,7 @@ public final class ArcadeMenu extends FrameLayout {
      rect(c,717,721,1203,785,32,0xff101e6b);
      border(c,717,721,1203,785,32,0xff58b8ff,4.4f);
      border(c,720,723,1200,783,31,0xff9ee5ff,1.2f);
-     txt(c,n==0?(i==8?"Coming soon":"No games yet"):"Browse "+n+(n==1?" game":" games")+"   ›",960,762,33,B,n==0?0xffa4c5e0:WHITE);
+     txt(c,n==0?"No games yet":"Browse "+n+(n==1?" game":" games")+"   ›",960,762,33,B,n==0?0xffa4c5e0:WHITE);
      c.restore();
    }
    @Override public boolean onTouchEvent(MotionEvent e){

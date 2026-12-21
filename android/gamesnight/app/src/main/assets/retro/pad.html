@@ -47,6 +47,28 @@ body.stick #dp{display:none}body.stick #st{display:block}
 #menu{display:none;font-size:3.2vmin;font-weight:800;letter-spacing:.06em;padding:1.8vmin 4.5vmin;border-radius:9vmin;background:#d9202f;color:#fff;white-space:nowrap;box-shadow:inset 0 -.6vmin 0 rgba(0,0,0,.25),0 .6vmin 1.6vmin rgba(0,0,0,.35)}
 #gnl{position:absolute;left:50%;top:4.5vmin;height:19vmin;max-width:44vmin;object-fit:contain;transform:translateX(-50%);pointer-events:none}
 body.nosh .sh,body.nolz .lz,.sm.off{display:none}
+/* Arcade: a cabinet panel with a red ball-top stick, arrows round it and plain coloured buttons. */
+body.k-arcade{--p1:#1d2a6b;--p2:#131c4d;--p3:#0a0f2e;--rim:#f4c400;--w1:#0e1437;--w2:#070a1f;--b1:#0e1437;--b2:#070a1f;--dp:#0b0b0e;--ink:#ffd21f;--ink2:#9fb4ff;--ink3:#dfe6ff}
+body.k-arcade #pad:before{height:100%;background:repeating-linear-gradient(115deg,rgba(255,255,255,.035) 0 3vmin,transparent 3vmin 9vmin),radial-gradient(circle at 50% 120%,rgba(217,32,47,.35),transparent 60%)}
+body.k-arcade #st{width:52vmin;height:52vmin;background:radial-gradient(circle,#05060f 0,#0d1230 62%,#1a2360 100%);box-shadow:inset 0 1vmin 2.4vmin rgba(0,0,0,.8),0 0 0 .8vmin #f4c400,0 0 3vmin rgba(244,196,0,.45)}
+body.k-arcade #kn{width:27vmin;height:27vmin;margin:-13.5vmin 0 0 -13.5vmin;background:radial-gradient(circle at 36% 28%,#ff9d9d 0,#f02a3a 26%,#c2101f 62%,#7d0812 100%);box-shadow:0 1.6vmin 3vmin rgba(0,0,0,.7),inset 0 -1.2vmin 1.6vmin rgba(0,0,0,.35),inset 0 1vmin 1.4vmin rgba(255,255,255,.35)}
+#st s{display:none;position:absolute;width:0;height:0;border:2.6vmin solid transparent;pointer-events:none}
+body.k-arcade #st s{display:block}
+#st s.u{left:50%;top:1.2vmin;margin-left:-2.6vmin;border-top:0;border-bottom:4vmin solid #f4c400}#st s.d{left:50%;bottom:1.2vmin;margin-left:-2.6vmin;border-bottom:0;border-top:4vmin solid #f4c400}
+#st s.l{top:50%;left:1.2vmin;margin-top:-2.6vmin;border-left:0;border-right:4vmin solid #f4c400}#st s.r{top:50%;right:1.2vmin;margin-top:-2.6vmin;border-right:0;border-left:4vmin solid #f4c400}
+body.k-arcade .b{box-shadow:inset 0 1.4vmin 1.6vmin rgba(255,255,255,.5),inset 0 -1.8vmin 1.8vmin rgba(0,0,0,.35),0 0 0 1.1vmin #05060f,0 0 0 1.6vmin rgba(255,255,255,.18),0 1.4vmin 1.6vmin rgba(0,0,0,.6)}
+body.k-arcade .sm u{background:linear-gradient(180deg,#ffe25a,#e0a800)}
+/* NES: the black face plate with its grey bands across the middle. */
+body.k-nes{--ink2:#e6e2d8;--ink3:#e6e2d8;--dp:#2a2a31}
+body.k-nes #pad:before{left:4vmin;right:4vmin;top:24vmin;bottom:5vmin;height:auto;border-radius:3vmin;background:repeating-linear-gradient(180deg,#77746c 0 5.4vmin,transparent 5.4vmin 9.4vmin) 50% 0/40vmin 100% no-repeat,#17171b;box-shadow:inset 0 .8vmin 1.6vmin rgba(0,0,0,.6)}
+body.k-nes #dw,body.k-nes #bt{background:none;box-shadow:none}
+body.k-nes #what{background:#17171b;border-radius:1.4vmin;padding:.4vmin 1vmin}
+/* Master System: one square pad, not a cross. */
+body.k-sms #dp{background:linear-gradient(180deg,#2b2b33,#101014);border-radius:4vmin;box-shadow:inset 0 .8vmin 0 #4a4a55,inset 0 -1vmin 0 #050507,0 1vmin 1.6vmin rgba(0,0,0,.55)}
+body.k-sms #dp i.a,body.k-sms #dp i.c{background:none;box-shadow:none;border-radius:0}body.k-sms #dp i.a.on{background:rgba(143,208,255,.16)}
+body.k-sms #dp i.c{background:radial-gradient(circle,rgba(0,0,0,.5) 0,rgba(0,0,0,.5) 30%,transparent 33%)}
+/* Atari: the black stick with its one red button. */
+body.k-atari #kn{background:radial-gradient(circle at 40% 32%,#55555f 0,#1c1c22 60%,#060608 100%)}
 #lost{position:fixed;left:0;right:0;top:0;padding:8px;text-align:center;background:#b3261e;font-size:14px;display:none;z-index:9}
 #join,#fs{position:fixed;inset:0;background:#0b0b12;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center}
 #join{z-index:8}#fs{z-index:7;display:none;background:rgba(11,11,18,.94)}#fs b{font-size:26px}#fs span{font-size:16px;color:#b9b9c8}
@@ -61,7 +83,7 @@ body.nosh .sh,body.nolz .lz,.sm.off{display:none}
  <img id="gnl" src="gn.png" alt="" data-testid="pad-logo" onerror="this.style.display='none'">
  <div class="sh" id="bL" data-k="10" data-testid="pad-l">L</div><div class="sh" id="bR" data-k="11" data-testid="pad-r">R</div>
   <div id="tg" data-testid="pad-stick-toggle">USE ARROWS</div>
-  <div class="well" id="dw"><div id="dp" data-testid="pad-dpad"><i data-k="4,6"></i><i class="a u" data-k="4">&#9650;</i><i data-k="4,7"></i><i class="a l" data-k="6">&#9664;</i><i class="c"></i><i class="a r" data-k="7">&#9654;</i><i data-k="5,6"></i><i class="a d" data-k="5">&#9660;</i><i data-k="5,7"></i></div><div id="st" data-testid="pad-stick"><div id="kn"></div></div></div>
+  <div class="well" id="dw"><div id="dp" data-testid="pad-dpad"><i data-k="4,6"></i><i class="a u" data-k="4">&#9650;</i><i data-k="4,7"></i><i class="a l" data-k="6">&#9664;</i><i class="c"></i><i class="a r" data-k="7">&#9654;</i><i data-k="5,6"></i><i class="a d" data-k="5">&#9660;</i><i data-k="5,7"></i></div><div id="st" data-testid="pad-stick"><s class="u"></s><s class="d"></s><s class="l"></s><s class="r"></s><div id="kn"></div></div></div>
   <div id="mid"><div id="brand"><b>SUPER</b> RETRO</div><div id="who" data-testid="pad-player">…</div>
    <div class="row"><div class="sm" data-k="2" data-testid="pad-select"><u></u><span id="smA">SELECT</span></div><div class="sm" data-k="3" data-testid="pad-start"><u></u><span id="smB">START</span></div></div>
    <div id="what" data-testid="pad-status"></div><div id="menu" data-testid="pad-menu">GAME LIST</div></div>
@@ -98,6 +120,8 @@ Object.assign(PADS,{
  dc:{brand:'<b>DREAM</b> RETRO',sh:1,shk:[12,13],sm:['','START'],b:[['Y',9,'#1fa04c',21,3.5],['B',8,'#2450d8',38.5,21],['A',0,'#d9202f',21,38.5],['X',1,'#f4c400',3.5,21,1]]},
  psp:{brand:'<b>POCKET</b> STATION',sh:1,b:[['△',9,'#1f9d6b',21,3.5],['○',8,'#d9364a',38.5,21],['✕',0,'#3f6fd1',21,38.5],['□',1,'#c05a9c',3.5,21]]},
  nds:{brand:'<b>DUAL</b> RETRO',sh:1,b:[['X',9,G,21,3.5],['A',8,G,38.5,21],['B',0,G,21,38.5],['Y',1,G,3.5,21]]}});
+/* Arcade: a stick and six buttons (three punches over three kicks in fighting games); Coin first, then Start. */
+PADS.arcade={brand:'<b>ARCADE</b> CLASSICS',sm:['COIN','START'],b:[['',1,'#f4c400',3,10,0,16],['',9,'#1fa04c',23,6,0,16],['',10,'#2e9bff',43,2,0,16],['',0,'#e8212f',3,32,0,16],['',8,'#f1f1f6',23,28,0,16],['',11,'#ff3ea5',43,24,0,16]]};
 PADS.gbc=PADS.gb;PADS.gg=PADS.sms;
 let skin='';
 function dress(sys){const key=PADS[sys]?sys:'snes';if(key==skin)return;skin=key;const c=PADS[key],sm=c.sm||['SELECT','START'];
@@ -105,7 +129,7 @@ function dress(sys){const key=PADS[sys]?sys:'snes';if(key==skin)return;skin=key;
  $('brand').innerHTML=c.brand;const sk=c.shk||[10,11],sn=c.shn||['L','R'];$('bL').dataset.k=sk[0];$('bR').dataset.k=sk[1];$('bL').textContent=sn[0];$('bR').textContent=sn[1];$('smA').textContent=sm[0];$('smB').textContent=sm[1];$('smA').parentNode.classList.toggle('off',!sm[0]);
  $('face').innerHTML=c.b.map(b=>{const z=b[6]||20;return '<div class="b'+(b[5]?' dark':'')+'" data-k="'+b[1]+'" data-testid="pad-btn-'+b[1]+'" style="background:'+b[2]+';left:'+b[3]+'vmin;top:'+b[4]+'vmin;width:'+z+'vmin;height:'+z+'vmin;font-size:'+(b[0].length>1?z*.2:z*.39)+'vmin">'+b[0]+'</div>'}).join('')}
 dress('snes');
-const STICK=['n64','ps1','dc','psp'],ANALOG=['n64','dc','psp'];let stickOn=false,stId=null,stMouse=false,lastA=0,ax=0,ay=0;
+const STICK=['n64','ps1','dc','psp','arcade','atari'],ANALOG=['n64','dc','psp'];let stickOn=false,stId=null,stMouse=false,lastA=0,ax=0,ay=0;
 function mode(){const c=localStorage.padStick;stickOn=c==null?STICK.includes(skin):c=='1';document.body.classList.toggle('stick',stickOn);$('tg').textContent=stickOn?'USE ARROWS':'USE STICK';
  if(!stickOn){knob(0,0);if(ANALOG.includes(skin))send({t:'a',off:1})}}
 function knob(x,y){$('kn').style.transform='translate('+x*10.5+'vmin,'+y*10.5+'vmin)'}
@@ -116,7 +140,7 @@ function onWell(t){const r=$('dw').getBoundingClientRect();return Math.hypot(t.c
 function analog(x,y,force){if(!ANALOG.includes(skin))return;const n=Date.now();if(!force&&n-lastA<33)return;if(!force&&Math.abs(x-ax)<.03&&Math.abs(y-ay)<.03)return;lastA=n;ax=x;ay=y;send({t:'a',x:+x.toFixed(2),y:+y.toFixed(2)})}
 function state(m){me=m.p;dress(m.sys);mode();
  $('who').textContent=me<0?'Watching':'Player '+(me+1);$('who').style.background=me<0?'#777784':COL[me];
- $('what').textContent=me<0?'Four controllers are already connected':m.game?m.game:'Pick a game with the arrows, then press A';
+ $('what').textContent=me<0?'Four controllers are already connected':m.game?(skin=='arcade'?'Press COIN, then START · ':'')+m.game:skin=='arcade'?'Pick a game, then press the red button':'Pick a game with the arrows, then press '+(skin=='atari'?'FIRE':skin=='sms'?'2':'A');
  $('menu').style.display=me<0?'none':'block'}
 function lost(on){$('lost').style.display=on?'block':'none';if(!sessionStorage.gn)return;
  if(!on){clearTimeout(gnT);gnT=0}else if(!gnT)gnT=setTimeout(()=>{gnT=0;const u='http://'+location.hostname+':'+sessionStorage.gn+'/';

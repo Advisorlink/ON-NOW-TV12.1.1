@@ -38,8 +38,7 @@ import kotlinx.coroutines.withContext
 /** Serves the emulator page to the TV and the controller page to phones, and passes every phone button to the TV. Up to four controllers. */
 /** Which built-in player runs each console's games. */
 val CORES = mapOf("snes" to "snes9x", "nes" to "fceumm", "gb" to "gambatte", "gbc" to "gambatte", "gba" to "mgba", "md" to "genesis_plus_gx", "sms" to "genesis_plus_gx",
-    "gg" to "genesis_plus_gx", "atari" to "stella2014", "n64" to "mupen64plus_next_gles3",
-    "ps1" to "pcsx_rearmed", "sat" to "yabasanshiro", "dc" to "flycast", "psp" to "ppsspp", "nds" to "desmume")
+    "gg" to "genesis_plus_gx", "atari" to "stella2014", "n64" to "mupen64plus_next_gles3", "arcade" to "fbneo")
 /** Disc and big-cartridge consoles: their saved states are large, so they are written on leaving the game, not every minute. */
 /** Nintendo DS on a TV box: the fast processor mode, the console's own picture size, a 32-bit picture (the 16-bit one came up black), every other frame drawn and the costly timing extras off. */
 val NDS_LIGHT = mapOf("desmume_cpu_mode" to "jit", "desmume_internal_resolution" to "256x192", "desmume_color_depth" to "32-bit", "desmume_frameskip" to "1",
@@ -59,6 +58,9 @@ val N64_LIGHT = mapOf("mupen64plus-43screensize" to "320x240", "mupen64plus-aspe
     "mupen64plus-EnableN64DepthCompare" to "False", "mupen64plus-EnableHWLighting" to "False", "mupen64plus-EnableLODEmulation" to "False", "mupen64plus-EnableCopyColorToRDRAM" to "Off",
     "mupen64plus-EnableCopyDepthToRDRAM" to "Off", "mupen64plus-EnableCopyAuxToRDRAM" to "False", "mupen64plus-BilinearMode" to "standard", "mupen64plus-MultiSampling" to "0",
     "mupen64plus-FXAA" to "0", "mupen64plus-txFilterMode" to "None", "mupen64plus-txEnhancementMode" to "None", "mupen64plus-EnableShadersStorage" to "True", "mupen64plus-Framerate" to "Original")
+
+/** The shortest a button press lasts for the game, however quick the tap: about four pictures. */
+const val HOLD_MS = 70L
 
 class RetroHub(port: Int, private val asset: (String) -> InputStream?, private val dir: File) : NanoWSD(port) {
     private val lock = Any()
@@ -161,7 +163,9 @@ class RetroHub(port: Int, private val asset: (String) -> InputStream?, private v
         for (i in 0 until list.length()) list.getJSONObject(i).let { val web = webState(it.optString("id")).length() > 0; it.put("websaved", web); it.put("saved", web || nativeState(it.optString("id")).length() > 0)
             it.optString("cover").let { u -> if (u.startsWith("https://")) it.put("thumb", "/thumb?id=" + safe(it.optString("id")) + "&u=" + java.net.URLEncoder.encode(u, "UTF-8")) }
             for (k in arrayOf("cover", "snap")) it.optString(k).let { u -> if (u.startsWith("https://")) it.put(k, "/img?u=" + java.net.URLEncoder.encode(u, "UTF-8")) } }
-        return list.toString()
+        // System files that arcade games need are fetched with the game, never listed.
+        val shown = JSONArray(); for (i in 0 until list.length()) list.getJSONObject(i).let { if (!it.optBoolean("hidden")) shown.put(it) }
+        return shown.toString()
     }
     /** The library as the TV menu reads it. */
     fun gamesJson() = games()
@@ -174,7 +178,7 @@ class RetroHub(port: Int, private val asset: (String) -> InputStream?, private v
     fun nativeState(id: String, ext: String = "n") = File(states, safe(id) + "." + ext)
     /** A game that is not packed in the app is fetched once from its address in the game list, then kept on the box. */
     /** Told how far a big game's download has got, 0 to 100. */
-    @Volatile var onFetch: ((Int) -> Unit)? = null
+    @Volatile var onFetch: ((String, Int) -> Unit)? = null
     private val fetching = HashMap<String, Any>()
     /** One download per game at a time: a second asker waits for the first and then finds the finished file. */
     private fun fetched(name: String): File? { val lock = synchronized(fetching) { fetching.getOrPut(name) { Any() } }; return synchronized(lock) { fetchOne(name) } }
@@ -197,7 +201,7 @@ class RetroHub(port: Int, private val asset: (String) -> InputStream?, private v
                 }
                 var got = 0L; var last = -1; val buf = ByteArray(1 shl 16)
                 c.inputStream.use { i -> tmp.outputStream().use { o -> while (true) { val r = i.read(buf); if (r < 0) break; o.write(buf, 0, r); got += r
-                    if (total > (1L shl 20)) { val pc = (got * 100 / total).toInt(); if (pc != last) { last = pc; onFetch?.invoke(pc) } } } } }
+                    if (total > (1L shl 20)) { val pc = (got * 100 / total).toInt(); if (pc != last) { last = pc; onFetch?.invoke(name, pc) } } } } }
                 if (total > 0 && got != total) { tmp.delete(); return null }
             }
             tmp.renameTo(f); f.takeIf { it.length() > 0 }
@@ -351,6 +355,9 @@ class MainActivity : Activity() {
     /** Every button, from a phone or the remote: to the running game, otherwise to the game list. */
     private fun stick(p: Int, x: Float, y: Float, off: Boolean) { val n = game ?: return; if (n.sys !in STICKS) return
         n.stick[p] = !off; n.view.sendMotionEvent(GLRetroView.MOTION_SOURCE_ANALOG_LEFT, if (off) 0f else x, if (off) 0f else y, p) }
+    @Volatile private var starting: String? = null
+    /** When each button last went down, and a count that tells a late "up" it has been overtaken by a newer press. */
+    private val downAt = Array(4) { LongArray(18) }; private val taps = Array(4) { IntArray(18) }
     private fun press(p: Int, k: Int, v: Int, rep: Boolean = false) { val n = game
         if (n == null) { val m = menu; if (m == null || webPlay) js("pad($p,$k,$v)") else if (v != 0) ui.post { if (game == null && !webPlay && menu === m) runCatching { m.pad(k, rep) }.onFailure { menuFailed() } }; return }
         // The four yellow C buttons of the Nintendo 64 are the right stick to the emulator.
@@ -364,22 +371,35 @@ class MainActivity : Activity() {
         if (n.sys in setOf("dc", "psp") && k in 4..7 && p in 0..3) { val h = n.held[p]; h[k - 4] = v != 0
             n.view.sendMotionEvent(GLRetroView.MOTION_SOURCE_ANALOG_LEFT, (if (h[3]) 1f else 0f) - (if (h[2]) 1f else 0f), (if (h[1]) 1f else 0f) - (if (h[0]) 1f else 0f), p) }
         // The Nintendo 64 pad has a Z trigger where this one has Select.
-        n.view.sendKeyEvent(if (v != 0) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP, if (n.sys == "n64" && k == 2) KeyEvent.KEYCODE_BUTTON_L2 else keys[k], p) }
+        val code = if (n.sys == "n64" && k == 2) KeyEvent.KEYCODE_BUTTON_L2 else keys[k]
+        if (p !in 0..3 || k !in 0..17) { n.view.sendKeyEvent(if (v != 0) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP, code, p); return }
+        // A game reads its buttons once per picture. A quick tap whose press and release arrive together would be over before the game looked,
+        // so every press is held for at least a few pictures before its release is passed on.
+        val now = SystemClock.uptimeMillis()
+        if (v != 0) { downAt[p][k] = now; taps[p][k]++; n.view.sendKeyEvent(KeyEvent.ACTION_DOWN, code, p); return }
+        val held = now - downAt[p][k]; val tap = taps[p][k]
+        if (held >= HOLD_MS) n.view.sendKeyEvent(KeyEvent.ACTION_UP, code, p)
+        else ui.postDelayed({ if (game === n && taps[p][k] == tap) n.view.sendKeyEvent(KeyEvent.ACTION_UP, code, p) }, HOLD_MS - held) }
 
     private fun startNative(id: String, resume: Boolean) {
         val h = hub ?: return; if (game != null) return
         val g = h.game(id) ?: return
         Thread {
             val old = g.optString("sys") in setOf("snes", "nes")
-            h.onFetch = { pc -> js("window.prog&&prog($pc)"); ui.post { if (game == null) menu?.loading("Getting " + g.optString("title").take(40) + " ready…  $pc%") } }
+            // Only this game's own download is shown, and only while it is being started (games are also fetched quietly while highlighted).
+            val mine = g.optString("file"); starting = id
+            h.onFetch = { name, pc -> if (name == mine && starting == id) { js("window.prog&&prog($pc)"); ui.post { if (game == null && starting == id) menu?.loading("Getting " + g.optString("title").take(40) + " ready…  $pc%") } } }
             // PSP games draw their menus and text with files the player keeps beside it: unpack them the first time.
             if (g.optString("sys") == "psp") runCatching { val d = File(filesDir, "retro/sys").apply { mkdirs() }
                 if (!File(d, "PPSSPP/ppge_atlas.zim").isFile) java.util.zip.ZipInputStream(assets.open("retro/ppsspp.zip")).use { z -> while (true) { val e = z.nextEntry ?: break; val o = File(d, e.name)
                     if (!o.canonicalPath.startsWith(d.canonicalPath)) continue
                     if (e.isDirectory) o.mkdirs() else { o.parentFile?.mkdirs(); o.outputStream().use { out -> z.copyTo(out) } } } } }
+            // An arcade game often needs its parent game or its machine's system file beside it: fetch those first (the ones the library has).
+            g.optJSONArray("needs")?.let { n -> for (i in 0 until n.length()) runCatching { h.romFile(n.optString(i) + ".zip") } }
             val file = if (old) null else h.romFile(g.optString("file"))
             val rom = if (old) h.rom(g.optString("file")) else if (file != null) ByteArray(0) else null
-            ui.post { if (rom == null) { Toast.makeText(this, "That game could not be loaded. Check the internet connection and the free space on this box.", Toast.LENGTH_LONG).show(); toList(id) } else launch(h, g, rom, resume, file) }
+            ui.post { starting = null; h.onFetch = null
+                if (rom == null) { Toast.makeText(this, "That game could not be loaded. Check the internet connection and the free space on this box.", Toast.LENGTH_LONG).show(); toList(id) } else launch(h, g, rom, resume, file) }
         }.start()
     }
     private fun launch(h: RetroHub, g: JSONObject, rom: ByteArray, resume: Boolean, file: File? = null) {

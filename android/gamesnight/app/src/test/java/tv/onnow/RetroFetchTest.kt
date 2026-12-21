@@ -21,7 +21,7 @@ class RetroFetchTest {
             println("FETCHTEST library ${all.size} games")
             for (sys in listOf("gba", "snes", "md", "n64", "sms", "atari")) {
                 val g = all.filter { it.optString("sys") == sys }.maxByOrNull { it.optLong("size") } ?: continue
-                val t = System.currentTimeMillis(); var pc = -1; h.onFetch = { pc = it }
+                val t = System.currentTimeMillis(); var pc = -1; h.onFetch = { _, p -> pc = p }
                 val warm = Thread { h.warm(g.getString("id")) }; warm.start(); Thread.sleep(150)
                 val f = h.romFile(g.getString("file")); warm.join()
                 println("FETCHTEST $sys ${g.getString("title")} listed=${g.optLong("size")} got=${f?.length()} last%=$pc ${System.currentTimeMillis() - t}ms head=${f?.inputStream()?.use { s -> ByteArray(4).also { s.read(it) }.joinToString("") { "%02x".format(it) } }}")

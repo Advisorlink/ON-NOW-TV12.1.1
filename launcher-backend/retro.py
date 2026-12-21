@@ -60,7 +60,7 @@ def _public(g: dict) -> dict:
     out["rom"] = f"retro/rom/{g['id']}"
     out["cover"] = f"retro/cover/{g['id']}?v={g['cover_at']}" if g.get("cover_at") else None
     out["snap"] = f"retro/snap/{g['id']}?v={g['snap_at']}" if g.get("snap_at") else None
-    for k in ("genre", "year"):
+    for k in ("genre", "year", "maker", "needs", "hidden"):
         if g.get(k):
             out[k] = g[k]
     return out
@@ -137,6 +137,8 @@ def _picture(sys: str, folder: str, name: str, size: int) -> bytes | None:
 def find_art(sys: str, stem: str) -> dict:
     """Original box art, a gameplay picture, genre and year for a game; whatever can be found."""
     names = _cover_names(stem)
+    if sys == "arcade":   # arcade pictures are filed under the game's full title
+        names = [re.sub(r'[&*/:`<>?\\|"]', "_", stem)] + names
     try:
         index = _art_index(sys)
     except Exception:  # noqa: BLE001
@@ -288,6 +290,36 @@ def _unpack(path: Path, name: str, why: str):
     return found, ignored
 
 
+_fbneo_sets: dict | None = None
+
+
+def _fbneo() -> dict:
+    """Every arcade set the box's arcade player knows: name -> [full title, year, maker, sets it also needs, is a system file, is a variant]."""
+    global _fbneo_sets
+    if _fbneo_sets is None:
+        try:
+            _fbneo_sets = json.loads(Path(__file__).with_name("fbneo.json").read_text())
+        except (OSError, ValueError):
+            _fbneo_sets = {}
+    return _fbneo_sets
+
+
+def _arcade_entry(stem: str) -> dict:
+    """What the library says about an arcade set: its real title and year, what else it needs, and whether boxes can play it."""
+    info = _fbneo().get(stem)
+    if not info:
+        return {"title": f"{stem} (not supported by the arcade player)", "source": stem, "unsupported": True, "art_v": ART_V}
+    full, year, maker, needs, bios, clone = info
+    out = {"title": (full if clone else re.sub(r"\s*\([^\)]*\)\s*$", "", full) or full)[:80], "source": full, "needs": needs}
+    if year.isdigit():
+        out["year"] = year
+    if maker:
+        out["maker"] = maker
+    if bios:
+        out.update(hidden=True, art_v=ART_V)   # a system file other games need: fetched by boxes, never listed
+    return out
+
+
 def _import_arcade(path: Path, name: str) -> dict:
     """An arcade game is a zip of chip files that only works whole and under its own name: it is kept exactly as it came.
     A zip that holds other zips is a pack of games: each inner zip is one game."""
@@ -316,8 +348,8 @@ def _import_arcade(path: Path, name: str) -> dict:
             else:
                 (_dir / "roms" / fname).write_bytes(data)
             old = games.get(gid) or {}
-            games[gid] = {**old, "id": gid, "title": old.get("title") or stem, "sys": "arcade", "file": fname, "size": (_dir / "roms" / fname).stat().st_size,
-                          "added": int(time.time()), "source": stem, "art_v": ART_V}
+            keep = {k: old[k] for k in ("cover_at", "snap_at", "art_v", "players") if k in old}
+            games[gid] = {**keep, "id": gid, "sys": "arcade", "file": fname, "size": (_dir / "roms" / fname).stat().st_size, "added": int(time.time()), **_arcade_entry(stem)}
             added.append(games[gid])
         _save(list(games.values()))
     if not added:
@@ -439,7 +471,7 @@ def make_router(data_dir: Path, require_admin) -> APIRouter:
 
     @r.get("/api/launcher/retro/games")
     def games() -> dict:
-        return {"games": [_public(g) for g in sorted(_load(), key=lambda g: g["title"].lower())]}
+        return {"games": [_public(g) for g in sorted(_load(), key=lambda g: g["title"].lower()) if not g.get("unsupported")]}
 
     @r.get("/api/launcher/retro/rom/{gid}")
     def rom(gid: str):
