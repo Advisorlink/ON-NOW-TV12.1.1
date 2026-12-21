@@ -12828,3 +12828,7 @@ User picked the final setup after testing; Settings → Performance section, HUD
 ## 2026-12-22 Games Night 3.28.1-59 + website platform cards
 - Console wheel: ring image is now ring-only (z-index 4) so unselected plates tuck BEHIND the chrome ring and follow its curve; selected plate (z 6) sits over it; dark disc is CSS (#wh:before). N64 and PlayStation logos rebuilt as long wordmarks (cube/symbol + text, PIL, DejaVu Sans Bold). Console shadow on platform (#sh + double drop-shadow). Scan to play card bigger (18vh QR) under the games count on the left. Preview browser only; not run on a box.
 - get-apps.html: "Available on" replaced by two branded cards (.plat2/.pc: Apple iPhone & iPad, Android), data-testid platform-apple / platform-android.
+
+## 2026-12-22 Web app install clash fixed
+- User: after installing Live TV on Android, Movies and Music said "already installed". Cause: otg-live/manifest.json scope was "/" (whole site) and otg/manifest.json scope "/otg" (prefix also matches /otg-live.html). Now Live scope /otg-live id /otg-live.html; Movies scope /otg-movies id /otg-movies.html; Music unchanged (/tunes). Existing Live TV install keeps the old scope until removed and re-added (or Chrome refreshes it).
+- get-apps platform note is now two glowing round icons + heading "Now available on Android and Apple" (banner image removed).
