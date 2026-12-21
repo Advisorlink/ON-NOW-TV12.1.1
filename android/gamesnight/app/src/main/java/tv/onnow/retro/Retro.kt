@@ -49,6 +49,9 @@ val NDS_LIGHT = mapOf("desmume_cpu_mode" to "jit", "desmume_internal_resolution"
 val NDS_FAST = mapOf("melonds_console_mode" to "DS", "melonds_boot_directly" to "enabled", "melonds_jit_enable" to "enabled", "melonds_jit_block_size" to "32",
     "melonds_jit_branch_optimisations" to "enabled", "melonds_jit_literal_optimisations" to "enabled", "melonds_jit_fast_memory" to "enabled",
     "melonds_threaded_renderer" to "enabled", "melonds_audio_interpolation" to "None", "melonds_screen_layout" to "Top/Bottom")
+/** Nintendo DS on a 32-bit box: the lighter 2015 DeSmuME with its recompiler, drawing every third frame so the sound keeps up. */
+val NDS_2015 = mapOf("desmume_cpu_mode" to "jit", "desmume_jit_block_size" to "100", "desmume_frameskip" to "2", "desmume_num_cores" to "4",
+    "desmume_advanced_timing" to "disabled", "desmume_internal_resolution" to "256x192", "desmume_gfx_edgemark" to "disabled", "desmume_screens_layout" to "top/bottom")
 val HEAVY = setOf("ps1", "sat", "dc", "psp", "nds")
 val STICKS = setOf("n64", "dc", "psp")
 val N64_LIGHT = mapOf("mupen64plus-43screensize" to "320x240", "mupen64plus-aspect" to "4:3", "mupen64plus-FrameDuping" to "True", "mupen64plus-cpucore" to "dynamic_recompiler",
@@ -288,6 +291,8 @@ class MainActivity : Activity() {
     @Volatile private var nativeOk = true
 
     /** One running game on the built-in emulator. */
+    /** Which Nintendo DS emulator this box got: melonDS on 64-bit, the lighter 2015 DeSmuME on 32-bit, else the standard one. */
+    private fun dsCore() = listOf("melonds", "desmume2015").firstOrNull { File(applicationInfo.nativeLibraryDir, "lib${it}_libretro_android.so").isFile } ?: "desmume"
     private inner class Native(val id: String, val view: GLRetroView, val sys: String = "") : LifecycleOwner {
         /** Nintendo 64 games steer with a stick: the arrows held by each player, turned into a stick push. */
         val held = Array(4) { BooleanArray(4) }
@@ -356,15 +361,15 @@ class MainActivity : Activity() {
         try {
             val data = GLRetroViewData(this).apply {
                 // Nintendo DS: the faster emulator is only built for 64-bit boxes; 32-bit ones keep the older one.
-                val fastDs = sys == "nds" && File(applicationInfo.nativeLibraryDir, "libmelonds_libretro_android.so").isFile
-                val lib = "lib" + (if (fastDs) "melonds" else CORES[sys] ?: "fceumm") + "_libretro_android.so"
+                val ds = if (sys == "nds") dsCore() else ""; val fastDs = ds != "desmume" && ds != ""
+                val lib = "lib" + (if (fastDs) ds else CORES[sys] ?: "fceumm") + "_libretro_android.so"
                 coreFilePath = File(applicationInfo.nativeLibraryDir, lib).takeIf { it.isFile }?.absolutePath ?: lib
                 if (file != null) gameFilePath = file.absolutePath else gameFileBytes = rom
                 val d = File(filesDir, "retro/sys").apply { mkdirs() }.absolutePath; systemDirectory = d; savesDirectory = d
-                saveRAMState = h.nativeState(id, "srm").takeIf { it.length() > 0 && (!fastDs || h.nativeState(id, "mds").isFile) }?.readBytes()   // saves made by the older DS emulator do not fit the new one
+                saveRAMState = h.nativeState(id, "srm").takeIf { it.length() > 0 && (!fastDs || h.nativeState(id, ds).isFile) }?.readBytes()   // saves made by the older DS emulator do not fit the new one
                 rumbleEventsEnabled = false; preferLowLatencyAudio = false
                 // Nintendo 64 is the heaviest cartridge console for these boxes: draw at the console's own size and leave out the costly extras.
-                if (sys == "nds") variables = (if (fastDs) NDS_FAST else NDS_LIGHT).map { com.swordfish.libretrodroid.Variable(it.key, it.value) }.toTypedArray()
+                if (sys == "nds") variables = (when (ds) { "melonds" -> NDS_FAST; "desmume2015" -> NDS_2015; else -> NDS_LIGHT }).map { com.swordfish.libretrodroid.Variable(it.key, it.value) }.toTypedArray()
                 if (sys == "n64") variables = N64_LIGHT.map { com.swordfish.libretrodroid.Variable(it.key, it.value) }.toTypedArray()
             }
             val v = GLRetroView(this, data); val made = Native(id, v, sys); n = made
@@ -372,7 +377,7 @@ class MainActivity : Activity() {
             root?.addView(v, 0, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
             made.reg.handleLifecycleEvent(Lifecycle.Event.ON_START); made.reg.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
             game = made
-            val state = h.nativeState(id).takeIf { resume && it.length() > 0 && (sys != "nds" || !File(applicationInfo.nativeLibraryDir, "libmelonds_libretro_android.so").isFile || h.nativeState(id, "mds").isFile) }?.readBytes()
+            val state = h.nativeState(id).takeIf { resume && it.length() > 0 && (sys != "nds" || dsCore() == "desmume" || h.nativeState(id, dsCore()).isFile) }?.readBytes()
             made.lifecycleScope.launch { v.getGLRetroErrors().first(); fallback(made, id, sys) }
             made.lifecycleScope.launch {
                 v.getGLRetroEvents().first { it is GLRetroView.GLRetroEvents.FrameRendered }
@@ -389,7 +394,7 @@ class MainActivity : Activity() {
     private fun save(n: Native) { if (!n.ready) return; val h = hub ?: return
         runCatching { val s = n.view.serializeState(); if (s.isNotEmpty()) File(h.nativeState(n.id).path + ".tmp").let { it.writeBytes(s); it.renameTo(h.nativeState(n.id)) } }
         runCatching { val s = n.view.serializeSRAM(); if (s.isNotEmpty()) h.nativeState(n.id, "srm").writeBytes(s) }
-        if (n.sys == "nds" && File(applicationInfo.nativeLibraryDir, "libmelonds_libretro_android.so").isFile) runCatching { h.nativeState(n.id, "mds").writeText("1") } }
+        if (n.sys == "nds" && dsCore() != "desmume") runCatching { h.nativeState(n.id, dsCore()).writeText("1") } }
     private fun close(n: Native) { if (game === n) game = null; web?.visibility = View.VISIBLE
         runCatching { if (n.reg.currentState.isAtLeast(Lifecycle.State.CREATED)) n.reg.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY) }
         root?.removeView(n.view); hub?.now("", "") }
@@ -423,7 +428,7 @@ class MainActivity : Activity() {
         w.addJavascriptInterface(object {
             @JavascriptInterface fun close() { ui.post { finish() } }
             @JavascriptInterface fun about(): String = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull().orEmpty() + " · " +
-                (if (android.os.Process.is64Bit()) "64-bit" else "32-bit") + " · DS " + (if (File(applicationInfo.nativeLibraryDir, "libmelonds_libretro_android.so").isFile) "fast" else "standard")
+                (if (android.os.Process.is64Bit()) "64-bit" else "32-bit") + " · DS " + dsCore()
             @JavascriptInterface fun warm(id: String) { Thread { runCatching { h.warm(id) } }.start() }
             @JavascriptInterface fun ready() { ui.post { pageReady = true; if (artReady) f.removeView(wait) } }
             @JavascriptInterface fun look(sys: String) { h.look(sys.take(8)) }

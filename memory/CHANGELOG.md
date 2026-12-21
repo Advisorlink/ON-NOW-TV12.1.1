@@ -12812,3 +12812,6 @@ User picked the final setup after testing; Settings → Performance section, HUD
 
 ## 2026-12-21 Games Night 3.27.3-55: on-screen build line
 - User: DS "running the same" after 3.27.2 (unknown whether 3.27.2 actually installed; earlier reported "App not installed"). APK verified to contain lib/arm64-v8a/libmelonds. Added JS interface A.about() + bottom-right line on console screen (data-testid retro-about): "v<version> · 64-bit|32-bit · DS fast|standard" to tell which case it is. Process.is64Bit needs API 23 (minSdk 21, unguarded). If 32-bit: desmume armv7 already has ARM-JIT on (NDS_LIGHT); next options = frameskip 2-3 / drop to other core.
+
+## 2026-12-21 Games Night 3.27.4-56: DS on 32-bit boxes -> desmume2015
+- User box reports "32-bit · DS standard". Added armeabi-v7a libdesmume2015_libretro_android.so (buildbot nightly, DeSmuME 0.9.11 ARM-JIT). Retro.kt dsCore(): melonds (arm64) > desmume2015 (armv7) > desmume; NDS_2015 options (jit, block 100, frameskip 2, 4 cores, advanced timing off). Save marker file ext = core name; old saves not loaded into a different core. About line now shows core name. UNTESTED on box; risk: black screen (pixel format) or still slow -> next lever frameskip 3-4 or accept DS too heavy for 32-bit.
