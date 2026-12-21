@@ -12846,3 +12846,5 @@ User picked the final setup after testing; Settings → Performance section, HUD
 - Backdrop horizon moved up (scene ends 48% down) so the console sits on the floor.
 - Preview browser only. If still chunky on the box next levers: drop rotateX/perspective, fewer box-shadow layers on .p, static backdrop.
 - Gotcha: pod replaced mid-task (/tmp wiped) and a chained command deleted photo-*.webp before the new art existed; restored with `git show HEAD:path`. Never chain rm after a step that can be skipped.
+
+- 2026-12-21 disk cleanup: `git prune` (unreachable objects only, reflog kept) freed ~530 MB -> ~560 MB free on /app. Remaining bulk is reachable git history (5 GB, old APK commits) and live data (launcher-backend/data/retro 587M, data/apks 413M, test-artifacts APKs) - NOT touched. Possible further savings need user OK: unreferenced old APKs in launcher-backend/data/apks (two onnowtv-v2-debug ~238M, unverified whether store still lists them), android/vesper-tv/test-artifacts 151M.
