@@ -16,13 +16,14 @@ body[data-v=cons] #menu{background:#030712 url(art/ra-bg.jpg) center/cover}
 body[data-v=cons] #shade,body[data-v=cons] #bgc{display:none}#hint{display:none}
 /* console wheel: chrome ring with a blue line on the right, the plates ride its curve */
 #wh{position:absolute;right:0;top:0;width:80vh;height:100vh;overflow:hidden}
-#rgc{position:absolute;right:-47.6vh;top:-8.4vh;width:116.8vh;height:116.8vh;pointer-events:none}
+#rgc{position:absolute;right:-47.6vh;top:-8.4vh;width:116.8vh;height:116.8vh;pointer-events:none;z-index:4;filter:drop-shadow(-1.2vh 1.4vh 1.6vh rgba(0,0,0,.6))}
+#wh:before{content:"";position:absolute;right:-34.2vh;top:5vh;width:90vh;height:90vh;border-radius:50%;background:radial-gradient(circle,rgba(4,9,22,.9) 0,rgba(5,12,30,.88) 70%,rgba(12,40,110,.75) 96%,rgba(30,90,220,.6) 100%)}
 #pl{position:absolute;right:0;top:0;width:0;height:0}
 .p{position:absolute;left:0;top:0;width:68vh;height:23vh;margin:-11.5vh 0 0 -34vh;box-sizing:border-box;border-radius:11.5vh;display:flex;align-items:center;justify-content:center;opacity:0;will-change:transform,opacity;
  transition:transform .46s cubic-bezier(.2,.8,.2,1),opacity .36s linear;
- background:linear-gradient(180deg,#27324a 0,#111a2c 34%,#070c18 62%,#0c1424 100%);border:.55vh solid #b9c3d2;
+ background:linear-gradient(180deg,#27324a 0,#111a2c 34%,#070c18 62%,#0c1424 100%);border:.4vh solid #aab6c8;
  box-shadow:inset 0 .7vh .7vh rgba(255,255,255,.22),inset 0 -1.6vh 2vh rgba(0,0,0,.7),inset 0 0 0 .25vh rgba(8,14,28,.9),0 .5vh 0 #5b6474,0 1.8vh 3vh rgba(0,0,0,.75)}
-.p img{width:76%;height:64%;object-fit:contain;filter:drop-shadow(0 .4vh .6vh rgba(0,0,0,.8))}
+.p img{width:78%;height:60%;object-fit:contain;filter:drop-shadow(0 .4vh .6vh rgba(0,0,0,.8))}
 .p:before{content:"";position:absolute;left:6%;right:6%;top:5%;height:38%;border-radius:10vh;background:linear-gradient(180deg,rgba(255,255,255,.2),rgba(255,255,255,0));pointer-events:none}
 .p:after{content:"";position:absolute;inset:-.55vh;border-radius:12vh;opacity:0;transition:opacity .3s linear;border:.6vh solid #f4f8ff;
  background:linear-gradient(180deg,#fbfcfe 0,#d3d9e2 30%,#9aa3b1 50%,#c6ccd6 66%,#eef1f5 84%,#aab2be 100%);
@@ -36,9 +37,10 @@ body[data-v=cons] #shade,body[data-v=cons] #bgc{display:none}#hint{display:none}
 #cn{position:absolute;left:6.6vh;top:16.2vh;font-size:8vh;font-weight:800;letter-spacing:-.02em;line-height:1.06;white-space:nowrap;text-shadow:0 .5vh 2.2vh rgba(0,10,40,.7)}
 #cn.sm{font-size:7vh;top:16.8vh}
 #ct{position:absolute;left:7vh;top:26.4vh;font-size:1.8vh;font-weight:700;letter-spacing:.3em;text-transform:uppercase;color:#c8d6f2}#ct b{color:#6fbaff;font-weight:800}
-#pod{position:absolute;left:10vh;top:57vh;width:104vh;height:45vh;object-fit:fill;pointer-events:none}
-.hp{position:absolute;left:4vh;top:29vh;width:108vh;height:52vh;object-fit:contain;object-position:center bottom;opacity:0;transform:translateY(2.4vh) scale(.94);will-change:transform,opacity;
- transition:opacity .34s linear,transform .5s cubic-bezier(.2,.8,.2,1);filter:drop-shadow(0 2.4vh 2.2vh rgba(0,5,25,.75))}
+#pod{position:absolute;left:16vh;top:57vh;width:104vh;height:45vh;object-fit:fill;pointer-events:none}
+#sh{position:absolute;left:30vh;top:70.5vh;width:78vh;height:15vh;border-radius:50%;background:radial-gradient(50% 50% at 50% 50%,rgba(0,4,18,.85) 0,rgba(0,6,24,.6) 45%,rgba(0,8,30,0) 100%);pointer-events:none}
+.hp{position:absolute;left:14vh;top:30vh;width:104vh;height:50vh;object-fit:contain;object-position:center bottom;opacity:0;transform:translateY(2.4vh) scale(.94);will-change:transform,opacity;
+ transition:opacity .34s linear,transform .5s cubic-bezier(.2,.8,.2,1);filter:drop-shadow(0 1.2vh .8vh rgba(0,4,20,.8)) drop-shadow(0 3.4vh 3vh rgba(0,6,30,.7))}
 .hp.on{opacity:1;transform:none}
 @keyframes rise{from{opacity:0;transform:translateY(1.6vh)}to{opacity:1;transform:none}}.in{animation:rise .42s cubic-bezier(.2,.8,.2,1) both}
 #hb{position:absolute;left:5.4vh;top:87vh;width:42vh;height:7.6vh;box-sizing:border-box;display:flex;align-items:center;justify-content:center;border-radius:4vh;font-size:3.3vh;font-weight:800;
@@ -50,10 +52,10 @@ body[data-v=cons] #shade,body[data-v=cons] #bgc{display:none}#hint{display:none}
  background:linear-gradient(180deg,rgba(40,52,78,.9),rgba(10,16,30,.92));border:.25vh solid rgba(190,205,230,.75);box-shadow:inset 0 .3vh .4vh rgba(255,255,255,.18),0 .8vh 1.6vh rgba(0,0,0,.5)}
 .hc i{font-style:normal;display:flex;align-items:center;justify-content:center;min-width:3vh;height:3vh;padding:0 .5vh;box-sizing:border-box;border-radius:1.6vh;background:#eef3fb;color:#0a1224;font-size:1.5vh;font-weight:900}
 #hc1{left:51vh}#hc2{left:68.5vh}
-#join{position:absolute;left:84vh;top:2.6vh;width:33vh;height:11.6vh;box-sizing:border-box;padding:1.1vh 1.2vh 1.1vh 11.6vh;border-radius:2vh;text-align:left;
- background:linear-gradient(180deg,rgba(26,38,64,.86),rgba(8,13,26,.9));border:.2vh solid rgba(160,200,255,.4);box-shadow:inset 0 .3vh .4vh rgba(255,255,255,.1),0 1vh 2.4vh rgba(0,0,0,.5)}
-#join small{display:block;font-size:1.2vh;font-weight:800;letter-spacing:.2em;color:#6fbaff}#join b{display:block;font-size:2.4vh;font-weight:900;margin-top:.5vh}
-#sub{font-size:1.4vh;color:#cfd8ea;margin-top:.5vh;line-height:1.25}#qr{position:absolute;left:1.1vh;top:1.1vh;width:9.4vh;height:9.4vh;border-radius:1vh;background:#fff;image-rendering:pixelated}
+#join{position:absolute;left:7vh;top:31.5vh;width:21vh;box-sizing:border-box;padding:1.5vh 1.5vh 1.4vh;border-radius:2.2vh;text-align:center;z-index:3;
+ background:linear-gradient(180deg,rgba(26,38,64,.9),rgba(8,13,26,.92));border:.25vh solid rgba(160,200,255,.5);box-shadow:inset 0 .3vh .4vh rgba(255,255,255,.12),0 1.2vh 2.6vh rgba(0,0,0,.55),0 0 2.4vh rgba(40,120,255,.3)}
+#join small{display:block;font-size:1.25vh;font-weight:800;letter-spacing:.2em;color:#6fbaff;margin-top:1.1vh}#join b{display:block;font-size:2.5vh;font-weight:900;margin-top:.4vh}
+#sub{font-size:1.4vh;color:#cfd8ea;margin-top:.4vh;line-height:1.25}#qr{display:block;width:18vh;height:18vh;border-radius:1.2vh;background:#fff;image-rendering:pixelated}
 #wifi{display:none}
 #lp{position:absolute;left:86vh;top:90vh;font-size:1.6vh;font-weight:700;letter-spacing:.3em;color:rgba(255,255,255,.5)}
 #gh{position:absolute;left:4vw;top:11vh;font-size:6vh;font-weight:900;letter-spacing:.01em}
@@ -97,7 +99,7 @@ body.nosnap #snap{display:none}
 <h1><i></i><span><small>ON NOW</small><b>RETRO</b><em>ARCADE</em></span></h1><div class="v" id="cons" data-testid="retro-consoles">
 <div id="wh" data-testid="retro-console-row"><img id="rgc" src="art/ra-ring-c.webp" alt=""><div id="pl"></div></div><div id="lp" data-testid="retro-console-position"></div><div id="ck" data-testid="retro-console-kicker"></div>
 <div id="cn" data-testid="retro-console-name"></div><div id="ct" data-testid="retro-console-info"></div>
-<img id="pod" src="art/ra-podium.webp" alt=""><img class="hp" id="hpa" alt=""><img class="hp" id="hpb" alt="">
+<img id="pod" src="art/ra-podium.webp" alt=""><div id="sh"></div><img class="hp" id="hpa" alt=""><img class="hp" id="hpb" alt="">
 <div id="hb" data-testid="retro-browse">Browse games</div><div class="hc" id="hc1" data-testid="retro-hint-browse"><i>▲▼</i>Browse</div><div class="hc" id="hc2" data-testid="retro-hint-open"><i>OK</i>Open</div>
 <div id="ab" data-testid="retro-about" style="position:absolute;right:3vh;bottom:2vh;font-size:1.6vh;letter-spacing:.12em;color:rgba(255,255,255,.5);z-index:5"></div><div id="join" data-testid="retro-join"><img id="qr" data-testid="retro-qr" alt="" src="/qr.png" onerror="this.style.visibility='hidden'"><small>PHONE CONTROLLER</small><b>Scan to play</b><div id="sub" data-testid="retro-players">Use your phone as a controller</div></div></div>
 <div class="v" id="gms" data-testid="retro-games"><div id="gh" data-testid="retro-games-title"></div><div id="gc" data-testid="retro-games-info"></div><div id="gl"></div><div id="lw"><div id="list" data-testid="retro-grid"></div></div><div id="sb"><div id="sbt"></div></div><div id="az" data-testid="retro-letters"></div><div id="azb" data-testid="retro-letter-big"></div><div id="azh" data-testid="retro-letter-hint">◀ ▶   Jump to a letter          ▲ ▼   Browse          OK   Play</div><div id="none" data-testid="retro-empty">No games here yet</div>
@@ -118,10 +120,10 @@ const esc=t=>String(t||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 const cover=g=>g.cover||('art/cov-'+g.id+'.jpg'),thumb=g=>g.thumb||cover(g),count=s=>inCon(s).length;
 const two=n=>(n<10?'0':'')+n;
 /* The wheel: one plate per console, each slid to its slot on the curve. Only transform and opacity change, so it stays smooth on a TV box. */
-const SLOT=[[-35,50,1],[-28.6,29.3,.66],[-28.6,70.7,.66],[-22.6,14.6,.53],[-22.6,85.4,.53],[-14,-5,.45],[-14,105,.45]],LIGHT={gb:1,dc:1,psp:1};
+const SLOT=[[-36,50,1],[-29.6,29.3,.66],[-29.6,70.7,.66],[-22.2,14.6,.53],[-22.2,85.4,.53],[-13,-5,.45],[-13,105,.45]],LIGHT={gb:1,dc:1,psp:1};
 let wheel=false,shown=-1,face=0;
 function place(){const n=CONS.length;document.querySelectorAll('#pl .p').forEach((e,i)=>{let d=i-ci;if(d>n/2)d-=n;if(d<-n/2)d+=n;const a=Math.min(3,Math.abs(d)),sl=SLOT[a==0?0:a*2-(d<0?1:0)];
-  e.style.transform='translate('+sl[0]+'vh,'+sl[1]+'vh) scale('+sl[2]+')';e.style.opacity=a>2?0:1;e.style.zIndex=4-a;e.classList.toggle('on',d==0)})}
+  e.style.transform='translate('+sl[0]+'vh,'+sl[1]+'vh) scale('+sl[2]+')';e.style.opacity=a>2?0:1;e.style.zIndex=a==0?6:3-a;e.classList.toggle('on',d==0)})}
 function drawCons(){const c=CONS[ci],n=count(c.sys);
  if(!wheel){wheel=true;$('pl').innerHTML=CONS.map(k=>'<div class="p'+(k.on?'':' off')+'" data-testid="retro-console-'+k.sys+'"><img'+(LIGHT[k.sys]?' class="w"':'')+' src="art/logo-'+k.sys+'.webp" alt=""></div>').join('');place();requestAnimationFrame(()=>requestAnimationFrame(place))}else place();
  $('ct').innerHTML=esc(c.tag.split(' · ')[0])+'  &nbsp;/&nbsp;  <b>'+(c.on?n+(n==1?' game':' games'):'Coming soon')+'</b>';$('hb').className=c.on?'':'off';$('hb').textContent=c.on?'Browse games':'Coming soon';
