@@ -104,6 +104,8 @@ class RemoteSession:
     host_public_ip: Optional[str] = None
     host_ws: Any = None
     phone_ws: set = field(default_factory=set)
+    # What this box's QR picture was last drawn for: it is only drawn again when that changes.
+    qr_for: Optional[str] = None
 
     def is_expired(self, now: Optional[float] = None) -> bool:
         now = now if now is not None else time.time()
@@ -543,7 +545,11 @@ async def host_register(request: Request, payload: dict = None):
         qr_image_url = None
         if _qr_writer is not None and _qr_dir is not None:
             try:
-                _qr_writer(_qr_dir / f"{sid}.png", qr_target)
+                # Boxes check in every few seconds; drawing the same picture each time kept the whole server busy.
+                png = _qr_dir / f"{sid}.png"
+                if sess.qr_for != qr_target or not png.exists():
+                    _qr_writer(png, qr_target)
+                    sess.qr_for = qr_target
                 qr_image_url = f"{_public_base_url}/assets/remote_qr/{sid}.png"
             except Exception:
                 qr_image_url = None

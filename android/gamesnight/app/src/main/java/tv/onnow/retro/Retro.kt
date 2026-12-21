@@ -93,7 +93,9 @@ class RetroHub(port: Int, private val asset: (String) -> InputStream?, private v
         val m = runCatching { JSONObject(text) }.getOrNull() ?: return
         when (m.optString("t")) {
             "ping" -> c.push("{\"t\":\"pong\"}")
-            "b" -> { val p = c.seat; val k = m.optInt("k", -1); if (p in 0..3 && k in 0..17) onButton(p, k, if (m.optInt("v") != 0) 1 else 0) }
+            "b" -> { val k = m.optInt("k", -1)
+                // An arcade pad's two white buttons press Start for player 1 or 2, whichever phone they are on.
+                val p = if (k == 3 && m.has("as") && c.seat in 0..3) m.optInt("as").coerceIn(0, 1) else c.seat; if (p in 0..3 && k in 0..17) onButton(p, k, if (m.optInt("v") != 0) 1 else 0) }
             // The thumb stick: how far it is pushed each way, -1 to 1. "off" means the phone went back to the arrows.
             "a" -> { val p = c.seat; if (p in 0..3) onStick(p, m.optDouble("x", 0.0).toFloat().coerceIn(-1f, 1f), m.optDouble("y", 0.0).toFloat().coerceIn(-1f, 1f), m.optInt("off") != 0) }
             "menu" -> if (c.seat in 0..3) onMenu()

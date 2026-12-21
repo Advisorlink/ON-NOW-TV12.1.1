@@ -57,7 +57,20 @@ body.k-arcade #st s{display:block}
 #st s.u{left:50%;top:1.2vmin;margin-left:-2.6vmin;border-top:0;border-bottom:4vmin solid #f4c400}#st s.d{left:50%;bottom:1.2vmin;margin-left:-2.6vmin;border-bottom:0;border-top:4vmin solid #f4c400}
 #st s.l{top:50%;left:1.2vmin;margin-top:-2.6vmin;border-left:0;border-right:4vmin solid #f4c400}#st s.r{top:50%;right:1.2vmin;margin-top:-2.6vmin;border-right:0;border-left:4vmin solid #f4c400}
 body.k-arcade .b{box-shadow:inset 0 1.4vmin 1.6vmin rgba(255,255,255,.5),inset 0 -1.8vmin 1.8vmin rgba(0,0,0,.35),0 0 0 1.1vmin #05060f,0 0 0 1.6vmin rgba(255,255,255,.18),0 1.4vmin 1.6vmin rgba(0,0,0,.6)}
-body.k-arcade .sm u{background:linear-gradient(180deg,#ffe25a,#e0a800)}
+body.k-arcade .row{display:none}
+/* The coin door: touch it to drop a coin in. */
+#coin{display:none;position:relative;width:24vmin;height:17vmin;border-radius:2.2vmin;background:linear-gradient(180deg,#d4d7e0 0,#9a9eab 55%,#6f7380 100%);box-shadow:inset 0 .6vmin 0 rgba(255,255,255,.6),inset 0 -.8vmin 0 rgba(0,0,0,.35),0 1vmin 1.8vmin rgba(0,0,0,.6)}
+body.k-arcade #coin{display:block}
+#coin:before{content:"";position:absolute;left:3vmin;top:2.6vmin;width:8vmin;height:11.8vmin;border-radius:1.2vmin;background:#11131c;box-shadow:inset 0 .8vmin 1.2vmin #000,0 .3vmin 0 rgba(255,255,255,.45)}
+#coin:after{content:"";position:absolute;left:6.4vmin;top:4.4vmin;width:1.2vmin;height:8.2vmin;border-radius:.6vmin;background:#000;box-shadow:0 0 0 .3vmin #3a3d49}
+#coin b{position:absolute;right:2.4vmin;top:2.6vmin;width:9.4vmin;height:11.8vmin;border-radius:1.2vmin;background:radial-gradient(circle at 50% 35%,#ff5a4a,#b3140f);box-shadow:inset 0 0 0 .4vmin #5d0806,0 0 1.6vmin rgba(255,60,40,.7);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:2.1vmin;line-height:1.25;font-weight:900;letter-spacing:.04em;color:#fff3c4;text-align:center;pointer-events:none}
+#coin b i{font-style:normal;font-size:4vmin}
+#coin.on{transform:translateY(.5vmin);filter:brightness(1.25)}
+/* The two white start buttons every cabinet has above the stick. */
+.ps{display:none;position:absolute;top:4vmin;width:15vmin;height:15vmin;margin-left:-7.5vmin;border-radius:50%;background:radial-gradient(circle at 40% 30%,#fff 0,#e9e9f2 45%,#b9b9c8 100%);box-shadow:inset 0 -1.2vmin 1.4vmin rgba(0,0,0,.25),0 0 0 1vmin #05060f,0 0 0 1.5vmin rgba(255,255,255,.18),0 1.2vmin 1.6vmin rgba(0,0,0,.6);align-items:center;justify-content:center;flex-direction:column;font-size:2.4vmin;font-weight:900;letter-spacing:.04em;color:#1d2a6b;line-height:1.1}
+.ps i{font-style:normal;font-size:5.2vmin;line-height:1}
+body.k-arcade .ps{display:flex}#p1{left:calc(50% - 38vmin)}#p2{left:calc(50% + 38vmin)}
+.ps.on{transform:translateY(.8vmin) scale(.96);filter:brightness(.85)}
 /* NES: the black face plate with its grey bands across the middle. */
 body.k-nes{--ink2:#e6e2d8;--ink3:#e6e2d8;--dp:#2a2a31}
 body.k-nes #pad:before{left:4vmin;right:4vmin;top:24vmin;bottom:5vmin;height:auto;border-radius:3vmin;background:repeating-linear-gradient(180deg,#77746c 0 5.4vmin,transparent 5.4vmin 9.4vmin) 50% 0/40vmin 100% no-repeat,#17171b;box-shadow:inset 0 .8vmin 1.6vmin rgba(0,0,0,.6)}
@@ -82,10 +95,12 @@ body.k-atari #kn{background:radial-gradient(circle at 40% 32%,#55555f 0,#1c1c22 
 <div id="pad" data-testid="retro-pad">
  <img id="gnl" src="gn.png" alt="" data-testid="pad-logo" onerror="this.style.display='none'">
  <div class="sh" id="bL" data-k="10" data-testid="pad-l">L</div><div class="sh" id="bR" data-k="11" data-testid="pad-r">R</div>
+  <div class="ps" id="p1" data-k="20" data-testid="pad-start-1"><i>1</i>PLAYER</div><div class="ps" id="p2" data-k="21" data-testid="pad-start-2"><i>2</i>PLAYERS</div>
   <div id="tg" data-testid="pad-stick-toggle">USE ARROWS</div>
   <div class="well" id="dw"><div id="dp" data-testid="pad-dpad"><i data-k="4,6"></i><i class="a u" data-k="4">&#9650;</i><i data-k="4,7"></i><i class="a l" data-k="6">&#9664;</i><i class="c"></i><i class="a r" data-k="7">&#9654;</i><i data-k="5,6"></i><i class="a d" data-k="5">&#9660;</i><i data-k="5,7"></i></div><div id="st" data-testid="pad-stick"><s class="u"></s><s class="d"></s><s class="l"></s><s class="r"></s><div id="kn"></div></div></div>
   <div id="mid"><div id="brand"><b>SUPER</b> RETRO</div><div id="who" data-testid="pad-player">…</div>
    <div class="row"><div class="sm" data-k="2" data-testid="pad-select"><u></u><span id="smA">SELECT</span></div><div class="sm" data-k="3" data-testid="pad-start"><u></u><span id="smB">START</span></div></div>
+   <div id="coin" data-k="2" data-testid="pad-coin"><b><i>25&cent;</i>INSERT<br>COIN</b></div>
    <div id="what" data-testid="pad-status"></div><div id="menu" data-testid="pad-menu">GAME LIST</div></div>
   <div class="well" id="bt"><div class="lz" id="lz1"></div><div class="lz" id="lz2"></div>
    <div id="face"></div></div>
@@ -140,7 +155,7 @@ function onWell(t){const r=$('dw').getBoundingClientRect();return Math.hypot(t.c
 function analog(x,y,force){if(!ANALOG.includes(skin))return;const n=Date.now();if(!force&&n-lastA<33)return;if(!force&&Math.abs(x-ax)<.03&&Math.abs(y-ay)<.03)return;lastA=n;ax=x;ay=y;send({t:'a',x:+x.toFixed(2),y:+y.toFixed(2)})}
 function state(m){me=m.p;dress(m.sys);mode();
  $('who').textContent=me<0?'Watching':'Player '+(me+1);$('who').style.background=me<0?'#777784':COL[me];
- $('what').textContent=me<0?'Four controllers are already connected':m.game?(skin=='arcade'?'Press COIN, then START · ':'')+m.game:skin=='arcade'?'Pick a game, then press the red button':'Pick a game with the arrows, then press '+(skin=='atari'?'FIRE':skin=='sms'?'2':'A');
+ $('what').textContent=me<0?'Four controllers are already connected':m.game?(skin=='arcade'?'Touch the coin slot, then a white button · ':'')+m.game:skin=='arcade'?'Pick a game, then press the red button':'Pick a game with the arrows, then press '+(skin=='atari'?'FIRE':skin=='sms'?'2':'A');
  $('menu').style.display=me<0?'none':'block'}
 function lost(on){$('lost').style.display=on?'block':'none';if(!sessionStorage.gn)return;
  if(!on){clearTimeout(gnT);gnT=0}else if(!gnT)gnT=setTimeout(()=>{gnT=0;const u='http://'+location.hostname+':'+sessionStorage.gn+'/';
@@ -158,13 +173,15 @@ setInterval(()=>check(false),3000);document.addEventListener('visibilitychange',
 $('name').value=localStorage.kName||'';
 $('go').onclick=()=>{localStorage.kName=$('name').value.trim()||'Player';full();join()};
 $('menu').addEventListener('touchstart',e=>{e.preventDefault();e.stopPropagation();send({t:'menu'})},{passive:false});$('menu').onclick=()=>send({t:'menu'});
+/* The cabinet's two start buttons press Start for player 1 or player 2, whoever's phone it is. */
+function sb(k,v){send(k>=20?{t:'b',k:3,as:k-20,v}:{t:'b',k,v})}
 /* Every finger is looked up under its own position, so thumbs can slide between arrows and hold two buttons at once. */
 function scan(touches){const now=new Set();let held=false;for(const t of touches){
   if(stickOn&&(t.identifier!=null?t.identifier===stId:stMouse)){held=true;const v=push(t);knob(v[0],v[1]);analog(v[0],v[1]);
    if(v[2]>.3){const ux=v[0]/v[2],uy=v[1]/v[2];if(ux>.38)now.add(7);if(ux<-.38)now.add(6);if(uy>.38)now.add(5);if(uy<-.38)now.add(4)}continue}
   let el=document.elementFromPoint(t.clientX,t.clientY);while(el&&el!=document.body&&!el.dataset.k)el=el.parentElement;if(el&&el.dataset&&el.dataset.k)el.dataset.k.split(',').forEach(k=>now.add(+k))}
  if(stickOn&&!held&&(ax||ay||$('kn').style.transform)){stId=null;knob(0,0);$('kn').style.transform='';analog(0,0,true)}
- let fresh=false;for(const k of now)if(!down.has(k)){send({t:'b',k,v:1});fresh=true}for(const k of down)if(!now.has(k))send({t:'b',k,v:0});down=now;
+ let fresh=false;for(const k of now)if(!down.has(k)){sb(k,1);fresh=true}for(const k of down)if(!now.has(k))sb(k,0);down=now;
  document.querySelectorAll('[data-k]').forEach(el=>{const ks=el.dataset.k.split(',');el.classList.toggle('on',ks.length==1&&now.has(+ks[0]))});
  if(fresh&&navigator.vibrate)navigator.vibrate(8)}
 const pad=$('pad');['touchstart','touchmove','touchend','touchcancel'].forEach(ev=>pad.addEventListener(ev,e=>{e.preventDefault();if(ev=='touchstart'&&stickOn&&stId==null)for(const t of e.changedTouches)if(onWell(t)){stId=t.identifier;break}scan(e.touches)},{passive:false}));
