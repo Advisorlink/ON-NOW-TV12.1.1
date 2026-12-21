@@ -2239,3 +2239,6 @@ Live TV runs as a web app at /otg-live.html for iPhone/iPad (2026-12-19): portra
 - 2026-12-22: Android web-app install now shows Installing/Installed on the page (a2hs.js); Games Night 3.29.0-60 console screen rebuilt to the bottom-rail reference. Details in CHANGELOG.md. Both unverified on real devices.
 
 - 2026-12-22: Games Night 3.29.1-61 console screen now blue, tilted-back rail, faster wheel (see CHANGELOG). Unverified on box.
+
+- 2026-12-21: Games Night 3.30.0-62 = approved v6 handoff built in (native 3D console rail + CRT game library, real games/QR/launch). 9 consoles: 7 approved + N64 + Arcade Classics (tile only, "Coming soon" - no arcade emulator yet). Unverified on box. See CHANGELOG.
+- P1 next: Arcade Classics playable (FBNeo core, romset upload, pad). P2: approved-quality art for N64/Arcade backdrops.

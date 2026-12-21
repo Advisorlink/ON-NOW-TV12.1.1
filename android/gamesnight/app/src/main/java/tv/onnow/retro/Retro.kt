@@ -162,6 +162,8 @@ class RetroHub(port: Int, private val asset: (String) -> InputStream?, private v
             for (k in arrayOf("cover", "snap")) it.optString(k).let { u -> if (u.startsWith("https://")) it.put(k, "/img?u=" + java.net.URLEncoder.encode(u, "UTF-8")) } }
         return list.toString()
     }
+    /** The library as the TV menu reads it. */
+    fun gamesJson() = games()
     fun game(id: String): JSONObject? = list().let { l -> (0 until l.length()).map { l.getJSONObject(it) }.firstOrNull { it.optString("id") == id } }
     /** The game as a file on the box, fetched first if it is not here yet (the newer players read the file themselves). */
     fun romFile(name: String): File? = if (name.contains("..") || name.contains('/')) null else fetched(name)
@@ -289,6 +291,25 @@ class MainActivity : Activity() {
     private val ui = Handler(Looper.getMainLooper())
     @Volatile private var game: Native? = null
     @Volatile private var nativeOk = true
+    /** The console rail and game library, drawn by the app itself; without it the web page draws the older menu. */
+    private var menu: tv.onnow.rail.ArcadeMenu? = null
+    @Volatile private var webPlay = false
+    private var port = 0
+    private var wait: Loading? = null
+    /** The app's own menu cannot run on this box: the web page draws the older one instead. */
+    private fun menuFailed() { val m = menu ?: return; menu = null; runCatching { root?.removeView(m); m.dispose() }; webPlay = false; web?.visibility = View.VISIBLE; web?.loadUrl("http://127.0.0.1:$port/tv/index.html") }
+    private fun waitOver() { pageReady = true; if (artReady) wait?.let { root?.removeView(it) } }
+    /** Reads the library off the screen thread and hands it to the menu; with a game id the menu opens on that game. */
+    private fun refreshGames(at: String? = null) { val h = hub ?: return; val m = menu ?: return
+        Thread { runCatching { m.setGames(h.gamesJson()) }; ui.post { if (at != null && menu === m) runCatching { m.focus(at) }.onFailure { menuFailed() }; waitOver() } }.start() }
+    /** Back on the menu, after a game or when one could not start. */
+    private fun toList(id: String?) { val m = menu
+        if (m == null) { js(if (id == null) "location.replace('index.html')" else "location.replace('index.html?at=$id')"); return }
+        webPlay = false; m.loading(null); m.visibility = View.VISIBLE; refreshGames(id) }
+    /** The backup player in the web page takes this game. */
+    private fun webStart(id: String, resume: Boolean) { val m = menu
+        if (m != null) { webPlay = true; m.loading(null); m.visibility = View.GONE; web?.visibility = View.VISIBLE; web?.loadUrl("http://127.0.0.1:$port/tv/index.html?play=$id" + if (resume) "&resume=1" else "") }
+        else js("location.replace('index.html?play=$id')") }
 
     /** One running game on the built-in emulator. */
     /** Which Nintendo DS emulator this box got: melonDS on 64-bit, the lighter 2015 DeSmuME on 32-bit, else the standard one. */
@@ -325,8 +346,8 @@ class MainActivity : Activity() {
     /** Every button, from a phone or the remote: to the running game, otherwise to the game list. */
     private fun stick(p: Int, x: Float, y: Float, off: Boolean) { val n = game ?: return; if (n.sys !in STICKS) return
         n.stick[p] = !off; n.view.sendMotionEvent(GLRetroView.MOTION_SOURCE_ANALOG_LEFT, if (off) 0f else x, if (off) 0f else y, p) }
-    private fun press(p: Int, k: Int, v: Int) { val n = game
-        if (n == null) { js("pad($p,$k,$v)"); return }
+    private fun press(p: Int, k: Int, v: Int, rep: Boolean = false) { val n = game
+        if (n == null) { val m = menu; if (m == null || webPlay) js("pad($p,$k,$v)") else if (v != 0) ui.post { if (game == null && !webPlay && menu === m) runCatching { m.pad(k, rep) }.onFailure { menuFailed() } }; return }
         // The four yellow C buttons of the Nintendo 64 are the right stick to the emulator.
         if (k in 14..17) { if (n.sys == "n64") { val h = n.held2[p]; h[k - 14] = v != 0
             n.view.sendMotionEvent(GLRetroView.MOTION_SOURCE_ANALOG_RIGHT, (if (h[3]) 1f else 0f) - (if (h[2]) 1f else 0f), (if (h[1]) 1f else 0f) - (if (h[0]) 1f else 0f), p) }; return }
@@ -345,7 +366,7 @@ class MainActivity : Activity() {
         val g = h.game(id) ?: return
         Thread {
             val old = g.optString("sys") in setOf("snes", "nes")
-            h.onFetch = { pc -> js("window.prog&&prog($pc)") }
+            h.onFetch = { pc -> js("window.prog&&prog($pc)"); ui.post { if (game == null) menu?.loading("Getting " + g.optString("title").take(40) + " ready…  $pc%") } }
             // PSP games draw their menus and text with files the player keeps beside it: unpack them the first time.
             if (g.optString("sys") == "psp") runCatching { val d = File(filesDir, "retro/sys").apply { mkdirs() }
                 if (!File(d, "PPSSPP/ppge_atlas.zim").isFile) java.util.zip.ZipInputStream(assets.open("retro/ppsspp.zip")).use { z -> while (true) { val e = z.nextEntry ?: break; val o = File(d, e.name)
@@ -353,7 +374,7 @@ class MainActivity : Activity() {
                     if (e.isDirectory) o.mkdirs() else { o.parentFile?.mkdirs(); o.outputStream().use { out -> z.copyTo(out) } } } } }
             val file = if (old) null else h.romFile(g.optString("file"))
             val rom = if (old) h.rom(g.optString("file")) else if (file != null) ByteArray(0) else null
-            ui.post { if (rom == null) { Toast.makeText(this, "That game could not be loaded. Check the internet connection and the free space on this box.", Toast.LENGTH_LONG).show(); js("location.replace('index.html?at=$id')") } else launch(h, g, rom, resume, file) }
+            ui.post { if (rom == null) { Toast.makeText(this, "That game could not be loaded. Check the internet connection and the free space on this box.", Toast.LENGTH_LONG).show(); toList(id) } else launch(h, g, rom, resume, file) }
         }.start()
     }
     private fun launch(h: RetroHub, g: JSONObject, rom: ByteArray, resume: Boolean, file: File? = null) {
@@ -382,15 +403,15 @@ class MainActivity : Activity() {
             made.lifecycleScope.launch {
                 v.getGLRetroEvents().first { it is GLRetroView.GLRetroEvents.FrameRendered }
                 if (state != null) withContext(Dispatchers.IO) { runCatching { v.unserializeState(state) } }
-                made.ready = true; web?.visibility = View.INVISIBLE; h.now(sys.take(8), g.optString("title").take(60))
+                made.ready = true; web?.visibility = View.INVISIBLE; menu?.let { it.visibility = View.GONE; it.loading(null) }; h.now(sys.take(8), g.optString("title").take(60))
             }
         } catch (t: Throwable) { fallback(n, id, sys) }
     }
     /** The built-in emulator cannot run on this box: play this game, and the rest of this visit, on the web one. */
     private fun fallback(n: Native?, id: String, sys: String = "snes") {
         // Only Super Nintendo and NES have a backup player; a newer console that will not start goes back to the list.
-        if (sys !in setOf("snes", "nes")) { if (n != null) close(n); Toast.makeText(this, "This game could not start on this box.", Toast.LENGTH_LONG).show(); js("location.replace('index.html?at=$id')"); return }
-        nativeOk = false; if (n != null) close(n); Toast.makeText(this, "Using the backup player for this game. Sound may be rougher.", Toast.LENGTH_LONG).show(); js("location.replace('index.html?play=$id')") }
+        if (sys !in setOf("snes", "nes")) { if (n != null) close(n); Toast.makeText(this, "This game could not start on this box.", Toast.LENGTH_LONG).show(); toList(id); return }
+        nativeOk = false; if (n != null) close(n); Toast.makeText(this, "Using the backup player for this game. Sound may be rougher.", Toast.LENGTH_LONG).show(); webStart(id, false) }
     private fun save(n: Native) { if (!n.ready) return; val h = hub ?: return
         runCatching { val s = n.view.serializeState(); if (s.isNotEmpty()) File(h.nativeState(n.id).path + ".tmp").let { it.writeBytes(s); it.renameTo(h.nativeState(n.id)) } }
         runCatching { val s = n.view.serializeSRAM(); if (s.isNotEmpty()) h.nativeState(n.id, "srm").writeBytes(s) }
@@ -399,7 +420,9 @@ class MainActivity : Activity() {
         runCatching { if (n.reg.currentState.isAtLeast(Lifecycle.State.CREATED)) n.reg.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY) }
         root?.removeView(n.view); hub?.now("", "") }
     /** Back, or Game list on controller 1: keep the game where it is and return to the list. */
-    private fun leave() { val n = game; if (n == null) { js("back()"); return }; save(n); close(n); js("location.replace('index.html?at=${n.id}')") }
+    private fun leave() { val n = game
+        if (n == null) { val m = menu; if (m == null || webPlay) js("back()") else if (!(runCatching { m.back() }.getOrElse { menuFailed(); true })) finish(); return }
+        save(n); close(n); toList(n.id) }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -408,14 +431,14 @@ class MainActivity : Activity() {
         @Suppress("DEPRECATION")
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
         val f = FrameLayout(this); f.setBackgroundColor(0xFF05061C.toInt()); root = f
-        val wait = Loading(this)
+        val wait = Loading(this); this.wait = wait
         f.addView(wait, FrameLayout.LayoutParams(-1, -1)); setContentView(f)
         ui.postDelayed({ if (!isFinishing && !isDestroyed) boot(f, wait) }, 60)
     }
     @SuppressLint("SetJavaScriptEnabled")
     private var pageReady = false; private var artReady = false
     private fun boot(f: FrameLayout, wait: Loading) {
-        var h: RetroHub? = null; var port = 0
+        var h: RetroHub? = null
         for (p in intArrayOf(8422, 8423, 8424)) { val t = RetroHub(p, { path -> runCatching { assets.open(path) }.getOrNull() }, File(filesDir, "retro")); if (runCatching { t.start(30000, true) }.isSuccess) { h = t; port = p; break } else t.shutdown() }
         if (h == null) { Toast.makeText(this, "Could not start Retro Arcade on this box", Toast.LENGTH_LONG).show(); finish(); return }
         hub = h; h.logoFile = File(cacheDir, "games-night.png")
@@ -430,7 +453,9 @@ class MainActivity : Activity() {
             @JavascriptInterface fun about(): String = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull().orEmpty() + " · " +
                 (if (android.os.Process.is64Bit()) "64-bit" else "32-bit") + " · DS " + dsCore()
             @JavascriptInterface fun warm(id: String) { Thread { runCatching { h.warm(id) } }.start() }
-            @JavascriptInterface fun ready() { ui.post { pageReady = true; if (artReady) f.removeView(wait) } }
+            @JavascriptInterface fun ready() { ui.post { if (menu == null) { pageReady = true; if (artReady) f.removeView(wait) } } }
+            /** The page has no game to play: true when the app's own menu takes the screen (on the game just left, if any). */
+            @JavascriptInterface fun menu(at: String): Boolean { if (menu == null) return false; h.now("", ""); ui.post { if (game == null) toList(at.takeIf { it.isNotEmpty() && Regex("[A-Za-z0-9_-]+").matches(it) }) }; return true }
             @JavascriptInterface fun look(sys: String) { h.look(sys.take(8)) }
             @JavascriptInterface fun now(sys: String, title: String) { h.now(sys.take(8), title.take(60)); if (sys.isNotEmpty()) { ui.postDelayed({ tap() }, 300); ui.postDelayed({ tap() }, 2500) } }
             /** True when the built-in emulator takes the game; false sends the page to the web one. */
@@ -440,12 +465,33 @@ class MainActivity : Activity() {
         h.onButton = { p, k, v -> press(p, k, v) }
         h.onMenu = { ui.post { leave() } }
         h.onStick = { p, x, y, off -> stick(p, x, y, off) }
-        h.onPlayers = { n -> js("players($n)") }
+        h.onPlayers = { n -> js("players($n)"); ui.post { menu?.players(n) } }
         f.addView(w, 0); ui.postDelayed({ f.removeView(wait) }, 20000)
+        runCatching {
+            val m = tv.onnow.rail.ArcadeMenu(this, object : tv.onnow.rail.ArcadeMenu.Host {
+                override fun open(url: String): InputStream = when {
+                    url.startsWith("/") || url.startsWith("http") -> (java.net.URL(if (url.startsWith("/")) "http://127.0.0.1:$port$url" else url).openConnection() as java.net.HttpURLConnection)
+                        .apply { connectTimeout = 8000; readTimeout = 20000 }.inputStream
+                    else -> assets.open("retro/tv/$url")
+                }
+                override fun play(id: String, resume: Boolean) { val g = h.game(id) ?: return
+                    menu?.loading("Loading " + g.optString("title").take(40) + "…")
+                    if (!nativeOk && g.optString("sys") in setOf("snes", "nes")) webStart(id, resume && h.webState(id).length() > 0) else startNative(id, resume) }
+                override fun warm(id: String) { Thread { runCatching { h.warm(id) } }.start() }
+                override fun look(sys: String) { h.look(sys.take(8)) }
+                override fun failed() { menuFailed() }
+            })
+            f.addView(m, 1, FrameLayout.LayoutParams(-1, -1)); menu = m
+            Thread { var b: ByteArray? = null; for (i in 0 until 6) { b = runCatching { qrPng(port) }.getOrNull(); if (b != null) break; Thread.sleep(2500) }
+                b?.let { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size) }?.let { q -> ui.post { menu?.setQr(q) } } }.start()
+            refreshGames()
+            // The box shows the list it already holds straight away and asks the servers behind the scenes: pick up anything new a few seconds later.
+            for (t in longArrayOf(4000, 9000, 15000, 24000, 40000)) ui.postDelayed({ if (game == null && !webPlay && !isFinishing) refreshGames() }, t)
+        }
         // A box that already holds the box art opens straight away; a first visit waits a few seconds for the one file at most.
         artReady = h.hasThumbs(); if (!artReady) ui.postDelayed({ artReady = true; if (pageReady) f.removeView(wait) }, 7000)
         Thread { runCatching { h.preload() }; ui.post { artReady = true; if (pageReady) f.removeView(wait) } }.start()
-        w.loadUrl("http://127.0.0.1:$port/tv/index.html")
+        if (menu == null) w.loadUrl("http://127.0.0.1:$port/tv/index.html")
     }
 
     /** The TV remote: arrows and OK work the game list and play as controller 1; Back saves and returns to the list, then leaves. */
@@ -458,12 +504,12 @@ class MainActivity : Activity() {
             KeyEvent.KEYCODE_BACK -> { if (e.action == KeyEvent.ACTION_UP) leave(); return true }
             else -> return super.dispatchKeyEvent(e)
         }
-        if (e.action == KeyEvent.ACTION_DOWN && (e.repeatCount == 0 || game == null && k in 4..7)) { press(0, k, 1); if (game == null && e.repeatCount > 12) press(0, k, 1); if (game == null && e.repeatCount > 40) press(0, k, 1) } else if (e.action == KeyEvent.ACTION_UP) press(0, k, 0)
+        if (e.action == KeyEvent.ACTION_DOWN && (e.repeatCount == 0 || game == null && k in 4..7)) { val r = e.repeatCount > 0; press(0, k, 1, r); if (game == null && e.repeatCount > 12) press(0, k, 1, r); if (game == null && e.repeatCount > 40) press(0, k, 1, r) } else if (e.action == KeyEvent.ACTION_UP) press(0, k, 0)
         return true
     }
-    override fun onPause() { val n = game; if (n != null) { save(n); n.reg.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE) } else js("save()"); web?.onPause(); super.onPause() }
-    override fun onResume() { super.onResume(); web?.onResume(); game?.reg?.handleLifecycleEvent(Lifecycle.Event.ON_RESUME) }
-    override fun onDestroy() { game?.let { close(it) }; hub?.shutdown(); web?.let { it.loadUrl("about:blank"); it.destroy() }; web = null; super.onDestroy() }
+    override fun onPause() { val n = game; if (n != null) { save(n); n.reg.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE) } else js("save()"); web?.onPause(); menu?.onPause(); super.onPause() }
+    override fun onResume() { super.onResume(); web?.onResume(); menu?.onResume(); game?.reg?.handleLifecycleEvent(Lifecycle.Event.ON_RESUME) }
+    override fun onDestroy() { game?.let { close(it) }; menu?.dispose(); hub?.shutdown(); web?.let { it.loadUrl("about:blank"); it.destroy() }; web = null; super.onDestroy() }
 }
 
 /** The opening screen: shown the moment Retro is chosen, while the consoles and box art are made ready. */
