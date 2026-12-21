@@ -12815,3 +12815,9 @@ User picked the final setup after testing; Settings → Performance section, HUD
 
 ## 2026-12-21 Games Night 3.27.4-56: DS on 32-bit boxes -> desmume2015
 - User box reports "32-bit · DS standard". Added armeabi-v7a libdesmume2015_libretro_android.so (buildbot nightly, DeSmuME 0.9.11 ARM-JIT). Retro.kt dsCore(): melonds (arm64) > desmume2015 (armv7) > desmume; NDS_2015 options (jit, block 100, frameskip 2, 4 cores, advanced timing off). Save marker file ext = core name; old saves not loaded into a different core. About line now shows core name. UNTESTED on box; risk: black screen (pixel format) or still slow -> next lever frameskip 3-4 or accept DS too heavy for 32-bit.
+
+## 2026-12-22 No-APK phone flow, Android web-app guide, splash, DS removed (Games Night 3.27.5-57)
+- get-apps.html + get-movies/get-livetv/get-tunes.html: every button now opens the web app (otg-movies.html, otg-live.html, /tunes) on ALL devices; APK download handlers bypassed by cloning the button (marker OPENWEB); install steps rewritten; iPhone-only links hidden. APK files still sit in /downloads (box App Store unaffected).
+- a2hs.js: Android support (droid): browser-menu steps, real "Install app" button via beforeinstallprompt (data-testid a2hs-install, only shown when Chrome offers it), "Not now, use it in the browser" link (?noguide=1), Apple badge hidden. Guide now shown on Android in otg/app.js, otg-live/box.js, tunes Login.jsx needsGuide. Tested with Android UA in preview browser only.
+- Splash: manifests background_color #000000 (icons are black squares; old #060914 made the square visible), name "On The Go <App> · Powered by ON NOW TV" (Android shows icon + name). Already-installed web apps pick this up only after Chrome refreshes the manifest or a re-add. Not seen on a phone.
+- Games Night: Nintendo DS removed from console wheel (tv/index.html CONS). User mentioned a new design image for a screen but NO image arrived with that message; asked.

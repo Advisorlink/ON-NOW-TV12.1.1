@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>On The Go  ·  Powered by On Now TV</title>
 <meta property="og:title" content="On The Go  ·  Powered by On Now TV">
-<meta property="og:description" content="Movies, Live TV and Tunes for your Android phone.">
-<meta name="description" content="Download ON NOW Movies, Live TV and Tunes for your Android phone or tablet.">
+<meta property="og:description" content="Movies, Live TV and Tunes for your phone.">
+<meta name="description" content="ON NOW Movies, Live TV and Tunes for your phone or tablet.">
 <meta name="theme-color" content="#060914">
 <meta name="robots" content="noindex,nofollow">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -210,9 +210,9 @@ footer{margin-top:72px;padding-top:22px;border-top:1px solid var(--hair);font-si
     <span class="mono">How to install</span>
     <h2>Three taps and you're in.</h2>
     <div class="steps">
-      <div><span class="mono">01</span><b>Tap Download</b><p>The app file saves to your phone. Movies is a big one, so use Wi-Fi and keep this page open while it fills up.</p></div>
-      <div><span class="mono">02</span><b>Open the file</b><p>Tap the download when it finishes. If Android asks, choose Settings, turn on "Allow from this source", then go back. If your phone asks, or shows a warning, give it permission to install: tap More details or Install anyway. It only asks because the app is not on the Play Store.</p></div>
-      <div><span class="mono">03</span><b>Tap Install</b><p>The app appears with your other apps. Sign in with the details Jason gave you.</p></div>
+      <div><span class="mono">01</span><b>Tap Open</b><p>The app opens straight away in your browser. There is nothing to download.</p></div>
+      <div><span class="mono">02</span><b>Add it to your Home screen</b><p>The app shows you how: on Android tap Install, on iPhone or iPad use Share, then "Add to Home Screen".</p></div>
+      <div><span class="mono">03</span><b>Open it and sign in</b><p>It sits with your other apps. Sign in with the details Jason gave you.</p></div>
     </div>
   </section>
 
@@ -248,7 +248,7 @@ footer{margin-top:72px;padding-top:22px;border-top:1px solid var(--hair);font-si
     <p class="keep" style="text-align:center;margin-left:auto;margin-right:auto" data-testid="pricing-private">This invite is just for you, so please keep the link to yourself.</p>
   </section>
 
-  <footer data-testid="get-apps-footer">On The Go  ·  Powered by On Now TV  ·  Available now for Android phones and tablets. Movies and Live TV also on iPhone and iPad; Music for Apple coming soon.</footer>
+  <footer data-testid="get-apps-footer">On The Go  ·  Powered by On Now TV  ·  Movies, Live TV and Music for Android phones, iPhone and iPad. Nothing to download.</footer>
 </div>
 <script>
 var note = document.getElementById('note');
@@ -306,7 +306,8 @@ inp.addEventListener('focus', function () { inp.select(); });
 document.getElementById('minus').addEventListener('click', function () { inp.value = Math.max(0, calc() - 1); calc(); });
 document.getElementById('plus').addEventListener('click', function () { inp.value = Math.min(MAX, calc() + 1); calc(); });
 
-if (/iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) { say('On iPhone or iPad? Movies, Live TV and Music are all ready for you.'); var dm = document.getElementById('dl-movies'), nd = dm.cloneNode(true); nd.href = 'otg-movies.html'; nd.classList.add('ios'); nd.querySelector('#lbl-movies').textContent = /iPhone|iPod/i.test(navigator.userAgent) ? 'Open on iPhone' : 'Open on iPad'; dm.parentNode.replaceChild(nd, dm); document.getElementById('ver-movies').style.display = 'none'; var dv = document.querySelector('[data-testid="download-livetv-button"]'); dv.href = 'otg-live.html'; dv.removeAttribute('download'); dv.classList.add('ios'); dv.querySelector('span').textContent = nd.querySelector('#lbl-movies').textContent; document.getElementById('ver-livetv').style.display = 'none'; var dt = document.querySelector('[data-testid="download-tunes-button"]'); dt.href = 'tunes'; dt.removeAttribute('download'); dt.classList.add('ios'); dt.querySelector('span').textContent = nd.querySelector('#lbl-movies').textContent; document.getElementById('ver-tunes').style.display = 'none'; }
+/* OPENWEB: every phone opens the apps from the browser and saves them to the Home screen; there is no file to download. */
+{ var UA = navigator.userAgent, PAD = /iPad/i.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); [].forEach.call(document.querySelectorAll('[data-testid^="iphone-"]'), function (x) { x.parentNode.style.display = 'none'; }); var dm = document.getElementById('dl-movies'), nd = dm.cloneNode(true); nd.href = 'otg-movies.html'; nd.classList.add('ios'); nd.querySelector('#lbl-movies').textContent = /iPhone|iPod/i.test(UA) ? 'Open on iPhone' : PAD ? 'Open on iPad' : /Android/i.test(UA) ? 'Open on phone' : 'Open app'; dm.parentNode.replaceChild(nd, dm); document.getElementById('ver-movies').style.display = 'none'; var dv = document.querySelector('[data-testid="download-livetv-button"]'); dv.href = 'otg-live.html'; dv.removeAttribute('download'); dv.classList.add('ios'); dv.querySelector('span').textContent = nd.querySelector('#lbl-movies').textContent; document.getElementById('ver-livetv').style.display = 'none'; var dt = document.querySelector('[data-testid="download-tunes-button"]'); dt.href = 'tunes'; dt.removeAttribute('download'); dt.classList.add('ios'); dt.querySelector('span').textContent = nd.querySelector('#lbl-movies').textContent; document.getElementById('ver-tunes').style.display = 'none'; }
 </script>
 <script>
 if(/\bapple\b/.test(document.documentElement.className))document.querySelectorAll('img.logo,img.otg').forEach(function(i){i.src='hub-assets/otg-logo.png';});

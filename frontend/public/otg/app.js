@@ -506,7 +506,7 @@ if (!ios && !alone && navigator.maxTouchPoints > 0 && document.documentElement.r
 }, true);
 function boot() {
   clearPages(); stage.innerHTML = ''; tabEls = {}; stack = []; tabsEl.hidden = true;
-  if (ios && !alone && !sessionStorage.getItem('otg-skip') && !/[?&]noguide/.test(location.search)) return guide();
+  if ((ios || /Android/i.test(navigator.userAgent)) && !alone && !sessionStorage.getItem('otg-skip') && !/[?&]noguide/.test(location.search)) return guide();
   if (!tok) return login();
   if (!profile) { stage.innerHTML = spinner; return (Object.keys(D).length ? Promise.resolve() : loadStore()).then(function () { if (!tok) return; if (profile) boot(); else { stage.innerHTML = ''; profilesPage(); } }); }
   tabsEl.hidden = false; goTab('home');

@@ -6,7 +6,7 @@ import { OtgLogo, Spinner } from './ui';
 const isStandalone = () => window.navigator.standalone === true || window.matchMedia?.('(display-mode: standalone)').matches;
 const isIos = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 /** iPhone and iPad run Music from the Home Screen, the same as Movies and Live TV. */
-export const needsGuide = () => isIos() && !isStandalone() && !/[?&]noguide/.test(window.location.search);
+export const needsGuide = () => (isIos() || /android/i.test(navigator.userAgent)) && !isStandalone() && !/[?&]noguide/.test(window.location.search);
 
 const Apple = () => (
     <div className="flex items-center gap-[6px] text-[17px] font-semibold ml-[6px] mb-[6px]" data-testid="apple-logo">
@@ -23,7 +23,7 @@ export function Guide() {
         const go = () => window.A2HS && root.current && window.A2HS.enhance(root.current, [...root.current.querySelectorAll('[data-step]')]);
         if (window.A2HS) { go(); return; }
         const sc = document.createElement('script');
-        sc.src = '/hub-assets/a2hs.js?v=1797764931'; sc.onload = go;
+        sc.src = '/hub-assets/a2hs.js?v=1797839159'; sc.onload = go;
         document.head.appendChild(sc);
     }, []);
     return (

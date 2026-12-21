@@ -165,5 +165,10 @@ else if (!/Android/i.test(navigator.userAgent)) { document.getElementById('meta'
 <script src="hub-assets/gate.js?v=3"></script>
 <script src="hub-assets/install.js?v=4"></script>
 <script>if(/\bapple\b/.test(document.documentElement.className))document.querySelectorAll('img.otg').forEach(function(i){i.src='hub-assets/otg-logo.png';});</script>
+<script>/* OPENWEB: the app opens in the browser; there is no file to download. */
+(function(){var o=document.getElementById('dl');if(!o)return;var n=o.cloneNode(true);n.href='tunes';n.removeAttribute('download');n.removeAttribute('role');o.parentNode.replaceChild(n,o);
+var l=n.querySelector('#lbl')||n.querySelector('span'),v=n.querySelector('#ver');if(v){v.removeAttribute('id');v.textContent='Opens in your browser';}if(l){if(l.firstChild&&l.firstChild.nodeType===3)l.firstChild.nodeValue='Open app';else l.textContent='Open app';}
+[['Tap Open app','Music opens straight away in your browser. There is nothing to download.'],['Add it to your Home screen','The app shows you how: on Android tap Install, on iPhone or iPad use Share, then "Add to Home Screen".'],['Open it and sign in','It sits with your other apps. Sign in with the details Jason gave you.']].forEach(function(t,i){var s=document.querySelector('[data-testid="install-step-'+(i+1)+'"]');if(!s)return;var b=s.querySelector('b'),p=s.querySelector('p');if(b)b.textContent=t[0];if(p)p.textContent=t[1];});
+[].forEach.call(document.querySelectorAll('[data-testid^="install-step-"]'),function(s,i){if(i>2)s.style.display='none';});})();</script>
 </body>
 </html>

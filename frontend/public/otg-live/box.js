@@ -235,5 +235,5 @@
     OTG.guide = true; document.body.appendChild(d);
     if (window.A2HS) window.A2HS.enhance(d, [].slice.call(d.querySelectorAll('[data-step]')));
   }
-  if (ios && !alone && !/[?&]noguide/.test(location.search)) guide(); else if (tok) signedIn(); else login();
+  if ((ios || /Android/i.test(navigator.userAgent)) && !alone && !/[?&]noguide/.test(location.search)) guide(); else if (tok) signedIn(); else login();
 })();

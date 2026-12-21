@@ -1,11 +1,11 @@
 {
- "name": "On The Go Movies",
+ "name": "On The Go Movies · Powered by ON NOW TV",
  "short_name": "On The Go",
  "start_url": "/otg-movies.html",
  "scope": "/otg",
  "display": "standalone",
  "orientation": "any",
- "background_color": "#060914",
+ "background_color": "#000000",
  "theme_color": "#060914",
  "icons": [
   {

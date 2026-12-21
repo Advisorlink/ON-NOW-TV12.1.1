@@ -3,13 +3,16 @@
 (function () {
   var ua = navigator.userAgent;
   var pad = /iPad/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var droid = /Android/i.test(ua) && !/iPhone|iPad/.test(ua), ask = null;
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); ask = e; var b = document.querySelector('[data-testid="a2hs-install"]'); if (b) b.style.display = 'block'; });
   var chrome = /CriOS/.test(ua), other = /FxiOS|EdgiOS|OPiOS|DuckDuckGo/.test(ua);
   var inApp = /FBAN|FBAV|FB_IAB|Instagram|Messenger|Line\/|GSA\/|Snapchat|TikTok|musical_ly|LinkedInApp|Twitter|Pinterest|WhatsApp|MicroMessenger/i.test(ua) || (/iPhone|iPad|iPod/.test(ua) && !/Safari\//.test(ua));
   var ver = +((ua.match(/Version\/(\d+)/) || [])[1] || 0);
   var where = pad || chrome || other ? 'top' : ver >= 26 ? 'corner' : 'bottom';
-  var name = chrome ? 'Chrome' : other ? 'your browser' : 'Safari';
+  var name = droid || chrome ? 'Chrome' : other ? 'your browser' : 'Safari';
 
   function steps() {
+    if (droid) return ['Tap the \u22EE menu at the top right of your browser', 'Choose "Add to Home screen" (or "Install app")', 'Tap Install, then open it from your Home screen'];
     var one = chrome ? 'Tap the Share button at the top right of Chrome, in the address bar'
       : other ? 'Tap the menu button, then Share'
         : pad ? 'Tap the Share button at the top right of Safari. If it is not there, tap \u2022\u2022\u2022 first'
@@ -26,21 +29,31 @@
     rows.forEach(function (r, i) {
       var s = r.querySelector('[data-a2hs]'); if (s && t[i]) s.textContent = t[i];
     });
+    if (droid) {
+      [].forEach.call(root.querySelectorAll('[data-testid="apple-logo"],.ap,[data-apple]'), function (x) { x.style.display = 'none'; });
+      [].forEach.call(root.querySelectorAll('p,div'), function (x) { if (!x.children.length && /iPhone or iPad/.test(x.textContent)) x.textContent = 'It runs as an app on your phone, with nothing to download. Add it to your Home screen once and it opens like any other app.'; });
+      var last = rows[rows.length - 1], w = document.createElement('div');
+      w.style.cssText = 'font-size:' + px + 'px;margin-top:1.2em;max-width:34em';
+      w.innerHTML = '<button type="button" data-testid="a2hs-install" style="display:' + (ask ? 'block' : 'none') + ';width:100%;font:800 1.05em inherit;font-family:inherit;color:#07101C;background:#9FE3FA;border:0;border-radius:99em;padding:.95em 1.4em;margin-bottom:1em">Install app</button>'
+        + '<a data-testid="a2hs-skip" href="' + location.pathname + '?noguide=1" style="display:inline-block;font-weight:600;font-size:.9em;color:inherit;opacity:.65;text-decoration:underline">Not now, use it in the browser</a>';
+      w.querySelector('button').onclick = function () { if (ask) { ask.prompt(); ask = null; this.style.display = 'none'; } };
+      last.parentNode.insertBefore(w, last.nextSibling);
+    }
     var box = document.createElement('div');
     box.style.cssText = 'font-size:' + px + 'px;margin-bottom:1em;max-width:34em';
     if (inApp) {
       box.setAttribute('data-testid', 'a2hs-open-safari');
       box.innerHTML = '<div style="border:1.5px solid #9FE3FA;border-radius:1em;padding:1em;background:rgba(159,227,250,.08)"><div style="font-weight:800;font-size:1.1em">Open this page in Safari first</div>'
-        + '<div style="font-weight:400;font-size:.9em;line-height:1.5;opacity:.8;margin:.4em 0 .9em">It is open inside another app, which cannot add it to your Home Screen. Copy the link, open Safari, and paste it into the address bar.</div>'
+        + '<div style="font-weight:400;font-size:.9em;line-height:1.5;opacity:.8;margin:.4em 0 .9em">It is open inside another app, which cannot add it to your Home Screen. Copy the link, open ' + name + ', and paste it into the address bar.</div>'
         + '<button type="button" data-testid="a2hs-copy-link" style="font:700 1em inherit;font-family:inherit;color:#07101C;background:#9FE3FA;border:0;border-radius:99em;padding:.7em 1.4em">Copy link</button></div>';
       var b = box.querySelector('button');
       b.onclick = function () {
-        var url = location.href.split('#')[0], done = function () { b.textContent = 'Link copied. Now open Safari'; };
-        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, function () { window.prompt('Copy this link, then paste it in Safari', url); });
-        else window.prompt('Copy this link, then paste it in Safari', url);
+        var url = location.href.split('#')[0], done = function () { b.textContent = 'Link copied. Now open ' + name; };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, function () { window.prompt('Copy this link, then paste it in ' + name, url); });
+        else window.prompt('Copy this link, then paste it in ' + name, url);
       };
       root.insertBefore(box, rows[0]);
     }
   }
-  window.A2HS = { enhance: enhance, where: where, inApp: inApp };
+  window.A2HS = { droid: droid, enhance: enhance, where: where, inApp: inApp };
 })();

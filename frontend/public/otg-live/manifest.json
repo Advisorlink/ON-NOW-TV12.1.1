@@ -1,14 +1,24 @@
 {
- "name": "On The Go Live TV",
+ "name": "On The Go Live TV · Powered by ON NOW TV",
  "short_name": "LIVE TV",
  "start_url": "/otg-live.html",
  "scope": "/",
  "display": "standalone",
  "orientation": "any",
- "background_color": "#060914",
+ "background_color": "#000000",
  "theme_color": "#060914",
  "icons": [
-  {"src": "/hub-assets/otg-live-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
-  {"src": "/hub-assets/otg-live-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"}
+  {
+   "src": "/hub-assets/otg-live-icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "/hub-assets/otg-live-icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  }
  ]
 }

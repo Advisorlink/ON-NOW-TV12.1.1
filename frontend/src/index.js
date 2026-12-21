@@ -25,7 +25,7 @@ if (IS_TUNES) {
     const head = document.head;
     const tag = (name, attrs) => { const el = document.createElement(name); Object.entries(attrs).forEach(([k, v]) => el.setAttribute(k, v)); head.appendChild(el); };
     head.querySelectorAll('link[rel="manifest"], link[rel="apple-touch-icon"], meta[name="theme-color"], meta[name="viewport"]').forEach((el) => el.remove());
-    tag("link", { rel: "manifest", href: "/tunes-assets/manifest.json?v=1797764931" });
+    tag("link", { rel: "manifest", href: "/tunes-assets/manifest.json?v=1797839159" });
     tag("link", { rel: "apple-touch-icon", href: "/tunes-assets/icon-180.png?v=1797764931" });
     tag("meta", { name: "viewport", content: "width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" });
     tag("meta", { name: "theme-color", content: "#060914" });
