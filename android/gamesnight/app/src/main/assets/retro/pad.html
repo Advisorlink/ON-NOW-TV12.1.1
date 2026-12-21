@@ -50,14 +50,20 @@ body.nosh .sh,body.nolz .lz,.sm.off{display:none}
 /* Arcade: a cabinet panel with a red ball-top stick, arrows round it and plain coloured buttons. */
 body.k-arcade{--p1:#1d2a6b;--p2:#131c4d;--p3:#0a0f2e;--rim:#f4c400;--w1:#0e1437;--w2:#070a1f;--b1:#0e1437;--b2:#070a1f;--dp:#0b0b0e;--ink:#ffd21f;--ink2:#9fb4ff;--ink3:#dfe6ff}
 body.k-arcade #pad:before{height:100%;background:repeating-linear-gradient(115deg,rgba(255,255,255,.035) 0 3vmin,transparent 3vmin 9vmin),radial-gradient(circle at 50% 120%,rgba(217,32,47,.35),transparent 60%)}
-body.k-arcade #st{width:52vmin;height:52vmin;background:radial-gradient(circle,#05060f 0,#0d1230 62%,#1a2360 100%);box-shadow:inset 0 1vmin 2.4vmin rgba(0,0,0,.8),0 0 0 .8vmin #f4c400,0 0 3vmin rgba(244,196,0,.45)}
-body.k-arcade #kn{width:27vmin;height:27vmin;margin:-13.5vmin 0 0 -13.5vmin;background:radial-gradient(circle at 36% 28%,#ff9d9d 0,#f02a3a 26%,#c2101f 62%,#7d0812 100%);box-shadow:0 1.6vmin 3vmin rgba(0,0,0,.7),inset 0 -1.2vmin 1.6vmin rgba(0,0,0,.35),inset 0 1vmin 1.4vmin rgba(255,255,255,.35)}
+body.k-arcade #st{width:calc(var(--u)*60);height:calc(var(--u)*60);background:radial-gradient(circle,#05060f 0,#0d1230 62%,#1a2360 100%);box-shadow:inset 0 1vmin 2.4vmin rgba(0,0,0,.8),0 0 0 .8vmin #f4c400,0 0 3vmin rgba(244,196,0,.45)}
+body.k-arcade #kn{width:calc(var(--u)*32);height:calc(var(--u)*32);margin:calc(var(--u)*-16) 0 0 calc(var(--u)*-16);background:radial-gradient(circle at 36% 28%,#ff9d9d 0,#f02a3a 26%,#c2101f 62%,#7d0812 100%);box-shadow:0 1.6vmin 3vmin rgba(0,0,0,.7),inset 0 -1.2vmin 1.6vmin rgba(0,0,0,.35),inset 0 1vmin 1.4vmin rgba(255,255,255,.35)}
 #st s{display:none;position:absolute;width:0;height:0;border:2.6vmin solid transparent;pointer-events:none}
 body.k-arcade #st s{display:block}
 #st s.u{left:50%;top:1.2vmin;margin-left:-2.6vmin;border-top:0;border-bottom:4vmin solid #f4c400}#st s.d{left:50%;bottom:1.2vmin;margin-left:-2.6vmin;border-bottom:0;border-top:4vmin solid #f4c400}
 #st s.l{top:50%;left:1.2vmin;margin-top:-2.6vmin;border-left:0;border-right:4vmin solid #f4c400}#st s.r{top:50%;right:1.2vmin;margin-top:-2.6vmin;border-right:0;border-left:4vmin solid #f4c400}
 body.k-arcade .b{box-shadow:inset 0 1.4vmin 1.6vmin rgba(255,255,255,.5),inset 0 -1.8vmin 1.8vmin rgba(0,0,0,.35),0 0 0 1.1vmin #05060f,0 0 0 1.6vmin rgba(255,255,255,.18),0 1.4vmin 1.6vmin rgba(0,0,0,.6)}
 body.k-arcade .row{display:none}
+/* A cabinet's control panel laid flat: the stick out to the left, six big buttons filling the right. Everything shrinks together on a shorter phone. */
+body.k-arcade{--u:min(1vmin,.46vw)}
+body.k-arcade #dw{left:calc(var(--u)*36);width:calc(var(--u)*64);height:calc(var(--u)*64)}
+body.k-arcade #tg{left:calc(var(--u)*36)}
+body.k-arcade #bt{right:calc(var(--u)*46);width:calc(var(--u)*84);height:calc(var(--u)*64);border-radius:calc(var(--u)*12)}
+body.k-arcade #mid{width:30vmin;min-width:0}
 /* The coin door: touch it to drop a coin in. */
 #coin{display:none;position:relative;width:24vmin;height:17vmin;border-radius:2.2vmin;background:linear-gradient(180deg,#d4d7e0 0,#9a9eab 55%,#6f7380 100%);box-shadow:inset 0 .6vmin 0 rgba(255,255,255,.6),inset 0 -.8vmin 0 rgba(0,0,0,.35),0 1vmin 1.8vmin rgba(0,0,0,.6)}
 body.k-arcade #coin{display:block}
@@ -69,7 +75,7 @@ body.k-arcade #coin{display:block}
 /* The two white start buttons every cabinet has above the stick. */
 .ps{display:none;position:absolute;top:4vmin;width:15vmin;height:15vmin;margin-left:-7.5vmin;border-radius:50%;background:radial-gradient(circle at 40% 30%,#fff 0,#e9e9f2 45%,#b9b9c8 100%);box-shadow:inset 0 -1.2vmin 1.4vmin rgba(0,0,0,.25),0 0 0 1vmin #05060f,0 0 0 1.5vmin rgba(255,255,255,.18),0 1.2vmin 1.6vmin rgba(0,0,0,.6);align-items:center;justify-content:center;flex-direction:column;font-size:2.4vmin;font-weight:900;letter-spacing:.04em;color:#1d2a6b;line-height:1.1}
 .ps i{font-style:normal;font-size:5.2vmin;line-height:1}
-body.k-arcade .ps{display:flex}#p1{left:calc(50% - 38vmin)}#p2{left:calc(50% + 38vmin)}
+body.k-arcade .ps{display:flex}#p1{left:calc(50% - 30vmin)}#p2{left:calc(50% + 30vmin)}
 .ps.on{transform:translateY(.8vmin) scale(.96);filter:brightness(.85)}
 /* NES: the black face plate with its grey bands across the middle. */
 body.k-nes{--ink2:#e6e2d8;--ink3:#e6e2d8;--dp:#2a2a31}
@@ -136,13 +142,13 @@ Object.assign(PADS,{
  psp:{brand:'<b>POCKET</b> STATION',sh:1,b:[['△',9,'#1f9d6b',21,3.5],['○',8,'#d9364a',38.5,21],['✕',0,'#3f6fd1',21,38.5],['□',1,'#c05a9c',3.5,21]]},
  nds:{brand:'<b>DUAL</b> RETRO',sh:1,b:[['X',9,G,21,3.5],['A',8,G,38.5,21],['B',0,G,21,38.5],['Y',1,G,3.5,21]]}});
 /* Arcade: a stick and six buttons (three punches over three kicks in fighting games); Coin first, then Start. */
-PADS.arcade={brand:'<b>ARCADE</b> CLASSICS',sm:['COIN','START'],b:[['',1,'#f4c400',3,10,0,16],['',9,'#1fa04c',23,6,0,16],['',10,'#2e9bff',43,2,0,16],['',0,'#e8212f',3,32,0,16],['',8,'#f1f1f6',23,28,0,16],['',11,'#ff3ea5',43,24,0,16]]};
+PADS.arcade={brand:'<b>ARCADE</b> CLASSICS',sm:['COIN','START'],b:[['',1,'#f4c400',4,7,0,24],['',9,'#1fa04c',30,4.5,0,24],['',10,'#2e9bff',56,3,0,24],['',0,'#e8212f',4,36,0,24],['',8,'#f1f1f6',30,33.5,0,24],['',11,'#ff3ea5',56,32,0,24]]};
 PADS.gbc=PADS.gb;PADS.gg=PADS.sms;
 let skin='';
 function dress(sys){const key=PADS[sys]?sys:'snes';if(key==skin)return;skin=key;const c=PADS[key],sm=c.sm||['SELECT','START'];
  document.body.className='k-'+(key=='gbc'?'gb':key=='gg'?'sms':key)+(c.sh?'':' nosh')+(c.lz?'':' nolz');
  $('brand').innerHTML=c.brand;const sk=c.shk||[10,11],sn=c.shn||['L','R'];$('bL').dataset.k=sk[0];$('bR').dataset.k=sk[1];$('bL').textContent=sn[0];$('bR').textContent=sn[1];$('smA').textContent=sm[0];$('smB').textContent=sm[1];$('smA').parentNode.classList.toggle('off',!sm[0]);
- $('face').innerHTML=c.b.map(b=>{const z=b[6]||20;return '<div class="b'+(b[5]?' dark':'')+'" data-k="'+b[1]+'" data-testid="pad-btn-'+b[1]+'" style="background:'+b[2]+';left:'+b[3]+'vmin;top:'+b[4]+'vmin;width:'+z+'vmin;height:'+z+'vmin;font-size:'+(b[0].length>1?z*.2:z*.39)+'vmin">'+b[0]+'</div>'}).join('')}
+ $('face').innerHTML=c.b.map(b=>{const z=b[6]||20;return '<div class="b'+(b[5]?' dark':'')+'" data-k="'+b[1]+'" data-testid="pad-btn-'+b[1]+'" style="background:'+b[2]+';left:calc(var(--u,1vmin)*'+b[3]+');top:calc(var(--u,1vmin)*'+b[4]+');width:calc(var(--u,1vmin)*'+z+');height:calc(var(--u,1vmin)*'+z+');font-size:'+(b[0].length>1?z*.2:z*.39)+'vmin">'+b[0]+'</div>'}).join('')}
 dress('snes');
 const STICK=['n64','ps1','dc','psp','arcade','atari'],ANALOG=['n64','dc','psp'];let stickOn=false,stId=null,stMouse=false,lastA=0,ax=0,ay=0;
 function mode(){const c=localStorage.padStick;stickOn=c==null?STICK.includes(skin):c=='1';document.body.classList.toggle('stick',stickOn);$('tg').textContent=stickOn?'USE ARROWS':'USE STICK';

@@ -5,6 +5,8 @@ import asyncio
 import difflib
 import io
 import json
+import os
+import threading
 import re
 import shutil
 import subprocess
@@ -60,7 +62,7 @@ def _public(g: dict) -> dict:
     out["rom"] = f"retro/rom/{g['id']}"
     out["cover"] = f"retro/cover/{g['id']}?v={g['cover_at']}" if g.get("cover_at") else None
     out["snap"] = f"retro/snap/{g['id']}?v={g['snap_at']}" if g.get("snap_at") else None
-    for k in ("genre", "year", "maker", "needs", "hidden"):
+    for k in ("genre", "year", "maker", "needs", "hidden", "core"):
         if g.get(k):
             out[k] = g[k]
     return out
@@ -290,71 +292,213 @@ def _unpack(path: Path, name: str, why: str):
     return found, ignored
 
 
-_fbneo_sets: dict | None = None
+# The box has two arcade players. "mame2003" plays the classic MAME 0.78 collection (the one most arcade packs are); "fbneo" plays
+# FinalBurn Neo's own, newer sets. The same game is often a different zip in each, so every zip is matched to the player it fits.
+ARCADE_CORES = ("mame2003", "fbneo")
+_arc_sets: dict[str, dict] = {}
+_arc_crc: dict[str, dict] = {}
+DAT_V = 4   # raised when the arcade lists or the way zips are matched to them change: games already in the library are then checked again
 
 
-def _fbneo() -> dict:
-    """Every arcade set the box's arcade player knows: name -> [full title, year, maker, sets it also needs, is a system file, is a variant]."""
-    global _fbneo_sets
-    if _fbneo_sets is None:
+def _sets(core: str) -> dict:
+    """Every set one arcade player knows: name -> [full title, year, maker, sets it also needs, is a system file, is a variant, its own chips, chips shared with its parent]."""
+    if core not in _arc_sets:
         try:
-            _fbneo_sets = json.loads(Path(__file__).with_name("fbneo.json").read_text())
+            _arc_sets[core] = json.loads(Path(__file__).with_name(f"{core}.json").read_text())
         except (OSError, ValueError):
-            _fbneo_sets = {}
-    return _fbneo_sets
+            _arc_sets[core] = {}
+    return _arc_sets[core]
 
 
-def _arcade_entry(stem: str) -> dict:
-    """What the library says about an arcade set: its real title and year, what else it needs, and whether boxes can play it."""
-    info = _fbneo().get(stem)
+def _by_chip(core: str) -> dict:
+    """Which of a player's sets each chip (by its checksum) belongs to."""
+    if core not in _arc_crc:
+        idx: dict[str, list[str]] = {}
+        for n, v in _sets(core).items():
+            for c in v[6].split():
+                idx.setdefault(c, []).append(n)
+        _arc_crc[core] = idx
+    return _arc_crc[core]
+
+
+def _identify(path: Path, stem: str) -> tuple[str, str, bool, bool]:
+    """Which arcade set a zip really is and which player it fits, judged by the chips inside it rather than its file name alone.
+    Returns (player, set name, all of the set's own chips are there, the parent's chips are in the zip too); player is "" when neither has anything like it."""
+    try:
+        with zipfile.ZipFile(path) as z:
+            have = {f"{i.CRC:08x}" for i in z.infolist() if not i.is_dir()}
+    except (zipfile.BadZipFile, OSError):
+        return "", "", False, False
+    best, key = ("", ""), None
+    for rank, core in enumerate(ARCADE_CORES):
+        sets = _sets(core)
+        cand = {n for c in have for n in _by_chip(core).get(c, ())}
+        if stem in sets:
+            cand.add(stem)
+        for n in cand:
+            own, merged = sets[n][6].split(), sets[n][7].split()
+            hit, shared = sum(1 for c in own if c in have), sum(1 for c in merged if c in have)
+            whole = hit == len(own) and hit + shared > 0
+            cover = (hit + shared) / max(1, len(own) + len(merged))
+            k = (whole, cover >= 1.0, n == stem, cover, -rank, not sets[n][5], n)
+            if key is None or k > key:
+                best, key = (core, n), k
+    if key is None:
+        return "", "", False, False
+    if key[0]:
+        return best[0], best[1], True, key[1]
+    # Nothing fits exactly. Trust the file's own name if a player knows it (system files differ a lot between versions), else take a near match.
+    for core in ARCADE_CORES:
+        if stem in _sets(core):
+            return core, stem, bool(_sets(core)[stem][4]), False
+    return (best[0], best[1], False, False) if key[3] >= 0.8 else ("", "", False, False)
+
+
+def _arcade_entry(stem: str, core: str = "", whole: bool = True) -> dict:
+    """What the library says about an arcade set: its real title and year, what else it needs, which player runs it, and whether boxes can play it."""
+    info = _sets(core).get(stem) if core else None
     if not info:
-        return {"title": f"{stem} (not supported by the arcade player)", "source": stem, "unsupported": True, "art_v": ART_V}
-    full, year, maker, needs, bios, clone = info
-    out = {"title": (full if clone else re.sub(r"\s*\([^\)]*\)\s*$", "", full) or full)[:80], "source": full, "needs": needs}
+        return {"title": f"{stem} (not supported by the arcade player)", "source": stem, "unsupported": True, "art_v": ART_V, "dat_v": DAT_V}
+    full, year, maker, needs, bios, clone = info[:6]
+    out = {"title": (full if clone else re.sub(r"\s*\([^\)]*\)\s*$", "", full) or full)[:80], "source": full, "needs": needs, "core": core, "dat_v": DAT_V}
     if year.isdigit():
         out["year"] = year
     if maker:
         out["maker"] = maker
+    if not whole:
+        out["odd"] = True   # some of its chips differ from what the player expects: it may not start
+    if len(info) > 8 and info[8]:
+        out["rough"] = True   # the player itself lists this game as not working properly
     if bios:
         out.update(hidden=True, art_v=ART_V)   # a system file other games need: fetched by boxes, never listed
     return out
 
 
+def _arcade_stem(name: str) -> str:
+    """The set name a zip was given, without what a browser or file manager adds to a second copy ("pacman (1).zip", "pacman - Copy.zip")."""
+    stem = re.sub(r"(\s*\(\d+\)|\s*-\s*copy(\s*\(\d+\))?)+$", "", Path(name).stem.strip(), flags=re.I)
+    return re.sub(r"[^a-z0-9_]+", "", stem.lower())[:40]
+
+
+def _file_arcade(games: dict, src: Path, name: str, move: bool) -> dict | None:
+    """Files one arcade zip under the set it really is. Call with the lock held."""
+    given = _arcade_stem(name)
+    if not given or not zipfile.is_zipfile(src):
+        return None
+    core, stem, whole, alone = _identify(src, given)
+    stem = stem or given
+    gid, fname = f"arcade-{stem}", f"{stem}.zip"
+    dest = _dir / "roms" / fname
+    if src != dest:
+        (shutil.move if move else shutil.copyfile)(str(src), str(dest))
+    old = games.get(gid) or {}
+    keep = {k: old[k] for k in ("cover_at", "snap_at", "art_v", "players") if k in old}
+    games[gid] = {**keep, "id": gid, "sys": "arcade", "file": fname, "size": dest.stat().st_size, "added": int(time.time()), **_arcade_entry(stem, core, whole)}
+    if alone:   # the zip carries its parent's chips itself, so no other zip has to sit beside it
+        games[gid]["needs"] = []
+    if stem != given:
+        games[gid]["was"] = given
+    return games[gid]
+
+
+def _looks_arcade(path: Path, name: str) -> bool:
+    """A zip added without choosing a console is still filed as arcade when its chips say so: an arcade set, or a pack whose first few zips are arcade sets."""
+    try:
+        if _identify(path, _arcade_stem(name))[2] and _identify(path, "")[0]:
+            return True
+        with zipfile.ZipFile(path) as z:
+            inner = [i for i in z.infolist() if not i.is_dir() and i.filename.lower().endswith(".zip") and i.file_size <= MAX_ROM * 4][:6]
+            if len(inner) < 2:
+                return False
+            hits = 0
+            for i in inner:
+                with zipfile.ZipFile(io.BytesIO(z.read(i))) as zz:
+                    have = {f"{x.CRC:08x}" for x in zz.infolist() if not x.is_dir()}
+                hits += 1 if any(c in _by_chip(core) for core in ARCADE_CORES for c in have) else 0
+            return hits * 2 > len(inner)
+    except (zipfile.BadZipFile, OSError, NotImplementedError):
+        return False
+
+
 def _import_arcade(path: Path, name: str) -> dict:
-    """An arcade game is a zip of chip files that only works whole and under its own name: it is kept exactly as it came.
-    A zip that holds other zips is a pack of games: each inner zip is one game."""
+    """An arcade game is a zip of chip files that only works whole: it is kept exactly as it came, filed under the set its chips say it is.
+    A zip that holds other zips is a pack of games: each inner zip is one game, and each shows in the library as soon as it is filed."""
     if Path(name).suffix.lower() != ".zip" or not zipfile.is_zipfile(path):
         raise HTTPException(400, f"{name}: an arcade game must be a zip file, added exactly as it is (not unpacked)")
-    sets: list[tuple[str, bytes | None]] = []
+    (_dir / "roms").mkdir(parents=True, exist_ok=True)
+    added, ignored = [], 0
     with zipfile.ZipFile(path) as z:
         inner = [i for i in z.infolist() if not i.is_dir() and i.filename.lower().endswith(".zip")]
-        for i in inner:
-            if i.file_size <= MAX_ROM * 4:
-                sets.append((Path(i.filename).name, z.read(i)))
-    if not inner:
-        sets.append((Path(name).name, None))
-    (_dir / "roms").mkdir(parents=True, exist_ok=True)
-    added, ignored = [], len(inner) - len(sets) if inner else 0
-    with _lock:
-        games = {g["id"]: g for g in _load()}
-        for n, data in sets:
-            stem = re.sub(r"[^a-z0-9_]+", "", Path(n).stem.lower())[:40]
-            if not stem or (data is not None and not zipfile.is_zipfile(io.BytesIO(data))):
+        if not inner:
+            with _lock:
+                games = {g["id"]: g for g in _load()}
+                g = _file_arcade(games, path, name, False)
+                _save(list(games.values()))
+            if g:
+                added.append(g)
+        # Games go into the library a few at a time, so the first ones can be tried while a big pack is still being worked through.
+        batch: list[tuple[Path, str]] = []
+        last = time.time()
+
+        def flush() -> None:
+            nonlocal ignored, last
+            with _lock:
+                games = {g["id"]: g for g in _load()}
+                for tmp, n in batch:
+                    g = _file_arcade(games, tmp, n, True)
+                    tmp.unlink(missing_ok=True)
+                    if g:
+                        added.append(g)
+                    else:
+                        ignored += 1
+                _save(list(games.values()))
+            batch.clear()
+            last = time.time()
+
+        for n, i in enumerate(inner):
+            if i.file_size > MAX_ROM * 4:
                 ignored += 1
                 continue
-            gid, fname = f"arcade-{stem}", f"{stem}.zip"
-            if data is None:
-                shutil.copyfile(path, _dir / "roms" / fname)
-            else:
-                (_dir / "roms" / fname).write_bytes(data)
-            old = games.get(gid) or {}
-            keep = {k: old[k] for k in ("cover_at", "snap_at", "art_v", "players") if k in old}
-            games[gid] = {**keep, "id": gid, "sys": "arcade", "file": fname, "size": (_dir / "roms" / fname).stat().st_size, "added": int(time.time()), **_arcade_entry(stem)}
-            added.append(games[gid])
-        _save(list(games.values()))
+            tmp = _dir / "roms" / f".incoming-{os.getpid()}-{threading.get_ident()}-{n}.zip"
+            try:
+                with z.open(i) as src, open(tmp, "wb") as out:
+                    shutil.copyfileobj(src, out, 1 << 20)
+            except (zipfile.BadZipFile, OSError, NotImplementedError):
+                tmp.unlink(missing_ok=True)
+                ignored += 1
+                continue
+            batch.append((tmp, Path(i.filename).name))
+            if len(batch) >= 25 or time.time() - last > 2:
+                flush()
+        if batch:
+            flush()
     if not added:
         raise HTTPException(400, f"{name}: no arcade games found inside")
     return {"games": added, "ignored": ignored}
+
+
+def recheck_arcade() -> int:
+    """Arcade zips filed before the library could tell a set by its chips are looked at again, once."""
+    changed = 0
+    with _lock:
+        games = {g["id"]: g for g in _load()}
+        for g in [g for g in games.values() if g["sys"] == "arcade" and g.get("dat_v") != DAT_V]:
+            f = _dir / "roms" / g["file"]
+            if not f.is_file():
+                continue
+            games.pop(g["id"])
+            new = _file_arcade(games, f, g["file"], True)
+            if new is None:
+                games[g["id"]] = {**g, "dat_v": DAT_V}
+            elif new["id"] != g["id"]:
+                for d in ("covers", "snaps"):
+                    (_dir / d / f"{g['id']}.jpg").unlink(missing_ok=True)
+            if new is not None:
+                new["added"] = g.get("added", new["added"])
+            changed += 1
+        if changed:
+            _save(list(games.values()))
+    return changed
 
 
 def _import(path: Path, name: str, loose: str = "") -> dict:
@@ -362,7 +506,7 @@ def _import(path: Path, name: str, loose: str = "") -> dict:
     found: list[tuple[str, object]] = []
     ignored, unsure = 0, 0
     ext0 = Path(name).suffix.lower()
-    if loose == "arcade":
+    if loose == "arcade" or (not loose and ext0 == ".zip" and _looks_arcade(path, name)):
         return _import_arcade(path, name)
     if ext0 == ".zip":
         try:
@@ -462,6 +606,12 @@ def make_router(data_dir: Path, require_admin) -> APIRouter:
     (_dir / "covers").mkdir(parents=True, exist_ok=True)
     r = APIRouter()
     admin = [Depends(require_admin)]
+    def recheck() -> None:
+        try:
+            recheck_arcade()
+        except Exception as e:  # noqa: BLE001
+            print(f"[retro] arcade recheck failed: {e!r}", flush=True)
+    threading.Thread(target=recheck, daemon=True).start()
 
     def find(gid: str) -> dict:
         g = next((g for g in _load() if g["id"] == gid), None)
@@ -532,7 +682,11 @@ def make_router(data_dir: Path, require_admin) -> APIRouter:
     def admin_games() -> dict:
         games = sorted(_load(), key=lambda g: (g["sys"], g["title"].lower()))
         waiting = sum(1 for g in games if g.get("art_v") != ART_V)
-        return {"games": games, "total_bytes": sum(g.get("size", 0) for g in games), "finding_art": waiting}
+        have = {g["file"] for g in games if g["sys"] == "arcade"}
+        for g in games:
+            if g["sys"] == "arcade" and not g.get("hidden"):
+                g["lacks"] = [n for n in g.get("needs") or [] if f"{n}.zip" not in have]   # zips this game is still waiting for
+        return {"games": games, "total_bytes": sum(g.get("size", 0) for g in games), "finding_art": waiting, "free_bytes": shutil.disk_usage(_dir).free}
 
     @r.post("/api/admin/retro/games/{gid}", dependencies=admin)
     def edit(gid: str, body: dict = Body(...)) -> dict:

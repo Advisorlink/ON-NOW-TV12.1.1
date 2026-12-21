@@ -3592,7 +3592,7 @@ def _chunk_sweep() -> None:
     very small in practice (typically 0-1)."""
     now = time.time()
     expired = [uid for uid, st in _chunk_uploads.items()
-               if now - st.get("started_at", 0) > _CHUNK_UPLOAD_TTL_S]
+               if now - st.get("last_activity", st.get("started_at", 0)) > _CHUNK_UPLOAD_TTL_S]   # idle, not merely long-running
     for uid in expired:
         try:
             _chunk_path(uid).unlink(missing_ok=True)
@@ -3621,6 +3621,10 @@ async def upload_chunk_init(
     if total < 1 or total > 100_000:
         raise HTTPException(400, "total must be 1..100000")
     safe = re.sub(r"[^A-Za-z0-9._-]+", "_", filename)[:200] or "upload.bin"
+    (DATA_DIR / "uploads_tmp").mkdir(parents=True, exist_ok=True)
+    free = shutil.disk_usage(DATA_DIR).free
+    if chunk_bytes > 0 and total * chunk_bytes > free - 200 * 1024 * 1024:
+        raise HTTPException(507, f"Not enough room on this server: the file is about {total * chunk_bytes / 1073741824:.1f} GB and only {free / 1073741824:.1f} GB is free")
     upload_id = uuid.uuid4().hex
     _chunk_uploads[upload_id] = {
         "filename":   safe,

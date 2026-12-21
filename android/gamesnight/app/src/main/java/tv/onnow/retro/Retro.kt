@@ -53,6 +53,10 @@ val NDS_2015 = mapOf("desmume_cpu_mode" to "jit", "desmume_jit_block_size" to "1
     "desmume_advanced_timing" to "disabled", "desmume_internal_resolution" to "256x192", "desmume_gfx_edgemark" to "disabled", "desmume_screens_layout" to "top/bottom")
 val HEAVY = setOf("ps1", "sat", "dc", "psp", "nds")
 val STICKS = setOf("n64", "dc", "psp")
+/** The classic arcade player would otherwise stop at two "type OK" notices before every game. */
+val MAME_QUIET = mapOf("mame2003_skip_disclaimer" to "enabled", "mame2003_skip_warnings" to "enabled")
+/** That player numbers its buttons differently: the pad's bottom row is buttons 1 2 3 and its top row 4 5 6, as on the other arcade player. */
+val MAME_KEYS = intArrayOf(0, 8, 2, 3, 4, 5, 6, 7, 1, 10, 11, 9)
 val N64_LIGHT = mapOf("mupen64plus-43screensize" to "320x240", "mupen64plus-aspect" to "4:3", "mupen64plus-FrameDuping" to "True", "mupen64plus-cpucore" to "dynamic_recompiler",
     "mupen64plus-rdp-plugin" to "gliden64", "mupen64plus-rsp-plugin" to "hle", "mupen64plus-EnableLegacyBlending" to "True", "mupen64plus-EnableFragmentDepthWrite" to "False",
     "mupen64plus-EnableN64DepthCompare" to "False", "mupen64plus-EnableHWLighting" to "False", "mupen64plus-EnableLODEmulation" to "False", "mupen64plus-EnableCopyColorToRDRAM" to "Off",
@@ -325,7 +329,7 @@ class MainActivity : Activity() {
     /** One running game on the built-in emulator. */
     /** Which Nintendo DS emulator this box got: melonDS on 64-bit, the lighter 2015 DeSmuME on 32-bit, else the standard one. */
     private fun dsCore() = listOf("melonds", "desmume2015").firstOrNull { File(applicationInfo.nativeLibraryDir, "lib${it}_libretro_android.so").isFile } ?: "desmume"
-    private inner class Native(val id: String, val view: GLRetroView, val sys: String = "") : LifecycleOwner {
+    private inner class Native(val id: String, val view: GLRetroView, val sys: String = "", val core: String = "") : LifecycleOwner {
         /** Nintendo 64 games steer with a stick: the arrows held by each player, turned into a stick push. */
         val held = Array(4) { BooleanArray(4) }
         val held2 = Array(4) { BooleanArray(4) }
@@ -373,7 +377,7 @@ class MainActivity : Activity() {
         if (n.sys in setOf("dc", "psp") && k in 4..7 && p in 0..3) { val h = n.held[p]; h[k - 4] = v != 0
             n.view.sendMotionEvent(GLRetroView.MOTION_SOURCE_ANALOG_LEFT, (if (h[3]) 1f else 0f) - (if (h[2]) 1f else 0f), (if (h[1]) 1f else 0f) - (if (h[0]) 1f else 0f), p) }
         // The Nintendo 64 pad has a Z trigger where this one has Select.
-        val code = if (n.sys == "n64" && k == 2) KeyEvent.KEYCODE_BUTTON_L2 else keys[k]
+        val code = if (n.sys == "n64" && k == 2) KeyEvent.KEYCODE_BUTTON_L2 else keys[if (n.core == "mame2003" && k in MAME_KEYS.indices) MAME_KEYS[k] else k]
         if (p !in 0..3 || k !in 0..17) { n.view.sendKeyEvent(if (v != 0) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP, code, p); return }
         // A game reads its buttons once per picture. A quick tap whose press and release arrive together would be over before the game looked,
         // so every press is held for at least a few pictures before its release is passed on.
@@ -406,11 +410,13 @@ class MainActivity : Activity() {
     }
     private fun launch(h: RetroHub, g: JSONObject, rom: ByteArray, resume: Boolean, file: File? = null) {
         val id = g.optString("id"); val sys = g.optString("sys"); var n: Native? = null
+        // Arcade games come in two families; the library says which player each one fits.
+        val core = if (sys == "arcade" && g.optString("core") == "mame2003") "mame2003" else CORES[sys] ?: "fceumm"
         try {
             val data = GLRetroViewData(this).apply {
                 // Nintendo DS: the faster emulator is only built for 64-bit boxes; 32-bit ones keep the older one.
                 val ds = if (sys == "nds") dsCore() else ""; val fastDs = ds != "desmume" && ds != ""
-                val lib = "lib" + (if (fastDs) ds else CORES[sys] ?: "fceumm") + "_libretro_android.so"
+                val lib = "lib" + (if (fastDs) ds else core) + "_libretro_android.so"
                 coreFilePath = File(applicationInfo.nativeLibraryDir, lib).takeIf { it.isFile }?.absolutePath ?: lib
                 if (file != null) gameFilePath = file.absolutePath else gameFileBytes = rom
                 val d = File(filesDir, "retro/sys").apply { mkdirs() }.absolutePath; systemDirectory = d; savesDirectory = d
@@ -418,9 +424,10 @@ class MainActivity : Activity() {
                 rumbleEventsEnabled = false; preferLowLatencyAudio = false
                 // Nintendo 64 is the heaviest cartridge console for these boxes: draw at the console's own size and leave out the costly extras.
                 if (sys == "nds") variables = (when (ds) { "melonds" -> NDS_FAST; "desmume2015" -> NDS_2015; else -> NDS_LIGHT }).map { com.swordfish.libretrodroid.Variable(it.key, it.value) }.toTypedArray()
+                if (core == "mame2003") variables = MAME_QUIET.map { com.swordfish.libretrodroid.Variable(it.key, it.value) }.toTypedArray()
                 if (sys == "n64") variables = N64_LIGHT.map { com.swordfish.libretrodroid.Variable(it.key, it.value) }.toTypedArray()
             }
-            val v = GLRetroView(this, data); val made = Native(id, v, sys); n = made
+            val v = GLRetroView(this, data); val made = Native(id, v, sys, core); n = made
             made.reg.addObserver(v); made.reg.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
             root?.addView(v, 0, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
             made.reg.handleLifecycleEvent(Lifecycle.Event.ON_START); made.reg.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)

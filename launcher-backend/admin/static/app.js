@@ -166,6 +166,8 @@ function _putChunk(uploadId, idx, blob, onProgress) {
             try { resolve(JSON.parse(xhr.responseText || '{}')); }
             catch { reject(new Error('chunk response not JSON')); }
         });
+        xhr.timeout = 180000;   // a piece that has stopped moving is sent again instead of hanging the whole upload
+        xhr.addEventListener('timeout', () => reject(new Error(`chunk ${idx} timed out`)));
         xhr.addEventListener('error', () => reject(new Error(`chunk ${idx} network error`)));
         xhr.addEventListener('abort', () => reject(new Error('Cancelled')));
         xhr.send(blob);
@@ -211,7 +213,9 @@ async function uploadInChunks({ file, kind, finalizeBody = {}, onProgress }) {
                     break;
                 } catch (e) {
                     sentBy[i] = 0;
-                    if (!parallel || attempt >= 2 || e.message === 'Unauthorized') throw e;
+                    if (!parallel || attempt >= 5 || e.message === 'Unauthorized' || /unknown or expired|out of range/.test(e.message)) throw e;
+                    // eslint-disable-next-line no-await-in-loop
+                    await new Promise((ok) => setTimeout(ok, 2000 * (attempt + 1)));
                 }
             }
             sentBy[i] = blob.size; report();
@@ -3052,7 +3056,7 @@ if (_restoreBtn) _restoreBtn.addEventListener('click', async () => {
     const zone = $('#rgDropZone'), input = $('#rgFile'), prog = $('#rgProgress'), list = $('#rgList'), coverInput = $('#rgCoverFile');
     if (!zone || !input) return;
     const SYS = { snes: 'Super Nintendo', nes: 'NES', gb: 'Game Boy', gbc: 'Game Boy Color', gba: 'Game Boy Advance', md: 'Sega Genesis / Mega Drive', sms: 'Master System', gg: 'Game Gear', atari: 'Atari 2600', n64: 'Nintendo 64', ps1: 'PlayStation', sat: 'Sega Saturn', dc: 'Dreamcast', psp: 'PSP', nds: 'Nintendo DS', arcade: 'Arcade Classics (zips kept whole)' };
-    const PLAYS = Object.keys(SYS).filter((k) => k !== 'arcade');   // every console has a player from Games Night 3.24.0
+    const PLAYS = Object.keys(SYS).filter((k) => !['ps1', 'sat', 'dc', 'psp', 'nds'].includes(k));   // every console has a player from Games Night 3.24.0
     const pick = $('#rgSys'), tabs = $('#rgTabs'); let folder = localStorage.getItem('rgFolder') || '';
     if (pick) pick.innerHTML = '<option value="">Work it out from each file</option>' + Object.keys(SYS).map((k) => `<option value="${k}">${SYS[k]}</option>`).join('');
     if (tabs) tabs.addEventListener('click', (e) => { const b = e.target.closest('[data-rg-folder]'); if (!b) return; folder = b.dataset.rgFolder; localStorage.setItem('rgFolder', folder); show(); });
@@ -3062,7 +3066,7 @@ if (_restoreBtn) _restoreBtn.addEventListener('click', async () => {
         try {
             const r = await api('/api/admin/retro/games');
             $('#rgSummary').textContent = r.games.length
-                ? `${r.games.length} ${r.games.length === 1 ? 'game' : 'games'} · ${fmtBytes(r.total_bytes)} on this server`
+                ? `${r.games.length} ${r.games.length === 1 ? 'game' : 'games'} · ${fmtBytes(r.total_bytes)} on this server${r.free_bytes != null ? ` · ${(r.free_bytes / 1073741824).toFixed(1)} GB free` : ''}`
                 : 'No games yet. Drop some above.';
             if (r.finding_art) { $('#rgSummary').textContent += ` · finding box art for ${r.finding_art} more…`; clearTimeout(show.t); show.t = setTimeout(show, 4000); }
             const counts = {}; r.games.forEach((g) => { counts[g.sys] = (counts[g.sys] || 0) + 1; });
@@ -3076,7 +3080,11 @@ if (_restoreBtn) _restoreBtn.addEventListener('click', async () => {
                     </div>
                     <div style="flex:1;min-width:0;">
                         <input data-rg-title="${esc(g.id)}" data-testid="retro-title-${esc(g.id)}" value="${esc(g.title)}" style="width:100%;font-weight:700;">
-                        <div style="font-size:12px;opacity:.7;margin:6px 0;">${[SYS[g.sys] || g.sys, fmtBytes(g.size), g.genre, g.year].filter(Boolean).join(' · ')}</div>
+                        <div style="font-size:12px;opacity:.7;margin:6px 0;">${[SYS[g.sys] || g.sys, fmtBytes(g.size), g.genre, g.year, g.sys === 'arcade' ? g.file : '', g.was ? `was ${esc(g.was)}.zip` : ''].filter(Boolean).join(' · ')}</div>
+                        ${g.unsupported ? '<div data-testid="retro-note-' + esc(g.id) + '" style="font-size:12px;color:#ff6b6b;margin:0 0 6px;">The arcade player has no game like this, so boxes do not show it.</div>' : ''}
+                        ${g.lacks && g.lacks.length ? '<div data-testid="retro-note-' + esc(g.id) + '" style="font-size:12px;color:#ffb347;margin:0 0 6px;">May also need: ' + g.lacks.map((n) => esc(n) + '.zip').join(', ') + ' (not in the library yet)</div>' : ''}
+                        ${g.rough ? '<div style="font-size:12px;color:#ffb347;margin:0 0 6px;">The arcade player lists this game as not working properly yet.</div>' : ''}
+                        ${g.odd ? '<div style="font-size:12px;color:#ffb347;margin:0 0 6px;">Some files inside differ from the version the arcade player expects, so it may not start.</div>' : ''}
                         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
                             <select data-rg-players="${esc(g.id)}" data-testid="retro-players-${esc(g.id)}">${[1, 2, 3, 4].map((n) => `<option value="${n}" ${(g.players || 1) === n ? 'selected' : ''}>${n} player${n > 1 ? 's' : ''}</option>`).join('')}</select>
                             <button type="button" class="apk-drop-link" data-rg-cover="${esc(g.id)}" data-testid="retro-cover-${esc(g.id)}">Change picture</button>
@@ -3095,12 +3103,18 @@ if (_restoreBtn) _restoreBtn.addEventListener('click', async () => {
             try {
                 const r = await uploadInChunks({
                     file: f, kind: 'retro', finalizeBody: { name: f.name, sys: pick ? pick.value : '' },
-                    onProgress: ({ stage, pct }) => { prog.textContent = stage === 'upload' ? `${head} · uploading ${pct}%` : `${head} · adding the games…`; },
+                    onProgress: ({ stage, pct }) => {
+                        prog.textContent = stage === 'upload' ? `${head} · uploading ${pct}%` : `${head} · adding the games… they appear below as each one is filed`;
+                        // A big pack is filed one game at a time: keep the list fresh so each can be tried while the rest go in.
+                        if (stage === 'processing' && !upload.t) upload.t = setInterval(show, 5000);
+                        if (stage === 'done') { clearInterval(upload.t); upload.t = null; }
+                    },
                 });
                 done.push(...r.games.map((g) => g.title)); r.games.forEach((g) => { where[g.sys] = (where[g.sys] || 0) + 1; }); ignored += r.ignored || 0;
             } catch (e) {
                 let m = e.message; try { m = JSON.parse(m).detail || m; } catch { /* plain text */ }
                 failed.push(m);
+                clearInterval(upload.t); upload.t = null;
             }
             show();
         }

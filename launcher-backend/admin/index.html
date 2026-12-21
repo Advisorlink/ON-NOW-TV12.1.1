@@ -776,7 +776,7 @@
             <p style="font-size:12.5px;opacity:.75;">Disc games: one file per game works best (.chd, .pbp, .iso, .cso, .cdi), up to 3 GB each. A game split into .cue with several .bin files will not load. Boxes need Games Night 3.26.0 or newer for these five consoles.</p>
         </div>
         <div style="margin:0 0 12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
-            <label for="rgSys" style="font-size:13px;">Console for .bin .chd .iso .img files that don't say which console they are for (needed for PlayStation and Saturn .chd)</label>
+            <label for="rgSys" style="font-size:13px;">Which console are these for? Leave on "Work it out" for most games. Arcade zips are recognised by what is inside them; choose Arcade Classics to be sure</label>
             <select id="rgSys" data-testid="retro-console-select"></select>
         </div>
         <div id="rgDropZone" class="apk-drop" data-testid="retro-dropzone" style="border:2px dashed #2BB6FF;border-radius:14px;padding:34px;text-align:center;cursor:pointer;">
@@ -1231,7 +1231,7 @@
 
 <!-- v2.10.49a — Cache-bust the JS so the bug-fixed `_abs()` (and the
      Vesper Logins tab) load even if the browser cached an old copy. -->
-<script src="static/app.js?v=2.11.7"></script>
+<script src="static/app.js?v=2.11.8"></script>
 <script>
     /* v2.16.29 — "Live" tab controller.
        Polls /api/admin/presence/active every 10s.  Renders one row
