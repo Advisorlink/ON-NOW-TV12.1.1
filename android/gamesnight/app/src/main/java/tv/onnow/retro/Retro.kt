@@ -74,7 +74,8 @@ class RetroHub(port: Int, private val asset: (String) -> InputStream?, private v
     @Volatile var qr: () -> ByteArray? = { null }
     private val states = File(dir, "states").apply { mkdirs() }
 
-    fun shutdown() { runCatching { stop() } }
+    private val out = java.util.concurrent.Executors.newSingleThreadExecutor()
+    fun shutdown() { runCatching { stop() }; out.shutdown() }
     /** True while a game is on screen: nothing is downloaded behind it, so the game keeps the whole box to itself. */
     @Volatile var playing = false
     fun now(s: String, g: String) = synchronized(lock) { sys = s; game = g; playing = s.isNotEmpty(); publish() }
@@ -174,7 +175,10 @@ class RetroHub(port: Int, private val asset: (String) -> InputStream?, private v
     /** A game that is not packed in the app is fetched once from its address in the game list, then kept on the box. */
     /** Told how far a big game's download has got, 0 to 100. */
     @Volatile var onFetch: ((Int) -> Unit)? = null
-    private fun fetched(name: String): File? {
+    private val fetching = HashMap<String, Any>()
+    /** One download per game at a time: a second asker waits for the first and then finds the finished file. */
+    private fun fetched(name: String): File? { val lock = synchronized(fetching) { fetching.getOrPut(name) { Any() } }; return synchronized(lock) { fetchOne(name) } }
+    private fun fetchOne(name: String): File? {
         val f = File(File(dir, "roms").apply { mkdirs() }, name.replace(Regex("[^A-Za-z0-9._-]"), "").ifEmpty { "x" }); if (f.length() > 0) { f.setLastModified(System.currentTimeMillis()); return f }
         val url = list().let { l -> (0 until l.length()).map { l.getJSONObject(it) }.firstOrNull { it.optString("file") == name }?.optString("url").orEmpty() }
         if (!url.startsWith("https://")) return null
@@ -230,7 +234,7 @@ class RetroHub(port: Int, private val asset: (String) -> InputStream?, private v
     }
     private fun thumb(id: String): File? = File(thumbs, safe(id) + ".jpg").takeIf { it.length() > 0 }
     /** Fetches a game ahead of time while it is highlighted, so OK starts it straight away. */
-    fun warm(id: String) { if (playing) return; val g = game(id) ?: return; rom(g.optString("file")) }
+    fun warm(id: String) { if (playing) return; val g = game(id) ?: return; romFile(g.optString("file")) }
     private fun safe(s: String) = s.replace(Regex("[^A-Za-z0-9_-]"), "").take(60).ifEmpty { "x" }
     private fun text(code: NanoHTTPD.Response.Status, s: String, type: String = "text/plain") = NanoHTTPD.newFixedLengthResponse(code, type, s).also { it.addHeader("Cache-Control", "no-store") }
     private fun mime(p: String) = when (p.substringAfterLast('.')) { "html" -> "text/html; charset=utf-8"; "js" -> "application/javascript; charset=utf-8"; "css" -> "text/css"; "json" -> "application/json"; "wasm" -> "application/wasm"; "png" -> "image/png"; "jpg" -> "image/jpeg"; "webp" -> "image/webp"; else -> "application/octet-stream" }
@@ -274,7 +278,8 @@ class RetroHub(port: Int, private val asset: (String) -> InputStream?, private v
     inner class Conn(h: NanoHTTPD.IHTTPSession) : NanoWSD.WebSocket(h) {
         @Volatile var pid: String? = null
         @Volatile var seat = -1
-        fun push(s: String) { try { send(s) } catch (_: Exception) {} }
+        /** Sent from its own thread: Android refuses network writes made from the screen thread, and the menu runs there. */
+        fun push(s: String) { runCatching { out.execute { try { send(s) } catch (_: Exception) {} } } }
         override fun onOpen() {}
         override fun onClose(code: NanoWSD.WebSocketFrame.CloseCode?, reason: String?, initiatedByRemote: Boolean) { left(this) }
         override fun onMessage(message: NanoWSD.WebSocketFrame) { runCatching { handle(this, message.textPayload.orEmpty()) } }
@@ -400,6 +405,8 @@ class MainActivity : Activity() {
             game = made
             val state = h.nativeState(id).takeIf { resume && it.length() > 0 && (sys != "nds" || dsCore() == "desmume" || h.nativeState(id, dsCore()).isFile) }?.readBytes()
             made.lifecycleScope.launch { v.getGLRetroErrors().first(); fallback(made, id, sys) }
+            // A game that shows nothing after half a minute is not going to: back to the list, and its file is fetched afresh next time.
+            ui.postDelayed({ if (game === made && !made.ready) { close(made); file?.delete(); Toast.makeText(this, "That game did not start. Please try it again.", Toast.LENGTH_LONG).show(); toList(id) } }, 30000)
             made.lifecycleScope.launch {
                 v.getGLRetroEvents().first { it is GLRetroView.GLRetroEvents.FrameRendered }
                 if (state != null) withContext(Dispatchers.IO) { runCatching { v.unserializeState(state) } }
