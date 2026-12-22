@@ -295,6 +295,76 @@ async def _bulk_import_inner(
     }
 
 
+def _check_usable(row: Dict[str, Any]) -> None:
+    """Refuses a switched-off or run-out account."""
+    if row.get("status") == "disabled":
+        raise HTTPException(403, "This account is disabled")
+
+    # Optional expiry gate — skipped when not set.
+    expires_at = row.get("expires_at")
+    if expires_at:
+        try:
+            exp_dt = datetime.fromisoformat(expires_at.replace("Z", "+00:00"))
+            # Coerce naive ISO strings (e.g. "2026-11-05T23:59:59")
+            # to UTC so they can be compared against _now().
+            if exp_dt.tzinfo is None:
+                exp_dt = exp_dt.replace(tzinfo=timezone.utc)
+            if exp_dt < _now():
+                raise HTTPException(403, "This account has expired")
+        except ValueError:
+            pass
+
+
+def session_for(row: Dict[str, Any]) -> Dict[str, Any]:
+    """What a signed-in app receives: a 30-day token, the account, and the Live TV mapping (empty strings when none)."""
+    return {
+        "access_token": _create_access_token(row["id"], row["username"]),
+        "token_type":   "bearer",
+        "expires_in":   ACCESS_TTL_DAYS * 24 * 3600,
+        "account":      _account_to_public(row),
+        "iptv": _iptv_block(row),
+    }
+
+
+async def login_account(db, req: "LoginRequest", request: Request) -> Dict[str, Any]:
+    """Username + password check shared by /auth/login and phone sign-in for a TV."""
+    username = req.username.strip()
+    if not username:
+        raise HTTPException(400, "Username required")
+
+    ip = (request.client.host if request.client else "?") or "?"
+    # v2.10.63 — Scope the brute-force counter by client_id when
+    # the caller supplies one so a Kids-app lockout doesn't
+    # cascade into a Vesper-app lockout for the same IP+username.
+    client_id = (req.client_id or "").strip().lower()
+    identifier = (
+        f"{ip}:{username.lower()}:{client_id}" if client_id
+        else f"{ip}:{username.lower()}"
+    )
+
+    if await _is_locked_out(db, identifier):
+        raise HTTPException(
+            429,
+            f"Too many failed attempts. Try again in {LOCKOUT_WINDOW_MIN} minutes.",
+        )
+
+    row = await db.vesper_accounts.find_one(
+        {"username": username}, {"_id": 0}
+    )
+    if not row:
+        await _record_attempt(db, identifier, success=False)
+        raise HTTPException(401, "Invalid username or password")
+
+    stored_password = row.get("password") or ""
+    if not _constant_time_eq(req.password, stored_password):
+        await _record_attempt(db, identifier, success=False)
+        raise HTTPException(401, "Invalid username or password")
+
+    _check_usable(row)
+    await _record_attempt(db, identifier, success=True)
+    return session_for(row)
+
+
 # ---------------------------------------------------------------------------
 # Router factory
 # ---------------------------------------------------------------------------
@@ -321,70 +391,7 @@ def build_auth_router(db_provider) -> APIRouter:
     # ----- Public auth -----
     @router.post("/auth/login")
     async def login(req: LoginRequest, request: Request):
-        db = db_provider()
-        username = req.username.strip()
-        if not username:
-            raise HTTPException(400, "Username required")
-
-        ip = (request.client.host if request.client else "?") or "?"
-        # v2.10.63 — Scope the brute-force counter by client_id when
-        # the caller supplies one so a Kids-app lockout doesn't
-        # cascade into a Vesper-app lockout for the same IP+username.
-        client_id = (req.client_id or "").strip().lower()
-        identifier = (
-            f"{ip}:{username.lower()}:{client_id}" if client_id
-            else f"{ip}:{username.lower()}"
-        )
-
-        if await _is_locked_out(db, identifier):
-            raise HTTPException(
-                429,
-                f"Too many failed attempts. Try again in {LOCKOUT_WINDOW_MIN} minutes.",
-            )
-
-        row = await db.vesper_accounts.find_one(
-            {"username": username}, {"_id": 0}
-        )
-        if not row:
-            await _record_attempt(db, identifier, success=False)
-            raise HTTPException(401, "Invalid username or password")
-
-        stored_password = row.get("password") or ""
-        if not _constant_time_eq(req.password, stored_password):
-            await _record_attempt(db, identifier, success=False)
-            raise HTTPException(401, "Invalid username or password")
-
-        if row.get("status") == "disabled":
-            raise HTTPException(403, "This account is disabled")
-
-        # Optional expiry gate — skipped when not set.
-        expires_at = row.get("expires_at")
-        if expires_at:
-            try:
-                exp_dt = datetime.fromisoformat(expires_at.replace("Z", "+00:00"))
-                # Coerce naive ISO strings (e.g. "2026-11-05T23:59:59")
-                # to UTC so they can be compared against _now().
-                if exp_dt.tzinfo is None:
-                    exp_dt = exp_dt.replace(tzinfo=timezone.utc)
-                if exp_dt < _now():
-                    raise HTTPException(403, "This account has expired")
-            except ValueError:
-                pass
-
-        await _record_attempt(db, identifier, success=True)
-        token = _create_access_token(row["id"], row["username"])
-        # v2.14.5 — Include the Xtream Codes credential mapping (if
-        # any) so the Live TV app can silently swap in the provider
-        # creds after a memorable-name Vesper login.  Fields are
-        # empty strings when no mapping is set, so the app can
-        # unconditionally read them.
-        return {
-            "access_token": token,
-            "token_type":   "bearer",
-            "expires_in":   ACCESS_TTL_DAYS * 24 * 3600,
-            "account":      _account_to_public(row),
-            "iptv": _iptv_block(row),
-        }
+        return await login_account(db_provider(), req, request)
 
     @router.get("/auth/me")
     async def me(account: Dict[str, Any] = Depends(get_current_account)):

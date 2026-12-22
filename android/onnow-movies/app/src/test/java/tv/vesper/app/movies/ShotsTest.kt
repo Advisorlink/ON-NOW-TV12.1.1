@@ -38,8 +38,9 @@ class ShotsTest {
     @Test fun pictures() {
         org.junit.Assume.assumeTrue(dir.isNotEmpty())
         val screen = androidx.compose.runtime.mutableStateOf("login")
-        rule.setContent { TvCanvas { when (screen.value) { "login" -> LoginScreen(); "settings" -> App(); else -> App() } } }
+        rule.setContent { TvCanvas { when (screen.value) { "login" -> TvLoginCard("https://onnowhub.com/signin.html?c=Demo1234abcd", "waiting"); "remote" -> TvLoginCard("", "off", startOnRemote = true); "settings" -> App(); else -> App() } } }
         shot("movies-login")
+        rule.runOnUiThread { screen.value = "remote" }; shot("movies-login-remote")
         rule.runOnUiThread { Nav.tab("settings"); screen.value = "settings" }; shot("movies-settings")
         rule.runOnUiThread { Nav.tab("party") }; shot("movies-watch-together")
     }

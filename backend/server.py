@@ -5401,6 +5401,8 @@ instant_bundle_attach(db["xtream_bundle"])
 # v2.10.47 — Custom JWT login system (Xtream-credential vault).
 from auth_router import build_auth_router, ensure_indexes as ensure_auth_indexes, make_get_current_account  # noqa: E402
 app.include_router(build_auth_router(lambda: db))
+from tv_signin import build_tv_signin_router  # noqa: E402
+app.include_router(build_tv_signin_router(lambda: db))
 
 # v2.16.18 — Vesper Movies/TV user-data cloud sync (Continue Watching,
 # Library, Profiles, theme, addons…).  Keyed on the authenticated

@@ -671,35 +671,7 @@ fun PhoneScreen() {
 @Composable
 fun LoginScreen() {
     if (Device.phone) { MLogin(); return }
-    var u by remember { mutableStateOf("") }
-    var p by remember { mutableStateOf("") }
-    var err by remember { mutableStateOf("") }
-    var busy by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-    val fr = rememberEntryFocus()
-    val go = { if (!busy) { if (u.isBlank() || p.isEmpty()) err = "Enter your username and password" else { busy = true; err = ""; scope.launch { err = Account.login(u.trim(), p) ?: ""; busy = false } } } }
-    // The same artwork ON NOW TV V2 signs in over, with the sign-in card on glass in front of it.
-    val night = Color(0xFF05080F)
-    Box(Modifier.fillMaxSize().background(night).testTag("login-screen")) {
-    coil.compose.AsyncImage("file:///android_asset/web/login/vesper-bg.webp", null, Modifier.fillMaxSize().testTag("login-backdrop"), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-    Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to night.copy(alpha = 0.88f), 0.5f to night.copy(alpha = 0.45f), 1f to night.copy(alpha = 0.8f))))
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.55f to Color.Transparent, 1f to night.copy(alpha = 0.85f))))
-    Row(Modifier.fillMaxSize().padding(horizontal = 90.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Logo(true, width = 320.dp); Spacer(Modifier.height(24.dp))
-            T("Sign in to watch", 34.sp, FontWeight.ExtraBold); Spacer(Modifier.height(8.dp))
-            T("Use the same username and password as ON NOW TV V2.", 15.sp, FontWeight.Normal, Txt2)
-        }
-        Column(Modifier.width(470.dp).clip(RoundedCornerShape(18.dp)).background(Brush.linearGradient(listOf(Color(0xC70E162A), Color(0xE6060A16)))).border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(18.dp)).padding(28.dp)) {
-            Field(u, { u = it }, "Username", "login-username", fr)
-            Spacer(Modifier.height(12.dp))
-            Field(p, { p = it }, "Password", "login-password", password = true, onDone = go)
-            if (err.isNotEmpty()) T(err, 13.sp, FontWeight.SemiBold, Color(0xFFFF8FA3), Modifier.padding(top = 12.dp).testTag("login-error"), lines = 2)
-            Spacer(Modifier.height(18.dp))
-            if (busy) Spinner(size = 30.dp) else PillButton("Sign in", Lucide.LogIn, primary = true, tag = "login-submit") { go() }
-        }
-    }
-    }
+    TvLogin()
 }
 
 @Composable

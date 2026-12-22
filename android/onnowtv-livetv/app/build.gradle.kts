@@ -126,6 +126,7 @@ dependencies {
 
     // Image loading for channel logos.
     implementation("io.coil-kt:coil:2.6.0")
+    implementation("com.google.zxing:core:3.5.3")
 
     // v2.10.14 — WorkManager for the every-12-hour background EPG
     // refresh (`tv.onnowtv.livetv.data.EpgRefreshWorker`).  Picks

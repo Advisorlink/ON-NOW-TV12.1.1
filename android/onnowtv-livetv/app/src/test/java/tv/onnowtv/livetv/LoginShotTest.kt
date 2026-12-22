@@ -20,7 +20,14 @@ class LoginShotTest {
         val dir = System.getenv("SHOTS").orEmpty()
         org.junit.Assume.assumeTrue(dir.isNotEmpty())
         val a = Robolectric.buildActivity(LoginActivity::class.java).setup().get()
+        a.showQr("https://onnowhub.com/signin.html?c=Demo1234abcd", "opened")
         shadowOf(Looper.getMainLooper()).idle()
         a.window.decorView.captureRoboImage("$dir/live-tv-login.png")
+        a.findViewById<android.view.View>(R.id.login_use_remote).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        org.junit.Assert.assertEquals(android.view.View.VISIBLE, a.findViewById<android.view.View>(R.id.login_form_pane).visibility)
+        a.window.decorView.captureRoboImage("$dir/live-tv-login-remote.png")
+        a.findViewById<android.view.View>(R.id.login_use_phone).performClick()
+        org.junit.Assert.assertEquals(android.view.View.VISIBLE, a.findViewById<android.view.View>(R.id.login_qr_pane).visibility)
     }
 }

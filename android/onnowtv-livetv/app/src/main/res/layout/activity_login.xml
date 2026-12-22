@@ -1,357 +1,284 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- ON NOW V2 LIVE TV — first-launch login screen (v2.9.7).
-     Modern split layout: orbital ring artwork on the left, glass
-     auth card on the right.  Built specifically for 1920×1080 TV
-     output but lays out gracefully on portrait phone screens too. -->
+<!-- TV sign-in. The backdrop picture has the logo, headline and an empty card painted in;
+     the live card is drawn exactly over the painted one on a 1280dp-wide canvas (see LoginActivity.tvCanvas). -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/login_bg_gradient">
+    android:background="#05080F">
 
-    <!-- ───── Orbital ring backdrop (decorative) ───── -->
     <ImageView
-        android:id="@+id/login_orbital_bg"
-        android:layout_width="900dp"
-        android:layout_height="900dp"
-        android:layout_gravity="start|center_vertical"
-        android:layout_marginStart="-200dp"
-        android:src="@drawable/login_orbital_rings"
-        android:scaleType="fitCenter"
-        android:alpha="0.55"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="centerCrop"
+        android:src="@drawable/login_qr_backdrop"
         android:importantForAccessibility="no"
         tools:ignore="ContentDescription" />
 
-    <!-- Subtle vignette over the rings so the brand text reads clean -->
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:background="#7305080F" />
+    <FrameLayout
+        android:layout_width="762dp"
+        android:layout_height="391dp"
+        android:layout_marginStart="259dp"
+        android:layout_marginTop="229dp"
+        android:background="@drawable/login_qr_card_bg">
 
-    <!-- ───── 2-column content ───── -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:orientation="horizontal"
-        android:gravity="center_vertical"
-        android:paddingHorizontal="96dp"
-        android:weightSum="2">
-
-        <!-- LEFT: brand pitch -->
+        <!-- Scan with a phone -->
         <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1.05"
-            android:layout_marginEnd="48dp"
-            android:orientation="vertical">
+            android:id="@+id/login_qr_pane"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="horizontal">
 
-            <!-- Brand chip -->
-            <LinearLayout
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical"
-                android:background="@drawable/login_input_bg"
-                android:paddingHorizontal="14dp"
-                android:paddingVertical="6dp">
-                <View
-                    android:layout_width="6dp"
-                    android:layout_height="6dp"
-                    android:layout_marginEnd="9dp"
-                    android:background="@color/livetv_accent" />
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="ON NOW · V2 LIVE TV"
-                    android:textColor="@color/livetv_accent"
-                    android:textSize="11sp"
-                    android:fontFamily="monospace"
-                    android:letterSpacing="0.28"
-                    android:textStyle="bold" />
-            </LinearLayout>
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="24dp"
-                android:text="Live TV, live sports,\nand every match\nworth watching."
-                android:textColor="@color/livetv_fg"
-                android:textSize="46sp"
-                android:fontFamily="sans-serif-black"
-                android:letterSpacing="-0.025"
-                android:lineSpacingMultiplier="1.05" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="18dp"
-                android:maxWidth="540dp"
-                android:text="Sign in with the username and password you were given by ON NOW TV."
-                android:textColor="@color/livetv_fg_dim"
-                android:textSize="16sp"
-                android:fontFamily="sans-serif"
-                android:lineSpacingExtra="2dp" />
-
-            <!-- Feature bullets -->
-            <LinearLayout
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="34dp"
-                android:orientation="vertical">
-
-                <LinearLayout
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:gravity="center_vertical"
-                    android:layout_marginBottom="10dp">
-                    <View
-                        android:layout_width="6dp"
-                        android:layout_height="6dp"
-                        android:layout_marginEnd="14dp"
-                        android:background="@color/livetv_accent" />
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Full guide · always on, always fresh"
-                        android:textColor="@color/livetv_fg_bright"
-                        android:textSize="14sp" />
-                </LinearLayout>
-
-                <LinearLayout
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:gravity="center_vertical"
-                    android:layout_marginBottom="10dp">
-                    <View
-                        android:layout_width="6dp"
-                        android:layout_height="6dp"
-                        android:layout_marginEnd="14dp"
-                        android:background="@color/livetv_accent" />
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Your collections · long-press to curate"
-                        android:textColor="@color/livetv_fg_bright"
-                        android:textSize="14sp" />
-                </LinearLayout>
-
-                <LinearLayout
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:gravity="center_vertical">
-                    <View
-                        android:layout_width="6dp"
-                        android:layout_height="6dp"
-                        android:layout_marginEnd="14dp"
-                        android:background="@color/livetv_accent" />
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Live sport · UK, USA, Kayo, NZ — all in one place"
-                        android:textColor="@color/livetv_fg_bright"
-                        android:textSize="14sp" />
-                </LinearLayout>
-            </LinearLayout>
-        </LinearLayout>
-
-        <!-- RIGHT: glass auth card -->
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="0.95"
-            android:maxWidth="520dp"
-            android:minWidth="440dp"
-            android:orientation="vertical"
-            android:background="@drawable/login_card_bg"
-            android:paddingHorizontal="36dp"
-            android:paddingTop="38dp"
-            android:paddingBottom="36dp"
-            android:clipToOutline="true">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="STEP 01"
-                android:textColor="@color/livetv_accent"
-                android:textSize="11sp"
-                android:fontFamily="monospace"
-                android:letterSpacing="0.32"
-                android:textStyle="bold" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:text="Sign in to your account"
-                android:textColor="@color/livetv_fg"
-                android:textSize="28sp"
-                android:fontFamily="sans-serif-medium"
-                android:letterSpacing="-0.01" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:text="Enter the username and password from your ON NOW TV welcome email."
-                android:textColor="@color/livetv_fg_dim"
-                android:textSize="13sp"
-                android:lineSpacingExtra="1dp" />
-
-            <!-- Username field -->
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="26dp"
-                android:text="USERNAME"
-                android:textColor="@color/livetv_fg_dim"
-                android:textSize="10sp"
-                android:fontFamily="monospace"
-                android:letterSpacing="0.18"
-                android:textStyle="bold" />
-
-            <EditText
-                android:id="@+id/login_username"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:padding="16dp"
-                android:background="@drawable/login_input_bg"
-                android:textColor="@color/livetv_fg"
-                android:textColorHint="#4A5A78"
-                android:textSize="16sp"
-                android:hint="Username"
-                android:singleLine="true"
-                android:inputType="text"
-                android:imeOptions="actionNext"
-                android:nextFocusForward="@id/login_password"
-                android:nextFocusDown="@id/login_password"
-                android:autofillHints="username" />
-
-            <!-- Password field with show/hide toggle -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="18dp"
-                android:orientation="horizontal"
-                android:gravity="center_vertical">
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="PASSWORD"
-                    android:textColor="@color/livetv_fg_dim"
-                    android:textSize="10sp"
-                    android:fontFamily="monospace"
-                    android:letterSpacing="0.18"
-                    android:textStyle="bold" />
-                <TextView
-                    android:id="@+id/login_show_pass"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:padding="6dp"
-                    android:text="Show"
-                    android:textColor="@color/livetv_accent"
-                    android:textSize="11sp"
-                    android:fontFamily="sans-serif-medium"
-                    android:letterSpacing="0.08"
-                    android:focusable="true"
-                    android:clickable="true"
-                    android:background="?android:attr/selectableItemBackground" />
-            </LinearLayout>
-
-            <EditText
-                android:id="@+id/login_password"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:padding="16dp"
-                android:background="@drawable/login_input_bg"
-                android:textColor="@color/livetv_fg"
-                android:textColorHint="#4A5A78"
-                android:textSize="16sp"
-                android:hint="Your password"
-                android:singleLine="true"
-                android:inputType="textPassword"
-                android:imeOptions="actionDone"
-                android:nextFocusForward="@id/login_submit"
-                android:nextFocusDown="@id/login_submit"
-                android:autofillHints="password" />
-
-            <!-- Sign-in button -->
             <FrameLayout
-                android:id="@+id/login_submit"
-                android:layout_width="match_parent"
-                android:layout_height="56dp"
-                android:layout_marginTop="28dp"
-                android:background="@drawable/login_btn_bg"
-                android:focusable="true"
-                android:clickable="true">
+                android:layout_width="262dp"
+                android:layout_height="262dp"
+                android:layout_marginStart="34dp"
+                android:layout_marginTop="46dp"
+                android:background="@drawable/login_qr_tile_bg">
+                <ImageView
+                    android:id="@+id/login_qr"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:padding="16dp"
+                    android:scaleType="fitCenter"
+                    android:importantForAccessibility="no"
+                    tools:ignore="ContentDescription" />
                 <TextView
-                    android:id="@+id/login_submit_label"
-                    android:layout_width="wrap_content"
+                    android:id="@+id/login_qr_off"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_gravity="center"
-                    android:text="SIGN IN"
-                    android:textColor="#FFFFFF"
-                    android:textSize="14sp"
-                    android:fontFamily="sans-serif-black"
-                    android:letterSpacing="0.2" />
+                    android:padding="24dp"
+                    android:gravity="center"
+                    android:text="Getting your code ready…"
+                    android:textColor="#10243A"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
             </FrameLayout>
 
-            <!-- Status / error -->
-            <TextView
-                android:id="@+id/login_status"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="14dp"
-                android:textColor="#FF8AA9"
-                android:textSize="13sp"
-                android:fontFamily="sans-serif-medium"
-                android:visibility="gone" />
-
-            <!-- Optional diagnostic (dim) — explains backend fallback. -->
-            <TextView
-                android:id="@+id/login_diag"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:textColor="#6E7E9A"
-                android:textSize="11sp"
-                android:fontFamily="monospace"
-                android:visibility="gone" />
-
             <View
-                android:layout_width="match_parent"
-                android:layout_height="1dp"
-                android:layout_marginTop="22dp"
-                android:background="#1E2A44" />
+                android:layout_width="1dp"
+                android:layout_height="329dp"
+                android:layout_marginStart="33dp"
+                android:layout_marginTop="31dp"
+                android:background="#24FFFFFF" />
 
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="14dp"
-                android:text="Need an account?  Contact ON NOW TV Support."
-                android:textColor="@color/livetv_fg_dimmer"
-                android:textSize="12sp"
-                android:gravity="center"
-                android:fontFamily="sans-serif" />
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:paddingStart="31dp"
+                android:paddingTop="34dp"
+                android:paddingEnd="30dp"
+                android:paddingBottom="34dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Scan with your phone."
+                    android:textColor="#FFFFFF"
+                    android:textSize="21sp"
+                    android:fontFamily="sans-serif-medium"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:text="Scan the QR code and sign in\non your phone."
+                    android:textColor="#B8FFFFFF"
+                    android:textSize="18sp"
+                    android:lineSpacingExtra="3dp" />
+
+                <TextView
+                    android:id="@+id/login_qr_status"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:background="@drawable/login_qr_note_bg"
+                    android:paddingHorizontal="16dp"
+                    android:paddingVertical="13dp"
+                    android:minLines="2"
+                    android:maxLines="2"
+                    android:text="Getting your code ready…\nOne moment."
+                    android:textColor="#6FD6FF"
+                    android:textSize="15sp"
+                    android:lineSpacingExtra="3dp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:text="No more fighting with the remote."
+                    android:textColor="#B8FFFFFF"
+                    android:textSize="14sp" />
+
+                <View
+                    android:layout_width="1dp"
+                    android:layout_height="0dp"
+                    android:layout_weight="1" />
+
+                <TextView
+                    android:id="@+id/login_use_remote"
+                    android:layout_width="match_parent"
+                    android:layout_height="46dp"
+                    android:background="@drawable/login_qr_btn_bg"
+                    android:gravity="center"
+                    android:focusable="true"
+                    android:clickable="true"
+                    android:text="Sign in with remote  →"
+                    android:textColor="@color/login_qr_btn_text"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
         </LinearLayout>
-    </LinearLayout>
 
-    <!-- v2.9.12 — Bottom-left brand line.  No DNS / implementation
-         text — user explicitly asked to hide anything technical.  -->
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="bottom|start"
-        android:layout_marginStart="96dp"
-        android:layout_marginBottom="36dp"
-        android:text="ON NOW TV · V2 LIVE TV"
-        android:textColor="#4A5A78"
-        android:textSize="11sp"
-        android:fontFamily="monospace"
-        android:letterSpacing="0.32" />
+        <!-- Username and password with the remote -->
+        <LinearLayout
+            android:id="@+id/login_form_pane"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="horizontal"
+            android:padding="30dp"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:layout_width="250dp"
+                android:layout_height="match_parent"
+                android:orientation="vertical">
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Sign in with\nyour remote."
+                    android:textColor="#FFFFFF"
+                    android:textSize="26sp"
+                    android:fontFamily="sans-serif-black" />
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:text="Use the username and password you were given by ON NOW TV."
+                    android:textColor="#B8FFFFFF"
+                    android:textSize="15sp"
+                    android:lineSpacingExtra="2dp" />
+                <View
+                    android:layout_width="1dp"
+                    android:layout_height="0dp"
+                    android:layout_weight="1" />
+                <TextView
+                    android:id="@+id/login_use_phone"
+                    android:layout_width="match_parent"
+                    android:layout_height="46dp"
+                    android:background="@drawable/login_qr_btn_bg"
+                    android:gravity="center"
+                    android:focusable="true"
+                    android:clickable="true"
+                    android:nextFocusRight="@id/login_username"
+                    android:text="←  Use my phone instead"
+                    android:textColor="@color/login_qr_btn_text"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:layout_marginStart="34dp"
+                android:orientation="vertical">
+
+                <EditText
+                    android:id="@+id/login_username"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:padding="14dp"
+                    android:background="@drawable/login_input_bg"
+                    android:textColor="@color/livetv_fg"
+                    android:textColorHint="#6E82A6"
+                    android:textSize="16sp"
+                    android:hint="Username"
+                    android:singleLine="true"
+                    android:inputType="text"
+                    android:imeOptions="actionNext"
+                    android:nextFocusForward="@id/login_password"
+                    android:nextFocusDown="@id/login_password"
+                    android:nextFocusLeft="@id/login_use_phone"
+                    android:autofillHints="username" />
+
+                <EditText
+                    android:id="@+id/login_password"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:padding="14dp"
+                    android:background="@drawable/login_input_bg"
+                    android:textColor="@color/livetv_fg"
+                    android:textColorHint="#6E82A6"
+                    android:textSize="16sp"
+                    android:hint="Password"
+                    android:singleLine="true"
+                    android:inputType="textPassword"
+                    android:imeOptions="actionDone"
+                    android:nextFocusForward="@id/login_submit"
+                    android:nextFocusDown="@id/login_submit"
+                    android:nextFocusLeft="@id/login_use_phone"
+                    android:autofillHints="password" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical">
+                    <FrameLayout
+                        android:id="@+id/login_submit"
+                        android:layout_width="0dp"
+                        android:layout_height="48dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/login_btn_bg"
+                        android:nextFocusLeft="@id/login_use_phone"
+                        android:focusable="true"
+                        android:clickable="true">
+                        <TextView
+                            android:id="@+id/login_submit_label"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_gravity="center"
+                            android:text="SIGN IN"
+                            android:textColor="#FFFFFF"
+                            android:textSize="14sp"
+                            android:fontFamily="sans-serif-black"
+                            android:letterSpacing="0.2" />
+                    </FrameLayout>
+                    <TextView
+                        android:id="@+id/login_show_pass"
+                        android:layout_width="wrap_content"
+                        android:layout_height="48dp"
+                        android:layout_marginStart="12dp"
+                        android:paddingHorizontal="18dp"
+                        android:gravity="center"
+                        android:text="Show"
+                        android:textColor="@color/login_qr_btn_text"
+                        android:textSize="14sp"
+                        android:textStyle="bold"
+                        android:focusable="true"
+                        android:clickable="true"
+                        android:background="@drawable/login_qr_btn_bg" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/login_status"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:maxLines="3"
+                    android:textColor="#FF8AA9"
+                    android:textSize="13sp"
+                    android:fontFamily="sans-serif-medium"
+                    android:visibility="gone" />
+            </LinearLayout>
+        </LinearLayout>
+    </FrameLayout>
 </FrameLayout>

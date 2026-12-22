@@ -44,7 +44,19 @@ import java.net.URL
  * unchanged since v2.9.14.
  */
 class LoginActivity : AppCompatActivity() {
-    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(PhoneMode.canvas(newBase))
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(if (PhoneMode.isPhone(newBase)) PhoneMode.canvas(newBase) else tvCanvas(newBase))
+
+    /** Every TV draws this screen 1280 across, so the card lands on the one painted into the backdrop. */
+    private fun tvCanvas(base: android.content.Context): android.content.Context {
+        val dm = base.resources.displayMetrics
+        val cfg = android.content.res.Configuration(base.resources.configuration)
+        cfg.fontScale = 1f; cfg.densityDpi = Math.round(160f * maxOf(dm.widthPixels, dm.heightPixels) / 1280f)
+        return base.createConfigurationContext(cfg)
+    }
+
+    private var qrPane: View? = null
+    private var formPane: View? = null
+    private var qrJob: kotlinx.coroutines.Job? = null
 
 
     private lateinit var usernameField: EditText
@@ -113,9 +125,103 @@ class LoginActivity : AppCompatActivity() {
 
         usernameField.requestFocus()
 
-        intent?.getStringExtra(EXTRA_AUTH_ERROR)?.takeIf { it.isNotBlank() }?.let { msg ->
+        val authError = intent?.getStringExtra(EXTRA_AUTH_ERROR)?.takeIf { it.isNotBlank() }
+        authError?.let { msg ->
             statusText.text = msg
             statusText.visibility = View.VISIBLE
+        }
+
+        // TV layout only: scan-to-sign-in first, the remote form one press away.
+        qrPane = findViewById(R.id.login_qr_pane)
+        formPane = findViewById(R.id.login_form_pane)
+        if (qrPane != null) {
+            findViewById<View>(R.id.login_use_remote).setOnClickListener { showPane(remote = true) }
+            findViewById<View>(R.id.login_use_phone).setOnClickListener { showPane(remote = false) }
+            showPane(remote = authError != null)
+            qrJob = CoroutineScope(Dispatchers.Main).launch { phoneSignIn() }
+        }
+    }
+
+    override fun onDestroy() { qrJob?.cancel(); super.onDestroy() }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        if (qrPane != null && formPane?.visibility == View.VISIBLE && !busy) showPane(remote = false) else super.onBackPressed()
+    }
+
+    private fun showPane(remote: Boolean) {
+        qrPane?.visibility = if (remote) View.GONE else View.VISIBLE
+        formPane?.visibility = if (remote) View.VISIBLE else View.GONE
+        if (remote) usernameField.requestFocus() else findViewById<View>(R.id.login_use_remote).requestFocus()
+    }
+
+    /** Draws the code and the line under it. `link` empty = no code to show. */
+    internal fun showQr(link: String, state: String) {
+        val img = findViewById<android.widget.ImageView>(R.id.login_qr) ?: return
+        val off = findViewById<TextView>(R.id.login_qr_off)
+        val bmp = link.takeIf { it.isNotEmpty() }?.let { qrBitmap(it) }
+        img.setImageBitmap(bmp)
+        off.visibility = if (bmp == null) View.VISIBLE else View.GONE
+        off.text = if (state == "off") "Scan sign-in can't be reached right now." else "Getting your code ready\u2026"
+        findViewById<TextView>(R.id.login_qr_status).text = when (state) {
+            "opened" -> "Phone connected.\nFinish signing in there."
+            "off" -> "Can't reach ON NOW right now.\nUse the remote instead."
+            "starting" -> "Getting your code ready\u2026\nOne moment."
+            "done" -> "Signed in.\nLoading your channels\u2026"
+            else -> "Works on Wi-Fi or mobile data.\nWaiting for your phone\u2026"
+        }
+    }
+
+    private fun qrBitmap(text: String): android.graphics.Bitmap? = runCatching {
+        val m = com.google.zxing.qrcode.QRCodeWriter().encode(text, com.google.zxing.BarcodeFormat.QR_CODE, 0, 0, mapOf(com.google.zxing.EncodeHintType.MARGIN to 0))
+        val cell = 12
+        val px = IntArray(m.width * cell * m.height * cell)
+        for (y in 0 until m.height * cell) for (x in 0 until m.width * cell) px[y * m.width * cell + x] = if (m.get(x / cell, y / cell)) android.graphics.Color.BLACK else android.graphics.Color.WHITE
+        android.graphics.Bitmap.createBitmap(px, m.width * cell, m.height * cell, android.graphics.Bitmap.Config.RGB_565)
+    }.getOrNull()
+
+    /** Shows a code, then asks the service every two seconds until a phone has signed in; a fresh code replaces one that runs out. */
+    private suspend fun phoneSignIn() {
+        while (true) {
+            val s = withContext(Dispatchers.IO) { ask("/api/tv-signin/start", JSONObject().put("app", "live")) }
+            val code = s?.optString("code").orEmpty()
+            if (code.isEmpty()) { showQr("", "off"); kotlinx.coroutines.delay(15000); continue }
+            val link = XtreamRepository.BACKEND_BASE.trimEnd('/') + s!!.optString("path")
+            showQr(link, "waiting")
+            while (true) {
+                kotlinx.coroutines.delay(2000)
+                if (busy) continue
+                val p = withContext(Dispatchers.IO) { ask("/api/tv-signin/poll/$code", JSONObject().put("secret", s.optString("secret"))) } ?: continue
+                when (p.optString("status")) {
+                    "done" -> {
+                        val l = p.optJSONObject("live_login")
+                        val u = l?.optString("username").orEmpty(); val pw = l?.optString("password").orEmpty()
+                        if (u.isEmpty() || pw.isEmpty()) break
+                        busy = true; showQr(link, "done")
+                        finishSignIn(u, pw)
+                        return
+                    }
+                    "expired" -> break
+                    "opened" -> showQr(link, "opened")
+                }
+            }
+        }
+    }
+
+    /** POST to the ON NOW service; null when it can't be reached or says no. */
+    private fun ask(path: String, body: JSONObject): JSONObject? {
+        var conn: HttpURLConnection? = null
+        return try {
+            conn = (URL(XtreamRepository.BACKEND_BASE.trimEnd('/') + path).openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"; connectTimeout = 8000; readTimeout = 8000; doOutput = true
+                setRequestProperty("Content-Type", "application/json")
+                outputStream.use { it.write(body.toString().toByteArray()) }
+            }
+            if (conn.responseCode != 200) null else JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+        } catch (_: Throwable) {
+            null
+        } finally {
+            try { conn?.disconnect() } catch (_: Throwable) {}
         }
     }
 
@@ -156,6 +262,14 @@ class LoginActivity : AppCompatActivity() {
             // If the backend returned a mapping, use those creds;
             // otherwise use exactly what the user typed (legacy path).
             val (saveUser, savePass) = mapped ?: (u to p)
+            finishSignIn(saveUser, savePass)
+        }
+    }
+
+    /** Saves the provider login, offers a cloud backup if there is one, then opens the app. */
+    private suspend fun finishSignIn(saveUser: String, savePass: String) {
+        val ctx = this
+        run {
             AuthStore.saveCredentials(ctx, saveUser, savePass)
 
             // v2.16.12 — On successful sign-in, check the cloud

@@ -39,7 +39,7 @@ class ScreensTest {
 
     @Test fun login() {
         rule.setContent { TvCanvas { LoginScreen() } }
-        rule.onNodeWithTag("login-backdrop").assertExists(); rule.onNodeWithTag("login-username").assertExists(); rule.onNodeWithTag("login-submit").assertExists()
+        rule.onNodeWithTag("login-backdrop").assertExists(); rule.onNodeWithTag("login-qr-pane").assertExists(); rule.onNodeWithTag("login-use-remote").assertExists()
         shot("login")
     }
 
@@ -132,5 +132,13 @@ class ScreensTest {
         assertTrue("settings sit below the menu: ${tab.top}", rule.onNodeWithTag("settings-tab-playback").getBoundsInRoot().top.value > 96f)
         assertTrue("choices sit beside the list: ${tab.right} / ${pane.left}", pane.left > tab.right)
         assertTrue("last chip is on screen", rule.onNodeWithTag("settings-engine-exo").getBoundsInRoot().let { it.right.value < 1280f && it.bottom.value < 720f })
+    }
+
+    @Test fun signInCardSwitchesBetweenPhoneAndRemote() {
+        rule.setContent { TvCanvas { TvLoginCard("https://onnowhub.com/signin.html?c=x", "waiting") } }
+        rule.onNodeWithTag("phone-qr-code").assertExists(); rule.onNodeWithTag("login-qr-status").assertExists()
+        tap("login-use-remote"); rule.onNodeWithTag("login-username").assertExists(); rule.onNodeWithTag("login-qr-pane").assertDoesNotExist()
+        tap("login-submit"); rule.onNodeWithTag("login-error").assertExists()
+        tap("login-use-phone"); rule.onNodeWithTag("login-qr-pane").assertExists()
     }
 }

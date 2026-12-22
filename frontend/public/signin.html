@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#060b16">
+<meta name="robots" content="noindex">
+<title>Sign in on your TV · ON NOW TV</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#060b16; --card:#10243a; --line:rgba(140,220,255,.28); --txt:#fff; --dim:rgba(255,255,255,.68); --accent:#6fd6ff; --ink:#04121d; }
+  body[data-app="live"] { --accent:#58c4ff; }
+  body[data-app="music"] { --accent:#9fe3fa; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; min-height:100%; background:var(--bg); color:var(--txt); font-family:"Plus Jakarta Sans",ui-rounded,sans-serif; -webkit-tap-highlight-color:transparent; }
+  body { background:radial-gradient(120% 60% at 50% 0%, #12365a 0%, var(--bg) 62%) no-repeat var(--bg); }
+  main { max-width:440px; margin:0 auto; padding:calc(28px + env(safe-area-inset-top)) 22px calc(28px + env(safe-area-inset-bottom)); }
+  .logo { display:block; width:190px; margin:6px 0 10px; }
+  .app { font-size:12px; font-weight:800; letter-spacing:.16em; text-transform:uppercase; color:var(--accent); min-height:16px; }
+  h1 { font-size:30px; line-height:1.12; letter-spacing:-.03em; margin:22px 0 8px; font-weight:800; }
+  p.lead { margin:0 0 22px; color:var(--dim); font-size:15px; line-height:1.45; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:22px; padding:22px; animation:rise .35s ease-out both; }
+  @keyframes rise { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:none; } }
+  label { display:block; font-size:11px; font-weight:700; letter-spacing:.14em; text-transform:uppercase; color:var(--dim); margin:0 0 7px; }
+  input[type=text],input[type=password] { width:100%; height:54px; border-radius:14px; border:1.5px solid rgba(255,255,255,.16); background:#0a1626; color:#fff; font:600 17px "Plus Jakarta Sans",sans-serif; padding:0 16px; outline:none; margin-bottom:16px; transition:border-color .15s; }
+  input:focus { border-color:var(--accent); }
+  .keep { display:flex; align-items:center; gap:12px; margin:2px 0 18px; font-size:14.5px; font-weight:600; color:var(--txt); text-transform:none; letter-spacing:0; }
+  .keep input { width:22px; height:22px; accent-color:var(--accent); flex:none; }
+  button { font:800 17px "Plus Jakarta Sans",sans-serif; border:0; border-radius:999px; height:58px; width:100%; cursor:pointer; transition:transform .12s, opacity .15s; }
+  button:active { transform:scale(.98); }
+  button[disabled] { opacity:.55; }
+  .go { background:var(--accent); color:var(--ink); }
+  .ghost { background:transparent; color:var(--accent); border:1.5px solid var(--line); margin-top:12px; height:50px; font-size:15px; }
+  .err { color:#ff9aa8; font-weight:700; font-size:14px; margin:0 0 14px; line-height:1.4; }
+  .who { font-size:22px; font-weight:800; margin:0 0 4px; word-break:break-word; }
+  .small { color:var(--dim); font-size:13.5px; line-height:1.45; margin:0 0 18px; }
+  .tick { width:64px; height:64px; border-radius:50%; background:var(--accent); color:var(--ink); display:grid; place-items:center; margin:4px 0 16px; }
+  .foot { color:rgba(255,255,255,.45); font-size:12.5px; margin:22px 2px 0; line-height:1.5; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <img class="logo" src="/hub-assets/v21-logo.png" alt="ON NOW TV V2.1" data-testid="signin-logo">
+  <div class="app" id="app" data-testid="signin-app-name"></div>
+
+  <section id="loading" data-testid="signin-loading"><h1>One moment…</h1></section>
+
+  <section id="gone" hidden data-testid="signin-expired">
+    <h1>That code has run out.</h1>
+    <p class="lead" id="gone-text">Scan the code on your TV again.</p>
+  </section>
+
+  <section id="quick" hidden>
+    <h1>Sign in on your TV.</h1>
+    <p class="lead">Only continue if you just scanned this code from your own TV.</p>
+    <div class="card">
+      <p class="small" style="margin-bottom:6px">Signed in on this phone as</p>
+      <p class="who" id="who" data-testid="signin-remembered-name"></p>
+      <p class="small">One tap and your TV is signed in.</p>
+      <p class="err" id="quick-err" hidden data-testid="signin-quick-error"></p>
+      <button class="go" id="quick-go" data-testid="signin-quick-button">Sign in on TV</button>
+      <button class="ghost" id="other" data-testid="signin-other-account-button">Use a different account</button>
+    </div>
+  </section>
+
+  <section id="form" hidden>
+    <h1>Sign in on your TV.</h1>
+    <p class="lead">Type your ON NOW TV username and password here. Your TV signs in by itself.</p>
+    <form class="card" id="f" autocomplete="on">
+      <label for="u">Username</label>
+      <input id="u" type="text" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" data-testid="signin-username-input">
+      <label for="p">Password</label>
+      <input id="p" type="password" name="password" autocomplete="current-password" data-testid="signin-password-input">
+      <label class="keep"><input type="checkbox" id="keep" checked data-testid="signin-remember-checkbox"> Remember me on this phone</label>
+      <p class="err" id="err" hidden data-testid="signin-error"></p>
+      <button class="go" id="go" type="submit" data-testid="signin-submit-button">Sign in on TV</button>
+    </form>
+    <p class="foot">Only continue if you just scanned this code from your own TV. Need an account? Contact ON NOW TV Support.</p>
+  </section>
+
+  <section id="done" hidden data-testid="signin-done">
+    <div class="tick" style="margin-top:26px"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></div>
+    <h1 style="margin-top:0">You're in.</h1>
+    <p class="lead" id="done-text" data-testid="signin-done-text">Look at your TV. You can close this page.</p>
+    <button class="ghost" id="forget" hidden data-testid="signin-forget-button">Forget me on this phone</button>
+  </section>
+</main>
+<script>
+(function () {
+  var KEY = "onnow-tv-signin-v1";
+  var code = new URLSearchParams(location.search).get("c") || "";
+  var $ = function (id) { return document.getElementById(id); };
+  var views = ["loading", "gone", "quick", "form", "done"];
+  function show(v) { views.forEach(function (n) { $(n).hidden = n !== v; }); }
+  function saved() { try { return JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { return null; } }
+  function forget() { try { localStorage.removeItem(KEY); } catch (e) {} }
+  function text(d, fallback) {
+    if (typeof d === "string" && d) return d;
+    if (Array.isArray(d)) return "Enter your username and password.";
+    return fallback;
+  }
+  function gone(msg) { if (msg) $("gone-text").textContent = msg; show("gone"); }
+
+  function approve(body, token, errEl, btn, label) {
+    btn.disabled = true; btn.textContent = "Signing in…"; errEl.hidden = true;
+    var headers = { "Content-Type": "application/json" };
+    if (token) headers.Authorization = "Bearer " + token;
+    return fetch("/api/tv-signin/approve/" + encodeURIComponent(code), { method: "POST", headers: headers, body: JSON.stringify(body) })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { code: r.status, d: d }; }); })
+      .then(function (r) {
+        btn.disabled = false; btn.textContent = label;
+        if (r.code === 200) {
+          if (r.d.phone_token) { try { localStorage.setItem(KEY, JSON.stringify({ t: r.d.phone_token, u: r.d.username })); } catch (e) {} }
+          $("done-text").textContent = r.d.name + " is signing in as " + r.d.username + ". Look at your TV. You can close this page.";
+          $("forget").hidden = !saved();
+          show("done"); return;
+        }
+        if (r.code === 404) { gone(text(r.d.detail)); return; }
+        if (token && r.code === 401) { forget(); show("form"); $("err").textContent = "Please type your password again."; $("err").hidden = false; return; }
+        errEl.textContent = text(r.d.detail, "That didn't work. Try again."); errEl.hidden = false;
+      })
+      .catch(function () { btn.disabled = false; btn.textContent = label; errEl.textContent = "No connection. Check your internet and try again."; errEl.hidden = false; });
+  }
+
+  $("f").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var u = $("u").value.trim(), p = $("p").value;
+    if (!u || !p) { $("err").textContent = "Enter your username and password."; $("err").hidden = false; return; }
+    approve({ username: u, password: p, remember: $("keep").checked }, null, $("err"), $("go"), "Sign in on TV");
+  });
+  $("quick-go").addEventListener("click", function () { var s = saved(); approve({ remember: true }, s && s.t, $("quick-err"), $("quick-go"), "Sign in on TV"); });
+  $("other").addEventListener("click", function () { forget(); show("form"); });
+  $("forget").addEventListener("click", function () { forget(); $("forget").hidden = true; });
+
+  if (!code) { gone("Scan the code on your TV to sign in."); return; }
+  fetch("/api/tv-signin/info/" + encodeURIComponent(code))
+    .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { code: r.status, d: d }; }); })
+    .then(function (r) {
+      if (r.code !== 200) { gone(text(r.d.detail)); return; }
+      document.body.dataset.app = r.d.app; $("app").textContent = r.d.name;
+      var s = saved();
+      if (s && s.t) { $("who").textContent = s.u; show("quick"); } else show("form");
+    })
+    .catch(function () { gone("No connection. Check your internet and scan the code again."); });
+})();
+</script>
+</body>
+</html>

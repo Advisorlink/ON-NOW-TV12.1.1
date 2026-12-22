@@ -83,6 +83,16 @@ object Account {
         return null
     }
 
+    /** Asks the phone sign-in service; null when it can't be reached or says no. */
+    suspend fun qr(path: String, body: JSONObject): JSONObject? = runCatching { Net.post(path, body) }.getOrNull()?.takeIf { it.first == 200 }?.second
+
+    /** Takes over the session a phone signed in for this box. */
+    fun adopt(d: JSONObject) {
+        val t = d.optString("access_token"); if (t.isEmpty()) return
+        user = d.optJSONObject("account")?.optString("username").orEmpty(); token = t
+        prefs.edit().putString("token", token).putString("user", user).apply()
+    }
+
     fun signOut() { token = ""; user = ""; prefs.edit().clear().apply(); Store.reset() }
 }
 

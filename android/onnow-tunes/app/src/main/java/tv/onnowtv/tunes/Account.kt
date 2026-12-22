@@ -53,6 +53,7 @@ object Account {
     var signedIn by mutableStateOf(false)
     var notice by mutableStateOf("")
     private val prefs get() = ctx.getSharedPreferences("tunes_account", Context.MODE_PRIVATE)
+    const val QR_SITE = "https://onnowhub.com"
     private val HOSTS = listOf(BuildConfig.API_BASE, "https://onnowhub.com")
 
     fun init(c: Context) { ctx = c.applicationContext; user = prefs.getString("user", "").orEmpty(); signedIn = !prefs.getString("token", null).isNullOrEmpty() }
@@ -86,6 +87,23 @@ object Account {
         if (code == 401 || code == 403) signOut("Please sign in again to keep listening.")
     }
 
+    /** Asks the phone sign-in service; null when it can't be reached or says no. */
+    suspend fun qr(path: String, body: JSONObject): JSONObject? = withContext(Dispatchers.IO) {
+        // Always the address the phone page lives on, so the box and the phone talk to the same place.
+        runCatching {
+            val r = Request.Builder().url(QR_SITE + path).header("User-Agent", Net.UA).post(body.toString().toRequestBody("application/json".toMediaType())).build()
+            Net.http.newCall(r).execute().use { if (it.code == 200) JSONObject(it.body?.string().orEmpty()) else null }
+        }.getOrNull()
+    }
+
+    /** Takes over the session a phone signed in for this box. */
+    fun adopt(d: JSONObject) {
+        val t = d.optString("access_token"); if (t.isEmpty()) return
+        val u = d.optJSONObject("account")?.optString("username").orEmpty()
+        prefs.edit().putString("token", t).putString("user", u).apply()
+        user = u; notice = ""; signedIn = true
+    }
+
     fun signOut(why: String = "") {
         prefs.edit().remove("token").apply()
         Playback.stop(); Nav.dj = false; Nav.account = false; Nav.pickFor = null; Nav.newList = false; Nav.importLink = null; Nav.exitAsk = false; Nav.tab("home")
@@ -94,7 +112,7 @@ object Account {
 }
 
 @Composable
-private fun LoginField(value: String, onChange: (String) -> Unit, hint: String, icon: ImageVector, tag: String, password: Boolean = false, requester: FocusRequester? = null, onDone: (() -> Unit)? = null) {
+fun LoginField(value: String, onChange: (String) -> Unit, hint: String, icon: ImageVector, tag: String, password: Boolean = false, requester: FocusRequester? = null, onDone: (() -> Unit)? = null) {
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(12.dp)
     Row(Modifier.fillMaxWidth().height(50.dp).clip(shape).background(Color(0xFF0A0E1C)).border(if (focused) 2.dp else 1.dp, if (focused) Brand else Color.White.copy(alpha = 0.14f), shape).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -113,6 +131,7 @@ private fun LoginField(value: String, onChange: (String) -> Unit, hint: String, 
 @Composable
 fun LoginScreen() {
     val tv = LocalTv.current
+    if (tv) { TvLogin(); return }
     val scope = rememberCoroutineScope()
     var user by remember { mutableStateOf(Account.user) }
     var pass by remember { mutableStateOf("") }

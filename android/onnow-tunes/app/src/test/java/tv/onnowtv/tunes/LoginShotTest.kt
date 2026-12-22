@@ -36,7 +36,7 @@ class LoginShotTest {
 
     @Test fun picture() {
         org.junit.Assume.assumeTrue(dir.isNotEmpty())
-        rule.setContent { TvCanvas(true) { LoginScreen() } }
+        rule.setContent { TvCanvas(true) { TvLoginCard("https://onnowhub.com/signin.html?c=Demo1234abcd", "waiting") } }
         rule.waitForIdle(); Thread.sleep(400); rule.waitForIdle()
         rule.onRoot().captureRoboImage("$dir/music-login.png")
     }
