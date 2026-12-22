@@ -20,6 +20,9 @@ import java.net.URL
 class MainActivity : Activity() {
     private var hub: Hub? = null
     private var home: Home? = null
+    private var pick: Spotlight? = null
+    /** True while the chooser is on show; false inside Board Games or Adults Only. */
+    private var choosing = true
     private var port = 0
     private var inGame = false
     @Volatile private var probe = 0
@@ -64,16 +67,23 @@ class MainActivity : Activity() {
         v.onLaunch = { launch(it) }
         val store = getSharedPreferences("gn", MODE_PRIVATE)
         v.loadPin = { store.getString("pin18", null) }; v.savePin = { store.edit().putString("pin18", it).apply() }
-        setContentView(v)
+        val c = Spotlight(this); pick = c
+        c.contentDescription = "Choose Board Games, Retro Arcade or Adults Only"
+        c.onPick = { i -> if (i == 1) launch(Home.RETRO) else { v.enter(i == 2); choosing = false; setContentView(v) } }
+        v.onLeave = { chooser() }
+        setContentView(c)
         h.onChange = { v.postInvalidate() }
         if (logoFile().exists()) showLogo() else fetchLogo()
     }
+
+    /** Back to the chooser, with the area that was just left still highlighted. Adults Only locks on the way out. */
+    private fun chooser() { val v = home ?: return; val c = pick ?: return; c.show(if (v.adult) 2 else 0); v.lock(); choosing = true; setContentView(c) }
 
     /** Opens the game, then finds which port its phone page came up on and sends every phone there. */
     private fun launch(g: GameInfo) {
         val h = hub ?: return
         try { startActivity(Intent().setClassName(this, g.pkg + ".MainActivity")) }
-        catch (_: Exception) { home?.say("${g.title} could not be opened"); return }
+        catch (_: Exception) { if (choosing) Toast.makeText(this, "${g.title} could not be opened", Toast.LENGTH_LONG).show() else home?.say("${g.title} could not be opened"); return }
         inGame = true
         val token = ++probe
         Thread {
@@ -88,9 +98,15 @@ class MainActivity : Activity() {
         }.apply { isDaemon = true; start() }
     }
 
-    override fun onResume() { super.onResume(); if (!inGame) home?.lock(); inGame = false; probe++; hub?.let { h -> Thread { h.setGame(0, "") }.start() }; ui.post(watchNet); home?.invalidate(); Updater.check(this) }
+    override fun onResume() { super.onResume(); if (!inGame) { home?.lock(); if (!choosing && home?.adult == true) chooser() }; inGame = false; probe++; hub?.let { h -> Thread { h.setGame(0, "") }.start() }; ui.post(watchNet); home?.invalidate(); Updater.check(this) }
     override fun onPause() { ui.removeCallbacks(watchNet); super.onPause() }
     override fun onDestroy() { probe++; hub?.shutdown(); super.onDestroy() }
 
-    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean = if (home?.key(keyCode) == true) true else super.onKeyDown(keyCode, event)
+    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        if (choosing) return if (pick?.key(keyCode) == true) true else super.onKeyDown(keyCode, event)
+        if (home?.key(keyCode) == true) return true
+        // Back on the first screen of a library returns to the chooser rather than closing the app.
+        if (keyCode == KeyEvent.KEYCODE_BACK) { chooser(); return true }
+        return super.onKeyDown(keyCode, event)
+    }
 }

@@ -2828,11 +2828,14 @@ def clear_layout_heading_image() -> dict:
     return {"ok": True}
 
 
+MAX_DOCK_TILES = 16
+
+
 @app.post("/api/admin/dock", dependencies=[Depends(require_admin)])
 def set_dock(dock_tiles: list[DockTile]) -> dict:
-    """v0.5 — Variable tile count (1..12).  Was fixed at exactly 6."""
-    if not 1 <= len(dock_tiles) <= 12:
-        raise HTTPException(400, "Between 1 and 12 dock tiles allowed")
+    """Variable tile count (1..MAX_DOCK_TILES)."""
+    if not 1 <= len(dock_tiles) <= MAX_DOCK_TILES:
+        raise HTTPException(400, f"Between 1 and {MAX_DOCK_TILES} dock tiles allowed")
     # Keys must be unique within the dock.
     keys = [t.key for t in dock_tiles]
     if len(set(keys)) != len(keys):
@@ -2889,8 +2892,8 @@ def add_dock_tile(payload: dict | None = None) -> dict:
        Any field can be omitted — sensible defaults applied."""
     store = _load_store()
     tiles = store.get("dock_tiles", [])
-    if len(tiles) >= 12:
-        raise HTTPException(400, "Dock is full (max 12 tiles)")
+    if len(tiles) >= MAX_DOCK_TILES:
+        raise HTTPException(400, f"Dock is full (max {MAX_DOCK_TILES} tiles)")
     existing_keys = {t["key"] for t in tiles}
     p = payload or {}
     label = (p.get("label") or "New Tile").strip() or "New Tile"

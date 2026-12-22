@@ -62,6 +62,12 @@ class Home(ctx: Context, private val hub: Hub) : View(ctx) {
         const val TW = 354f; const val TH = 221f; const val GAP = 22f
     }
     var onLaunch: (GameInfo) -> Unit = {}
+    /** Asked for when Back leaves Adults Only; the chooser takes over. */
+    var onLeave: () -> Unit = {}
+    /** True while this screen is showing the Adults Only area rather than the board games. */
+    val adult get() = tab == 2
+    /** Opens the board games, or Adults Only behind its PIN. The two never share a screen. */
+    fun enter(adults: Boolean) { retroHot = false; overlay = false; open = false; if (adults) { tab = 2; startPin(); row = 1 } else { tab = 0; row = 2 }; invalidate() }
     var url: String? = null
         set(v) { if (v != field) { field = v; qr = v?.let { makeQr(it) }; invalidate() } }
     var logo: Bitmap? = null
@@ -83,7 +89,7 @@ class Home(ctx: Context, private val hub: Hub) : View(ctx) {
     private fun startPin() { mode = if (loadPin() == null) 0 else 2; buf = ""; first = ""; pinMsg = ""; kr = 0; kc = 1 }
     private fun setTab(t: Int) { if (t == tab) return; tab = t; open = false; if (t == 2) startPin() }
     /** Adults Only locks again whenever it is left. */
-    fun lock() { if (tab == 2) { open = false; startPin(); row = 0; invalidate() } }
+    fun lock() { if (tab == 2) { open = false; startPin(); row = 1; invalidate() } }
     private fun unlock() { open = true; fails = 0; buf = ""; row = 2; asel = 0 }
     private fun miss(s: String) { buf = ""; fails++; pinMsg = s; if (fails >= 5) { fails = 0; waitUntil = System.currentTimeMillis() + 30000; pinMsg = "Too many tries. Wait 30 seconds"; postInvalidateDelayed(30100) } }
     private fun digit(c: Char) {
@@ -102,10 +108,10 @@ class Home(ctx: Context, private val hub: Hub) : View(ctx) {
             in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 -> digit('0' + (code - KeyEvent.KEYCODE_0))
             in KeyEvent.KEYCODE_NUMPAD_0..KeyEvent.KEYCODE_NUMPAD_9 -> digit('0' + (code - KeyEvent.KEYCODE_NUMPAD_0))
             KeyEvent.KEYCODE_DEL -> buf = buf.dropLast(1)
-            KeyEvent.KEYCODE_BACK -> if (mode == 3) { mode = 2; buf = ""; pinMsg = "" } else { setTab(0); row = 2 }
-            KeyEvent.KEYCODE_DPAD_LEFT -> if (row == 0) { setTab(1); col = 1 } else kc = maxOf(0, kc - 1)
+            KeyEvent.KEYCODE_BACK -> if (mode == 3) { mode = 2; buf = ""; pinMsg = "" } else onLeave()
+            KeyEvent.KEYCODE_DPAD_LEFT -> kc = maxOf(0, kc - 1)
             KeyEvent.KEYCODE_DPAD_RIGHT -> if (row == 1) kc = minOf(2, kc + 1)
-            KeyEvent.KEYCODE_DPAD_UP -> if (row == 1) { if (kr == 0) row = 0 else kr-- }
+            KeyEvent.KEYCODE_DPAD_UP -> if (row == 1 && kr > 0) kr--
             KeyEvent.KEYCODE_DPAD_DOWN -> if (row == 0) row = 1 else kr = minOf(3, kr + 1)
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_BUTTON_A ->
                 if (row == 0) row = 1 else if (kr < 3) digit("123456789"[kr * 3 + kc]) else when (kc) { 0 -> buf = buf.dropLast(1); 1 -> digit('0')
@@ -152,8 +158,7 @@ class Home(ctx: Context, private val hub: Hub) : View(ctx) {
     /** A tap at (x, y) on the 1920-wide layout. */
     fun tap(x: Float, y: Float) {
         if (overlay) { overlay = false; invalidate(); return }
-        if (y in 30f..104f && x in 975f..1173f) { retroHot = false; invalidate(); onLaunch(RETRO); return }
-        if (y in 30f..104f && x in 579f..1371f) { val i = ((x - 579f) / 198f).toInt().coerceIn(0, 3).let { if (it == 3) 2 else it }; setTab(i); col = minOf(i, 1); row = if (i == 2 && !open) 1 else 2; invalidate(); return }
+        if (tab != 2 && y in 30f..104f && x in 762f..1158f) { val i = ((x - 762f) / 198f).toInt().coerceIn(0, 1); setTab(i); col = i; row = 2; invalidate(); return }
         if (tab == 2 && !open) {
             for (rr in 0..3) for (c in 0..2) { val l = 960f + (c - 1) * 196f - 90f; val t = 456f + rr * 100f; if (x in l..l + 180f && y in t..t + 86f) { row = 1; kr = rr; kc = c; pinKey(KeyEvent.KEYCODE_DPAD_CENTER); return } }
             return
@@ -169,24 +174,17 @@ class Home(ctx: Context, private val hub: Hub) : View(ctx) {
     }
 
     fun key(code: Int): Boolean {
-        if (row == 0 && retroHot) {
-            when (code) { KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_BACK -> retroHot = false
-                KeyEvent.KEYCODE_DPAD_LEFT -> { retroHot = false; setTab(1); col = 1 }
-                KeyEvent.KEYCODE_DPAD_RIGHT -> { retroHot = false; setTab(2); col = 1 }
-                KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_BUTTON_A -> onLaunch(RETRO); else -> {} }
-            invalidate(); return true }
-        if (row == 0 && !overlay && (tab == 1 && code == KeyEvent.KEYCODE_DPAD_RIGHT || tab == 2 && code == KeyEvent.KEYCODE_DPAD_LEFT)) { retroHot = true; invalidate(); return true }
-        retroHot = false
         if (tab == 2 && !open) return pinKey(code)
         val before = tab * 1000 + row * 100 + col * 10 + sel
         when (code) {
-            KeyEvent.KEYCODE_BACK -> { if (overlay) overlay = false else if (tab != 0) { setTab(0); row = 2 } else return false }
+            KeyEvent.KEYCODE_BACK -> { if (overlay) overlay = false else if (tab == 2) onLeave() else if (tab != 0) { setTab(0); row = 2 } else return false }
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_BUTTON_A ->
                 if (overlay) overlay = false else if (row == 1 && col == 1) overlay = true else if (row != 0) onLaunch(if (tab == 2) ADULT[asel] else GAMES[sel])
             KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> { if (overlay) return true
                 val d = if (code == KeyEvent.KEYCODE_DPAD_LEFT) -1 else 1
-                when (row) { 0 -> { setTab((tab + d).coerceIn(0, 2)); col = minOf(tab, 1) }; 1 -> col = (col + d).coerceIn(0, 1); else -> if (tab == 2) asel = (asel + d).coerceIn(0, ADULT.size - 1) else sel = (sel + d).coerceIn(0, n - 1) } }
+                when (row) { 0 -> { setTab((tab + d).coerceIn(0, 1)); col = minOf(tab, 1) }; 1 -> col = (col + d).coerceIn(0, 1); else -> if (tab == 2) asel = (asel + d).coerceIn(0, ADULT.size - 1) else sel = (sel + d).coerceIn(0, n - 1) } }
             KeyEvent.KEYCODE_DPAD_UP -> { if (overlay) return true
+                if (tab == 2) return true
                 if (row == 2 && tab == 1 && sel >= 8) sel -= 8 else if (row == 2 && tab == 0) { row = 1; col = 0 } else { row = 0; col = minOf(tab, 1) } }
             KeyEvent.KEYCODE_DPAD_DOWN -> { if (overlay) return true
                 if (row == 0) { row = if (tab == 0) 1 else 2; col = 0 } else if (row == 1) row = 2 else if (tab == 1 && sel + 8 < n) sel += 8 }
@@ -256,7 +254,7 @@ class Home(ctx: Context, private val hub: Hub) : View(ctx) {
                 val l = 960f + (c - 1) * 196f - 90f; val t = 456f + rr * 100f; val hot = row == 1 && kr == rr && kc == c
                 neon(cv, l, t, l + 180f, t + 86f, 24f, if (hot) 0xFFB01428.toInt() else 0xE6200814.toInt(), if (hot) Color.WHITE else purple, if (hot) 6f else 3f)
                 text(cv, label, l + 90f, t + 43f, if (label.length > 1) 24f else 44f, Color.WHITE, Paint.Align.CENTER, 160f) }
-            text(cv, pinMsg.ifEmpty { if (row == 0) "Press OK or ▼ to use the keypad" else "" }, 960f, 892f, 26f, if (pinMsg.isEmpty()) rose else 0xFFFFD34D.toInt(), Paint.Align.CENTER, 660f)
+            text(cv, pinMsg, 960f, 892f, 26f, if (pinMsg.isEmpty()) rose else 0xFFFFD34D.toInt(), Paint.Align.CENTER, 660f)
             text(cv, "▲ ▼ ◀ ▶   Move        OK   Press        Back   Leave", 52f, H - 60f, 26f, soft)
             return
         }
@@ -287,13 +285,11 @@ class Home(ctx: Context, private val hub: Hub) : View(ctx) {
         for (i in scale.indices) { val to = if (row == 2 && i == cur()) 1.08f else 1f; if (abs(to - scale[i]) > 0.002f) { scale[i] += (to - scale[i]) * 0.3f; moving = true } else scale[i] = to }
         val want = (sel - 2).coerceIn(0, n - 5) * (TW + GAP); if (abs(want - scroll) > 0.5f) { scroll += (want - scroll) * 0.25f; moving = true } else scroll = want
 
-        neon(cv, 575f, 34f, 1371f, 100f, 33f, 0x66080A24, if (tab == 2) red else 0xFF3A56C8.toInt(), 3f)
-        val hot = row == 0 && retroHot
-        if (hot) neon(cv, 975f, 38f, 1169f, 96f, 29f, 0xFF10308A.toInt(), Color.WHITE, 5f)
-        text(cv, "Retro Gaming", 1072f, 67f, 25f, if (hot) Color.WHITE else 0xFFFFD34D.toInt(), Paint.Align.CENTER)
-        for (i in 0..2) { val l = 579f + (if (i == 2) 3 else i) * 198f
-            if (tab == i) neon(cv, l, 38f, l + 194f, 96f, 29f, if (i == 2) 0xFF8A1020.toInt() else 0xFF10308A.toInt(), if (row == 0 && !retroHot) Color.WHITE else if (i == 2) red else blue, if (row == 0 && !retroHot) 5f else 4f)
-            text(cv, arrayOf("Home", "Games", "Adults 18+")[i], l + 97f, 67f, if (i == 2) 27f else 30f, if (i == 2 && tab != 2) rose else Color.WHITE, Paint.Align.CENTER) }
+        // Retro Arcade and Adults Only are reached from the opening chooser, so the bar holds the two board-game views only.
+        if (tab != 2) { neon(cv, 758f, 34f, 1162f, 100f, 33f, 0x66080A24, 0xFF3A56C8.toInt(), 3f)
+            for (i in 0..1) { val l = 762f + i * 198f
+                if (tab == i) neon(cv, l, 38f, l + 194f, 96f, 29f, 0xFF10308A.toInt(), if (row == 0) Color.WHITE else blue, if (row == 0) 5f else 4f)
+                text(cv, arrayOf("Home", "Games")[i], l + 97f, 67f, 30f, Color.WHITE, Paint.Align.CENTER) } }
         val count = "${minOf(8, s.names.size)}/8"; val addr = url.orEmpty().removePrefix("http://"); val who = if (s.names.isNotEmpty()) s.names.joinToString(", ") else if (addr.isEmpty()) "Use your phone camera" else "or type $addr"
 
         if (tab == 2) adults(cv, H, count, who) else if (tab == 0) {
@@ -315,7 +311,7 @@ class Home(ctx: Context, private val hub: Hub) : View(ctx) {
             cv.save(); cv.clipRect(0f, 690f, 1920f, 975f)
             for (i in 0 until n) if (i != sel) tile(cv, i, 30f + i * (TW + GAP) - scroll, 722f)
             tile(cv, sel, 30f + sel * (TW + GAP) - scroll, 722f); cv.restore()
-            text(cv, "◀ ▶   Browse Games        OK   Select        Back   Exit", 52f, H - 60f, 26f, soft)
+            text(cv, "◀ ▶   Browse Games        OK   Select        Back   Menu", 52f, H - 60f, 26f, soft)
         } else {
             brand(cv, 40f, 8f, 300f)
             text(cv, "All Games", 52f, 196f, 44f); text(cv, "${sel + 1} / $n", 300f, 200f, 26f, soft)

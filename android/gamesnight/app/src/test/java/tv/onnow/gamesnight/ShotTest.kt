@@ -137,16 +137,31 @@ class ShotTest {
             val out = Bitmap.createBitmap(1920, 1080, Bitmap.Config.ARGB_8888); repeat(30) { home.javaClass.getDeclaredMethod("onDraw", Canvas::class.java).apply { isAccessible = true }.invoke(home, Canvas(out)) }
             val small = java.awt.image.BufferedImage(1280, 720, java.awt.image.BufferedImage.TYPE_INT_RGB); val sg = small.createGraphics(); sg.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR); sg.drawImage(out.img, 0, 0, 1280, 720, null); javax.imageio.ImageIO.write(small, "jpg", File(dir, "$name.jpg")) }
         org.junit.Assert.assertTrue("adult games are not in the family library", Home.GAMES.none { g -> Home.ADULT.any { it.slug == g.slug } })
-        k(U, U, R, R, R); org.junit.Assert.assertFalse(open()); k(OK); snap("adult_set"); org.junit.Assert.assertNull(launched)
+        var left = false; home.onLeave = { left = true; home.lock() }
+        k(U, U, R, R, R); org.junit.Assert.assertFalse("the board games cannot reach Adults Only", home.adult)
+        home.enter(true); org.junit.Assert.assertTrue(home.adult); org.junit.Assert.assertFalse(open()); k(U, U, U); snap("adult_set"); org.junit.Assert.assertNull(launched)
         type("1234"); type("1235"); org.junit.Assert.assertNull("a mistyped confirmation saves nothing", saved); org.junit.Assert.assertFalse(open())
         type("1234"); type("1234"); org.junit.Assert.assertEquals(Home.sha("onnow-gn-pin:1234"), saved); org.junit.Assert.assertTrue(open()); k(R); snap("adult_open"); k(OK); org.junit.Assert.assertEquals("tod", launched?.slug)
         home.lock(); org.junit.Assert.assertFalse("locks when left", open()); type("0000"); org.junit.Assert.assertFalse(open()); snap("adult_wrong"); type("1234"); org.junit.Assert.assertTrue(open())
-        k(B); org.junit.Assert.assertFalse("Back locks it", open()); launched = null; k(OK); org.junit.Assert.assertEquals("monopoly", launched?.slug); k(U, U, R, R, R); org.junit.Assert.assertFalse(open())
-        launched = null; k(android.view.KeyEvent.KEYCODE_DPAD_LEFT, OK); org.junit.Assert.assertEquals("the top bar opens Retro Gaming", "retro", launched?.slug); org.junit.Assert.assertTrue(Home.GAMES.none { it.slug == "retro" }); snap("home_retro_tab"); k(R); launched = null
-        k(D, D, D, D, R, OK); snap("adult_reset"); type("00000000"); org.junit.Assert.assertNotNull(saved); type(File("/app/memory/gn_reset_code.txt").readText().trim()); org.junit.Assert.assertNull("the owner's code clears the PIN", saved); org.junit.Assert.assertFalse(open())
+        k(U, U); org.junit.Assert.assertTrue("Up cannot leave Adults Only", home.adult && open())
+        k(B); org.junit.Assert.assertTrue("Back hands over to the chooser", left); org.junit.Assert.assertFalse("Back locks it", open()); launched = null
+        home.enter(false); k(OK); org.junit.Assert.assertEquals("monopoly", launched?.slug); org.junit.Assert.assertTrue(Home.GAMES.none { it.slug == "retro" }); snap("home_two_tabs"); launched = null
+        org.junit.Assert.assertFalse("Back on the board games is left to the activity", home.key(B))
+        home.enter(true); org.junit.Assert.assertFalse(open()); k(D, D, D, R, OK); snap("adult_reset"); type("00000000"); org.junit.Assert.assertNotNull(saved); type(File("/app/memory/gn_reset_code.txt").readText().trim()); org.junit.Assert.assertNull("the owner's code clears the PIN", saved); org.junit.Assert.assertFalse(open())
         type("4321"); type("4321"); org.junit.Assert.assertEquals(Home.sha("onnow-gn-pin:4321"), saved); org.junit.Assert.assertTrue(open())
         home.lock(); repeat(5) { type("0000") }; type("4321"); org.junit.Assert.assertFalse("five misses pause the keypad", open())
         hub.runCatching { stop() }
+    }
+    /** The opening chooser: three worlds, Left/Right moves and stops at the ends, OK reports the card. */
+    @Test fun spotlight() {
+        Skin.loader = { p -> File(root, p).takeIf { it.isFile }?.inputStream() }
+        val v = Spotlight(object : android.content.ContextWrapper(null) {}); val got = ArrayList<Int>(); v.onPick = { got += it }
+        val L = android.view.KeyEvent.KEYCODE_DPAD_LEFT; val R = android.view.KeyEvent.KEYCODE_DPAD_RIGHT; val OK = android.view.KeyEvent.KEYCODE_DPAD_CENTER
+        org.junit.Assert.assertEquals(0, v.focus); v.key(L); org.junit.Assert.assertEquals(0, v.focus); v.key(OK); v.key(R); v.key(OK); v.key(R); v.key(R); org.junit.Assert.assertEquals(2, v.focus); v.key(OK)
+        org.junit.Assert.assertEquals(listOf(0, 1, 2), got); org.junit.Assert.assertFalse("Back is left to the system", v.key(android.view.KeyEvent.KEYCODE_BACK))
+        val dir = System.getProperty("shots").orEmpty().takeIf { it.isNotEmpty() } ?: return
+        for (i in 0..2) { v.show(i); val out = Bitmap.createBitmap(1920, 1080, Bitmap.Config.ARGB_8888); v.javaClass.getDeclaredMethod("onDraw", Canvas::class.java).apply { isAccessible = true }.invoke(v, Canvas(out))
+            val im = java.awt.image.BufferedImage(1920, 1080, java.awt.image.BufferedImage.TYPE_INT_RGB); im.createGraphics().drawImage(out.img, 0, 0, null); javax.imageio.ImageIO.write(im, "jpg", File(dir, "spotlight_$i.jpg")) }
     }
     @Test fun retroLoading() {
         val dir = System.getProperty("shots").orEmpty().takeIf { it.isNotEmpty() } ?: return
@@ -162,12 +177,12 @@ class ShotTest {
         var launched: GameInfo? = null; home.onLaunch = { launched = it }
         fun open() = home.javaClass.getDeclaredField("open").apply { isAccessible = true }.getBoolean(home)
         fun digit(c: Char) { val i = if (c == '0') 10 else c - '1'; home.tap(960f + (i % 3 - 1) * 196f, 456f + (i / 3) * 100f + 43f) }
-        home.tap(1070f, 67f); org.junit.Assert.assertEquals("retro", launched?.slug); launched = null; home.tap(1270f, 67f); org.junit.Assert.assertFalse(open()); home.tap(200f, 800f); org.junit.Assert.assertNull("locked tiles cannot be tapped", launched)
+        home.tap(1270f, 67f); org.junit.Assert.assertFalse("no Adults tab on the bar", home.adult); home.enter(true); org.junit.Assert.assertFalse(open()); home.tap(200f, 800f); org.junit.Assert.assertNull("locked tiles cannot be tapped", launched)
         "1470".forEach { digit(it) }; "1470".forEach { digit(it) }; org.junit.Assert.assertEquals(Home.sha("onnow-gn-pin:1470"), saved); org.junit.Assert.assertTrue(open())
         home.tap(30f + 2 * (Home.TW + Home.GAP) + 50f, 800f); org.junit.Assert.assertEquals("meme", launched?.slug)
-        home.tap(800f, 67f); org.junit.Assert.assertFalse("leaving by touch locks it", open()); home.tap(60f * 0.617f + 20f, 380f * 0.617f + 20f); org.junit.Assert.assertEquals(Home.GAMES[0].slug, launched?.slug)
+        home.tap(800f, 67f); org.junit.Assert.assertTrue("the bar is not there in Adults Only", home.adult); home.enter(false); org.junit.Assert.assertFalse("leaving locks it", open()); home.tap(1000f, 67f); home.tap(60f * 0.617f + 20f, 380f * 0.617f + 20f); org.junit.Assert.assertEquals(Home.GAMES[0].slug, launched?.slug)
         home.tap((60f + 1 * (Home.TW + Home.GAP) + 30f) * 0.617f, (380f + (Home.TH + 30f) + 30f) * 0.617f); org.junit.Assert.assertEquals(Home.GAMES[9].slug, launched?.slug)
-        home.tap(650f, 67f); launched = null; home.tap(200f, 480f); org.junit.Assert.assertNotNull("Play Now", launched)
+        home.tap(800f, 67f); launched = null; home.tap(200f, 480f); org.junit.Assert.assertNotNull("Play Now", launched)
         launched = null; home.tap(30f + (Home.TW + Home.GAP) + 40f, 800f); org.junit.Assert.assertEquals(Home.GAMES[1].slug, launched?.slug)
         launched = null; home.tap(1000f, 300f); org.junit.Assert.assertNull("a tap on empty space does nothing", launched)
         hub.runCatching { stop() }

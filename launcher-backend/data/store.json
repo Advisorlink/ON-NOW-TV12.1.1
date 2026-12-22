@@ -1,5 +1,5 @@
 {
-  "generation": 1067,
+  "generation": 1074,
   "dock_tiles": [
     {
       "key": "movies",
@@ -164,6 +164,25 @@
       "subheading": null,
       "description": null,
       "cta_label": null
+    },
+    {
+      "key": "movies-v2",
+      "label": "Movies & TV Shows",
+      "sub": "The all new experience",
+      "image_url": "/assets/tile_images/tile-movies-v2-8923875b.png",
+      "wallpaper_url": "/assets/wallpapers/tile-movies-v2-17caa34e.jpg",
+      "apk_url": null,
+      "apk_filename": null,
+      "apk_package_id": null,
+      "apk_version": null,
+      "apk_build_id": null,
+      "target_package": "tv.onnow.movies",
+      "target_url": null,
+      "accent": "#3dd8ff",
+      "heading": "Movies & TV Shows",
+      "subheading": "THE ALL NEW EXPERIENCE",
+      "description": "ON NOW TV V2.1: the next generation of movies and TV shows.",
+      "cta_label": "ENTER"
     }
   ],
   "apks": [
@@ -399,6 +418,11 @@
       "device_id": "keepme",
       "last_seen": 1797319954,
       "last_generation": 1023
+    },
+    "chk": {
+      "device_id": "chk",
+      "last_seen": 1797941063,
+      "last_generation": 1070
     }
   },
   "layout": {
