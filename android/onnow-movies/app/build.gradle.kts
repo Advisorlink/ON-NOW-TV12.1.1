@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    testOptions { unitTests.isReturnDefaultValues = true; unitTests.isIncludeAndroidResources = true; unitTests.all { it.maxHeapSize = "3g" } }
+    testOptions { unitTests.isReturnDefaultValues = true; unitTests.isIncludeAndroidResources = true; unitTests.all { it.maxHeapSize = "3g"; it.systemProperty("roborazzi.test.record", "true") } }
     namespace = "tv.vesper.app"
     compileSdk = 34
 
@@ -216,7 +216,8 @@ dependencies {
     // Total extra APK weight: ~3 MB.
     implementation("androidx.media3:media3-exoplayer:1.4.1")
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.robolectric:robolectric:4.12.2")
+    testImplementation("org.robolectric:robolectric:4.18.1")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi:1.20.0")
     testImplementation(platform("androidx.compose:compose-bom:2024.05.00"))
     testImplementation("androidx.compose.ui:ui-test-junit4")
     implementation("androidx.media3:media3-exoplayer-hls:1.4.1")

@@ -45,7 +45,7 @@ private val ENGINE_HELP = mapOf(PlayerEngine.EXO_FFMPEG to "Recommended. Plays t
 fun SettingsScreen() {
     var section by rememberSaveable { mutableStateOf("playback") }
     val fr = rememberEntryFocus()
-    Row(Modifier.fillMaxSize().padding(horizontal = pad).testTag("settings-screen")) {
+    Row(Modifier.fillMaxSize().padding(horizontal = pad).padding(top = 24.dp).testTag("settings-screen")) {
         Column(Modifier.width(270.dp)) {
             Kicker("This box  /  ${Store.profile?.name ?: ""}")
             T("Settings", 32.sp, FontWeight.ExtraBold, modifier = Modifier.padding(top = 4.dp, bottom = 16.dp), spacing = (-1).sp)

@@ -8,7 +8,8 @@ android {
     compileSdk = 34
     testOptions {
         unitTests.isReturnDefaultValues = true
-        unitTests.all { it.jvmArgs("-Djava.net.preferIPv4Stack=true"); it.outputs.upToDateWhen { false } }
+        unitTests.isIncludeAndroidResources = true
+        unitTests.all { it.jvmArgs("-Djava.net.preferIPv4Stack=true"); it.outputs.upToDateWhen { false }; it.maxHeapSize = "3g"; it.systemProperty("roborazzi.test.record", "true") }
     }
     lint { abortOnError = false; checkReleaseBuilds = false }
     defaultConfig {
@@ -66,4 +67,8 @@ dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.4")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20231013")
+    testImplementation("org.robolectric:robolectric:4.18.1")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi:1.20.0")
+    testImplementation(platform("androidx.compose:compose-bom:2024.09.00"))
+    testImplementation("androidx.compose.ui:ui-test-junit4")
 }

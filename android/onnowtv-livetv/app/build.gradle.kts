@@ -81,6 +81,7 @@ android {
         unitTests.isIncludeAndroidResources = true
         unitTests.all {
             it.systemProperty("robolectric.conscryptMode", "OFF")
+            it.systemProperty("roborazzi.test.record", "true")
             listOf("hub.shots", "hub.shots.dir", "hub.wait").forEach { k -> System.getProperty(k)?.let { v -> it.systemProperty(k, v) } }
         }
     }
@@ -100,7 +101,8 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
     testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
-    testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation("org.robolectric:robolectric:4.18.1")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi:1.20.0")
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.webkit:webkit:1.11.0")
     implementation("androidx.appcompat:appcompat:1.7.0")

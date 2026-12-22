@@ -164,7 +164,7 @@ fun WatchTogetherScreen() {
     val inRoom = Party.live
     LaunchedEffect(inRoom) { if (inRoom && step == "join") step = "home" }
     BackHandler(step != "home" || inRoom) { if (step == "pick") step = "home" else if (inRoom) Party.leave() else step = "home" }
-    Column(Modifier.fillMaxSize().padding(horizontal = pad).testTag("watch-together-screen")) {
+    Column(Modifier.fillMaxSize().padding(horizontal = pad).padding(top = 24.dp).testTag("watch-together-screen")) {
         Kicker("Watch Together")
         when {
             step == "pick" && inRoom -> PartyPicker { step = "home" }
