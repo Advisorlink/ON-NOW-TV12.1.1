@@ -54,10 +54,20 @@
       st.setAttribute('data-testid', 'a2hs-progress'); st.style.cssText = 'display:none;margin-bottom:1em;padding:1em 1.1em;border-radius:1em;border:1.5px solid #9FE3FA;background:rgba(159,227,250,.08)';
       w.insertBefore(st, w.firstChild);
       if (!document.getElementById('a2hs-kf')) { var k = document.createElement('style'); k.id = 'a2hs-kf'; k.textContent = '@keyframes a2hsSpin{to{transform:rotate(360deg)}}@keyframes a2hsBar{0%{left:-40%}100%{left:100%}}'; document.head.appendChild(k); }
-      var show = function (h) { st.style.display = 'block'; st.innerHTML = h; }, done = false, t0 = 0, how = null;
+      var show = function (h) { st.style.display = 'block'; st.innerHTML = h; }, done = false, t0 = 0, how = null, key = 'a2hs-done:' + location.pathname;
+      var mark = function (v) { try { if (v) localStorage.setItem(key, '1'); else localStorage.removeItem(key); } catch (x) { } };
+      var body = function (head, sub, id) { return '<div style="font-weight:800;font-size:1.1em" data-testid="' + id + '">' + head + '</div><div style="font-weight:400;font-size:.9em;line-height:1.45;opacity:.8;margin:.4em 0 .9em">' + sub + '</div>'; };
+      /* Opens the installed app itself. A plain link would only open this page again in the browser. */
+      var open = '<a data-testid="a2hs-open" href="intent://' + location.host + location.pathname + '#Intent;scheme=https;S.browser_fallback_url=' + encodeURIComponent(location.origin + location.pathname) + ';end" style="display:block;text-align:center;font-weight:800;font-size:1.05em;color:#07101C;background:#9FE3FA;border-radius:99em;padding:.9em 1.4em;text-decoration:none">Open app</a>';
+      /* This phone already has it, so the page says so rather than offering to install it again. */
+      var already = function () {
+        if (done) return; btn.style.display = 'none';
+        show(body('Already installed', 'It is on this phone. Open it from your Home screen or your app list, where it sits with your other apps.', 'a2hs-already') + open + '<button type="button" data-testid="a2hs-again" style="display:block;margin:.9em auto 0;font:600 .9em inherit;font-family:inherit;color:inherit;opacity:.65;text-decoration:underline;background:none;border:0">I can\'t find it, install again</button>');
+        st.querySelector('[data-testid="a2hs-again"]').onclick = function () { mark(false); st.style.display = 'none'; btn.style.display = 'block'; };
+      };
       var spin = function (head, sub, bar) { show('<div style="display:flex;align-items:center;gap:.8em;font-weight:800;font-size:1.05em" data-testid="a2hs-state"><span style="width:1.3em;height:1.3em;flex:none;border-radius:50%;border:.2em solid rgba(159,227,250,.3);border-top-color:#9FE3FA;animation:a2hsSpin .8s linear infinite"></span>' + head + '</div><div style="font-weight:400;font-size:.9em;line-height:1.45;opacity:.8;margin:.5em 0 ' + (bar ? '.8em' : '0') + '">' + sub + '</div>' + (bar ? '<div style="position:relative;height:.35em;border-radius:1em;overflow:hidden;background:rgba(255,255,255,.14)"><i style="position:absolute;top:0;bottom:0;width:40%;border-radius:1em;background:#9FE3FA;animation:a2hsBar 1.2s ease-in-out infinite"></i></div>' : '')); };
       var busy = function () { t0 = Date.now(); spin('Installing\u2026', 'Stay on this page. It takes a few seconds, then the app appears on your Home screen.', true); };
-      var finished = function (sure) { if (done) return; done = true; btn.style.display = 'none'; if (how) how.style.display = 'none'; rows.forEach(function (r) { r.style.display = 'none'; }); show('<div style="font-weight:800;font-size:1.1em" data-testid="a2hs-installed">' + (sure ? 'Installed' : 'Nearly there') + '</div><div style="font-weight:400;font-size:.9em;line-height:1.45;opacity:.8;margin:.4em 0 .9em">' + (sure ? 'Look for it on your Home screen with your other apps. It can take a few more seconds to appear. You can close this page.' : 'Check your Home screen or app list for the new icon. If it is not there yet, give it a few more seconds.') + '</div><a data-testid="a2hs-open" target="_blank" rel="noopener" href="' + location.pathname + '" style="display:block;text-align:center;font-weight:800;font-size:1.05em;color:#07101C;background:#9FE3FA;border-radius:99em;padding:.9em 1.4em;text-decoration:none">Open app</a>'); };
+      var finished = function (sure) { if (done) return; done = true; mark(true); btn.style.display = 'none'; if (how) how.style.display = 'none'; rows.forEach(function (r) { r.style.display = 'none'; }); show(body(sure ? 'Installed' : 'Nearly there', sure ? 'It is on your Home screen or in your app list with your other apps. It can take a few more seconds to appear. You can close this page.' : 'Check your Home screen or app list for the new icon. If it is not there yet, give it a few more seconds.', 'a2hs-installed') + open); };
       /* The browser did not offer its install message, so the steps for its own menu are shown instead. */
       var manual = function () {
         if (done) return; st.style.display = 'none'; btn.style.display = 'none';
@@ -81,6 +91,9 @@
         var n = 0, t = setInterval(function () { if (ask) { clearInterval(t); go(); } else if (++n >= 8) { clearInterval(t); manual(); } }, 300);
       };
       last.parentNode.insertBefore(w, last.nextSibling);
+      var had = false; try { had = !!localStorage.getItem(key); } catch (x) { }
+      if (had) already();
+      if (navigator.getInstalledRelatedApps) navigator.getInstalledRelatedApps().then(function (l) { if (l && l.length) already(); }, function () { });
     }
     var box = document.createElement('div');
     box.style.cssText = 'font-size:' + px + 'px;margin-bottom:1em;max-width:34em';

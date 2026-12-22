@@ -25,5 +25,11 @@
    "type": "image/png",
    "purpose": "maskable"
   }
+ ],
+ "related_applications": [
+  {
+   "platform": "webapp",
+   "url": "https://onnowhub.com/tunes-assets/manifest.json?v=1797839159"
+  }
  ]
 }

@@ -21,5 +21,11 @@
    "purpose": "any"
   }
  ],
- "id": "/otg-movies.html"
+ "id": "/otg-movies.html",
+ "related_applications": [
+  {
+   "platform": "webapp",
+   "url": "https://onnowhub.com/otg/manifest.json"
+  }
+ ]
 }

@@ -2246,3 +2246,5 @@ Live TV runs as a web app at /otg-live.html for iPhone/iPad (2026-12-19): portra
 - 2026-12-21: Games Night 3.31.2-67: arcade emulator (FBNeo) + arcade library support with real titles/art, controller looks, tap-hold fix, Game List on all pads. PS1/Saturn/Dreamcast/PSP/DS emulators removed from the APK. All unverified on a box. Live launcher needs Save to GitHub + deploy for the Arcade Classics upload option. Open: why games sometimes fail to open on the box (cause unknown); live launcher VPS overloaded by /api/remote traffic; live launcher admin has no login.
 
 - 2026-12-22: Android web apps show only an Install app button with Tap Install / Installing / Installed states; iPhone guide uses numbered steps. Details in CHANGELOG.md. Unverified on real phones.
+
+- 2026-12-22: Android install page remembers the install ("Already installed"), Open app uses an intent link. iPhone Safari Share button dead on our pages: cause unknown, /sharetest/ pages waiting on user results. See CHANGELOG.md.

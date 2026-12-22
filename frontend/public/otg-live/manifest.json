@@ -21,5 +21,11 @@
    "purpose": "any"
   }
  ],
- "id": "/otg-live.html"
+ "id": "/otg-live.html",
+ "related_applications": [
+  {
+   "platform": "webapp",
+   "url": "https://onnowhub.com/otg-live/manifest.json"
+  }
+ ]
 }
