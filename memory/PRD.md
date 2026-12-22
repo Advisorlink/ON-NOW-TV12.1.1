@@ -2250,3 +2250,4 @@ Live TV runs as a web app at /otg-live.html for iPhone/iPad (2026-12-19): portra
 - 2026-12-22: Android install page remembers the install ("Already installed"), Open app uses an intent link. iPhone Safari Share button dead on our pages: cause unknown, /sharetest/ pages waiting on user results. See CHANGELOG.md.
 
 - 2026-12-22: Games Night 3.33.0-71 integrates the refined handoff (loading intro, Master System II, device previews for GB/GBA/Arcade). Not tested on HK1. See CHANGELOG.md.
+- 2026-12-22 Movies V2.1 1.21.0 (48) TV — V2 login backdrop, Settings (auto-next, picture mode, player, profiles/PIN/sign-out, backup/restore, Home rows), Watch Together (host/join/lobby, V2 rooms). In LIVE App Store only (5c751100055b). Screen tests pass off-device; NOT device-tested. See CHANGELOG 2026-12-22.

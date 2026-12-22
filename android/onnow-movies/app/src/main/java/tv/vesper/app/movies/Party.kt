@@ -100,7 +100,7 @@ object Party {
         busy = false
         if (st == null) { note = "Couldn't reach the party. Check the internet and try again"; return }
         if (st.has("error")) { note = "No party with the code $c. Check it with the host"; return }
-        if (c != code) reset()
+        reset()
         code = c; role = asRole; connect(ctx)
     }
 
@@ -162,6 +162,7 @@ fun WatchTogetherScreen() {
     var step by remember { mutableStateOf("home") }
     var typed by remember { mutableStateOf("") }
     val inRoom = Party.live
+    LaunchedEffect(inRoom) { if (inRoom && step == "join") step = "home" }
     BackHandler(step != "home" || inRoom) { if (step == "pick") step = "home" else if (inRoom) Party.leave() else step = "home" }
     Column(Modifier.fillMaxSize().padding(horizontal = pad).testTag("watch-together-screen")) {
         Kicker("Watch Together")

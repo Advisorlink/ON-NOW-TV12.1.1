@@ -70,6 +70,8 @@ object Nav {
     var forward by mutableStateOf(true)
     var exitAsk by mutableStateOf(false)
     var account by mutableStateOf(false)
+    /** The profile being edited from Settings. */
+    var editing by mutableStateOf<String?>(null)
     var message by mutableStateOf<String?>(null)
     /** Not null from the moment something is picked to play until its player closes. */
     var launch by mutableStateOf<Launch?>(null)
@@ -95,6 +97,7 @@ class NavItem(val id: String, val label: String, val icon: ImageVector)
 val TABS = listOf(
     NavItem("home", "Home", Lucide.House), NavItem("search", "Search", Lucide.Search), NavItem("movies", "Movies", Lucide.Film),
     NavItem("series", "TV Shows", Lucide.Tv), NavItem("boxsets", "Box Sets", Lucide.Boxes), NavItem("anime", "Anime", Lucide.Swords), NavItem("mylist", "My List", Lucide.Library),
+    NavItem("party", "Watch Together", Lucide.Users), NavItem("settings", "Settings", Lucide.Settings),
 )
 
 /** What's playing, so its position can go into Continue Watching when the player closes. */
@@ -250,7 +253,7 @@ private fun Root() {
 @Composable
 fun App() {
     BackHandler { if (Nav.launch != null) Nav.launch = null else if (!Nav.back()) Nav.exitAsk = true }
-    LaunchedEffect(Nav.exitAsk, Nav.account, Nav.top.key, Nav.trailer, Nav.trailerWait) { if (!Nav.exitAsk && !Nav.account && Nav.trailer == null && !Nav.trailerWait) { delay(160); runCatching { LastFocus.fr?.requestFocus() } } }
+    LaunchedEffect(Nav.exitAsk, Nav.account, Nav.editing, Nav.top.key, Nav.trailer, Nav.trailerWait) { if (!Nav.exitAsk && !Nav.account && Nav.editing == null && Nav.trailer == null && !Nav.trailerWait) { delay(160); runCatching { LastFocus.fr?.requestFocus() } } }
     Box(Modifier.fillMaxSize().background(Bg).background(Brush.verticalGradient(0f to Haze, 0.45f to Color.Transparent))) {
         Box(Modifier.fillMaxSize().padding(top = if (Nav.top is Route.DetailR) 0.dp else 96.dp, bottom = if (Nav.top is Route.DetailR) 0.dp else 12.dp)) { Screens() }
         if (Nav.top !is Route.DetailR) TopBar(big = Nav.top.key == "tab:home")
@@ -258,6 +261,7 @@ fun App() {
         Nav.trailer?.let { FullTrailer(it) }
         Nav.launch?.let { LaunchScreen(it) }
         if (Nav.account) AccountPanel()
+        Nav.editing?.let { id -> ProfileEditor(id) { Nav.editing = null } }
         if (Nav.exitAsk) ExitAsk()
         Toast()
     }
@@ -275,7 +279,7 @@ internal fun Screens() {
             when (r) {
                 is Route.Tab -> when (r.id) {
                     "search" -> SearchScreen(); "movies" -> BrowseScreen("movie"); "series" -> BrowseScreen("series")
-                    "mylist" -> MyListScreen(); "phone" -> PhoneScreen(); "boxsets" -> BoxSetsScreen(); "anime" -> AnimeScreen(); else -> HomeScreen()
+                    "mylist" -> MyListScreen(); "phone" -> PhoneScreen(); "boxsets" -> BoxSetsScreen(); "anime" -> AnimeScreen(); "party" -> WatchTogetherScreen(); "settings" -> SettingsScreen(); else -> HomeScreen()
                 }
                 is Route.DetailR -> DetailScreen(r.t)
                 is Route.BrandR -> if (r.b.kind == "collections") BoxSetScreen(r.b) else BrandScreen(r.b)
@@ -430,6 +434,7 @@ internal fun AccountPanel() {
     val fr = rememberEntryFocus()
     Dialog("Account", "Signed in as ${Account.user}", "Watching as ${Store.profile?.name ?: ""}. Profiles, Continue Watching and My List are the same as ON NOW TV V2.") {
         PillButton("Profiles", Lucide.User, primary = true, tag = "switch-profile", requester = fr) { Nav.account = false; Store.profile = null }
+        if (!Device.phone) PillButton("Settings", Lucide.Settings, tag = "account-settings") { Nav.account = false; Nav.tab("settings") }
         PillButton("Sign out", Lucide.LogOut, tag = "sign-out-button") { Nav.account = false; Account.signOut() }
         PillButton("Close", tag = "account-close") { Nav.account = false }
     }

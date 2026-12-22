@@ -110,7 +110,14 @@ private fun MoreTile(tag: String, left: Int, onClick: () -> Unit) {
     }
 }
 
-private class HomeRow(val title: String, val kicker: String, val kind: Int, val shelf: Shelf? = null)
+private class HomeRow(val title: String, val kicker: String, val kind: Int, val shelf: Shelf? = null, val id: String = "")
+
+/** Every row Home can show, by the name Settings lists it under. */
+fun homeRowCatalog(): List<Pair<String, String>> = buildList {
+    add("top10" to "Top 10 This Week"); add("cw" to "Continue Watching"); add("foryou" to "For You"); add("networks" to "By Network"); add("studios" to "Studios")
+    SHELVES.forEach { add("shelf:" + HomeData.key(it) to it.title) }
+    add("upcoming" to "Upcoming Movies")
+}
 
 /** Laid out like ON NOW Tunes: the hero and phone card stay put, and one row at a time sits underneath (as in V2). */
 @Composable
@@ -125,16 +132,16 @@ fun HomeScreen() {
     val taste = remember(pid, Store.tasteVersion) { Store.genresOf(pid) }
     val tasteKey = "foryou:$pid:" + taste.first.joinToString(",") + "/" + taste.second.joinToString(",")
     val hasTaste = taste.first.isNotEmpty() || taste.second.isNotEmpty()
-    val rows = remember(hasCw, who, hasTaste) {
-        buildList {
-            add(HomeRow("Top 10 This Week", "Movies + TV shows", 8))
-            if (hasCw) add(HomeRow("Continue Watching", who, 1))
-            if (hasTaste) add(HomeRow("For You", "From your genres", 7))
-            add(HomeRow("By Network", "${NETWORKS.size} networks", 3))
-            add(HomeRow("Studios", "Browse", 4))
-            SHELVES.forEach { add(HomeRow(it.title, it.kicker, 2, it)) }
-            add(HomeRow("Upcoming Movies", "Next 60 days", 6))
-        }
+    val rows = remember(hasCw, who, hasTaste, Store.rowsVersion) {
+        Store.arrange(buildList {
+            add(HomeRow("Top 10 This Week", "Movies + TV shows", 8, id = "top10"))
+            if (hasCw) add(HomeRow("Continue Watching", who, 1, id = "cw"))
+            if (hasTaste) add(HomeRow("For You", "From your genres", 7, id = "foryou"))
+            add(HomeRow("By Network", "${NETWORKS.size} networks", 3, id = "networks"))
+            add(HomeRow("Studios", "Browse", 4, id = "studios"))
+            SHELVES.forEach { add(HomeRow(it.title, it.kicker, 2, it, "shelf:" + HomeData.key(it))) }
+            add(HomeRow("Upcoming Movies", "Next 60 days", 6, id = "upcoming"))
+        }) { it.id }
     }
     LaunchedEffect(Unit) { HomeData.warm(appScope) }
     var row by rememberSaveable { mutableStateOf(0) }
@@ -671,13 +678,19 @@ fun LoginScreen() {
     val scope = rememberCoroutineScope()
     val fr = rememberEntryFocus()
     val go = { if (!busy) { if (u.isBlank() || p.isEmpty()) err = "Enter your username and password" else { busy = true; err = ""; scope.launch { err = Account.login(u.trim(), p) ?: ""; busy = false } } } }
-    Row(Modifier.fillMaxSize().background(Bg).background(Brush.verticalGradient(0f to Color(0xFF1A1440), 0.6f to Color.Transparent)).padding(horizontal = 90.dp).testTag("login-screen"), verticalAlignment = Alignment.CenterVertically) {
+    // The same artwork ON NOW TV V2 signs in over, with the sign-in card on glass in front of it.
+    val night = Color(0xFF05080F)
+    Box(Modifier.fillMaxSize().background(night).testTag("login-screen")) {
+    coil.compose.AsyncImage("file:///android_asset/web/login/vesper-bg.webp", null, Modifier.fillMaxSize().testTag("login-backdrop"), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+    Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to night.copy(alpha = 0.88f), 0.5f to night.copy(alpha = 0.45f), 1f to night.copy(alpha = 0.8f))))
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.55f to Color.Transparent, 1f to night.copy(alpha = 0.85f))))
+    Row(Modifier.fillMaxSize().padding(horizontal = 90.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Logo(true, width = 320.dp); Spacer(Modifier.height(24.dp))
             T("Sign in to watch", 34.sp, FontWeight.ExtraBold); Spacer(Modifier.height(8.dp))
             T("Use the same username and password as ON NOW TV V2.", 15.sp, FontWeight.Normal, Txt2)
         }
-        Column(Modifier.width(420.dp)) {
+        Column(Modifier.width(470.dp).clip(RoundedCornerShape(18.dp)).background(Brush.linearGradient(listOf(Color(0xC70E162A), Color(0xE6060A16)))).border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(18.dp)).padding(28.dp)) {
             Field(u, { u = it }, "Username", "login-username", fr)
             Spacer(Modifier.height(12.dp))
             Field(p, { p = it }, "Password", "login-password", password = true, onDone = go)
@@ -685,6 +698,7 @@ fun LoginScreen() {
             Spacer(Modifier.height(18.dp))
             if (busy) Spinner(size = 30.dp) else PillButton("Sign in", Lucide.LogIn, primary = true, tag = "login-submit") { go() }
         }
+    }
     }
 }
 

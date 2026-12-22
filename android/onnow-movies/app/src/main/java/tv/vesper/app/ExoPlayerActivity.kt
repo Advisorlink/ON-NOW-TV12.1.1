@@ -1858,6 +1858,11 @@ class ExoPlayerActivity : ComponentActivity(),
         root.addView(composeView)
         setContentView(root)
         hideSystemUi()
+        // Settings > Picture mode: the shape every film starts in on this box.
+        getSharedPreferences(PlayerEngine.PREFS_NAME, MODE_PRIVATE).getString("default_aspect", "fit")?.takeIf { it != "fit" && trailerAudioUrl.isBlank() }?.let { t ->
+            currentAspectToken = t
+            root.postDelayed({ try { onPickAspect(t) } catch (_: Exception) {} }, 1500)
+        }
 
         // v2.7.52 — Force focus on the Compose overlay so D-pad
         // navigation engages immediately.  Without this, the
@@ -1962,12 +1967,13 @@ class ExoPlayerActivity : ComponentActivity(),
      *  CW shelf only updates when the user closes the player, which
      *  means resume always jumps to a stale position. */
     private var autoNextFired = false
+    private val autoNextOn by lazy { getSharedPreferences(PlayerEngine.PREFS_NAME, MODE_PRIVATE).getBoolean("auto_next", true) }
     private fun maybePersistProgress(timeMs: Long, lengthMs: Long) {
         val id = cwId
         if (id.isBlank() || timeMs <= 0L) return
         // The last 15 seconds count down on the Up Next card and then roll into the next episode; Back on the card cancels.
         val left = lengthMs - timeMs
-        val upNext = if (lengthMs > 0L && left in 0..15_000 && !PlayerNextUp.dismissed && !autoNextFired) PlayerNextUp.after?.invoke(id) else null
+        val upNext = if (lengthMs > 0L && left in 0..15_000 && !PlayerNextUp.dismissed && !autoNextFired && autoNextOn) PlayerNextUp.after?.invoke(id) else null
         PlayerNextUp.countdown = if (upNext != null) ((left + 999) / 1000).toInt().coerceAtLeast(1) else 0
         if (upNext != null && left <= 1_200) {
             PlayerNextUp.countdown = 0

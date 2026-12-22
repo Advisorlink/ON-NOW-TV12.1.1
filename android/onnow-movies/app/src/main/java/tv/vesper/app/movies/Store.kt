@@ -49,15 +49,19 @@ object Store {
         app = ctx.applicationContext
         val d = runCatching { Net.get("/api/vesper/sync/pull", auth = true) }.getOrNull()
         data = d?.optJSONObject("data") ?: JSONObject()
+        readProfiles()
+        val last = app.getSharedPreferences("movies_account", Context.MODE_PRIVATE).getString("profile", null)
+        profile = profiles.firstOrNull { it.id == last }?.takeIf { profiles.size > 1 } ?: if (profiles.size == 1) profiles.first() else null
+        if (profile != null) readProfile()
+        ready = true
+    }
+
+    private fun readProfiles() {
         val raw = data.optString("onnowtv-profiles-v1$suffix", "").ifEmpty { data.optString("onnowtv-profiles-v1", "[]") }
         val arr = runCatching { JSONArray(raw) }.getOrDefault(JSONArray())
         profiles.clear()
         for (i in 0 until arr.length()) arr.optJSONObject(i)?.let { profiles += Profile(it.optString("id"), it.optString("name", "Profile"), it.optBoolean("kids", false), it.optString("avatarId"), it.optString("pin").takeIf { p -> p.length == 4 }.orEmpty()) }
         if (profiles.isEmpty()) profiles += Profile("global", Account.user.ifEmpty { "Me" }, false)
-        val last = app.getSharedPreferences("movies_account", Context.MODE_PRIVATE).getString("profile", null)
-        profile = profiles.firstOrNull { it.id == last }?.takeIf { profiles.size > 1 } ?: if (profiles.size == 1) profiles.first() else null
-        if (profile != null) readProfile()
-        ready = true
     }
 
     fun choose(p: Profile) {
@@ -224,6 +228,41 @@ object Store {
     }
     fun autoplayOf(id: String) = data.optString("onnowtv-autoplay-1080p:$id", "1") != "0"
     fun setAutoplay(id: String, on: Boolean) { val key = "onnowtv-autoplay-1080p:$id"; data.put(key, if (on) "1" else "0"); dirty += key; push() }
+
+    /** Goes up whenever the Home rows are rearranged, so Home lays itself out again. */
+    var rowsVersion by mutableStateOf(0)
+    private const val ROWS = "onnowtv-movies-home-rows-v1"
+    /** This profile's Home rows: the order they were put in, and the ones hidden. */
+    fun homeRowPrefs(): Pair<List<String>, Set<String>> {
+        val o = runCatching { JSONObject(data.optString(k(ROWS), "{}")) }.getOrDefault(JSONObject())
+        return ids(o.optJSONArray("order")?.toString() ?: "[]") to ids(o.optJSONArray("hidden")?.toString() ?: "[]").toSet()
+    }
+    fun setHomeRowPrefs(order: List<String>, hidden: Set<String>) { val key = k(ROWS); data.put(key, JSONObject().put("order", JSONArray(order)).put("hidden", JSONArray(hidden.toList())).toString()); dirty += key; rowsVersion++; push() }
+    fun resetHomeRows() { val key = k(ROWS); data.put(key, "{}"); dirty += key; rowsVersion++; push() }
+    fun <T> arrange(all: List<T>, id: (T) -> String): List<T> {
+        val (order, hidden) = homeRowPrefs()
+        val pos = order.withIndex().associate { it.value to it.index }
+        return all.withIndex().filter { id(it.value) !in hidden }.sortedBy { pos[id(it.value)] ?: (1000 + it.index) }.map { it.value }.ifEmpty { all }
+    }
+
+    private val NOT_SAVED = listOf("onnowtv-livecache-", "onnowtv-channelcache-", "onnowtv-xmltv-", "onnowtv-bootcache-", "vesper-tmdb-", "vesper-recent-", "vesper-poster-", "vesper-backdrop-", "vesper-party-breadcrumbs")
+    private fun kept(key: String) = (key.startsWith("onnowtv-") || key.startsWith("vesper-")) && NOT_SAVED.none { key.startsWith(it) }
+    private val ACCOUNT_KEYS = listOf("onnowtv-profiles-v1", "onnowtv-active-profile-v1", "onnowtv-kids-config-v1")
+    private fun text(v: Any?): String? = if (v == null || v == JSONObject.NULL) null else v as? String ?: v.toString()
+    private fun accountValue(p: JSONObject, base: String): String? = text(p.opt("$base$suffix")) ?: text(p.opt(base)) ?: p.keys().asSequence().firstOrNull { it.startsWith("$base:") }?.let { text(p.opt(it)) }
+
+    /** Everything a V2 backup holds: the same keys, in the same form. */
+    fun backupPayload(): JSONObject = JSONObject().also { o -> data.keys().forEach { key -> if (kept(key)) o.put(key, data.optString(key)) } }
+    fun profilesIn(p: JSONObject): Int = runCatching { JSONArray(accountValue(p, "onnowtv-profiles-v1") ?: "[]").length() }.getOrDefault(0)
+
+    /** Put a backup in place of what the account holds, as V2 does, and go back to choosing a profile. */
+    fun restore(p: JSONObject) {
+        for (key in p.keys().asSequence().toList()) { if (!kept(key)) continue; val v = text(p.opt(key)) ?: continue; data.put(key, v); dirty += key }
+        // A backup made under another sign-in still shows its profiles here.
+        for (base in ACCOUNT_KEYS) { val v = accountValue(p, base) ?: continue; data.put("$base$suffix", v); data.put(base, v); dirty += "$base$suffix"; dirty += base }
+        readProfiles(); profile = null; cw.clear(); myList.clear(); watched.clear(); rowsVersion++
+        push()
+    }
 
     /** Merge into the newest cloud copy so changes made in V2 meanwhile are kept. */
     private fun push() {

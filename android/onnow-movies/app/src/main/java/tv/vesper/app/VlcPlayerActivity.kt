@@ -1198,7 +1198,7 @@ class VlcPlayerActivity : AppCompatActivity() {
                         put("type", "hello")
                         put("role", partyRole)
                         if (!partyMemberId.isNullOrBlank()) put("member_id", partyMemberId)
-                        put("name", partyRole.replaceFirstChar { it.titlecase() })
+                        put("name", partyDisplayName?.takeIf { it.isNotBlank() } ?: partyRole.replaceFirstChar { it.titlecase() })
                         put("avatar", "a1")
                     }
                     webSocket.send(hello.toString())
