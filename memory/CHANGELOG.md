@@ -12918,3 +12918,4 @@ User picked the final setup after testing; Settings → Performance section, HUD
 ## 2026-12-22 Live TV phone app logo made orange
 - android/onnowtv-livetv/app/src/main/assets/phone/otg.png recoloured (cyan -> brand orange, white text kept) to match the orange Home screen icon; copied to frontend/public/otg-live/ by live_web_build.sh, which now cache-busts otg.png; box.js sign-in logo refs use ?v=2.
 - Checked on the web app sign-in screen in preview at phone size. Home top bar uses the same file (not viewed signed in). Native Android Live TV APK not rebuilt.
+- Live TV web sign-in button (.ov .go in otg-live/box.js) changed from purple to the same orange as What's On Live. Checked in preview at phone size.
