@@ -310,10 +310,10 @@ class MainActivity : Activity() {
     private var menu: tv.onnow.rail.ArcadeMenu? = null
     @Volatile private var webPlay = false
     private var port = 0
-    private var wait: Loading? = null
+    private var wait: View? = null; @Volatile private var waitDone = false
     /** The app's own menu cannot run on this box: the web page draws the older one instead. */
     private fun menuFailed() { val m = menu ?: return; menu = null; runCatching { root?.removeView(m); m.dispose() }; webPlay = false; web?.visibility = View.VISIBLE; web?.loadUrl("http://127.0.0.1:$port/tv/index.html") }
-    private fun waitOver() { pageReady = true; if (artReady) wait?.let { root?.removeView(it) } }
+    private fun waitOver() { pageReady = true; if (artReady) { waitDone = true; (wait as? Loading)?.let { root?.removeView(it) } } }
     /** Reads the library off the screen thread and hands it to the menu; with a game id the menu opens on that game. */
     private fun refreshGames(at: String? = null) { val h = hub ?: return; val m = menu ?: return
         Thread { runCatching { m.setGames(h.gamesJson()) }; ui.post { if (at != null && menu === m) runCatching { m.focus(at) }.onFailure { menuFailed() }; waitOver() } }.start() }
@@ -467,13 +467,19 @@ class MainActivity : Activity() {
         @Suppress("DEPRECATION")
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
         val f = FrameLayout(this); f.setBackgroundColor(0xFF05061C.toInt()); root = f
-        val wait = Loading(this); this.wait = wait
+        // The Retro Arcade start screen: it leaves once the menu behind it is really on screen.
+        val wait: View = runCatching { tv.onnow.rail.RetroLoadingView(this, object : tv.onnow.rail.RetroLoadingView.Readiness {
+            override fun firstFrame() = waitDone && (menu?.drawn() ?: true)
+            override fun surfaceStarted() = pageReady || menu?.started() == true
+        }, Runnable { this.wait?.let { f.removeView(it) }; this.wait = null }) as View }.getOrElse { Loading(this) }
+        this.wait = wait
         f.addView(wait, FrameLayout.LayoutParams(-1, -1)); setContentView(f)
         ui.postDelayed({ if (!isFinishing && !isDestroyed) boot(f, wait) }, 60)
     }
     @SuppressLint("SetJavaScriptEnabled")
     private var pageReady = false; private var artReady = false
-    private fun boot(f: FrameLayout, wait: Loading) {
+    private fun boot(f: FrameLayout, wait: View) {
+        val over = { waitDone = true; if (wait is Loading) f.removeView(wait) }
         var h: RetroHub? = null
         for (p in intArrayOf(8422, 8423, 8424)) { val t = RetroHub(p, { path -> runCatching { assets.open(path) }.getOrNull() }, File(filesDir, "retro")); if (runCatching { t.start(30000, true) }.isSuccess) { h = t; port = p; break } else t.shutdown() }
         if (h == null) { Toast.makeText(this, "Could not start Retro Arcade on this box", Toast.LENGTH_LONG).show(); finish(); return }
@@ -489,7 +495,7 @@ class MainActivity : Activity() {
             @JavascriptInterface fun about(): String = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull().orEmpty() + " · " +
                 (if (android.os.Process.is64Bit()) "64-bit" else "32-bit") + " · DS " + dsCore()
             @JavascriptInterface fun warm(id: String) { Thread { runCatching { h.warm(id) } }.start() }
-            @JavascriptInterface fun ready() { ui.post { if (menu == null) { pageReady = true; if (artReady) f.removeView(wait) } } }
+            @JavascriptInterface fun ready() { ui.post { if (menu == null) { pageReady = true; if (artReady) over() } } }
             /** The page has no game to play: true when the app's own menu takes the screen (on the game just left, if any). */
             @JavascriptInterface fun menu(at: String): Boolean { if (menu == null) return false; h.now("", ""); ui.post { if (game == null) toList(at.takeIf { it.isNotEmpty() && Regex("[A-Za-z0-9_-]+").matches(it) }) }; return true }
             @JavascriptInterface fun look(sys: String) { h.look(sys.take(8)) }
@@ -502,7 +508,7 @@ class MainActivity : Activity() {
         h.onMenu = { ui.post { if (game != null || webPlay) leave() else runCatching { menu?.list() } } }
         h.onStick = { p, x, y, off -> stick(p, x, y, off) }
         h.onPlayers = { n -> js("players($n)"); ui.post { menu?.players(n) } }
-        f.addView(w, 0); ui.postDelayed({ f.removeView(wait) }, 20000)
+        f.addView(w, 0); ui.postDelayed({ over(); ui.postDelayed({ f.removeView(wait) }, 3000) }, 20000)
         runCatching {
             val m = tv.onnow.rail.ArcadeMenu(this, object : tv.onnow.rail.ArcadeMenu.Host {
                 override fun open(url: String): InputStream = when {
@@ -525,8 +531,8 @@ class MainActivity : Activity() {
             for (t in longArrayOf(4000, 9000, 15000, 24000, 40000)) ui.postDelayed({ if (game == null && !webPlay && !isFinishing) refreshGames() }, t)
         }
         // A box that already holds the box art opens straight away; a first visit waits a few seconds for the one file at most.
-        artReady = h.hasThumbs(); if (!artReady) ui.postDelayed({ artReady = true; if (pageReady) f.removeView(wait) }, 7000)
-        Thread { runCatching { h.preload() }; ui.post { artReady = true; if (pageReady) f.removeView(wait) } }.start()
+        artReady = h.hasThumbs(); if (!artReady) ui.postDelayed({ artReady = true; if (pageReady) over() }, 7000)
+        Thread { runCatching { h.preload() }; ui.post { artReady = true; if (pageReady) over() } }.start()
         if (menu == null) w.loadUrl("http://127.0.0.1:$port/tv/index.html")
     }
 

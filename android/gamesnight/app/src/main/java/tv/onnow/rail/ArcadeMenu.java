@@ -40,7 +40,7 @@ public final class ArcadeMenu extends FrameLayout {
  final Handler ui=new Handler(Looper.getMainLooper());
  final RailState state=new RailState();
  final ExecutorService fetch=Executors.newSingleThreadExecutor();
- final GLSurfaceView surface; final Hud hud; final Art renderer; final GameLibraryView library; final Veil veil; RetroLoadingView intro;
+ final GLSurfaceView surface; final Hud hud; final Art renderer; final GameLibraryView library; final Veil veil;
  volatile float phase=0; float startPhase; int logical=0;
  long started=-1; volatile int shown=0;
  Bitmap qr; int players; String busy;
@@ -60,15 +60,6 @@ public final class ArcadeMenu extends FrameLayout {
    library.exit=new Runnable(){public void run(){back();}};
    library.error=new Runnable(){public void run(){host.failed();}};
    veil=new Veil(c); veil.setVisibility(GONE); addView(veil,new FrameLayout.LayoutParams(-1,-1));
-   // The start screen stays only until the rail has drawn; it never waits on a rail that cannot draw or is covered by a game list.
-   final long born=SystemClock.uptimeMillis();
-   try{
-     intro=new RetroLoadingView(c,new RetroLoadingView.Readiness(){
-       public boolean firstFrame(){return renderer.firstFrameDrawn||renderer.broken||library.active()||SystemClock.uptimeMillis()-born>12000;}
-       public boolean surfaceStarted(){return renderer.surfaceStarted;}
-     },new Runnable(){public void run(){if(intro!=null){removeView(intro);intro=null;}}});
-     addView(intro,new FrameLayout.LayoutParams(-1,-1));
-   }catch(Throwable t){intro=null;}
    load(0);
  }
  /** The whole library as the box serves it (games.json). Safe from any thread. */
@@ -90,6 +81,9 @@ public final class ArcadeMenu extends FrameLayout {
    ui.post(new Runnable(){public void run(){library.catalogue(next);hud.invalidate();}});
  }
  static String text(JSONObject g,String k){String v=g.isNull(k)?"":g.optString(k);return "null".equals(v)?"":v;}
+ /** The rail has drawn (or never will, or a game list covers it): the start screen can leave. */
+ public boolean drawn(){return renderer.firstFrameDrawn||renderer.broken||library.active();}
+ public boolean started(){return renderer.surfaceStarted;}
  public void setQr(Bitmap b){qr=b;hud.invalidate();}
  public void players(int n){players=n;hud.invalidate();}
  /** Opens the library on a game (the one just played), on its own console. */
@@ -107,7 +101,7 @@ public final class ArcadeMenu extends FrameLayout {
  public void dispose(){fetch.shutdownNow();library.dispose();}
  /** A button from the remote or a phone, numbered as on the pad: 0 B, 1 Y, 3 Start, 4 Up, 5 Down, 6 Left, 7 Right, 8 A, 10 L, 11 R. */
  public void pad(int k,boolean repeat){
-   if(busy!=null||intro!=null)return;
+   if(busy!=null)return;
    if(library.active()){
      switch(k){
        case 4:library.move(-1,!repeat);break;
@@ -182,7 +176,7 @@ public final class ArcadeMenu extends FrameLayout {
  /** The 3D rail gives up its drawing surface while the game list covers it, so a game that starts has the box's graphics to itself. */
  void rail(boolean on){surface.setVisibility(on?VISIBLE:INVISIBLE);if(on)surface.requestRender();}
  /** The Game List button on a phone: from the rail it opens the highlighted console's list. */
- public void list(){if(busy==null&&intro==null&&!library.active())browse();}
+ public void list(){if(busy==null&&!library.active())browse();}
  /** A game is on screen: let go of the pictures the list was holding. */
  public void rest(){library.cache.evictAll();}
  final class Veil extends View {

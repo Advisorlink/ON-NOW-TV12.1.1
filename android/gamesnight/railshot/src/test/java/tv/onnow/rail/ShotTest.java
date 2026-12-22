@@ -43,15 +43,17 @@ public class ShotTest {
      public void failed(){log.add("failed");}
    });
    ((android.app.Activity)menu.getContext()).setContentView(menu,new android.view.ViewGroup.LayoutParams(1920,1080));idle(100);
-   // The start screen: buttons do nothing behind it, and it leaves once the rail has drawn.
-   assertNotNull(menu.intro);menu.pad(7,false);assertEquals(0,menu.state.selected());
-   Bitmap ib=Bitmap.createBitmap(1920,1080,Bitmap.Config.ARGB_8888);menu.intro.layout(0,0,1920,1080);
-   {Canvas ic=new Canvas(ib);menu.intro.draw(ic);org.robolectric.shadows.ShadowCanvas sc=Shadows.shadowOf(ic);StringBuilder o=new StringBuilder("== 00-intro\n");for(int i=0;i<sc.getTextHistoryCount();i++)o.append(sc.getDrawnTextEvent(i).text).append("\n");try(Writer w=new FileWriter("/tmp/railshot/out/walk.txt",true)){w.write(o.toString());}}
-   for(int i=0;i<10;i++){menu.intro.draw(new Canvas(ib));idle(40);}
-   assertNotNull("the start screen waits for the rail",menu.intro);
-   menu.renderer.firstFrameDrawn=true;
-   for(int i=0;i<120&&menu.intro!=null;i++){menu.intro.draw(new Canvas(ib));idle(40);}
-   assertNull("the start screen leaves once the rail has drawn",menu.intro);
+   // The start screen waits for its host, then leaves by itself.
+   final boolean[] ready={false},gone={false};
+   RetroLoadingView intro=new RetroLoadingView(menu.getContext(),new RetroLoadingView.Readiness(){public boolean firstFrame(){return ready[0];}public boolean surfaceStarted(){return true;}},new Runnable(){public void run(){gone[0]=true;}});
+   Bitmap ib=Bitmap.createBitmap(1920,1080,Bitmap.Config.ARGB_8888);intro.layout(0,0,1920,1080);
+   {Canvas ic=new Canvas(ib);intro.draw(ic);org.robolectric.shadows.ShadowCanvas sc=Shadows.shadowOf(ic);StringBuilder o=new StringBuilder("== 00-intro\n");for(int i=0;i<sc.getTextHistoryCount();i++)o.append(sc.getDrawnTextEvent(i).text).append("\n");try(Writer w=new FileWriter("/tmp/railshot/out/walk.txt",true)){w.write(o.toString());}}
+   for(int i=0;i<30;i++){intro.draw(new Canvas(ib));idle(40);}
+   assertFalse("the start screen waits",gone[0]);
+   ready[0]=true;
+   for(int i=0;i<120&&!gone[0];i++){intro.draw(new Canvas(ib));idle(40);}
+   assertTrue("the start screen leaves once the menu is ready",gone[0]);
+   assertFalse(menu.drawn());
    Bitmap qr=Bitmap.createBitmap(33,33,Bitmap.Config.RGB_565);qr.eraseColor(Color.WHITE);for(int i=0;i<33*33;i+=2)if((i*7919)%5<2)qr.setPixel(i%33,i/33,Color.BLACK);
    menu.setQr(qr);
    menu.setGames(new String(Files.readAllBytes(new File("/tmp/railshot/games.json").toPath()),"UTF-8"));idle(300);

@@ -7,8 +7,8 @@ import android.view.MotionEvent;
 import java.io.InputStream;
 
 /** Lightweight start overlay. Only runs until the first actual rail frame. */
-final class RetroLoadingView extends View {
- interface Readiness {boolean firstFrame();boolean surfaceStarted();}
+public final class RetroLoadingView extends View {
+ public interface Readiness {boolean firstFrame();boolean surfaceStarted();}
  private final Readiness ready;private final Runnable done;
  private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
  private final RectF rr=new RectF();private final Path outline=new Path();
@@ -16,7 +16,7 @@ final class RetroLoadingView extends View {
  private final long start=SystemClock.uptimeMillis();
  private long first=-1;private float progress=.06f;private boolean finished=false;
  private final Typeface bold=Typeface.create("sans-serif-medium",Typeface.BOLD);
- RetroLoadingView(Context c,Readiness ready,Runnable done){
+ public RetroLoadingView(Context c,Readiness ready,Runnable done){
   super(c);this.ready=ready;this.done=done;setClickable(true);setFocusable(false);
   mario=load("mario.jpg");sonic=load("sonic.jpg");alex=load("alex.jpg");brand=load("brand.png");
   setContentDescription("On Now Retro Arcade loading");
