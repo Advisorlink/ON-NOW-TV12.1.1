@@ -26,9 +26,9 @@ public final class ArcadeMenu extends FrameLayout {
    void failed();
  }
  static final String[] SYS={"snes","md","atari","sms","nes","gba","gb","n64","arcade"};
- static final String[] FILES={"01-Super-Nintendo.jpg","02-Sega-Mega-Drive.jpg","03-Atari-2600.jpg","04-Sega-Master-System.jpg","05-Nintendo-NES.jpg","06-Game-Boy-Advance.jpg","07-Game-Boy.jpg","08-Nintendo-64.jpg","09-Arcade-Classics.jpg"};
- static final String[] NAMES={"Super Nintendo","Sega Mega Drive","Atari 2600","Sega Master System","Nintendo Entertainment System","Game Boy Advance","Game Boy","Nintendo 64","Arcade Classics"};
- static final int[][] QR={{144,269,209},{145,269,208},{144,267,210},{146,268,206},{149,270,203},{146,269,208},{151,273,210},{149,270,203},{149,270,203}};
+ static final String[] FILES={"01-Super-Nintendo.jpg","02-Sega-Mega-Drive.jpg","03-Atari-2600.jpg","04-Sega-Master-System.jpg","05-Nintendo-NES.jpg","06-Game-Boy-Advance.jpg","07-Game-Boy.jpg","08-Nintendo-64.jpg","09-Arcade.jpg"};
+ static final String[] NAMES={"Super Nintendo","Sega Mega Drive","Atari 2600","Sega Master System","Nintendo Entertainment System","Game Boy Advance","Game Boy","Nintendo 64","Arcade"};
+ static final int[][] QR={{144,269,209},{145,269,208},{144,267,210},{146,268,206},{149,270,203},{146,269,208},{151,273,210},{145,269,208},{145,269,208}};
  static final int WHITE=0xfff4faff;
  /** Sister consoles share a tile: Game Boy Color sits with Game Boy, Game Gear with Master System. */
  static int system(String sys){
@@ -40,7 +40,7 @@ public final class ArcadeMenu extends FrameLayout {
  final Handler ui=new Handler(Looper.getMainLooper());
  final RailState state=new RailState();
  final ExecutorService fetch=Executors.newSingleThreadExecutor();
- final GLSurfaceView surface; final Hud hud; final Art renderer; final GameLibraryView library; final Veil veil;
+ final GLSurfaceView surface; final Hud hud; final Art renderer; final GameLibraryView library; final Veil veil; RetroLoadingView intro;
  volatile float phase=0; float startPhase; int logical=0;
  long started=-1; volatile int shown=0;
  Bitmap qr; int players; String busy;
@@ -60,6 +60,15 @@ public final class ArcadeMenu extends FrameLayout {
    library.exit=new Runnable(){public void run(){back();}};
    library.error=new Runnable(){public void run(){host.failed();}};
    veil=new Veil(c); veil.setVisibility(GONE); addView(veil,new FrameLayout.LayoutParams(-1,-1));
+   // The start screen stays only until the rail has drawn; it never waits on a rail that cannot draw or is covered by a game list.
+   final long born=SystemClock.uptimeMillis();
+   try{
+     intro=new RetroLoadingView(c,new RetroLoadingView.Readiness(){
+       public boolean firstFrame(){return renderer.firstFrameDrawn||renderer.broken||library.active()||SystemClock.uptimeMillis()-born>12000;}
+       public boolean surfaceStarted(){return renderer.surfaceStarted;}
+     },new Runnable(){public void run(){if(intro!=null){removeView(intro);intro=null;}}});
+     addView(intro,new FrameLayout.LayoutParams(-1,-1));
+   }catch(Throwable t){intro=null;}
    load(0);
  }
  /** The whole library as the box serves it (games.json). Safe from any thread. */
@@ -98,7 +107,7 @@ public final class ArcadeMenu extends FrameLayout {
  public void dispose(){fetch.shutdownNow();library.dispose();}
  /** A button from the remote or a phone, numbered as on the pad: 0 B, 1 Y, 3 Start, 4 Up, 5 Down, 6 Left, 7 Right, 8 A, 10 L, 11 R. */
  public void pad(int k,boolean repeat){
-   if(busy!=null)return;
+   if(busy!=null||intro!=null)return;
    if(library.active()){
      switch(k){
        case 4:library.move(-1,!repeat);break;
@@ -173,7 +182,7 @@ public final class ArcadeMenu extends FrameLayout {
  /** The 3D rail gives up its drawing surface while the game list covers it, so a game that starts has the box's graphics to itself. */
  void rail(boolean on){surface.setVisibility(on?VISIBLE:INVISIBLE);if(on)surface.requestRender();}
  /** The Game List button on a phone: from the rail it opens the highlighted console's list. */
- public void list(){if(busy==null&&!library.active())browse();}
+ public void list(){if(busy==null&&intro==null&&!library.active())browse();}
  /** A game is on screen: let go of the pictures the list was holding. */
  public void rest(){library.cache.evictAll();}
  final class Veil extends View {
@@ -208,7 +217,7 @@ public final class ArcadeMenu extends FrameLayout {
        rect(c,1492,36,1863,84,24,0xdc08172f);border(c,1492,36,1863,84,24,0xff1d5b91,2);
        txt(c,players+(players==1?" controller connected":" controllers connected"),1677,68,22,B,0xffb9def6);
      }
-     txt(c,NAMES[i],960,698,i==4?67:78,B,WHITE);
+     txt(c,NAMES[i],960,698,i==4?67:i==8?73:78,B,WHITE);
      int n=library.count(i);
      for(int width=22;width>=6;width-=4)
        border(c,717,721,1203,785,32,Color.argb((22-width)*2+14,16,100,249),width);
@@ -233,7 +242,7 @@ public final class ArcadeMenu extends FrameLayout {
   final FloatBuffer quad=buf(new float[]{-1,-1,0,1,1,-1,1,1,-1,1,0,0,1,1,1,0});
   final RailArt3D rail=new RailArt3D(getContext().getAssets());
   int width,height;int qProgram,texture;int posUv,tex,puv;
-  Bitmap waiting;int waitingId; volatile boolean ready=false,broken=false;
+  Bitmap waiting;int waitingId; volatile boolean ready=false,broken=false,surfaceStarted=false,firstFrameDrawn=false;
   synchronized void submit(Bitmap bm,int id){if(waiting!=null)waiting.recycle(); waiting=bm;waitingId=id;}
   @Override public void onSurfaceCreated(javax.microedition.khronos.opengles.GL10 ignored,javax.microedition.khronos.egl.EGLConfig cfg){
     if(broken)return;
@@ -246,7 +255,7 @@ public final class ArcadeMenu extends FrameLayout {
     GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_WRAP_T,GLES20.GL_CLAMP_TO_EDGE);
     qProgram=program("attribute vec2 p;attribute vec2 u;varying vec2 uv;void main(){uv=u;gl_Position=vec4(p,0.,1.);}","precision mediump float;varying vec2 uv;uniform sampler2D image;void main(){gl_FragColor=texture2D(image,uv);}");
     posUv=GLES20.glGetAttribLocation(qProgram,"p");puv=GLES20.glGetAttribLocation(qProgram,"u");tex=GLES20.glGetUniformLocation(qProgram,"image");
-    rail.init();
+    rail.init();surfaceStarted=true;
     }catch(Throwable t){broken=true;ui.post(new Runnable(){public void run(){host.failed();}});return;}
     ui.post(new Runnable(){public void run(){load(pendingIndex);}});
   }
@@ -273,7 +282,7 @@ public final class ArcadeMenu extends FrameLayout {
      GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP,0,4);
      GLES20.glDisableVertexAttribArray(posUv);GLES20.glDisableVertexAttribArray(puv);
     }
-    rail.draw(phase);
+    rail.draw(phase);if(ready)firstFrameDrawn=true;
   }
  }
  static FloatBuffer buf(float[] values){return (FloatBuffer)ByteBuffer.allocateDirect(values.length*4).order(ByteOrder.nativeOrder()).asFloatBuffer().put(values).position(0);}

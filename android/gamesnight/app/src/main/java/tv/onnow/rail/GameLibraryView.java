@@ -31,8 +31,8 @@ final class GameLibraryView extends FrameLayout {
  static final float[] GLASS={179,274,805,255,814,730,161,727};
  static final float[] BOX={1045,477,1466,496,1466,827,1045,851};
  static final String STAGE="arcade/shelf/crt-stage.webp";
- static final String[] DISPLAY={"Super Nintendo","Sega Mega Drive","Atari 2600","Sega Master System","Nintendo NES","Game Boy Advance","Game Boy","Nintendo 64","Arcade Classics"};
- static final String[] DECK={"16-BIT CONSOLE","16-BIT CONSOLE","CLASSIC CONSOLE","8-BIT CONSOLE","8-BIT CONSOLE","32-BIT HANDHELD","8-BIT HANDHELD","64-BIT CONSOLE","ARCADE MACHINES"};
+ static final String[] DISPLAY={"Super Nintendo","Sega Mega Drive","Atari 2600","Sega Master System","Nintendo NES","Game Boy Advance","Game Boy","Nintendo 64","Arcade"};
+ static final String[] DECK={"16-BIT CONSOLE","16-BIT CONSOLE","CLASSIC CONSOLE","8-BIT CONSOLE","8-BIT CONSOLE","32-BIT HANDHELD","8-BIT HANDHELD","64-BIT CONSOLE","COIN-OP COLLECTION"};
  static final int PAPER=0xfff5f7ff,MUTED=0xffb5c5e3,BLUE=0xff4cbaff,LINE=0xff213554;
  private static final long ART_SETTLE_MS=92L;
  final View artLayer, rowsLayer, lettersLayer;
@@ -71,7 +71,7 @@ final class GameLibraryView extends FrameLayout {
  final int[][] firstByLetter=new int[RailState.COUNT][26];
  static final String[] ALPHABET=new String[26];
  static {for(int i=0;i<26;i++)ALPHABET[i]=String.valueOf((char)('A'+i));}
- Bitmap stage;
+ Bitmap stage,device;String deviceName;
  float s=1,ox,oy;
  int currentSystem=0;
  float downX,downY;
@@ -131,6 +131,7 @@ final class GameLibraryView extends FrameLayout {
  void enter(int id){
    currentSystem=id;lib.enter(id);artIndex=lib.index();waveStart=0;waveFrom=waveTo=strengthFrom=strengthTo=0;missing.clear();setVisibility(VISIBLE);
    if(stage==null)request(STAGE,0);
+   String dk=deviceKey(id);if(dk!=null&&!dk.equals(deviceName)){device=null;deviceName=null;request(dk,0);}
    warmRows();warmSelected();artLayer.invalidate();refresh();
  }
  void close(){removeCallbacks(commitArt);artCommitPending=false;setVisibility(GONE);}
@@ -191,7 +192,7 @@ final class GameLibraryView extends FrameLayout {
       loading.remove(key);
       if(skip)return;
       if(b==null){missing.add(key);return;}
-      if(STAGE.equals(key))stage=b;else cache.put(key,b);
+      if(STAGE.equals(key))stage=b;else if(key.startsWith("arcade/shelf/device-")){device=b;deviceName=key;}else cache.put(key,b);
       if(active()){rowsLayer.invalidate();artLayer.invalidate();}
     }});
    }});
@@ -232,14 +233,64 @@ final class GameLibraryView extends FrameLayout {
    c.save();c.clipRect(690,0,1920,1006);
    float w=1280,h=650,k=Math.max(w/art.getWidth(),h/art.getHeight());
    float aw=art.getWidth()*k,ah=art.getHeight()*k;
-   p.setColor(0xffffffff);p.setAlpha(187);
    rr.set(1280-aw*.5f,284-ah*.5f,1280+aw*.5f,284+ah*.5f);
-   c.drawBitmap(art,null,rr,p);p.setAlpha(255);
-   fade(c,690,0,1920,1006,690,0,1276,0,0xff080e21,0x16080e21);
-   fade(c,690,0,1920,1006,0,0,0,830,0x3809132b,0xff071432);
+   if(deviceKey(currentSystem)!=null){
+     float right=Math.min(1920,rr.right),edge=Math.min(1006,rr.bottom);
+     int save=c.saveLayer(690,0,right,edge,null);
+     p.setColor(0xffffffff);p.setAlpha(176);c.drawBitmap(art,null,rr,p);p.setAlpha(255);
+     p.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
+     p.setShader(new LinearGradient(690,0,1276,0,0x00ffffff,0xffffffff,Shader.TileMode.CLAMP));
+     c.drawRect(690,0,right,edge,p);
+     p.setShader(new LinearGradient(0,edge-273,0,edge,0xffffffff,0x00ffffff,Shader.TileMode.CLAMP));
+     c.drawRect(690,0,right,edge,p);
+     p.setShader(null);p.setXfermode(null);c.restoreToCount(save);
+   }else{
+     p.setColor(0xffffffff);p.setAlpha(187);c.drawBitmap(art,null,rr,p);p.setAlpha(255);
+     fade(c,690,0,1920,1006,690,0,1276,0,0xff080e21,0x16080e21);
+     fade(c,690,0,1920,1006,0,0,0,830,0x3809132b,0xff071432);
+   }
    c.restore();
  }
+ /** Game Boy, Game Boy Advance and Arcade show the machine itself in place of the CRT. */
+ static String deviceKey(int id){return id==5?"arcade/shelf/device-gba.webp":id==6?"arcade/shelf/device-gb.webp":id==8?"arcade/shelf/device-arcade.webp":null;}
+ void paintDeviceStage(Canvas c){
+   if(device==null||!deviceKey(currentSystem).equals(deviceName))return;
+   final int id=currentSystem;
+   float originX,originY,scale,coverX,coverY;float[] q;float ratio;
+   if(id==6){originX=1045;originY=151;scale=.81f;coverX=1594;coverY=534;q=new float[]{255,132,503,144,471,342,210,328};ratio=160f/144f;}
+   else if(id==5){originX=880;originY=257;scale=.84f;coverX=1712;coverY=518;q=new float[]{355,127,698,138,681,375,325,358};ratio=240f/160f;}
+   else{originX=1010;originY=143;scale=.82f;coverX=1634;coverY=538;q=new float[]{294,218,514,197,486,354,254,354};ratio=4f/3f;}
+   c.save();c.translate(originX,originY);c.scale(scale,scale);
+   rr.set(0,0,device.getWidth(),device.getHeight());p.setAlpha(255);c.drawBitmap(device,null,rr,p);
+   Game g=game(artIndex);
+   Bitmap snap=g==null||g.snap.isEmpty()?null:cache.get(g.snap);
+   if(snap!=null){
+     Path glass=new Path();glass.moveTo(q[0],q[1]);for(int j=2;j<8;j+=2)glass.lineTo(q[j],q[j+1]);glass.close();
+     c.save();c.clipPath(glass);project(c,snap,q,true,ratio);
+     if(id==6){p.setColor(0x305e8425);c.drawPath(glass,p);}
+     c.restore();
+   }
+   c.restore();
+   if(g==null)return;
+   Bitmap cover=g.cover.isEmpty()?null:cache.get(g.cover);
+   if(cover==null&&!g.thumb.isEmpty()&&!missing.contains(g.cover))cover=cache.get(g.thumb);
+   float[] face={coverX,coverY+6,coverX+181,coverY+17,coverX+181,coverY+194,coverX,coverY+204};
+   if(cover!=null){paintCase(c,coverX,coverY,face);project(c,cover,face,false,1.0f);}
+   else if(g.cover.isEmpty()||missing.contains(g.cover)){
+     paintCase(c,coverX,coverY,face);
+     label(c,"NO COVER",coverX+89,coverY+98,20,MUTED,medium,Paint.Align.CENTER);
+     label(c,"AVAILABLE",coverX+89,coverY+127,20,MUTED,medium,Paint.Align.CENTER);
+   }
+ }
+ void paintCase(Canvas c,float x,float y,float[] face){
+   p.setColor(0x7500030c);rr.set(x-21,y+188,x+230,y+218);c.drawOval(rr,p);
+   p.setColor(0xff314a6a);Path spine=new Path();spine.moveTo(x,y+6);spine.lineTo(x+15,y);spine.lineTo(x+193,y+12);spine.lineTo(x+193,y+187);spine.lineTo(x+181,y+194);spine.lineTo(x+181,y+17);spine.close();c.drawPath(spine,p);
+   Path q=new Path();q.moveTo(face[0],face[1]);for(int j=2;j<8;j+=2)q.lineTo(face[j],face[j+1]);q.close();
+   p.setShader(new LinearGradient(x,y,x+181,y+204,0xff293c59,0xff0a152a,Shader.TileMode.CLAMP));c.drawPath(q,p);p.setShader(null);
+   p.setColor(0xff54769b);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1.6f);c.drawPath(q,p);p.setStyle(Paint.Style.FILL);
+ }
  void paintStage(Canvas c){
+   if(deviceKey(currentSystem)!=null){paintDeviceStage(c);return;}
    if(stage!=null){
     c.save();c.translate(HX,HY);c.scale(HS,HS);
     p.setAlpha(255);rr.set(0,0,1536,1024);c.drawBitmap(stage,null,rr,p);

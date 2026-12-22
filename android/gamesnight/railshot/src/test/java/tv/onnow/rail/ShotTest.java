@@ -43,6 +43,15 @@ public class ShotTest {
      public void failed(){log.add("failed");}
    });
    ((android.app.Activity)menu.getContext()).setContentView(menu,new android.view.ViewGroup.LayoutParams(1920,1080));idle(100);
+   // The start screen: buttons do nothing behind it, and it leaves once the rail has drawn.
+   assertNotNull(menu.intro);menu.pad(7,false);assertEquals(0,menu.state.selected());
+   Bitmap ib=Bitmap.createBitmap(1920,1080,Bitmap.Config.ARGB_8888);menu.intro.layout(0,0,1920,1080);
+   {Canvas ic=new Canvas(ib);menu.intro.draw(ic);org.robolectric.shadows.ShadowCanvas sc=Shadows.shadowOf(ic);StringBuilder o=new StringBuilder("== 00-intro\n");for(int i=0;i<sc.getTextHistoryCount();i++)o.append(sc.getDrawnTextEvent(i).text).append("\n");try(Writer w=new FileWriter("/tmp/railshot/out/walk.txt",true)){w.write(o.toString());}}
+   for(int i=0;i<10;i++){menu.intro.draw(new Canvas(ib));idle(40);}
+   assertNotNull("the start screen waits for the rail",menu.intro);
+   menu.renderer.firstFrameDrawn=true;
+   for(int i=0;i<120&&menu.intro!=null;i++){menu.intro.draw(new Canvas(ib));idle(40);}
+   assertNull("the start screen leaves once the rail has drawn",menu.intro);
    Bitmap qr=Bitmap.createBitmap(33,33,Bitmap.Config.RGB_565);qr.eraseColor(Color.WHITE);for(int i=0;i<33*33;i+=2)if((i*7919)%5<2)qr.setPixel(i%33,i/33,Color.BLACK);
    menu.setQr(qr);
    menu.setGames(new String(Files.readAllBytes(new File("/tmp/railshot/games.json").toPath()),"UTF-8"));idle(300);
@@ -75,6 +84,29 @@ public class ShotTest {
    assertTrue(menu.back());assertFalse(menu.library.active());assertEquals(0,menu.state.selected());assertTrue(log.contains("look "));
    menu.focus("nova");idle(2500);assertTrue(menu.library.active());assertEquals(4,menu.state.selected());assertEquals("nova",menu.library.game(menu.library.lib.index()).id);shot("12-return-to-nes-game");
    assertTrue(menu.back());menu.pad(7,false);idle(400);assertEquals(5,menu.state.selected());shot("13-rail-gba");
+   // The live library: Game Boy Advance, Game Boy and Arcade show the machine itself.
+   menu.setGames(new String(Files.readAllBytes(new File("/tmp/railshot/games-live.json").toPath()),"UTF-8"));idle(300);
+   int[] ids={5,6,8};String[] sys={"gba","gb","arcade"};
+   for(int n=0;n<3;n++){
+     while(menu.library.active())menu.back();
+     while(menu.state.selected()!=ids[n]){menu.pad(7,false);idle(260);}
+     int total=menu.library.count(ids[n]);assertTrue(sys[n]+" has games",total>20);
+     log.clear();menu.pad(8,false);idle(6000);assertTrue(menu.library.active());assertTrue(log.contains("look "+sys[n]));
+     assertNotNull("machine picture for "+sys[n],menu.library.device);assertEquals(GameLibraryView.deviceKey(ids[n]),menu.library.deviceName);
+     shot("20-"+sys[n]+"-top");
+     long t0=System.nanoTime();for(int i=0;i<40;i++)menu.pad(5,true);long held=(System.nanoTime()-t0)/1000000;idle(5000);
+     assertEquals(Math.min(40,total-1),menu.library.lib.index());assertEquals("art follows after a held scroll",menu.library.lib.index(),menu.library.artIndex);
+     GameLibraryView.Game dg=menu.library.game(menu.library.lib.index());
+     log.add("held40 "+sys[n]+" "+held+"ms snap="+(menu.library.cache.get(dg.snap)!=null)+" cover="+(menu.library.cache.get(dg.cover)!=null));
+     shot("21-"+sys[n]+"-row40");
+     menu.pad(7,false);idle(60);assertTrue(menu.library.lib.alphabet());for(int i=0;i<3;i++)menu.pad(5,false);idle(300);menu.pad(8,false);idle(3000);assertFalse(menu.library.lib.alphabet());
+     shot("22-"+sys[n]+"-after-az");
+     dg=menu.library.game(menu.library.lib.index());menu.pad(8,false);assertTrue(log.contains("play "+dg.id+" "+dg.saved));
+     assertTrue(menu.back());assertFalse(menu.library.active());
+   }
+   // A console with the CRT still gets the CRT.
+   while(menu.state.selected()!=0){menu.pad(7,false);idle(260);}
+   menu.pad(8,false);idle(3000);assertNotNull(menu.library.stage);shot("23-snes-crt");
    assertFalse(log.contains("failed"));
    System.out.println("WALK OK "+log);
  }

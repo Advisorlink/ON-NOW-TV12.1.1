@@ -12919,3 +12919,10 @@ User picked the final setup after testing; Settings → Performance section, HUD
 - android/onnowtv-livetv/app/src/main/assets/phone/otg.png recoloured (cyan -> brand orange, white text kept) to match the orange Home screen icon; copied to frontend/public/otg-live/ by live_web_build.sh, which now cache-busts otg.png; box.js sign-in logo refs use ?v=2.
 - Checked on the web app sign-in screen in preview at phone size. Home top bar uses the same file (not viewed signed in). Native Android Live TV APK not rebuilt.
 - Live TV web sign-in button (.ov .go in otg-live/box.js) changed from purple to the same orange as What's On Live. Checked in preview at phone size.
+
+## 2026-12-22 Games Night 3.33.0-71: "Refined Developer Source" handoff integrated
+- From the zip (unpacked /tmp/h7/x, may be wiped): RetroLoadingView.java (start screen, assets/arcade/loading/{brand.png,mario,sonic,alex}), new 04-Sega-Master-System.jpg (Master System II), handoff's own 08-Nintendo-64.jpg, 09-Arcade.jpg (replaces my 09-Arcade-Classics.jpg), mark-7/8.png, shelf/device-{gb,gba,arcade}.webp.
+- ArcadeMenu: intro overlay until Art.firstFrameDrawn (also leaves if rail broken, a list is open, or after 12 s); pad()/list() ignored while it shows; QR rows 7,8 = {145,269,208}; tile 8 named "Arcade".
+- GameLibraryView: systems 5,6,8 draw the machine (device bitmap held outside the LRU), real snap projected on its screen, real cover in a small case; hero backdrop uses the handoff's masked fade for those three. CRT unchanged for the rest.
+- Checked: railshot walk (text/state only) incl. intro gate, live library gba/gb/arcade open, held scroll, A–Z, play, back; build + unit tests OK; handoff's Mesa rail render for tiles 3,7,8; handoff's Python layout replay with real live covers/snaps. NOT run on an HK1 box or any Android device. No frame-time measurement possible here.
+- Env gotcha: /tmp wiped again; scripts/setup-vesper-build-env.sh restores SDK; railshot needs /tmp/railshot/{games.json,games-live.json,assets/arcade,home}.

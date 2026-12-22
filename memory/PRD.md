@@ -2248,3 +2248,5 @@ Live TV runs as a web app at /otg-live.html for iPhone/iPad (2026-12-19): portra
 - 2026-12-22: Android web apps show only an Install app button with Tap Install / Installing / Installed states; iPhone guide uses numbered steps. Details in CHANGELOG.md. Unverified on real phones.
 
 - 2026-12-22: Android install page remembers the install ("Already installed"), Open app uses an intent link. iPhone Safari Share button dead on our pages: cause unknown, /sharetest/ pages waiting on user results. See CHANGELOG.md.
+
+- 2026-12-22: Games Night 3.33.0-71 integrates the refined handoff (loading intro, Master System II, device previews for GB/GBA/Arcade). Not tested on HK1. See CHANGELOG.md.
