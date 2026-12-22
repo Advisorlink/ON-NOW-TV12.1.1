@@ -57,8 +57,8 @@
       var show = function (h) { st.style.display = 'block'; st.innerHTML = h; }, done = false, t0 = 0, how = null, key = 'a2hs-done:' + location.pathname;
       var mark = function (v) { try { if (v) localStorage.setItem(key, '1'); else localStorage.removeItem(key); } catch (x) { } };
       var body = function (head, sub, id) { return '<div style="font-weight:800;font-size:1.1em" data-testid="' + id + '">' + head + '</div><div style="font-weight:400;font-size:.9em;line-height:1.45;opacity:.8;margin:.4em 0 .9em">' + sub + '</div>'; };
-      /* Opens the installed app itself. A plain link would only open this page again in the browser. */
-      var open = '<a data-testid="a2hs-open" href="intent://' + location.host + location.pathname + '#Intent;scheme=https;S.browser_fallback_url=' + encodeURIComponent(location.origin + location.pathname) + ';end" style="display:block;text-align:center;font-weight:800;font-size:1.05em;color:#07101C;background:#9FE3FA;border-radius:99em;padding:.9em 1.4em;text-decoration:none">Open app</a>';
+      /* Opens the installed app itself. If the phone will not hand over to it, the app opens right here in the browser instead, never the install page again. */
+      var open = '<a data-testid="a2hs-open" href="intent://' + location.host + location.pathname + '?noguide=1#Intent;scheme=https;S.browser_fallback_url=' + encodeURIComponent(location.origin + location.pathname + '?noguide=1') + ';end" style="display:block;text-align:center;font-weight:800;font-size:1.05em;color:#07101C;background:#9FE3FA;border-radius:99em;padding:.9em 1.4em;text-decoration:none">Open app</a>';
       /* This phone already has it, so the page says so rather than offering to install it again. */
       var already = function () {
         if (done) return; btn.style.display = 'none';
