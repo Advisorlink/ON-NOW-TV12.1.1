@@ -501,7 +501,9 @@ function guide() {
   if (window.A2HS) window.A2HS.enhance(d, [].slice.call(d.querySelectorAll('[data-step]')));
 }
 /* A link can't open full screen by itself; phones only allow it on a touch, so the first touch does it. */
-if (!ios && !alone && navigator.maxTouchPoints > 0 && document.documentElement.requestFullscreen) document.addEventListener('click', function () {
+if (!ios && !alone && navigator.maxTouchPoints > 0 && document.documentElement.requestFullscreen) document.addEventListener('click', function (e) {
+  /* Not on the install page: going full screen uses up the touch that the Install button needs. */
+  if (e.target.closest && e.target.closest('[data-testid="ios-install-guide"]')) return;
   if (!document.fullscreenElement) { var r = document.documentElement.requestFullscreen({ navigationUI: 'hide' }); if (r && r.catch) r.catch(function () {}); }
 }, true);
 function boot() {

@@ -23,7 +23,7 @@ export function Guide() {
         const go = () => window.A2HS && root.current && window.A2HS.enhance(root.current, [...root.current.querySelectorAll('[data-step]')]);
         if (window.A2HS) { go(); return; }
         const sc = document.createElement('script');
-        sc.src = '/hub-assets/a2hs.js?v=1797845224'; sc.onload = go;
+        sc.src = '/hub-assets/a2hs.js?v=1797903506'; sc.onload = go;
         document.head.appendChild(sc);
     }, []);
     return (
