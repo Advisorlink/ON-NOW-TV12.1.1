@@ -12903,3 +12903,8 @@ User picked the final setup after testing; Settings → Performance section, HUD
 - a2hs.js (iPhone/iPad): the round Share/Add/Play pictures became numbers 1 2 3 and a line says the steps are done in Safari's own bar (data-testid a2hs-where). Safari 26+ wording covers both the ••• menu and a visible Share button, and "View More". A web page cannot open Safari's Add to Home Screen (navigator.share's sheet does not offer it). User's "share button not working on newest iOS" was NOT reproduced; which button they meant is unknown.
 - Cache-bust bumped (otg-movies.html, tunes Login.jsx, otg-live.html rebuilt). Live onnowhub.com already had the previous a2hs.js (progress box) before this change.
 - Tested in preview with Android/iPhone user agents and SIMULATED beforeinstallprompt/appinstalled on Movies, Live TV and Music. Not on real phones.
+
+## 2026-12-22 iPhone: Safari's own Share button dead on our pages (user report) — cause NOT found
+- User clarified: Safari's toolbar Share button (bottom bar, newest iOS) does nothing on our app page; works on google.com. Earlier in this job the same symptom was reported once and later "working".
+- Checked from here: live headers/manifests/icons for Movies, Live TV, Music all 200 and well-formed; no navigator.share, service worker, pagehide/beforeunload handlers. Nothing found. Cannot reproduce without an iPhone.
+- Added diagnostic pages /sharetest/ (frontend/public/sharetest): 1 bare, 2 bare + Movies head tags (manifest, apple-mobile-web-app metas, touch icon), 3 bare + lock styles (user-scalable=no, viewport-fit=cover, overflow hidden, user-select none, touch-callout none, body fixed), links to the three real apps. Waiting on the user's results to bisect. Remove the folder once the cause is fixed.
