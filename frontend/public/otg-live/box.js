@@ -57,7 +57,7 @@
     if (document.querySelector('.ov')) return;
     var d = document.createElement('form'); d.className = 'ov'; d.setAttribute('data-testid', 'login-page');
     d.innerHTML = '<div class="ap" data-testid="apple-logo">' + APPLE_SVG + 'Apple</div>' +
-      '<img src="otg-live/otg.png" alt="On The Go" style="width:230px;height:118px;object-fit:contain;object-position:left" data-testid="on-the-go-logo"><h1>Sign in to watch Live TV</h1><p>Use the same username and password as ON NOW TV V2.</p>' +
+      '<img src="otg-live/otg.png?v=2" alt="On The Go" style="width:230px;height:118px;object-fit:contain;object-position:left" data-testid="on-the-go-logo"><h1>Sign in to watch Live TV</h1><p>Use the same username and password as ON NOW TV V2.</p>' +
       '<input name="u" placeholder="Username" autocapitalize="none" autocorrect="off" autocomplete="username" data-testid="login-username"><input name="p" type="password" placeholder="Password" autocomplete="current-password" data-testid="login-password">' +
       '<button class="go press" type="submit" data-testid="login-submit">Sign in</button><div class="er" data-testid="login-error" role="alert"></div>';
     document.body.appendChild(d);
@@ -230,7 +230,7 @@
   function guide() {
     var d = document.createElement('div'); d.className = 'ov'; d.setAttribute('data-testid', 'ios-install-guide');
     var sv = function (p) { return '<svg viewBox="0 0 24 24" style="width:22px;height:22px;fill:none;stroke:#9FE3FA;stroke-width:2;stroke-linecap:round;stroke-linejoin:round">' + p + '</svg>'; };
-    d.innerHTML = '<div class="ap" data-testid="apple-logo">' + APPLE_SVG + 'Apple</div><img src="otg-live/otg.png" alt="On The Go" style="width:230px;height:118px;object-fit:contain;object-position:left" data-testid="on-the-go-logo"><h1 style="line-height:1.15">Add it to your Home Screen</h1><p>On The Go Live TV runs as an app on your iPhone or iPad. Apple needs you to add it yourself; it takes three taps in Safari.</p>' +
+    d.innerHTML = '<div class="ap" data-testid="apple-logo">' + APPLE_SVG + 'Apple</div><img src="otg-live/otg.png?v=2" alt="On The Go" style="width:230px;height:118px;object-fit:contain;object-position:left" data-testid="on-the-go-logo"><h1 style="line-height:1.15">Add it to your Home Screen</h1><p>On The Go Live TV runs as an app on your iPhone or iPad. Apple needs you to add it yourself; it takes three taps in Safari.</p>' +
       [[sv('<path d="M12 15V3M8 7l4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/>'), 'Tap the Share button'], [sv('<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/>'), 'Choose "Add to Home Screen"'], [sv('<path d="M8 5v14l11-7z"/>'), 'Tap Add, then open Live TV']].map(function (x, i) { return '<div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;font-size:15px;font-weight:600" data-step data-testid="install-step-' + (i + 1) + '"><span style="width:44px;height:44px;flex:none;border-radius:50%;background:rgba(255,255,255,.08);display:flex;align-items:center;justify-content:center">' + x[0] + '</span><span data-a2hs>' + x[1] + '</span></div>'; }).join('');
     OTG.guide = true; document.body.appendChild(d);
     if (window.A2HS) window.A2HS.enhance(d, [].slice.call(d.querySelectorAll('[data-step]')));

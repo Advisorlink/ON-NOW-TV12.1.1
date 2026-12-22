@@ -10,7 +10,7 @@ V=$(date +%s)
 python3 - "$SRC/index.html" "$OUT/otg-live.html" "$V" <<'E'
 import sys
 s = open(sys.argv[1]).read(); v = sys.argv[3]
-s = s.replace('src:url(geist', 'src:url(otg-live/geist').replace('src="otg.png"', 'src="otg-live/otg.png"').replace("const SP='sp/'", "const SP='otg-live/sp/'").replace('src="logos.js"', 'src="otg-live/logos.js?v=%s"' % v)
+s = s.replace('src:url(geist', 'src:url(otg-live/geist').replace('src="otg.png"', 'src="otg-live/otg.png?v=%s"' % v).replace("const SP='sp/'", "const SP='otg-live/sp/'").replace('src="logos.js"', 'src="otg-live/logos.js?v=%s"' % v)
 head = ('<title>On The Go Live TV</title>\n<meta name="theme-color" content="#060914">\n<meta name="apple-mobile-web-app-capable" content="yes">\n<meta name="mobile-web-app-capable" content="yes">\n'
         '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">\n<meta name="apple-mobile-web-app-title" content="LIVE TV">\n<meta name="robots" content="noindex">\n'
         '<link rel="manifest" href="otg-live/manifest.json">\n<link rel="apple-touch-icon" href="hub-assets/otg-live-icon-180.png">')
