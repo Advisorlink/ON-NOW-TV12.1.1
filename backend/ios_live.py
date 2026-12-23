@@ -15,7 +15,7 @@ from urllib.parse import urljoin
 
 import httpx
 from fastapi import APIRouter, Header, HTTPException
-from fastapi.responses import Response, StreamingResponse
+from fastapi.responses import FileResponse, Response, StreamingResponse
 from pydantic import BaseModel
 
 import asyncio
@@ -187,6 +187,7 @@ async def search(q: str, authorization: Optional[str] = Header(default=None)) ->
 
 class PlayIn(BaseModel):
     id: str
+    mode: str = ""
 
 
 KEPT = Path(tempfile.gettempdir()) / "onnow_ios_live"
@@ -234,9 +235,11 @@ async def play(body: PlayIn, authorization: Optional[str] = Header(default=None)
         raise HTTPException(404, "That channel is not on the list any more")
     _sweep()
     sid = secrets.token_urlsafe(18)
-    _sessions[sid] = {"account": account, "src": instant_bundle._build_stream_url(p, c["stream_id"], ext="m3u8"), "list": "", "segs": {}, "seen": time.time()}
+    steady = body.mode == "steady"
+    _sessions[sid] = {"account": account, "src": instant_bundle._build_stream_url(p, c["stream_id"], ext="m3u8"), "list": "", "segs": {}, "seen": time.time(),
+                      "steady": re.sub(r"\W", "_", str(c["stream_id"])) if steady else ""}
     _keep(sid, _sessions[sid])
-    return {"ok": True, "sid": sid, "url": f"/api/ioslive/hls/{sid}/index.m3u8"}
+    return {"ok": True, "sid": sid, "url": f"/api/ioslive/{'steady' if steady else 'hls'}/{sid}/index.m3u8"}
 
 
 async def _playlist(s: Dict[str, Any]) -> str:
@@ -316,6 +319,139 @@ async def hls_seg(sid: str, key: str):
     if r.headers.get("content-length"):
         head["Content-Length"] = r.headers["content-length"]
     return StreamingResponse(body(), media_type="video/mp2t", headers=head)
+
+
+# ---- Smooth player: the server keeps a reserve of each watched channel and hands it out in longer parts,
+# so the phone plays about 20 seconds behind live with a real buffer instead of 6 seconds.
+STEADY = KEPT / "steady"
+PART_SECONDS = 6.0     # provider parts (about 2 s each) are joined until this long
+KEEP_PARTS = 8         # about 48 s of the channel on disk
+_reserves: Dict[str, Dict[str, Any]] = {}
+
+
+async def _provider_parts(s: Dict[str, Any]) -> List[tuple]:
+    """(address, seconds) for every part in the provider's current playlist."""
+    for attempt in range(3):
+        try:
+            r = await _http().get(s["list"] or s["src"])
+        except httpx.HTTPError:
+            s["list"] = ""
+            continue
+        text = r.text if r.status_code == 200 else ""
+        if "#EXTM3U" not in text:
+            s["list"] = ""
+            continue
+        base, lines = str(r.url), [x.strip() for x in text.splitlines()]
+        if any(x.startswith("#EXT-X-STREAM-INF") for x in lines):
+            first = next((x for x in lines if x and not x.startswith("#")), "")
+            if not first:
+                return []
+            s["list"] = urljoin(base, first)
+            continue
+        s["list"] = base
+        out, dur = [], 2.0
+        for x in lines:
+            if x.startswith("#EXTINF:"):
+                try:
+                    dur = float(x[8:].split(",")[0])
+                except ValueError:
+                    dur = 2.0
+            elif x and not x.startswith("#"):
+                out.append((urljoin(base, x), dur))
+        return out
+    return []
+
+
+def _write_list(rv: Dict[str, Any]) -> None:
+    segs = rv["segs"]
+    out = ["#EXTM3U", "#EXT-X-VERSION:3", f"#EXT-X-TARGETDURATION:{max(int(PART_SECONDS) + 1, *(int(d) + 1 for _, d, _ in segs))}", f"#EXT-X-MEDIA-SEQUENCE:{segs[0][0]}",
+           f"#EXT-X-DISCONTINUITY-SEQUENCE:{rv['gone_breaks']}"]
+    for n, d, brk in segs:
+        if brk:
+            out.append("#EXT-X-DISCONTINUITY")
+        out += [f"#EXTINF:{d:.3f},", f"seg/{n}.ts"]
+    rv["text"] = "\n".join(out) + "\n"
+
+
+async def _fill(cid: str, rv: Dict[str, Any]) -> None:
+    """Runs while someone is watching: collects the channel's new parts and joins them into longer ones on disk."""
+    d = STEADY / cid
+    seen: List[str] = []
+    buf, secs, brk, fails = [], 0.0, False, 0
+    try:
+        d.mkdir(parents=True, exist_ok=True)
+        while time.time() - rv["seen"] < 25:
+            parts = await _provider_parts(rv)
+            fresh = [(u, t) for u, t in parts if u not in seen]
+            fails = 0 if parts else fails + 1
+            if fails > 20:
+                break
+            if seen and fresh and len(fresh) == len(parts):
+                brk = True   # nothing in common with what came before: the channel jumped
+            for u, t in fresh:
+                seen.append(u)
+                try:
+                    r = await _http().get(u)
+                    data = r.content if r.status_code == 200 else b""
+                except httpx.HTTPError:
+                    data = b""
+                if not data:
+                    brk = True
+                    continue
+                buf.append(data)
+                secs += t
+                if secs >= PART_SECONDS:
+                    n = rv["n"]
+                    rv["n"] += 1
+                    tmp = d / f"{n}.tmp"
+                    tmp.write_bytes(b"".join(buf))
+                    tmp.replace(d / f"{n}.ts")
+                    rv["segs"].append((n, secs, brk))
+                    buf, secs, brk = [], 0.0, False
+                    while len(rv["segs"]) > KEEP_PARTS:
+                        old = rv["segs"].pop(0)
+                        rv["gone_breaks"] += 1 if old[2] else 0
+                        (d / f"{old[0]}.ts").unlink(missing_ok=True)
+                    _write_list(rv)
+            del seen[:-300]
+            await asyncio.sleep(1.0)
+    finally:
+        if _reserves.get(cid) is rv:
+            _reserves.pop(cid, None)
+        for f in (d.iterdir() if d.is_dir() else []):
+            f.unlink(missing_ok=True)
+
+
+@router.get("/steady/{sid}/index.m3u8")
+async def steady_list(sid: str):
+    s = _sess(sid)
+    cid = s and s.get("steady")
+    if not cid:
+        raise HTTPException(404, "gone")
+    s["seen"] = time.time()
+    rv = _reserves.get(cid)
+    if rv is None:
+        rv = _reserves[cid] = {"src": s["src"], "list": "", "segs": [], "n": int(time.time()), "gone_breaks": 0, "text": "", "seen": time.time()}
+        rv["task"] = asyncio.create_task(_fill(cid, rv))
+    for _ in range(40):   # the first viewer waits here while the reserve fills
+        rv["seen"] = time.time()
+        if len(rv["segs"]) >= 2 or rv["task"].done():
+            break
+        await asyncio.sleep(0.5)
+    if len(rv["segs"]) < 2:
+        raise HTTPException(502, "The channel is not answering")
+    return Response(rv["text"], media_type="application/vnd.apple.mpegurl", headers={"Cache-Control": "no-store"})
+
+
+@router.get("/steady/{sid}/seg/{n}.ts")
+async def steady_seg(sid: str, n: int):
+    s = _sess(sid)
+    cid = s and s.get("steady")
+    f = STEADY / cid / f"{n}.ts" if cid else None
+    if not f or not f.is_file():
+        raise HTTPException(404, "gone")
+    s["seen"] = time.time()
+    return FileResponse(f, media_type="video/mp2t", headers={"Cache-Control": "no-store"})
 
 
 @router.post("/note")

@@ -33,6 +33,7 @@
     '#pl.dock{left:calc(102.5px + env(safe-area-inset-left));top:34px;right:auto;bottom:auto;width:387px;height:212px;border-radius:8px;overflow:hidden;z-index:60}#pl.dock .xpc{display:none}#pl.dock .xmsg{font-size:12px}'+
     '.tvmode .sset{align-items:center;justify-content:center}.tvmode .sset>div{width:460px;border-radius:24px;padding-bottom:22px}'+
     '#pl video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}' +
+    '#pl .xsw{width:auto!important;flex:none;padding:0 11px!important;display:inline-flex;align-items:center;gap:5px;font-size:12px!important;font-weight:600;color:#fff;white-space:nowrap}#pl .xsw svg{width:16px;height:16px}#pl .xpb .xbar{min-width:12px}#pl .xpb>button{flex:none}' +
     '#pl .xdg{position:absolute;left:12px;right:12px;top:calc(64px + env(safe-area-inset-top));z-index:5;padding:10px 14px;border-radius:12px;background:rgba(6,9,20,.86);border:1px solid rgba(255,255,255,.18);color:#fff;font-size:13px;line-height:1.4;pointer-events:none}#pl .xdg b{display:block;font-size:15px;letter-spacing:.04em;margin-top:2px}#pl .xdg:empty,#pl.dock .xdg{display:none}' +
     '#pl .xpc{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;background:linear-gradient(180deg,rgba(0,0,0,.75),transparent 28%,transparent 62%,rgba(0,0,0,.85));transition:opacity .25s}#pl.hide .xpc{opacity:0;pointer-events:none}' +
     '#pl .xpt{display:flex;align-items:center;gap:12px;padding:calc(12px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) 0 calc(14px + env(safe-area-inset-left))}' +
@@ -47,7 +48,7 @@
     '#pl .xsp{width:44px;height:44px;margin:0 auto 12px;border-radius:50%;border:3px solid rgba(255,255,255,.2);border-top-color:#9FE3FA;animation:plsp .8s linear infinite}@keyframes plsp{to{transform:rotate(360deg)}}';
   document.head.appendChild(css);
   var P = function (d) { return '<svg viewBox="0 0 24 24" style="width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round">' + d + '</svg>'; };
-  var IC = { down: P('<path d="m6 9 6 6 6-6"/>'), prev: P('<path d="m18 15-6-6-6 6"/>'), next: P('<path d="m6 9 6 6 6-6"/>'), play: P('<path d="m7 4 13 8-13 8z" fill="currentColor"/>'), pause: P('<path d="M7 4v16M17 4v16" stroke-width="3.2"/>'),
+  var IC = { swap: P('<path d="M4 8h14l-3-3M20 16H6l3 3"/>'), down: P('<path d="m6 9 6 6 6-6"/>'), prev: P('<path d="m18 15-6-6-6 6"/>'), next: P('<path d="m6 9 6 6 6-6"/>'), play: P('<path d="m7 4 13 8-13 8z" fill="currentColor"/>'), pause: P('<path d="M7 4v16M17 4v16" stroke-width="3.2"/>'),
     vol: P('<path d="M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/>'), mute: P('<path d="M4 9v6h4l5 4V5L8 9zM17 9l5 6M22 9l-5 6"/>'), full: P('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'),
     star: P('<path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.2 6.1L12 16.8 6.5 19.7l1.2-6.1L3.2 9.4l6.1-.8z"/>'), air: P('<path d="M5 17H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-1M12 15l5 6H7z"/>'), back: P('<path d="m15 6-6 6 6 6"/>') };
 
@@ -137,11 +138,11 @@
     el.innerHTML = '<video playsinline webkit-playsinline autoplay x-webkit-airplay="allow" data-testid="player-video"></video><div class="xmsg" data-testid="player-message"></div><div class="xdg" data-testid="player-report"></div><div class="xpc">' +
       '<div class="xpt"><button data-c="x" data-testid="player-close">' + IC.back + '</button><i class="xlg"></i><div class="xti"><b data-testid="player-channel"></b><span data-testid="player-programme"></span></div><button data-c="fav" data-testid="player-fav">' + IC.star + '</button></div>' +
       '<div class="xpm"><button data-c="prev" data-testid="player-prev">' + IC.prev + '</button><button class="xpp" data-c="pp" data-testid="player-play-pause">' + IC.pause + '</button><button data-c="next" data-testid="player-next">' + IC.next + '</button></div>' +
-      '<div class="xpb"><span class="xlv"><i></i>LIVE</span><div class="xbar"><i style="width:0"></i></div><span class="xtl"></span><button data-c="m" data-testid="player-mute">' + IC.vol + '</button><button data-c="air" data-testid="player-airplay" style="display:none">' + IC.air + '</button><button data-c="fs" data-testid="player-fullscreen">' + IC.full + '</button></div></div>';
+      '<div class="xpb"><span class="xlv"><i></i>LIVE</span><div class="xbar"><i style="width:0"></i></div><span class="xtl"></span><button data-c="sw" data-testid="player-swap" class="xsw"></button><button data-c="m" data-testid="player-mute">' + IC.vol + '</button><button data-c="air" data-testid="player-airplay" style="display:none">' + IC.air + '</button><button data-c="fs" data-testid="player-fullscreen">' + IC.full + '</button></div></div>';
     if (dock) el.classList.add('dock'); document.body.appendChild(el);
     var v = el.querySelector('video'), q = function (s) { return el.querySelector(s); };
     try { var unlock = v.play(); if (unlock && unlock.catch) unlock.catch(function () { }); } catch (e) { }   // inside the tap, so the phone lets sound start later
-    var p = pl = { el: el, v: v, ch: ch, queue: (lists[scope] || []).slice(), tries: 0, at: -1, still: 0, stalls: [], restarts: 0, waitAt: 0, probed: 0 };
+    var p = pl = { el: el, v: v, ch: ch, steady: LS('live-player') === 'steady', base: '', queue: (lists[scope] || []).slice(), tries: 0, at: -1, still: 0, stalls: [], restarts: 0, waitAt: 0, probed: 0 };
     if (!p.queue.some(function (c) { return c.id === id; })) { p.queue = [ch]; if (ch.c) get('/channels?cat=' + encodeURIComponent(ch.c)).then(function (l) { if (pl === p && keep(l).some(function (c) { return c.id === p.ch.id; })) p.queue = l; }).catch(function () { }); }
     if (v.webkitShowPlaybackTargetPicker) q('[data-c=air]').style.display = '';
     function msg(t, spin) { q('.xmsg').innerHTML = t || spin ? (spin ? '<div class="xsp"></div>' : '') + esc(t || '') : ''; }
@@ -155,11 +156,11 @@
     }
     function bar() { var c = p.cur; q('.xbar i').style.width = c ? Math.max(0, Math.min(1, (Date.now() - c[1]) / Math.max(1, c[2] - c[1]))) * 100 + '%' : '0'; q('.xtl').textContent = c ? Math.max(1, Math.round((c[2] - Date.now()) / 60000)) + ' min left' : ''; }
     function start() {
-      clearTimeout(p.retryT); msg(p.tries ? 'Reconnecting' : 'Loading ' + p.ch.n, 1); var c = p.ch;
+      clearTimeout(p.retryT); msg(p.tries ? 'Reconnecting' : 'Loading ' + p.ch.n + (p.steady ? ' on the Smooth player' : ''), 1); var c = p.ch; swLabel();
       if (p.hls) { p.hls.destroy(); p.hls = null; }
       if (p.sid) { fetch(API + '/stop/' + p.sid, { method: 'POST' }).catch(function () { }); p.sid = ''; }
-      fetch(API + '/play', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify({ id: c.id }) }).then(function (r) { if (r.status === 401) { signOut(); throw 0; } return r.json(); }).then(function (d) {
-        if (pl !== p || p.ch !== c) return; if (!d.ok) throw 0; p.sid = d.sid;
+      fetch(API + '/play', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify({ id: c.id, mode: p.steady ? 'steady' : '' }) }).then(function (r) { if (r.status === 401) { signOut(); throw 0; } return r.json(); }).then(function (d) {
+        if (pl !== p || p.ch !== c) return; if (!d.ok) throw 0; p.sid = d.sid; p.base = d.url.replace('index.m3u8', '');
         if (APPLE && v.canPlayType('application/vnd.apple.mpegurl')) { v.src = d.url; v.play().catch(function () { if (pl === p && v.paused) { msg('Tap play to start'); q('[data-c=pp]').innerHTML = IC.play; el.classList.remove('hide'); } }); }
         else {
           var mk = function () { if (pl !== p || p.ch !== c) return; p.hls = new window.Hls({ liveSyncDurationCount: 3 }); p.hls.loadSource(d.url); p.hls.attachMedia(v); p.hls.on(window.Hls.Events.MANIFEST_PARSED, function () { v.play().catch(function () { }); }); p.hls.on(window.Hls.Events.ERROR, function (e, x) { if (x.fatal) again(); }); };
@@ -170,12 +171,12 @@
     // Works out why the picture keeps stopping and shows a short code the viewer can read out.
     function report(why) {
       if (pl !== p || !p.sid || Date.now() - p.probed < 30000) return; p.probed = Date.now();
-      var c = p.ch, sid = p.sid, base = API + '/hls/' + sid + '/', t0 = Date.now(), out = { why: why, ch: c.id, name: c.n };
+      var c = p.ch, sid = p.sid, base = p.base, t0 = Date.now(), out = { why: why, ch: c.id, name: c.n, player: p.steady ? 'smooth' : 'standard' };
       var ahead = 0; try { for (var i = 0; i < v.buffered.length; i++) if (v.buffered.start(i) <= v.currentTime + .5 && v.buffered.end(i) > v.currentTime) ahead = v.buffered.end(i) - v.currentTime; } catch (e) { }
       var tail = ' B' + Math.round(ahead) + ' W' + p.stalls.length + ' R' + p.restarts;
       function done(code, line) {
         if (pl !== p || p.ch !== c) return; out.code = code + tail; out.line = line || '';
-        q('.xdg').innerHTML = esc(line || 'This channel keeps stopping.') + '<b>Code ' + esc(out.code) + '</b>';
+        q('.xdg').innerHTML = esc(line || 'This channel keeps stopping.') + (p.steady ? '' : ' Try Swap player below.') + '<b>Code ' + (p.steady ? 'M ' : '') + esc(out.code) + '</b>';
         out.ua = UAS.slice(0, 200); out.home = !!(navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches)); out.net = (navigator.connection && navigator.connection.effectiveType) || '';
         fetch(API + '/note', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify(out) }).catch(function () { });
       }
@@ -198,6 +199,7 @@
         });
       }).catch(function () { done('N0', 'The request to the server was blocked or dropped.'); });
     }
+    function swLabel() { q('[data-c=sw]').innerHTML = IC.swap + '<span>' + (p.steady ? 'Smooth' : 'Standard') + '</span>'; }
     function again() {
       if (pl !== p) return; p.tries++; p.restarts++; if (p.played) report('restart');
       if (p.tries > 6) { msg('This channel is not answering right now. Try another channel.'); el.classList.remove('hide'); return; }
@@ -226,6 +228,7 @@
       else if (a === 'pp') { if (v.paused) { p.tries = 0; v.play().catch(function () { }); start(); } else v.pause(); }   // live: play again joins the live picture, not where it was paused
       else if (a === 'prev') step(-1); else if (a === 'next') step(1);
       else if (a === 'm') { v.muted = !v.muted; b.innerHTML = v.muted ? IC.mute : IC.vol; }
+      else if (a === 'sw') { p.steady = !p.steady; LS('live-player', p.steady ? 'steady' : 'standard'); p.tries = 0; p.stalls = []; p.restarts = 0; p.played = 0; p.waitAt = 0; p.probed = 0; q('.xdg').innerHTML = p.steady ? 'Smooth player on. The picture runs about 20 seconds behind live so it can ride out a weak connection.' : 'Standard player on. Closest to live.'; setTimeout(function () { if (pl === p && !p.probed) q('.xdg').innerHTML = ''; }, 6000); start(); }
       else if (a === 'air') v.webkitShowPlaybackTargetPicker();
       else if (a === 'fav') { var on = window.Box.fav(p.ch.id); b.classList.toggle('on', on); }
       else if (a === 'fs') { var fe = document.fullscreenElement || document.webkitFullscreenElement, rq = el.requestFullscreen || el.webkitRequestFullscreen; if (fe) (document.exitFullscreen || document.webkitExitFullscreen).call(document); else if (rq) { try { var pr = rq.call(el); if (pr && pr.catch) pr.catch(function () { }); } catch (x) { } } else if (v.webkitEnterFullscreen) v.webkitEnterFullscreen(); }
