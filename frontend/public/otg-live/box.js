@@ -192,9 +192,19 @@
             if (g.status !== 200) { done('P' + g.status, 'The server could not fetch the picture from the channel.'); return; }
             var first = Date.now() - t1;
             return g.arrayBuffer().then(function (b) {
-              var secs = Math.max(.05, (Date.now() - t1) / 1000), got = b.byteLength * 8 / secs / 1e6, need = b.byteLength * 8 / dur / 1e6;
-              out.gotMbps = +got.toFixed(1); out.needMbps = +need.toFixed(1); out.firstMs = first; out.bytes = b.byteLength;
-              done('S' + Math.round(got * 10) + ' N' + Math.round(need * 10) + ' F' + Math.round(first / 100), 'This channel needs ' + need.toFixed(1) + ' Mbps. This device is getting ' + got.toFixed(1) + '.');
+              // The newest part is still being made by the channel, so how fast it arrives says nothing about this device. Time a plain download for that.
+              var partSecs = Math.max(.05, (Date.now() - t1) / 1000), need = b.byteLength * 8 / dur / 1e6, late = partSecs > dur * .9;
+              out.needMbps = +need.toFixed(1); out.firstMs = first; out.bytes = b.byteLength; out.partMs = Math.round(partSecs * 1000);
+              var mid = 'N' + Math.round(need * 10) + ' F' + Math.round(first / 100) + ' P' + Math.round(partSecs * 10);
+              return fetch(API + '/speed?r=' + Date.now(), { cache: 'no-store' }).then(function (z) {
+                var t2 = Date.now();
+                return z.arrayBuffer().then(function (y) {
+                  var got = y.byteLength * 8 / Math.max(.02, (Date.now() - t2) / 1000) / 1e6, show = got >= 50 ? 'over 50' : got.toFixed(1); out.gotMbps = +got.toFixed(1);
+                  done('S' + Math.round(got * 10) + ' ' + mid, got < need * 1.25 ? 'This channel needs ' + need.toFixed(1) + ' Mbps. This device is getting ' + show + '.'
+                    : late ? 'Your internet is fine (' + show + ' Mbps). The channel itself is arriving late from its source.'
+                      : 'Your internet is fine (' + show + ' Mbps). The picture stopped for another reason.');
+                });
+              }).catch(function () { done('S0 ' + mid, late ? 'The channel itself is arriving late from its source.' : ''); });
             });
           });
         });

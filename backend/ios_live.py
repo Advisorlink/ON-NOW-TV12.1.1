@@ -618,6 +618,15 @@ async def steady_seg(sid: str, n: int):
     return FileResponse(f, media_type="video/mp2t", headers={"Cache-Control": "no-store"})
 
 
+_SPEED_BLOCK = secrets.token_bytes(4 * 1024 * 1024)
+
+
+@router.get("/speed")
+async def speed() -> Response:
+    """A plain 4 MB download, so the player can time this device's own connection."""
+    return Response(_SPEED_BLOCK, media_type="application/octet-stream", headers={"Cache-Control": "no-store", "Content-Encoding": "identity"})
+
+
 @router.post("/note")
 async def note(body: dict, authorization: Optional[str] = Header(default=None)) -> Dict[str, Any]:
     """Keeps what a phone reports about a channel that kept stopping, so the cause can be found."""

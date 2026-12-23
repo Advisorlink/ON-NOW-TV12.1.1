@@ -2262,3 +2262,8 @@ Live TV runs as a web app at /otg-live.html for iPhone/iPad (2026-12-19): portra
   - Search: recent searches (saved when a result is opened, key `onnowtv-movies-recent-searches-v1:<profile>`), delete one / delete all; results 5 across.
   - Movies tab: In Cinema (-4), Christmas (-3), Hallmark (-7, 3 pages as V2) chips via `/api/tmdb/by-genres/movie`.
 - Still open: box App Store install failures (no root cause), Music Android install on a real phone, QR sign-in live deploy, Reborn source ZIP with keystore still downloadable, iPhone test of the steady player.
+
+## 2026-12-24 Live TV web: false "device is getting 5.7 Mbps" reading
+- Cause: `report()` in `otg-live/box.js` timed the NEWEST playlist part, which the provider sends chunked while still producing it (~1.9 s for a 2 s part from any connection). It never measured the phone.
+- Fix: device speed now timed on `GET /api/ioslive/speed` (4 MB block); part arrival reported separately (code `P` = tenths of a second). Messages: slow device / "channel arriving late from its source" / "another reason". Verified in preview Chromium only; not published, not on a phone.
+- Real stall cause on Standard: provider playlist holds only 3 x 2 s parts and the newest arrives in real time, so there is no reserve. Smooth player (server reserve, 6 s parts) is the cure. Pending user decision: make Smooth the default.
