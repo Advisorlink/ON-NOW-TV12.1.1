@@ -96,7 +96,7 @@ object HomeData {
         if (art == null) scope.launch { art = runCatching { Tmdb.collectionArt() }.getOrNull() }
     }
 }
-private val appScope = kotlinx.coroutines.MainScope()
+internal val appScope = kotlinx.coroutines.MainScope()
 private const val ROW_STEP = 18
 
 @Composable
@@ -110,13 +110,14 @@ private fun MoreTile(tag: String, left: Int, onClick: () -> Unit) {
     }
 }
 
-private class HomeRow(val title: String, val kicker: String, val kind: Int, val shelf: Shelf? = null, val id: String = "")
+private class HomeRow(val title: String, val kicker: String, val kind: Int, val shelf: Shelf? = null, val id: String = "", val query: String = "")
 
 /** Every row Home can show, by the name Settings lists it under. */
 fun homeRowCatalog(): List<Pair<String, String>> = buildList {
-    add("top10" to "Top 10 This Week"); add("cw" to "Continue Watching"); add("foryou" to "For You"); add("networks" to "By Network"); add("studios" to "Studios")
+    add("top10" to "Top 10 This Week"); add("cw" to "Continue Watching"); add("comingup" to "Coming Up"); add("foryou" to "For You"); add("networks" to "By Network"); add("studios" to "Studios")
     SHELVES.forEach { add("shelf:" + HomeData.key(it) to it.title) }
     add("upcoming" to "Upcoming Movies")
+    Store.customRows().forEach { add(it.id to it.label) }
 }
 
 /** Laid out like ON NOW Tunes: the hero and phone card stay put, and one row at a time sits underneath (as in V2). */
@@ -132,15 +133,18 @@ fun HomeScreen() {
     val taste = remember(pid, Store.tasteVersion) { Store.genresOf(pid) }
     val tasteKey = "foryou:$pid:" + taste.first.joinToString(",") + "/" + taste.second.joinToString(",")
     val hasTaste = taste.first.isNotEmpty() || taste.second.isNotEmpty()
-    val rows = remember(hasCw, who, hasTaste, Store.rowsVersion) {
+    val week = Calendar.week()
+    val rows = remember(hasCw, who, hasTaste, Store.rowsVersion, week.size) {
         Store.arrange(buildList {
             add(HomeRow("Top 10 This Week", "Movies + TV shows", 8, id = "top10"))
             if (hasCw) add(HomeRow("Continue Watching", who, 1, id = "cw"))
+            if (week.isNotEmpty()) add(HomeRow("Coming Up", "Next 7 days · ${week.size} new episode${if (week.size == 1) "" else "s"}", 9, id = "comingup"))
             if (hasTaste) add(HomeRow("For You", "From your genres", 7, id = "foryou"))
             add(HomeRow("By Network", "${NETWORKS.size} networks", 3, id = "networks"))
             add(HomeRow("Studios", "Browse", 4, id = "studios"))
             SHELVES.forEach { add(HomeRow(it.title, it.kicker, 2, it, "shelf:" + HomeData.key(it))) }
             add(HomeRow("Upcoming Movies", "Next 60 days", 6, id = "upcoming"))
+            Store.customRows().forEach { add(HomeRow(it.label, "Your row · ${it.query}", 10, id = it.id, query = it.query)) }
         }) { it.id }
     }
     LaunchedEffect(Unit) { HomeData.warm(appScope) }
@@ -425,11 +429,11 @@ private fun HomeRowView(r: HomeRow, i: Int, rows: List<HomeRow>, active: Boolean
     val shelf = r.shelf
     val scope = rememberCoroutineScope()
     val state = androidx.compose.foundation.lazy.rememberLazyListState()
-    val dataKey = when (r.kind) { 2 -> HomeData.key(shelf!!); 7 -> tasteKey; 8 -> "top10"; else -> "upcoming" }
-    val load: () -> Unit = { when (r.kind) { 2 -> HomeData.fetch(appScope, dataKey) { Catalog.catalog(shelf!!.type, shelf.id) }; 7 -> HomeData.fetch(appScope, dataKey) { Tmdb.forYou(taste.first, taste.second) }; 8 -> HomeData.fetch(appScope, dataKey) { Catalog.top10() }; else -> HomeData.fetch(appScope, dataKey) { Tmdb.upcoming() } } }
-    if (r.kind == 7 || r.kind == 8) LaunchedEffect(dataKey) { load() }
+    val dataKey = when (r.kind) { 2 -> HomeData.key(shelf!!); 7 -> tasteKey; 8 -> "top10"; 10 -> r.id; else -> "upcoming" }
+    val load: () -> Unit = { when (r.kind) { 2 -> HomeData.fetch(appScope, dataKey) { Catalog.catalog(shelf!!.type, shelf.id) }; 7 -> HomeData.fetch(appScope, dataKey) { Tmdb.forYou(taste.first, taste.second) }; 8 -> HomeData.fetch(appScope, dataKey) { Catalog.top10() }; 10 -> HomeData.fetch(appScope, dataKey) { Tmdb.customRow(r.query) }; else -> HomeData.fetch(appScope, dataKey) { Tmdb.upcoming() } } }
+    if (r.kind == 7 || r.kind == 8 || r.kind == 10) LaunchedEffect(dataKey) { load() }
     val l: Load<List<Title>>? = when (r.kind) {
-        2, 6, 7, 8 -> Load(HomeData.lists[dataKey], HomeData.failed[dataKey] == true, load)
+        2, 6, 7, 8, 10 -> Load(HomeData.lists[dataKey], HomeData.failed[dataKey] == true, load)
         0 -> trending
         else -> null
     }
@@ -454,6 +458,9 @@ private fun HomeRowView(r: HomeRow, i: Int, rows: List<HomeRow>, active: Boolean
             r.kind == 1 -> LazyRow(contentPadding = edge, horizontalArrangement = Arrangement.spacedBy(gap())) {
                 itemsIndexed(Store.cw.toList()) { n, e -> CwCard(e, n, if (n == 0) fr else null) { onFocus(Title(e.imdb, e.type, e.title, e.poster, e.backdrop)) } }
             }
+            r.kind == 9 -> LazyRow(contentPadding = PaddingValues(horizontal = pad, vertical = 22.dp), horizontalArrangement = Arrangement.spacedBy(22.dp)) {
+                itemsIndexed(Calendar.week(), key = { _, e -> e.key }) { n, e -> ComingUpCard(e, 164.dp, "comingup-$n", if (n == 0) fr else null) }
+            }
             l == null -> LazyRow(contentPadding = PaddingValues(horizontal = pad, vertical = 30.dp), horizontalArrangement = Arrangement.spacedBy(gap())) {
                 itemsIndexed(when (r.kind) { 3 -> NETWORKS; 4 -> STUDIOS; else -> BOX_SETS }) { n, b -> BrandTile(b, art?.get(b.slug), "brand-tile-${b.slug}", if (n == 0) fr else null) }
             }
@@ -464,7 +471,8 @@ private fun HomeRowView(r: HomeRow, i: Int, rows: List<HomeRow>, active: Boolean
                 }
             }
             else -> Loaded(l) { list ->
-                LazyRow(state = state, contentPadding = edge, horizontalArrangement = Arrangement.spacedBy(gap())) {
+                if (list.isEmpty()) T(if (r.kind == 10) "Nothing found for \u201C${r.query}\u201D. Try different words in Settings, Home rows." else "Nothing here right now.", 14.sp, FontWeight.Normal, Txt3, Modifier.padding(horizontal = pad, vertical = 30.dp))
+                else LazyRow(state = state, contentPadding = edge, horizontalArrangement = Arrangement.spacedBy(gap())) {
                     itemsIndexed(list.take(shown), key = { _, t -> t.id }) { n, t -> PreviewCard(t, "row$i-$n", if (n == 0) fr else null, onFocus = { if (it) onFocus(t) }) { scope.launch { runCatching { state.animateScrollToItem(n) } } } }
                     if (list.size > shown) item(key = "more") { MoreTile("row$i-more", list.size - shown) { shown += ROW_STEP } }
                 }

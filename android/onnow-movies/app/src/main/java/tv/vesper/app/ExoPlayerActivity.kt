@@ -3102,6 +3102,12 @@ class ExoPlayerActivity : ComponentActivity(),
         if (idx !in altStreams.indices) return
         val entry = altStreams[idx]
         val resumePos = pbPositionMs().coerceAtLeast(0L)
+        // Leaving ON NOW Direct on its own: the customer's one line is most likely busy with Live TV on another screen.
+        if (!userInitiated) altStreams.getOrNull(currentStreamIdx)?.let { cur ->
+            if (cur.label.contains("Direct", ignoreCase = true) || Regex("/(movie|series)/[^/]+/[^/]+/\\d+\\.").containsMatchIn(cur.url)) {
+                android.widget.Toast.makeText(applicationContext, "Finding you the next best stream because your Live TV direct link is already in use. Won't be long.", android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
         // v2.10.99 — If the picked stream is a magnet: URL (torrent),
         // ExoPlayer can't decode it (it has no bittorrent demuxer).
         // Hand the playback off to VlcPlayerActivity instead, with

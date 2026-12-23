@@ -919,12 +919,24 @@ async def own_list(sid: str):
 
 
 @router.get("/own/{sid}/seg/{n}.ts")
-async def own_seg(sid: str, n: int):
+async def own_seg(sid: str, n: int, range: Optional[str] = Header(default=None)):
     d = _own_dir(sid)
     f = d / f"{sid}_{n}.ts" if d else None
     if not f or not f.is_file():
         raise HTTPException(404, "gone")
-    return FileResponse(f, media_type="video/mp2t", headers={"Cache-Control": "no-store"})
+    m = re.fullmatch(r"bytes=(\d+)-(\d*)", range or "")
+    if not m:
+        return FileResponse(f, media_type="video/mp2t", headers={"Cache-Control": "no-store", "Accept-Ranges": "bytes"})
+    # A slice of the part: the phone asks for several slices at once, which is far quicker over a long distance than one download.
+    size = f.stat().st_size
+    a = int(m.group(1))
+    b = min(size - 1, int(m.group(2)) if m.group(2) else size - 1)
+    if a > b:
+        raise HTTPException(416, "range")
+    with f.open("rb") as fh:
+        fh.seek(a)
+        data = fh.read(b - a + 1)
+    return Response(data, status_code=206, media_type="video/mp2t", headers={"Cache-Control": "no-store", "Accept-Ranges": "bytes", "Content-Range": f"bytes {a}-{b}/{size}"})
 
 
 @router.get("/own/{sid}/state")

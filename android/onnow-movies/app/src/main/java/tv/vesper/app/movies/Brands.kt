@@ -240,6 +240,9 @@ object Tmdb {
             .map { it.await() }.also { if (it.all { l -> l == null }) error("offline") }.flatMap { it.orEmpty() }.mapNotNull { title(it) }.distinctBy { it.tmdb }
     }
 
+    /** A row the viewer typed for themselves: the server turns the words into genres, keywords or people and finds the titles. */
+    suspend fun customRow(q: String): List<Title> = Net.get("/api/tmdb/custom-row?q=" + java.net.URLEncoder.encode(q, "UTF-8") + "&limit=40").optJSONArray("data").objs().mapNotNull { title(it) }
+
     suspend fun upcoming(): List<Title> = Net.get("/api/tmdb/upcoming-movies?limit=18&days=60").optJSONArray("data").objs().mapNotNull { o ->
         title(o)?.let { t -> o.str("release_date").takeIf { it.length >= 10 }?.let { t.copy(year = "In cinemas ${it.substring(8, 10)}/${it.substring(5, 7)}") } ?: t }
     }

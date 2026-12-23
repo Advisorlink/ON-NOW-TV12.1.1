@@ -22,6 +22,8 @@ data class CwEntry(val id: String, val type: String, val title: String, val labe
  * Profiles, Continue Watching and My List, shared with ON NOW TV V2 through the account's cloud copy
  * (the same keys the V2 app keeps: one namespace per profile).
  */
+class CustomRow(val id: String, val label: String, val query: String)
+
 object Store {
     var ready by mutableStateOf(false)
     val profiles = mutableStateListOf<Profile>()
@@ -272,8 +274,31 @@ object Store {
         val o = runCatching { JSONObject(data.optString(k(ROWS), "{}")) }.getOrDefault(JSONObject())
         return ids(o.optJSONArray("order")?.toString() ?: "[]") to ids(o.optJSONArray("hidden")?.toString() ?: "[]").toSet()
     }
-    fun setHomeRowPrefs(order: List<String>, hidden: Set<String>) { val key = k(ROWS); data.put(key, JSONObject().put("order", JSONArray(order)).put("hidden", JSONArray(hidden.toList())).toString()); dirty += key; rowsVersion++; push() }
-    fun resetHomeRows() { val key = k(ROWS); data.put(key, "{}"); dirty += key; rowsVersion++; push() }
+    private fun writeRows(order: List<String>, hidden: Collection<String>, custom: List<CustomRow>) {
+        val key = k(ROWS)
+        data.put(key, JSONObject().put("order", JSONArray(order)).put("hidden", JSONArray(hidden.toList())).put("custom", JSONArray(custom.map { JSONObject().put("id", it.id).put("label", it.label).put("query", it.query) })).toString())
+        dirty += key; rowsVersion++; push()
+    }
+    fun setHomeRowPrefs(order: List<String>, hidden: Set<String>) = writeRows(order, hidden, customRows())
+    /** The usual order again; rows the viewer made themselves are kept. */
+    fun resetHomeRows() = writeRows(emptyList(), emptyList(), customRows())
+    /** Rows the viewer made by typing what they want (as V2's "Your category"). */
+    fun customRows(): List<CustomRow> {
+        val a = runCatching { JSONObject(data.optString(k(ROWS), "{}")).optJSONArray("custom") }.getOrNull() ?: return emptyList()
+        return (0 until a.length()).mapNotNull { a.optJSONObject(it) }.filter { it.optString("id").startsWith("custom:") && it.optString("query").isNotEmpty() }.map { CustomRow(it.optString("id"), it.optString("label"), it.optString("query")) }
+    }
+    fun addCustomRow(text: String): CustomRow? {
+        val q = text.trim().replace(Regex("\\s+"), " ").take(60)
+        val slug = q.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-')
+        if (q.length < 2 || slug.isEmpty()) return null
+        val all = customRows()
+        if (all.any { it.id == "custom:$slug" } || all.size >= 12) return null
+        val row = CustomRow("custom:$slug", q.split(" ").joinToString(" ") { w -> w.replaceFirstChar { it.uppercase() } }, q)
+        val (o, h) = homeRowPrefs()
+        writeRows(if (o.isEmpty()) o else o + row.id, h, all + row)
+        return row
+    }
+    fun removeCustomRow(id: String) { val (o, h) = homeRowPrefs(); writeRows(o - id, h - id, customRows().filter { it.id != id }) }
     fun <T> arrange(all: List<T>, id: (T) -> String): List<T> {
         val (order, hidden) = homeRowPrefs()
         val pos = order.withIndex().associate { it.value to it.index }

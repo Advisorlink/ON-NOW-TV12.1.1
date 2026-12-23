@@ -55,6 +55,29 @@
   var APPLE_SVG = '<svg viewBox="0 0 24 24"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>';
   /* ---------- sign in ---------- */
   function signOut() { tok = ''; LS('tok', null); closePlayer(); login(); }
+  // Fetches each part of the picture as four slices at once. One download from a far-away server crawls; four side by side do not.
+  function ParLoader() { this.stats = { aborted: false, loaded: 0, retry: 0, total: 0, chunkCount: 0, bwEstimate: 0, loading: { start: 0, first: 0, end: 0 }, parsing: { start: 0, end: 0 }, buffering: { start: 0, first: 0, end: 0 } }; this.context = null; this.ctrl = null; }
+  ParLoader.prototype.destroy = function () { this.abort(); };
+  ParLoader.prototype.abort = function () { this.stats.aborted = true; clearTimeout(this.timer); if (this.ctrl) this.ctrl.abort(); };
+  ParLoader.prototype.load = function (context, config, cb) {
+    var self = this, st = this.stats, url = context.url, ctrl = this.ctrl = new AbortController(), sig = ctrl.signal, HEAD = 262144, N = 4; this.context = context; st.loading.start = performance.now();
+    var get = function (a, b) { return fetch(url, { headers: { Range: 'bytes=' + a + '-' + b }, signal: sig, cache: 'no-store' }); };
+    this.timer = setTimeout(function () { if (st.aborted) return; st.aborted = true; ctrl.abort(); cb.onTimeout(st, context, null); }, 20000);
+    get(0, HEAD - 1).then(function (r) {
+      if (r.status !== 206 && r.status !== 200) throw { code: r.status, text: 'http ' + r.status };
+      st.loading.first = performance.now();
+      return r.arrayBuffer().then(function (first) {
+        var total = r.status === 206 ? parseInt((r.headers.get('Content-Range') || '').split('/')[1], 10) || first.byteLength : first.byteLength;
+        if (total <= first.byteLength) return first;
+        var size = Math.ceil((total - first.byteLength) / N), jobs = [];
+        for (var i = 0; i < N; i++) { var a = first.byteLength + i * size, b = Math.min(total - 1, a + size - 1); if (a > b) break; jobs.push(get(a, b).then(function (x) { if (x.status !== 206) throw { code: x.status, text: 'range ' + x.status }; return x.arrayBuffer(); })); }
+        return Promise.all(jobs).then(function (parts) { var out = new Uint8Array(total), o = 0; [first].concat(parts).forEach(function (q) { out.set(new Uint8Array(q), o); o += q.byteLength; }); return out.buffer; });
+      });
+    }).then(function (data) {
+      if (st.aborted) return; clearTimeout(self.timer); st.loaded = st.total = data.byteLength; st.loading.end = performance.now(); cb.onSuccess({ url: url, data: data }, st, context, null);
+    }).catch(function (e) { if (st.aborted) return; clearTimeout(self.timer); ctrl.abort(); cb.onError({ code: (e && e.code) || 0, text: String((e && e.text) || e) }, context, null, st); });
+  };
+
   // Asked once, when no Live TV login is saved on the customer's account: every customer plays on their own line.
   function askLine(done, why, cancel) {
     if (document.querySelector('.ov')) return;
@@ -184,7 +207,7 @@
         if (pl !== p || p.ch !== c) return; if (d.need === 'line') { msg(''); askLine(function () { if (pl === p && p.ch === c) { p.tries = 0; start(); } }, d.msg); return; } if (!d.ok && d.msg) { halt(d.msg); return; } if (!d.ok) throw 0; p.sid = d.sid; p.base = d.url.replace('index.m3u8', '');
         if (APPLE && v.canPlayType('application/vnd.apple.mpegurl')) { v.src = d.url; v.play().catch(function () { if (pl === p && v.paused) { msg('Tap play to start'); q('[data-c=pp]').innerHTML = IC.play; el.classList.remove('hide'); } }); }
         else {
-          var mk = function () { if (pl !== p || p.ch !== c) return; p.hls = new window.Hls({ liveSyncDurationCount: 3 }); p.hls.loadSource(d.url); p.hls.attachMedia(v); p.hls.on(window.Hls.Events.MANIFEST_PARSED, function () { v.play().catch(function () { }); }); p.hls.on(window.Hls.Events.ERROR, function (e, x) { if (x.fatal) again(); }); };
+          var mk = function () { if (pl !== p || p.ch !== c) return; p.hls = new window.Hls({ liveSyncDurationCount: 3, fLoader: ParLoader }); p.hls.loadSource(d.url); p.hls.attachMedia(v); p.hls.on(window.Hls.Events.MANIFEST_PARSED, function () { v.play().catch(function () { }); }); p.hls.on(window.Hls.Events.ERROR, function (e, x) { if (x.fatal) again(); }); };
           if (window.Hls) mk(); else { var s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js'; s.onload = mk; s.onerror = again; document.head.appendChild(s); }
         }
       }).catch(again);

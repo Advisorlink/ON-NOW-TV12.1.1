@@ -189,6 +189,11 @@ fun MHome() {
             MShelfHead("Continue Watching", Store.profile?.name ?: "")
             LazyRow(contentPadding = PaddingValues(horizontal = mp), horizontalArrangement = Arrangement.spacedBy(12.dp)) { itemsIndexed(Store.cw.toList()) { n, e -> CwCard(e, n) } }
         }
+        if (Calendar.week().isNotEmpty()) item {
+            val wk = Calendar.week()
+            MShelfHead("Coming Up", "Next 7 days · ${wk.size} new")
+            LazyRow(contentPadding = PaddingValues(horizontal = mp), horizontalArrangement = Arrangement.spacedBy(12.dp)) { itemsIndexed(wk, key = { _, e -> e.key }) { n, e -> ComingUpCard(e, 118.dp, "comingup-$n", null) } }
+        }
         if (hasTaste) item { MHomeShelf("For You", "From your genres", tasteKey, "foryou") }
         item {
             MShelfHead("By Network", "${NETWORKS.size} networks")
@@ -200,6 +205,7 @@ fun MHome() {
             LazyRow(contentPadding = PaddingValues(horizontal = mp), horizontalArrangement = Arrangement.spacedBy(12.dp)) { itemsIndexed(STUDIOS) { _, b -> BrandTile(b, art?.get(b.slug), "studio-tile-${b.slug}", width = 172.dp) } }
         }
         item { MHomeShelf("Upcoming Movies", "Next 60 days", "upcoming", "upcoming") }
+        Store.customRows().forEach { c -> item(c.id) { LaunchedEffect(c.id) { HomeData.fetch(appScope, c.id) { Tmdb.customRow(c.query) } }; MHomeShelf(c.label, "Your row", c.id, "custom-" + c.id.removePrefix("custom:")) } }
     }
 }
 

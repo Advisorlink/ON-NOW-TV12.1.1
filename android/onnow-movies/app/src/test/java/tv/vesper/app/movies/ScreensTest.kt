@@ -158,7 +158,18 @@ class ScreensTest {
         rule.onNodeWithTag("calendar-empty").assertExists()
         rule.runOnUiThread { Store.toggleFollow(Title("tt0413573", "series", "Grey's Anatomy", "")) }
         rule.waitForIdle()
-        rule.onNodeWithTag("calendar-show-0").assertExists(); rule.onNodeWithTag("calendar-empty").assertDoesNotExist()
+        rule.onNodeWithTag("calendar-empty").assertDoesNotExist()
+        rule.runOnUiThread { Calendar.eps = eps }
+        rule.waitForIdle()
+        rule.onNodeWithTag("cal-month-grid").assertExists(); rule.onNodeWithTag("cal-day-$today").assertExists(); rule.onNodeWithTag("cal-detail-panel").assertExists()
+        rule.onNodeWithTag("cal-episode-0").assertExists(); rule.onNodeWithTag("cal-rail-0").assertExists()
+        org.junit.Assert.assertEquals(2, Calendar.week().size)
+        val shown = java.time.YearMonth.now()
+        tap("cal-next-month"); rule.onNodeWithTag("cal-day-${shown.plusMonths(1).atDay(1)}").assertExists(); tap("cal-prev-month")
+        rule.runOnUiThread { Nav.tab("home") }
+        rule.waitForIdle()
+        rule.runOnUiThread { Nav.tab("calendar") }
+        rule.waitForIdle()
         assertTrue(Store.isFollowing("tt0413573"))
         val last = rule.onNodeWithTag("movies-nav-settings").getBoundsInRoot(); val tool = rule.onNodeWithTag("top-autoplay").getBoundsInRoot(); val me = rule.onNodeWithTag("account-button").getBoundsInRoot()
         assertTrue("tools sit between the menu and the profile button: ${last.right} / ${tool.left} / ${me.left}", tool.left > last.right && rule.onNodeWithTag("top-boost").getBoundsInRoot().right < me.left)
@@ -169,6 +180,27 @@ class ScreensTest {
         rule.runOnUiThread { Store.toggleFollow(Title("tt0413573", "series", "Grey's Anatomy", "")); Calendar.due = eps.take(1) }
         rule.waitForIdle()
         rule.onNodeWithTag("new-episodes").assertExists(); tap("new-episodes-close"); rule.onNodeWithTag("new-episodes").assertDoesNotExist()
+    }
+
+    @Test fun ownHomeRowsCanBeMadeAndRemoved() {
+        rule.runOnUiThread { Store.customRows().forEach { Store.removeCustomRow(it.id) } }
+        val row = Store.addCustomRow("  zombie   movies ")
+        org.junit.Assert.assertEquals("custom:zombie-movies", row?.id); org.junit.Assert.assertEquals("Zombie Movies", row?.label); org.junit.Assert.assertEquals("zombie movies", row?.query)
+        org.junit.Assert.assertNull(Store.addCustomRow("Zombie Movies"))
+        assertTrue(homeRowCatalog().any { it.first == "custom:zombie-movies" && it.second == "Zombie Movies" })
+        Store.resetHomeRows()
+        org.junit.Assert.assertEquals(1, Store.customRows().size)
+        Store.removeCustomRow("custom:zombie-movies")
+        assertTrue(Store.customRows().isEmpty() && homeRowCatalog().none { it.first.startsWith("custom:") })
+    }
+
+    @Test fun manageProfilesKeepsPicturesInPlace() {
+        rule.setContent { TvCanvas { ProfilesScreen() } }
+        val before = rule.onNodeWithTag("profile-0").getBoundsInRoot()
+        tap("manage-profiles")
+        val after = rule.onNodeWithTag("profile-0").getBoundsInRoot()
+        assertTrue("picture moved or stretched: $before -> $after", (after.right - after.left) == (before.right - before.left) && after.left.value > 300f && after.right.value < 980f && after.top == before.top)
+        rule.onNodeWithTag("profiles-title").assertExists()
     }
 
     @Test fun moviesHasCinemaChristmasAndHallmark() {

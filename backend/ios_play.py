@@ -84,6 +84,7 @@ class PlayIn(BaseModel):
     max_kbps: Optional[float] = None   # what the phone's connection can carry
     pick: Optional[str] = None         # a source the person chose: "direct" or a row number from /sources
     audio: Optional[int] = None        # a sound track the person chose
+    skip_direct: bool = False          # the customer's line would not open: go straight to the other sources
 
 
 def _seg_no(name: str) -> int:
@@ -192,12 +193,18 @@ async def play(body: PlayIn, authorization: Optional[str] = Header(default=None)
 
     url, info, source = "", {}, "direct"
     using = "direct"
+    if body.skip_direct:
+        streams = []
     if streams:
         url = streams[0]["url"]
         info = await _probe(url)
         if not info.get("streams"):   # the line may still be letting go of the last film
             await asyncio.sleep(2)
             info = await _probe(url)
+        if not info.get("streams") and not body.pick:
+            # The film is on the customer's line but the line will not open: most likely Live TV is using it on another screen.
+            # The phone says so, then asks again for the next best source.
+            return {"ok": False, "reason": "line busy"}
     cap = min(40000.0, max(700.0, float(body.max_kbps or 8000)))
     if body.pick and body.pick.isdigit():
         row = next((r for r in await _others(sid_in) if r[5] == int(body.pick)), None)

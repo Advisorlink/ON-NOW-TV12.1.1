@@ -39,7 +39,7 @@ function api(p, o) {
 }
 var memo = {};
 function get(p) { if (!memo[p]) memo[p] = api(p).catch(function (e) { delete memo[p]; throw e; }); return memo[p]; }
-function toast(m) { var t = $('#toast'); t.innerHTML = '<span data-testid="toast">' + esc(m) + '</span>'; clearTimeout(toast.t); toast.t = setTimeout(function () { t.innerHTML = ''; }, 3800); }
+function toast(m, ms) { var t = $('#toast'); t.innerHTML = '<span data-testid="toast">' + esc(m) + '</span>'; clearTimeout(toast.t); toast.t = setTimeout(function () { t.innerHTML = ''; }, ms || 3800); }
 function wimg(u, w) { return (u || '').replace(/\/t\/p\/[^/]+\//, '/t/p/' + w + '/'); }
 function r1(v) { var n = parseFloat(v); return n > 0 ? n.toFixed(1) : ''; }
 
@@ -406,10 +406,12 @@ function startPlay(m, ep, fresh) {
   function save() { if (ses && dur > 0 && pos() > 5) record(sid, m, code, pos() * 1000, dur * 1000); }
   function stop() { if (ses) fetch('/api/ios/stop/' + ses, { method: 'POST' }).catch(function () {}); ses = ''; if (hls) { hls.destroy(); hls = null; } else if (v.getAttribute('src')) { v.removeAttribute('src'); v.load(); } }
   function close(msg) { dead = true; clearTimeout(wd); offs.forEach(function (o) { v.removeEventListener(o[0], o[1]); }); try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (e) {} if (stalls > 3) tell(); if (hls && frags > 6 && q === 'auto' && !pick) LS('cap', Math.max(700, Math.min(2500, Math.round(speed() * 0.7)))); save(); stop(); clearTimeout(hideT); window.removeEventListener('resize', size); v.pause(); v.removeAttribute('src'); v.load(); p.remove(); closeLaunch(); if (msg) toast(msg); refresh(); }
+  var skipDirect = false;
   function open(at) {
     stop(); srcList = null; wait.hidden = !shown;
-    api('/api/ios/play', { method: 'POST', auth: true, body: JSON.stringify({ id: sid, title: t.name, year: parseInt(t.year) || null, t: at || 0, max_kbps: cap, pick: pick, audio: audio }) }).then(function (d) {
+    api('/api/ios/play', { method: 'POST', auth: true, body: JSON.stringify({ id: sid, title: t.name, year: parseInt(t.year) || null, t: at || 0, max_kbps: cap, pick: pick, audio: audio, skip_direct: !!skipDirect }) }).then(function (d) {
       if (dead) { if (d.sid) fetch('/api/ios/stop/' + d.sid, { method: 'POST' }); return; }
+      if (!d.ok && d.reason === 'line busy' && !skipDirect) { skipDirect = true; toast('Finding you the next best stream because your Live TV direct link is already in use. Won\'t be long.', 9000); return open(at); }
       if (!d.ok && ses === '' && shown && pick) { pick = null; toast('That stream could not be opened'); return open(at); }
       if (!d.ok) return close(d.reason === 'format' ? 'This one is in a format that can\'t be played on an iPhone yet' : d.reason === 'not found' || d.reason === 'not on the line' ? t.name + ' isn\'t on your ON NOW line yet' : 'This one could not be started. Please try again in a moment');
       ses = d.sid; start = d.start; dur = d.duration; src = d.source || ''; using = d.pick || (src === 'direct' ? 'direct' : ''); codec = d.video || ''; kbps = d.kbps || 0; frags = 0; paint(start); audios = d.audios || []; audio = d.audio; dims = d.width ? d.width + ' × ' + d.height : '';

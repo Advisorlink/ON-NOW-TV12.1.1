@@ -100,8 +100,11 @@ fun ProfilesScreen() {
                             else -> Store.choose(p)
                         }
                     }, tag = "profile-$i", shape = CircleShape, lift = 1.1f, requester = if (i == 0) first else null) { _ ->
-                        Avatar(p.avatarId, p.name, av, p.kids)
-                        if (manage && !p.kids && p.id != "global") Box(Modifier.fillMaxSize().background(Color(0x8805070D)), contentAlignment = Alignment.Center) { Icon(Lucide.Pencil, null, Modifier.size(34.dp), tint = Txt) }
+                        // The pencil sits over the picture only: left to fill "everything", it stretched across the page and pushed the pictures off it.
+                        Box(Modifier.size(av), contentAlignment = Alignment.Center) {
+                            Avatar(p.avatarId, p.name, av, p.kids)
+                            if (manage && !p.kids && p.id != "global") Box(Modifier.matchParentSize().background(Color(0x8805070D), CircleShape), contentAlignment = Alignment.Center) { Icon(Lucide.Pencil, null, Modifier.size(34.dp), tint = Txt) }
+                        }
                     }
                     T(p.name, 16.sp, FontWeight.Bold, modifier = Modifier.padding(top = 12.dp))
                     if (p.kids) Mono("Kids", 8.sp, Brand, Modifier.padding(top = 3.dp)) else if (p.pin.length == 4) Mono("PIN", 8.sp, Txt2, Modifier.padding(top = 3.dp))

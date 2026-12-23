@@ -214,6 +214,18 @@ private fun RowButton(icon: ImageVector, tag: String, requester: FocusRequester?
 
 @Composable
 private fun RowsPane() {
+    var gen by remember { mutableIntStateOf(0) }
+    key(gen) { RowsList { gen++ } }
+}
+
+@Composable
+private fun RowsList(changed: () -> Unit) {
+    var mine by remember { mutableStateOf("") }
+    val add = {
+        val row = Store.addCustomRow(mine)
+        Nav.message = if (row != null) "\u201C${row.label}\u201D added to Home" else if (mine.trim().length < 2) "Type what you want the row to show" else if (Store.customRows().size >= 12) "You can make up to 12 rows of your own" else "You already have that row"
+        if (row != null) changed()
+    }
     val all = remember { homeRowCatalog() }
     val names = remember { all.toMap() }
     val order = remember { mutableStateListOf<String>().apply { val (o, _) = Store.homeRowPrefs(); addAll(o.filter { it in names }); addAll(all.map { it.first }.filter { it !in this }) } }
@@ -223,7 +235,13 @@ private fun RowsPane() {
         T("Arrange the Home page", 19.sp, FontWeight.Bold)
         T("Move a row up or down, or hide it. Continue Watching and For You only show when they have something in them.", 13.sp, FontWeight.Normal, Txt2, Modifier.padding(top = 4.dp, bottom = 12.dp).widthIn(max = 640.dp), lines = 2)
         PillButton("Put back the usual order", Lucide.RotateCcw, tag = "rows-reset") { order.clear(); order.addAll(all.map { it.first }); hidden.clear(); Store.resetHomeRows(); Nav.message = "Home rows put back" }
-        Spacer(Modifier.height(14.dp))
+        T("Make your own row", 16.sp, FontWeight.Bold, modifier = Modifier.padding(top = 18.dp))
+        T("Type anything, like zombie movies, 90s comedies or Tom Hanks. Home finds the titles and keeps the row up to date.", 13.sp, FontWeight.Normal, Txt2, Modifier.padding(top = 4.dp, bottom = 10.dp).widthIn(max = 640.dp), lines = 2)
+        Row(Modifier.widthIn(max = 640.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Box(Modifier.weight(1f)) { Field(mine, { mine = it.take(60) }, "What should this row show?", "rows-custom-input", onDone = add) }
+            PillButton("Add row", Lucide.Plus, primary = true, tag = "rows-custom-add", onClick = add)
+        }
+        Spacer(Modifier.height(16.dp))
         order.forEachIndexed { i, id ->
             key(id) {
                 val off = id in hidden
@@ -232,6 +250,7 @@ private fun RowsPane() {
                     T(names[id].orEmpty(), 15.sp, FontWeight.SemiBold, if (off) Txt3 else Txt, Modifier.weight(1f))
                     if (off) Mono("Hidden", 8.sp, Txt3, Modifier.padding(end = 12.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (id.startsWith("custom:")) RowButton(Lucide.Trash2, "rows-remove-$id") { Store.removeCustomRow(id); Nav.message = "Row removed"; changed() }
                         RowButton(Lucide.ArrowUp, "rows-up-$id") { if (i > 0) { order.removeAt(i); order.add(i - 1, id); save() } }
                         RowButton(Lucide.ArrowDown, "rows-down-$id") { if (i < order.lastIndex) { order.removeAt(i); order.add(i + 1, id); save() } }
                         RowButton(if (off) Lucide.EyeOff else Lucide.Eye, "rows-hide-$id") {
