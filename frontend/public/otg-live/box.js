@@ -104,7 +104,7 @@
   function answer(kind, arg) {
     if (kind === 'boot') return (OTG.bootP = whenIn.then(function () { return get('/boot'); })).then(function (b) {
       user = b.user || user; var last = J('live-last', null); keep([b.first, last]);
-      return { user: user, total: b.total, version: 'for iPhone and iPad', cats: b.cats, favs: favs, hero: last || b.first, reminders: Object.keys(rems) };
+      return { user: user, total: b.total, version: 'for iPhone, iPad and Android', cats: b.cats, favs: favs, hero: last || b.first, reminders: Object.keys(rems) };
     });
     if (kind === 'channels') {
       if (arg === '__fav__') return favs.length ? get('/channels?ids=' + encodeURIComponent(favs.join(','))).then(function (l) { return lists.__fav__ = keep(l); }) : Promise.resolve(lists.__fav__ = []);
@@ -263,7 +263,7 @@
     play: function (id, scope) { play(id, scope); },
     fav: function (id) { var i = favs.indexOf(id), on = i < 0; if (on) favs.push(id); else favs.splice(i, 1); LS('live-favs', JSON.stringify(favs)); return on; },
     remind: function (id, title, s, e) { var k = id + ':' + s, on = !rems[k]; if (on) rems[k] = { id: id, name: (C[id] || {}).n || '', title: title, start: +s, stop: +e }; else delete rems[k]; LS('live-rem', JSON.stringify(rems)); return on; },
-    open: function (what) { if (what === 'settings') settings(); else if (what === 'reload') location.reload(); else say(what === 'catchup' ? 'Catch Up is coming to iPhone and iPad soon' : 'Standings, teams and replays are coming to iPhone and iPad soon'); },
+    open: function (what) { if (what === 'settings') settings(); else if (what === 'reload') location.reload(); else say(what === 'catchup' ? 'Catch Up is coming to phones and tablets soon' : 'Standings, teams and replays are coming to phones and tablets soon'); },
     game: function (json) { try { game(JSON.parse(json)); } catch (e) { } }
   };
   var ios = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1), alone = window.A2HS ? window.A2HS.alone : (navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches);
