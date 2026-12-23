@@ -143,7 +143,7 @@
     if (dock) el.classList.add('dock'); document.body.appendChild(el);
     var v = el.querySelector('video'), q = function (s) { return el.querySelector(s); };
     try { var unlock = v.play(); if (unlock && unlock.catch) unlock.catch(function () { }); } catch (e) { }   // inside the tap, so the phone lets sound start later
-    var p = pl = { el: el, v: v, ch: ch, steady: LS('live-player') === 'steady', base: '', queue: (lists[scope] || []).slice(), tries: 0, at: -1, still: 0, stalls: [], restarts: 0, waitAt: 0, probed: 0 };
+    var p = pl = { el: el, v: v, ch: ch, steady: LS('live-player') !== 'standard', base: '', queue: (lists[scope] || []).slice(), tries: 0, at: -1, still: 0, stalls: [], restarts: 0, waitAt: 0, probed: 0 };
     if (!p.queue.some(function (c) { return c.id === id; })) { p.queue = [ch]; if (ch.c) get('/channels?cat=' + encodeURIComponent(ch.c)).then(function (l) { if (pl === p && keep(l).some(function (c) { return c.id === p.ch.id; })) p.queue = l; }).catch(function () { }); }
     if (v.webkitShowPlaybackTargetPicker) q('[data-c=air]').style.display = '';
     function msg(t, spin) { q('.xmsg').innerHTML = t || spin ? (spin ? '<div class="xsp"></div>' : '') + esc(t || '') : ''; }
