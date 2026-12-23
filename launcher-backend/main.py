@@ -2363,6 +2363,18 @@ def _optional_admin_no_op():
     return None
 
 
+_APP_UPDATER_IDS = ("tunes-", "gn-")
+_STORE_ONLY = ".store"
+
+
+def _real_packages(cfg: "LauncherConfig") -> "LauncherConfig":
+    """The config the box's App Store gets: store-only listings carry the app's real package,
+    so the Install / Uninstall button follows what is actually on the box."""
+    apks = [a.copy(update={"package_id": a.package_id[: -len(_STORE_ONLY)]}) if (a.package_id or "").endswith(_STORE_ONLY) else a
+            for a in cfg.apks]
+    return cfg.copy(update={"apks": apks})
+
+
 @app.get("/api/launcher/config", response_model=LauncherConfig)
 def get_launcher_config(device_id: Optional[str] = None) -> LauncherConfig:
     """Polled by every launcher device every few seconds.  Returns
@@ -2382,7 +2394,11 @@ def get_launcher_config(device_id: Optional[str] = None) -> LauncherConfig:
     c = _cfg_cache
     if c["store"] is not store or time.time() - c["at"] > 2:
         c["cfg"], c["store"], c["at"] = _build_config(store), store, time.time()
-    return c["cfg"]
+        c["box"] = _real_packages(c["cfg"])
+    # An app checking for its own update keeps seeing the store-only label, so it is not offered the build.
+    if (device_id or "").startswith(_APP_UPDATER_IDS):
+        return c["cfg"]
+    return c["box"]
 
 
 @app.get("/api/launcher/notifications/pending")

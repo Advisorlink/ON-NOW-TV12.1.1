@@ -423,6 +423,11 @@
       "device_id": "chk",
       "last_seen": 1797941063,
       "last_generation": 1070
+    },
+    "abc123": {
+      "device_id": "abc123",
+      "last_seen": 1798006454,
+      "last_generation": 1074
     }
   },
   "layout": {
