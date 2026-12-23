@@ -96,7 +96,7 @@ object Nav {
 class NavItem(val id: String, val label: String, val icon: ImageVector)
 val TABS = listOf(
     NavItem("home", "Home", Lucide.House), NavItem("search", "Search", Lucide.Search), NavItem("movies", "Movies", Lucide.Film),
-    NavItem("series", "TV Shows", Lucide.Tv), NavItem("boxsets", "Box Sets", Lucide.Boxes), NavItem("anime", "Anime", Lucide.Swords), NavItem("mylist", "My List", Lucide.Library),
+    NavItem("series", "TV Shows", Lucide.Tv), NavItem("boxsets", "Box Sets", Lucide.Boxes), NavItem("anime", "Anime", Lucide.Swords), NavItem("calendar", "Calendar", Lucide.CalendarDays), NavItem("mylist", "My List", Lucide.Library),
     NavItem("party", "Watch Together", Lucide.Users), NavItem("settings", "Settings", Lucide.Settings),
 )
 
@@ -229,8 +229,12 @@ class MoviesActivity : ComponentActivity() {
             window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
             androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
         } else Phone.start(this)
+        Calendar.schedule(this)
+        if (intent?.getStringExtra("open") == "calendar") Nav.tab("calendar")
         setContent { if (Device.phone) PhoneCanvas { Root() } else TvCanvas { Root() } }
     }
+
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); if (intent.getStringExtra("open") == "calendar") { Nav.launch = null; Nav.tab("calendar") } }
 
     override fun onResume() { super.onResume(); Nav.paused = false; closePlayers = { startActivity(Intent(this, MoviesActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NO_ANIMATION)) }; Player.returned(this) }
     override fun onPause() { super.onPause(); Nav.paused = true }
@@ -242,6 +246,7 @@ class MoviesActivity : ComponentActivity() {
 private fun Root() {
     val ctx = LocalContext.current
     LaunchedEffect(Account.token) { if (Account.signedIn && !Store.ready) Store.load(ctx) }
+    LaunchedEffect(Store.profile?.id) { if (Store.profile != null) Calendar.refresh(ctx, force = true) }
     when {
         !Account.signedIn -> LoginScreen()
         !Store.ready -> Box(Modifier.fillMaxSize().background(Bg), contentAlignment = Alignment.Center) { Spinner() }
@@ -253,7 +258,8 @@ private fun Root() {
 @Composable
 fun App() {
     BackHandler { if (Nav.launch != null) Nav.launch = null else if (!Nav.back()) Nav.exitAsk = true }
-    LaunchedEffect(Nav.exitAsk, Nav.account, Nav.editing, Nav.top.key, Nav.trailer, Nav.trailerWait) { if (!Nav.exitAsk && !Nav.account && Nav.editing == null && Nav.trailer == null && !Nav.trailerWait) { delay(160); runCatching { LastFocus.fr?.requestFocus() } } }
+    val asking = Calendar.due.isNotEmpty()
+    LaunchedEffect(Nav.exitAsk, Nav.account, Nav.editing, Nav.top.key, Nav.trailer, Nav.trailerWait, SpeedTest.open, asking) { if (!Nav.exitAsk && !Nav.account && Nav.editing == null && Nav.trailer == null && !Nav.trailerWait && !SpeedTest.open && !asking) { delay(160); runCatching { LastFocus.fr?.requestFocus() } } }
     Box(Modifier.fillMaxSize().background(Bg).background(Brush.verticalGradient(0f to Haze, 0.45f to Color.Transparent))) {
         Box(Modifier.fillMaxSize().padding(top = if (Nav.top is Route.DetailR) 0.dp else 96.dp, bottom = if (Nav.top is Route.DetailR) 0.dp else 12.dp)) { Screens() }
         if (Nav.top !is Route.DetailR) TopBar(big = Nav.top.key == "tab:home")
@@ -262,6 +268,8 @@ fun App() {
         Nav.launch?.let { LaunchScreen(it) }
         if (Nav.account) AccountPanel()
         Nav.editing?.let { id -> ProfileEditor(id) { Nav.editing = null } }
+        if (Nav.launch == null && !Nav.paused && !Nav.exitAsk && !Nav.account && Nav.editing == null && !SpeedTest.open) NewEpisodes()
+        SpeedTestDialog()
         if (Nav.exitAsk) ExitAsk()
         Toast()
     }
@@ -279,7 +287,7 @@ internal fun Screens() {
             when (r) {
                 is Route.Tab -> when (r.id) {
                     "search" -> SearchScreen(); "movies" -> BrowseScreen("movie"); "series" -> BrowseScreen("series")
-                    "mylist" -> MyListScreen(); "phone" -> PhoneScreen(); "boxsets" -> BoxSetsScreen(); "anime" -> AnimeScreen(); "party" -> WatchTogetherScreen(); "settings" -> SettingsScreen(); else -> HomeScreen()
+                    "mylist" -> MyListScreen(); "calendar" -> CalendarScreen(); "phone" -> PhoneScreen(); "boxsets" -> BoxSetsScreen(); "anime" -> AnimeScreen(); "party" -> WatchTogetherScreen(); "settings" -> SettingsScreen(); else -> HomeScreen()
                 }
                 is Route.DetailR -> DetailScreen(r.t)
                 is Route.BrandR -> if (r.b.kind == "collections") BoxSetScreen(r.b) else BrandScreen(r.b)
@@ -355,7 +363,7 @@ private fun TopBar(big: Boolean) {
                 }
             }
         }
-        Box(Modifier.align(Alignment.TopEnd).padding(end = pad, top = 26.dp)) { AvatarButton() }
+        Row(Modifier.align(Alignment.TopEnd).padding(end = pad, top = 26.dp), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(14.dp)) { Box(Modifier.padding(top = 4.dp)) { TopTools() }; AvatarButton() }
     }
 }
 
@@ -435,6 +443,7 @@ internal fun AccountPanel() {
     Dialog("Account", "Signed in as ${Account.user}", "Watching as ${Store.profile?.name ?: ""}. Profiles, Continue Watching and My List are the same as ON NOW TV V2.") {
         PillButton("Profiles", Lucide.User, primary = true, tag = "switch-profile", requester = fr) { Nav.account = false; Store.profile = null }
         if (!Device.phone) PillButton("Settings", Lucide.Settings, tag = "account-settings") { Nav.account = false; Nav.tab("settings") }
+        if (Device.phone) PillButton("Speed test", Lucide.Gauge, tag = "account-speedtest") { Nav.account = false; SpeedTest.open = true }
         PillButton("Sign out", Lucide.LogOut, tag = "sign-out-button") { Nav.account = false; Account.signOut() }
         PillButton("Close", tag = "account-close") { Nav.account = false }
     }

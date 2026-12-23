@@ -72,7 +72,7 @@ val SHELVES = listOf(
 val GENRES = listOf("Action", "Adventure", "Animation", "Comedy", "Crime", "Documentary", "Drama", "Family", "Fantasy", "Horror", "Mystery", "Romance", "Sci-Fi", "Thriller", "War", "Western")
 
 @Composable
-private fun RowHead(title: String, kicker: String) {
+internal fun RowHead(title: String, kicker: String) {
     Row(Modifier.padding(start = pad, top = 22.dp, bottom = 12.dp), verticalAlignment = Alignment.Bottom) {
         T(title, 20.sp, FontWeight.Bold, spacing = (-0.4).sp); Spacer(Modifier.width(10.dp)); Mono(kicker, 8.sp, Brand, Modifier.padding(bottom = 4.dp), spacing = 1.8.sp)
     }
@@ -540,34 +540,39 @@ private fun PhoneCard() {
 }
 
 @Composable
-private fun PageHead(kicker: String, title: String) {
+internal fun PageHead(kicker: String, title: String) {
     Column(Modifier.padding(start = pad, top = 18.dp, bottom = 8.dp)) { Kicker(kicker); T(title, 34.sp, FontWeight.ExtraBold, modifier = Modifier.padding(top = 4.dp), spacing = (-1).sp) }
 }
 
 @Composable
-internal fun TitleGrid(list: List<Title>, tagp: String, first: FocusRequester? = null, cols: Int = if (Device.phone) 3 else 7, start: androidx.compose.ui.unit.Dp = pad) {
+internal fun TitleGrid(list: List<Title>, tagp: String, first: FocusRequester? = null, cols: Int = if (Device.phone) 3 else 7, start: androidx.compose.ui.unit.Dp = pad, onPick: (() -> Unit)? = null) {
     val ctx = LocalContext.current
     LazyVerticalGrid(GridCells.Fixed(cols), Modifier.fillMaxSize(), contentPadding = PaddingValues(start = start, end = pad, top = 8.dp, bottom = 30.dp), horizontalArrangement = Arrangement.spacedBy(gap()), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        itemsIndexed(list) { i, t -> BoxWithConstraints { PosterCard(t, "$tagp-$i", width = maxWidth, requester = if (i == 0) first else null, onLong = { toggleList(t) }) { if (Device.phone) Nav.open(t) else Player.open(ctx, t) } } }
+        itemsIndexed(list) { i, t -> BoxWithConstraints { PosterCard(t, "$tagp-$i", width = maxWidth, requester = if (i == 0) first else null, onLong = { toggleList(t) }) { onPick?.invoke(); if (Device.phone) Nav.open(t) else Player.open(ctx, t) } } }
     }
 }
+
+/** V2's extra movie sections, in V2's order, ahead of the genres. */
+val SPECIALS = listOf("In Cinema" to -4, "Christmas" to -3, "Hallmark" to -7)
 
 @Composable
 fun BrowseScreen(type: String) {
     var genre by rememberSaveable(type) { mutableStateOf("") }
     var sort by rememberSaveable(type) { mutableStateOf("top") }
-    val l = rememberLoad(type, genre, sort) { Catalog.catalog(type, sort, genre) }
+    var special by rememberSaveable(type) { mutableStateOf(0) }
+    val l = rememberLoad(type, genre, sort, special) { if (special != 0) Tmdb.special(special) else Catalog.catalog(type, sort, genre) }
     val first = rememberEntryFocus()
     Column(Modifier.fillMaxSize().testTag("browse-$type")) {
         PageHead(if (type == "series") "Browse  /  Series" else "Browse  /  Movies", if (type == "series") "TV Shows" else "Movies")
         LazyRow(contentPadding = PaddingValues(horizontal = pad), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            item { Chip("Popular", sort == "top" && genre.isEmpty(), "sort-top", first) { sort = "top"; genre = "" } }
-            item { Chip("New", sort == "year", "sort-new") { sort = "year"; genre = "" } }
-            item { Chip("Top rated", sort == "imdbRating", "sort-rated") { sort = "imdbRating"; genre = "" } }
-            itemsIndexed(GENRES) { i, g -> Chip(g, genre == g, "genre-$i") { genre = g; sort = "top" } }
+            item { Chip("Popular", special == 0 && sort == "top" && genre.isEmpty(), "sort-top", first) { sort = "top"; genre = ""; special = 0 } }
+            item { Chip("New", special == 0 && sort == "year", "sort-new") { sort = "year"; genre = ""; special = 0 } }
+            item { Chip("Top rated", special == 0 && sort == "imdbRating", "sort-rated") { sort = "imdbRating"; genre = ""; special = 0 } }
+            if (type == "movie") itemsIndexed(SPECIALS) { _, (name, id) -> Chip(name, special == id, "special-" + name.lowercase().replace(" ", "-")) { special = id; genre = ""; sort = "top" } }
+            itemsIndexed(GENRES) { i, g -> Chip(g, special == 0 && genre == g, "genre-$i") { genre = g; sort = "top"; special = 0 } }
         }
         Spacer(Modifier.height(10.dp))
-        Loaded(l) { TitleGrid(it, "grid") }
+        Loaded(l) { if (it.isEmpty()) T("Nothing here right now.", 14.sp, FontWeight.Normal, Txt3, Modifier.padding(horizontal = pad, vertical = 20.dp)) else TitleGrid(it, "grid") }
     }
 }
 
@@ -611,12 +616,38 @@ fun SearchScreen() {
             }
         }
         Column(Modifier.weight(1f).fillMaxHeight().padding(top = 6.dp)) {
-            Kicker(if (shown.length < 2) "Results" else "Results for  /  $shown", Modifier.padding(start = 26.dp, bottom = 8.dp))
+            Kicker(if (shown.length < 2) (if (Store.recents.isEmpty()) "Results" else "Recent searches") else "Results for  /  $shown", Modifier.padding(start = 26.dp, bottom = 8.dp))
             when {
+                shown.length < 2 && Store.recents.isNotEmpty() -> RecentSearches(first) { q = it.uppercase().take(40) }
                 shown.length < 2 -> T("Pick letters on the left. Results appear here as you type.", 14.sp, FontWeight.Normal, Txt3, Modifier.padding(start = 26.dp, top = 10.dp))
-                else -> Loaded(res) { list -> if (list.isEmpty()) T("Nothing found for \"$shown\".", 14.sp, FontWeight.Normal, Txt3, Modifier.padding(start = 26.dp, top = 10.dp)) else TitleGrid(list, "result", cols = 4, start = 26.dp) }
+                else -> Loaded(res) { list -> if (list.isEmpty()) T("Nothing found for \"$shown\".", 14.sp, FontWeight.Normal, Txt3, Modifier.padding(start = 26.dp, top = 10.dp)) else TitleGrid(list, "result", cols = 5, start = 26.dp) { Store.addRecent(shown) } }
             }
         }
+    }
+}
+
+/** What was searched for before: OK on one searches for it again, the cross beside it deletes it. */
+@Composable
+internal fun RecentSearches(fallback: FocusRequester?, pick: (String) -> Unit) {
+    val scope = rememberCoroutineScope()
+    val frs = remember { List(13) { FocusRequester() } }
+    val list = Store.recents.toList()
+    val side = if (Device.phone) 16.dp else 26.dp
+    fun after(i: Int) { scope.launch { delay(80); runCatching { if (Store.recents.isEmpty()) fallback?.requestFocus() else frs[i.coerceAtMost(Store.recents.lastIndex)].requestFocus() } } }
+    LazyColumn(Modifier.fillMaxSize().testTag("recent-searches"), contentPadding = PaddingValues(start = side, end = side, top = 4.dp, bottom = 30.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        itemsIndexed(list, key = { _, s -> s }) { i, s ->
+            Row(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
+                Press({ pick(s) }, Modifier.weight(1f, fill = false).widthIn(max = 460.dp), "recent-$i", shape = RoundedCornerShape(14.dp), lift = 1.02f) { f ->
+                    Row(Modifier.fillMaxWidth().height(46.dp).background(if (f) Brand else Color(0xFF141A33)).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Lucide.History, null, Modifier.size(15.dp), tint = if (f) Ink else Txt2); Spacer(Modifier.width(12.dp)); T(s, 15.sp, FontWeight.SemiBold, if (f) Ink else Txt)
+                    }
+                }
+                Press({ Store.removeRecent(s); after(i) }, tag = "recent-delete-$i", shape = CircleShape, lift = 1.08f, requester = frs[i]) { f ->
+                    Box(Modifier.size(46.dp).background(if (f) Color(0xFFFF8E8E) else Color(0xFF141A33)), contentAlignment = Alignment.Center) { Icon(Lucide.X, "Delete $s", Modifier.size(16.dp), tint = if (f) Ink else Txt2) }
+                }
+            }
+        }
+        item("clear") { Box(Modifier.padding(top = 6.dp)) { Chip("Delete all", false, "recent-clear", frs[12]) { Store.clearRecents(); after(0) } } }
     }
 }
 

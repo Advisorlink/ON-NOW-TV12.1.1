@@ -1,5 +1,6 @@
 package tv.vesper.app.movies
 
+import kotlinx.coroutines.async
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -232,6 +233,12 @@ object Tmdb {
     /** V2's For You list: popular films and shows in the genres a profile picked. */
     suspend fun forYou(movie: List<Int>, tv: List<Int>): List<Title> =
         Net.get("/api/tmdb/for-you?movie_genres=${movie.joinToString(",")}&tv_genres=${tv.joinToString(",")}&limit=40").optJSONArray("data").objs().mapNotNull { title(it) }.distinctBy { it.id }
+
+    /** V2's own shelves: In Cinema (-4), Christmas (-3) and Hallmark (-7, three pages deep, as V2 loads it). */
+    suspend fun special(id: Int): List<Title> = kotlinx.coroutines.coroutineScope {
+        (if (id == -7) listOf(1, 2, 3) else listOf(1)).map { p -> async { runCatching { Net.get("/api/tmdb/by-genres/movie?genre_ids=$id&limit=100&page=$p").optJSONArray("data").objs() }.getOrNull() } }
+            .map { it.await() }.also { if (it.all { l -> l == null }) error("offline") }.flatMap { it.orEmpty() }.mapNotNull { title(it) }.distinctBy { it.tmdb }
+    }
 
     suspend fun upcoming(): List<Title> = Net.get("/api/tmdb/upcoming-movies?limit=18&days=60").optJSONArray("data").objs().mapNotNull { o ->
         title(o)?.let { t -> o.str("release_date").takeIf { it.length >= 10 }?.let { t.copy(year = "In cinemas ${it.substring(8, 10)}/${it.substring(5, 7)}") } ?: t }

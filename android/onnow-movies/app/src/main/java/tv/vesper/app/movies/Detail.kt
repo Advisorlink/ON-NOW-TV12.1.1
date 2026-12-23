@@ -195,6 +195,7 @@ private fun Actions(m: Meta, play: FocusRequester, seasons: List<Int>, season: I
         if (!series) item { VPill("Swap stream", null, 0, 0, "detail-choose-stream", count = count) { choose(null) } }
         item { VPill("Trailer", Lucide.Film, 2, side, "detail-trailer", onFocus = { epMode(false) }) { Trailers.open(m.t) } }
         item { VPill(if (saved) "In Library" else "Add to Library", if (saved) Lucide.Check else Lucide.Bookmark, if (saved) 2 else 0, side, "detail-mylist-button", onFocus = { epMode(false) }) { Store.toggleList(m.t); Nav.message = if (saved) "Removed from My List" else "Added to My List" } }
+        if (series) item { Store.isFollowing(m.t.id).let { fol -> VPill(if (fol) "Following" else "Follow", if (fol) Lucide.BellRing else Lucide.Bell, if (fol) 2 else 0, side, "detail-follow", onFocus = { epMode(false) }) { toggleFollow(ctx, m.t) } } }
         if (series) itemsIndexed(seasons) { i, s -> VPill(if (s == 0) "Specials" else "Season $s", null, 0, 2, "season-$i", if (s == season) seasonReq else null, on = s == season, onFocus = { pickSeason(s); epMode(true) }) { pickSeason(s) } }
         if (!series) item { DirectNote(Sources.why(m.t.id)) }
         if (resume != null && !series && resume.durationMs > 0) item { Mono("${((resume.durationMs - resume.positionMs) / 60000).coerceAtLeast(1)} min left", 11.sp, CyanHi, spacing = 1.6.sp) }

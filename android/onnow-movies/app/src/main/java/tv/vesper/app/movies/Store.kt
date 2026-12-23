@@ -43,7 +43,7 @@ object Store {
     private val suffix get() = ":" + Account.user.replace(Regex("[^A-Za-z0-9_-]+"), "_")
     private fun k(base: String) = "$base:${profile?.id ?: "global"}"
 
-    fun reset() { ready = false; profiles.clear(); profile = null; cw.clear(); myList.clear(); data = JSONObject() }
+    fun reset() { ready = false; profiles.clear(); profile = null; cw.clear(); myList.clear(); recents.clear(); following.clear(); data = JSONObject() }
 
     suspend fun load(ctx: Context) {
         app = ctx.applicationContext
@@ -87,14 +87,48 @@ object Store {
             o.optString("addedAt") to Title(id, o.optString("type", "movie"), m.optString("name", m.optString("title", "")), m.optString("poster", ""), m.optString("background", m.optString("backdrop", "")), m.optString("year", m.optString("releaseInfo", "")))
         }.toList().sortedByDescending { it.first }.map { it.second }
         myList += items
+        recents.clear(); recents += ids(data.optString(k(RECENT), "[]")).take(12)
+        following.clear()
+        val f = runCatching { JSONArray(data.optString(k(FOLLOW), "[]")) }.getOrDefault(JSONArray())
+        following += (0 until f.length()).mapNotNull { f.optJSONObject(it) }.filter { it.optString("id").isNotEmpty() }.map { Title(it.optString("id"), "series", it.optString("name"), it.optString("poster"), it.optString("backdrop"), it.optString("year")) }
+        noteShows()
     }
+
+    /** What this profile searched for and then opened, newest first. */
+    val recents = mutableStateListOf<String>()
+    private const val RECENT = "onnowtv-movies-recent-searches-v1"
+    private fun saveRecents() { val key = k(RECENT); data.put(key, JSONArray(recents.toList()).toString()); dirty += key; push() }
+    fun addRecent(q: String) {
+        val s = q.trim().lowercase().split(Regex("\\s+")).joinToString(" ") { w -> w.replaceFirstChar { it.uppercase() } }
+        if (s.length < 2) return
+        recents.removeAll { it.equals(s, true) }; recents.add(0, s)
+        while (recents.size > 12) recents.removeAt(recents.lastIndex)
+        saveRecents()
+    }
+    fun removeRecent(q: String) { recents.remove(q); saveRecents() }
+    fun clearRecents() { recents.clear(); saveRecents() }
+
+    /** TV shows this profile follows for new episodes, newest first. */
+    val following = mutableStateListOf<Title>()
+    private const val FOLLOW = "onnowtv-movies-following-v1"
+    fun isFollowing(id: String) = following.any { it.id == id }
+    fun toggleFollow(t: Title) {
+        if (isFollowing(t.id)) following.removeAll { it.id == t.id } else following.add(0, t)
+        val key = k(FOLLOW)
+        data.put(key, JSONArray(following.map { JSONObject().put("id", it.id).put("name", it.name).put("poster", it.poster).put("backdrop", it.backdrop).put("year", it.year) }).toString()); dirty += key
+        noteShows(); push()
+    }
+    /** Everything the calendar watches: followed shows, then the series in My List. */
+    fun calendarShows(): List<Title> = (following.toList() + myList.filter { it.type == "series" }).filter { it.id.startsWith("tt") }.distinctBy { it.id }
+    private fun noteShows() { runCatching { Calendar.remember(app, calendarShows()) } }
 
     private fun cwOf(o: JSONObject) = CwEntry(o.optString("id"), o.optString("type", "movie"), o.optString("title"), o.optString("episodeLabel"), o.optString("backdrop"), o.optString("poster"), o.optLong("positionMs"), o.optLong("durationMs"), o.optLong("updatedAt"), o)
 
     fun inList(id: String) = myList.any { it.id == id }
 
     /** V2's "play straight away" choice for this profile (on unless turned off). */
-    val autoplay: Boolean get() = data.optString(k("onnowtv-autoplay-1080p"), "1") != "0"
+    private var autoplayVersion by mutableStateOf(0)
+    val autoplay: Boolean get() { autoplayVersion; return data.optString(k("onnowtv-autoplay-1080p"), "1") != "0" }
 
     /** Photos people added themselves, kept where V2 keeps them: id -> picture. */
     fun customAvatar(id: String): String = runCatching { JSONArray(data.optString("onnowtv-custom-avatars-v1", "[]")) }.getOrDefault(JSONArray()).let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) }.firstOrNull { it.optString("id") == id }?.optString("src").orEmpty() }
@@ -139,7 +173,7 @@ object Store {
             fav.put(t.id, JSONObject().put("type", t.type).put("addedAt", now).put("lastSeenAt", now).put("meta", JSONObject().put("id", t.id).put("type", t.type).put("name", t.name).put("poster", t.poster).put("background", t.backdrop).put("year", t.year)))
             myList.add(0, t)
         }
-        data.put(key, lib.toString()); dirty += key; push()
+        data.put(key, lib.toString()); dirty += key; noteShows(); push()
     }
 
     /** After the player closes: copy its saved position into Continue Watching (V2 sees it too). */
@@ -228,7 +262,7 @@ object Store {
         data.put(key, o.toString()); dirty += key; push(); tasteVersion++
     }
     fun autoplayOf(id: String) = data.optString("onnowtv-autoplay-1080p:$id", "1") != "0"
-    fun setAutoplay(id: String, on: Boolean) { val key = "onnowtv-autoplay-1080p:$id"; data.put(key, if (on) "1" else "0"); dirty += key; push() }
+    fun setAutoplay(id: String, on: Boolean) { val key = "onnowtv-autoplay-1080p:$id"; data.put(key, if (on) "1" else "0"); dirty += key; autoplayVersion++; push() }
 
     /** Goes up whenever the Home rows are rearranged, so Home lays itself out again. */
     var rowsVersion by mutableStateOf(0)

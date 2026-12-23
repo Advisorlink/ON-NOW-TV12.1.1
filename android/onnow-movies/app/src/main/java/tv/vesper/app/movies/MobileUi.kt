@@ -50,7 +50,7 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 // The phone version: upright, touch-first, tabs along the bottom. Same data, profiles and player as the TV app.
 
 private val mp = 16.dp
-private val M_TABS = listOf("home", "search", "movies", "series", "mylist").map { id -> TABS.first { it.id == id } }
+private val M_TABS = listOf("home", "search", "movies", "series", "calendar", "mylist").map { id -> TABS.first { it.id == id } }
 
 /** Two panes: side by side on a TV, stacked on a phone. */
 @Composable
@@ -80,6 +80,8 @@ fun MobileApp() {
         Nav.trailer?.let { FullTrailer(it) }
         Nav.launch?.let { MLaunch(it) }
         if (Nav.account) AccountPanel()
+        if (Nav.launch == null && !Nav.paused && !Nav.exitAsk && !Nav.account && !wide && !SpeedTest.open) NewEpisodes()
+        SpeedTestDialog()
         if (Nav.exitAsk) ExitAsk()
         Toast()
     }
@@ -244,8 +246,9 @@ fun MSearch() {
         Box(Modifier.padding(horizontal = mp)) { Field(q, { q = it.take(40) }, "Movies and TV shows", "search-input", onDone = { keys?.hide() }) }
         Spacer(Modifier.height(12.dp))
         when {
+            shown.length < 2 && Store.recents.isNotEmpty() -> { Kicker("Recent searches", Modifier.padding(start = mp, bottom = 8.dp)); RecentSearches(null) { q = it } }
             shown.length < 2 -> T("Type a film or show name. Results appear as you type.", 14.sp, FontWeight.Normal, Txt3, Modifier.padding(horizontal = mp, vertical = 10.dp), lines = 2)
-            else -> Loaded(res) { list -> if (list.isEmpty()) T("Nothing found for \"$shown\".", 14.sp, FontWeight.Normal, Txt3, Modifier.padding(horizontal = mp, vertical = 10.dp), lines = 2) else TitleGrid(list, "result") }
+            else -> Loaded(res) { list -> if (list.isEmpty()) T("Nothing found for \"$shown\".", 14.sp, FontWeight.Normal, Txt3, Modifier.padding(horizontal = mp, vertical = 10.dp), lines = 2) else TitleGrid(list, "result") { Store.addRecent(shown) } }
         }
     }
 }
@@ -406,6 +409,7 @@ private fun MActions(m: Meta, choose: () -> Unit) {
             MAct("Trailer", Lucide.Film, "detail-trailer") { Trailers.open(m.t) }
             MAct(if (saved) "In My List" else "My List", if (saved) Lucide.Check else Lucide.Plus, "detail-mylist-button", on = saved) { Store.toggleList(m.t); Nav.message = if (saved) "Removed from My List" else "Added to My List" }
             if (!series) MAct("Streams", Lucide.RefreshCw, "detail-choose-stream", onClick = choose)
+            if (series) Store.isFollowing(m.t.id).let { fol -> MAct(if (fol) "Following" else "Follow", if (fol) Lucide.BellRing else Lucide.Bell, "detail-follow", on = fol) { toggleFollow(ctx, m.t) } }
         }
     }
 }

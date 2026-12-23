@@ -185,9 +185,167 @@ async def search(q: str, authorization: Optional[str] = Header(default=None)) ->
     return {"ch": chs, "pr": [{"c": _ch(c), "p": _p(it, False)} for c, it in hits[:60]]}
 
 
+# ---------- catch-up: programmes that already went out, on the channels that keep an archive ----------
+_past: Dict[str, Any] = {}          # channel id -> {"at": when fetched, "rows": [...]}
+_replays: Dict[str, Any] = {"at": 0.0, "v": None, "busy": False, "part": None}
+_AT = re.compile(r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}(:\d{2})?$")
+
+
+def _archive() -> List[Dict[str, Any]]:
+    return [c for c in _channels() if str(c.get("tv_archive")) == "1"]
+
+
+def _days(c: Dict[str, Any]) -> int:
+    try:
+        return max(1, min(14, int(c.get("tv_archive_duration") or 1)))
+    except (TypeError, ValueError):
+        return 1
+
+
+def _b64(v: Any) -> str:
+    import base64
+    try:
+        return base64.b64decode(str(v or ""), validate=True).decode("utf-8", "replace").strip()
+    except Exception:  # noqa: BLE001 - some providers send plain text
+        return str(v or "").strip()
+
+
+_past_lock = asyncio.Lock()
+_past_state = {"last": 0.0, "users": 0}
+PAST_GAP = 2.3      # the provider answers "429 Too many attempts" when its listings are asked for faster than this
+
+
+def _past_file(sid: str) -> Path:
+    return KEPT / f"past_{sid}.json"
+
+
+async def _past_fetch(sid: str) -> Optional[list]:
+    """One paced request for a channel's past listings; None when the provider would not answer."""
+    p = instant_bundle._provider_from_env()
+    for attempt in range(2):
+        async with _past_lock:
+            wait = _past_state["last"] + PAST_GAP - time.time()
+            if wait > 0:
+                await asyncio.sleep(wait)
+            try:
+                r = await _http().get(f"{instant_bundle._base_url(p)}/player_api.php", params={"username": p["username"], "password": p["password"], "action": "get_simple_data_table", "stream_id": sid})
+                _past_state["last"] = time.time()
+                if r.status_code == 200:
+                    return (r.json() or {}).get("epg_listings") or []
+                if r.status_code == 429:
+                    _past_state["last"] = time.time() + 8
+            except (httpx.HTTPError, ValueError):
+                _past_state["last"] = time.time()
+    return None
+
+
+async def _past_rows(c: Dict[str, Any], user: bool = True) -> List[Dict[str, Any]]:
+    """What this channel showed inside its archive window, newest first. Asked from the provider, kept ten minutes."""
+    sid = str(c.get("stream_id"))
+    hit = _past.get(sid)
+    if not hit:
+        try:
+            hit = json.loads(_past_file(sid).read_text())
+            _past[sid] = hit
+        except (OSError, ValueError):
+            hit = None
+    if hit and time.time() - hit["at"] < 1800:
+        return hit["rows"]
+    rows: List[Dict[str, Any]] = []
+    if user:
+        _past_state["users"] += 1
+    try:
+        got = await _past_fetch(sid)
+    finally:
+        if user:
+            _past_state["users"] -= 1
+    if got is None:
+        if hit:
+            return hit["rows"]
+        raise HTTPException(503, "The catch-up list is busy. Try again in a moment.")
+    t = time.time()
+    lo = t - _days(c) * 86400
+    for it in got:
+        try:
+            a, b = int(it.get("start_timestamp") or 0), int(it.get("stop_timestamp") or 0)
+        except (TypeError, ValueError):
+            continue
+        if b > t or a < lo or b <= a or str(it.get("has_archive", "1")) == "0" or not _AT.match(str(it.get("start") or "")):
+            continue
+        rows.append({"t": _b64(it.get("title")) or "—", "s": a, "e": b, "at": str(it["start"])[:16], "d": _b64(it.get("description"))[:600]})
+    rows.sort(key=lambda x: -x["s"])
+    _past[sid] = {"at": t, "rows": rows}
+    try:
+        KEPT.mkdir(parents=True, exist_ok=True)
+        _past_file(sid).write_text(json.dumps(_past[sid]))
+    except OSError:
+        pass
+    return rows
+
+
+@router.get("/catchup")
+async def catchup(authorization: Optional[str] = Header(default=None)) -> List[Dict[str, Any]]:
+    """The channels that can be watched back, with how many days each keeps."""
+    _need(authorization)
+    return [dict(_ch(c), d=_days(c)) for c in _archive()]
+
+
+@router.get("/catchup/{cid}")
+async def catchup_channel(cid: str, authorization: Optional[str] = Header(default=None)) -> list:
+    _need(authorization)
+    c = _by_id().get(cid)
+    if not c or str(c.get("tv_archive")) != "1":
+        return []
+    return [[x["t"], x["s"] * 1000, x["e"] * 1000, x["at"], x["d"]] for x in await _past_rows(c)]
+
+
+def _sporty(name: str) -> bool:
+    return any(w in name.lower() for w in ("sport", "espn", "bein", "dazn", "tsn ", "eurosport", "tnt", "racing", "golf", "cricket"))
+
+
+async def _scan_replays() -> None:
+    """Goes round the catch-up channels one at a time (sport channels first), publishing what it has found as it goes."""
+    try:
+        out: List[Dict[str, Any]] = []
+        for c in sorted(_archive(), key=lambda c: not _sporty(str(c.get("name") or ""))):
+            while _past_state["users"] > 0:
+                await asyncio.sleep(0.5)
+            try:
+                rows = await _past_rows(c, user=False)
+            except HTTPException:
+                continue
+            name = str(c.get("name") or "")
+            sporty = _sporty(name)
+            for x in rows:
+                if x["e"] - x["s"] < 1500:
+                    continue
+                b = ios_live_sport._title_bucket(x["t"]) or ios_live_sport._rules(" " + x["t"].lower() + " " + name.lower() + " ") or ("other" if sporty else None)
+                if b:
+                    out.append({"ch": _ch(c), "t": x["t"], "s": x["s"] * 1000, "e": x["e"] * 1000, "at": x["at"], "b": b,
+                                "sport": ios_live_sport.LABEL.get(b, "Other Sport"), "col": ios_live_sport.COLOUR.get(b, "#8FA1BF")})
+            _replays["part"] = sorted(out, key=lambda x: -x["s"])[:600]
+        _replays.update(at=time.time(), v=_replays["part"] or [])
+    finally:
+        _replays["busy"] = False
+
+
+@router.get("/replays")
+async def replays(authorization: Optional[str] = Header(default=None)) -> Dict[str, Any]:
+    """Sport that already went out and can still be watched back. The first call starts the look-up and says so."""
+    _need(authorization)
+    if (_replays["v"] is None or time.time() - _replays["at"] > 900) and not _replays["busy"]:
+        _replays["busy"] = True
+        _replays["part"] = None
+        asyncio.create_task(_scan_replays())
+    v = _replays["part"] if _replays["busy"] and _replays["part"] is not None and (_replays["v"] is None or len(_replays["part"]) > len(_replays["v"])) else _replays["v"]
+    return {"ready": v is not None, "more": bool(_replays["busy"]), "l": v or []}
+
+
 class PlayIn(BaseModel):
     id: str
     mode: str = ""
+    at: str = ""      # catch-up: the programme's start as the provider wrote it
+    mins: int = 0     # catch-up: how long it ran
 
 
 KEPT = Path(tempfile.gettempdir()) / "onnow_ios_live"
@@ -235,8 +393,14 @@ async def play(body: PlayIn, authorization: Optional[str] = Header(default=None)
         raise HTTPException(404, "That channel is not on the list any more")
     _sweep()
     sid = secrets.token_urlsafe(18)
-    steady = body.mode == "steady"
-    _sessions[sid] = {"account": account, "src": instant_bundle._build_stream_url(p, c["stream_id"], ext="m3u8"), "list": "", "segs": {}, "seen": time.time(),
+    past = bool(body.at)
+    if past and (not _AT.match(body.at) or str(c.get("tv_archive")) != "1" or not 1 <= body.mins <= 600):
+        raise HTTPException(404, "That programme can't be watched back")
+    steady = body.mode == "steady" and not past
+    src = instant_bundle._build_stream_url(p, c["stream_id"], ext="m3u8")
+    if past:
+        src = f"{instant_bundle._base_url(p)}/timeshift/{p['username']}/{p['password']}/{body.mins}/{body.at[:10]}:{body.at[11:13]}-{body.at[14:16]}/{c['stream_id']}.m3u8"
+    _sessions[sid] = {"account": account, "src": src, "list": "", "segs": {}, "seen": time.time(), "cap": 8000 if past else 300,
                       "steady": re.sub(r"\W", "_", str(c["stream_id"])) if steady else ""}
     _keep(sid, _sessions[sid])
     return {"ok": True, "sid": sid, "url": f"/api/ioslive/{'steady' if steady else 'hls'}/{sid}/index.m3u8"}
@@ -273,7 +437,7 @@ async def _playlist(s: Dict[str, Any]) -> str:
                 s["segs"][key] = full
                 x = f"seg/{key}.ts"
             out.append(x)
-        while len(s["segs"]) > 300:
+        while len(s["segs"]) > s.get("cap", 300):
             s["segs"].pop(next(iter(s["segs"])))
         return "\n".join(out) + "\n"
     return ""

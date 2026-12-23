@@ -134,6 +134,52 @@ class ScreensTest {
         assertTrue("last chip is on screen", rule.onNodeWithTag("settings-engine-exo").getBoundsInRoot().let { it.right.value < 1280f && it.bottom.value < 720f })
     }
 
+    @Test fun recentSearchesCanBeDeleted() {
+        rule.runOnUiThread { Store.recents.clear(); Store.addRecent("AVATAR"); Store.addRecent("home alone"); Store.addRecent("avatar"); Nav.tab("search") }
+        org.junit.Assert.assertEquals(listOf("Avatar", "Home Alone"), Store.recents.toList())
+        rule.setContent { TvCanvas { App() } }
+        rule.onNodeWithTag("recent-searches").assertExists()
+        rule.onNodeWithTag("recent-0").assertExists(); rule.onNodeWithTag("recent-1").assertExists()
+        tap("recent-delete-0")
+        org.junit.Assert.assertEquals(listOf("Home Alone"), Store.recents.toList())
+        rule.onNodeWithTag("recent-1").assertDoesNotExist()
+        tap("recent-clear")
+        rule.onNodeWithTag("recent-searches").assertDoesNotExist()
+        assertTrue(Store.recents.isEmpty())
+    }
+
+    @Test fun calendarFollowingAndTopTools() {
+        val today = java.time.LocalDate.now()
+        val eps = Calendar.parse(org.json.JSONArray("""[{"imdb_id":"tt0413573","name":"Grey's Anatomy","network":"ABC","poster_path":"/p.jpg","episodes":[{"season":23,"episode":8,"name":"Later","air_date":"${today.plusDays(1)}"},{"season":23,"episode":7,"name":"Sooner","air_date":"$today"}]}]"""), emptyMap())
+        org.junit.Assert.assertEquals(listOf("S23E07", "S23E08"), eps.map { it.code })
+        org.junit.Assert.assertEquals("Today", Calendar.dayLabel(eps[0].date)); org.junit.Assert.assertEquals("Tomorrow", Calendar.dayLabel(eps[1].date))
+        rule.runOnUiThread { Store.following.clear(); Store.myList.clear(); Nav.tab("calendar") }
+        rule.setContent { TvCanvas { App() } }
+        rule.onNodeWithTag("calendar-empty").assertExists()
+        rule.runOnUiThread { Store.toggleFollow(Title("tt0413573", "series", "Grey's Anatomy", "")) }
+        rule.waitForIdle()
+        rule.onNodeWithTag("calendar-show-0").assertExists(); rule.onNodeWithTag("calendar-empty").assertDoesNotExist()
+        assertTrue(Store.isFollowing("tt0413573"))
+        val last = rule.onNodeWithTag("movies-nav-settings").getBoundsInRoot(); val tool = rule.onNodeWithTag("top-autoplay").getBoundsInRoot(); val me = rule.onNodeWithTag("account-button").getBoundsInRoot()
+        assertTrue("tools sit between the menu and the profile button: ${last.right} / ${tool.left} / ${me.left}", tool.left > last.right && rule.onNodeWithTag("top-boost").getBoundsInRoot().right < me.left)
+        val was = Store.autoplay
+        tap("top-autoplay"); assertTrue(Store.autoplay != was); tap("top-autoplay"); assertTrue(Store.autoplay == was)
+        tap("top-speedtest"); rule.onNodeWithTag("speed-test").assertExists()
+        tap("speed-test-close"); rule.onNodeWithTag("speed-test").assertDoesNotExist()
+        rule.runOnUiThread { Store.toggleFollow(Title("tt0413573", "series", "Grey's Anatomy", "")); Calendar.due = eps.take(1) }
+        rule.waitForIdle()
+        rule.onNodeWithTag("new-episodes").assertExists(); tap("new-episodes-close"); rule.onNodeWithTag("new-episodes").assertDoesNotExist()
+    }
+
+    @Test fun moviesHasCinemaChristmasAndHallmark() {
+        rule.runOnUiThread { Nav.tab("movies") }
+        rule.setContent { TvCanvas { App() } }
+        listOf("special-in-cinema", "special-christmas", "special-hallmark").forEach { rule.onNodeWithTag(it).assertExists() }
+        rule.runOnUiThread { Nav.tab("series") }
+        rule.waitForIdle()
+        rule.onNodeWithTag("special-hallmark").assertDoesNotExist()
+    }
+
     @Test fun signInCardSwitchesBetweenPhoneAndRemote() {
         rule.setContent { TvCanvas { TvLoginCard("https://onnowhub.com/signin.html?c=x", "waiting") } }
         rule.onNodeWithTag("phone-qr-code").assertExists(); rule.onNodeWithTag("login-qr-status").assertExists()

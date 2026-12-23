@@ -241,7 +241,7 @@
   function shut() { if (!pl) return; if (OTG.tv()) { pl.el.classList.add('dock'); pl.el.classList.remove('hide'); if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document); if (OTG.onDock) OTG.onDock(pl.ch); } else closePlayer(); }
   OTG.play = play; OTG.expand = expand; OTG.close = closePlayer; OTG.playing = function () { return pl && { ch: pl.ch, dock: pl.el.classList.contains('dock') }; }; OTG.signOut = function () { signOut(); }; OTG.settings = function () { settings(); };
   OTG.fit = function () { if (pl && pl.el.classList.contains('dock') && !OTG.tv()) closePlayer(); vp.content = pl && !OTG.tv() ? VPP : OTG.vp(); };
-  window.addEventListener('popstate', function () { if (pl && !pl.el.classList.contains('dock')) shut(); else if (window.onBack && window.onBack()) { try { history.pushState({}, ''); } catch (e) { } } });
+  window.addEventListener('popstate', function () { if (pl && !pl.el.classList.contains('dock')) shut(); else if (OTG.back && OTG.back()) { } else if (window.onBack && window.onBack()) { try { history.pushState({}, ''); } catch (e) { } } });
 
   /* ---------- reminders: shown while the app is open ---------- */
   setInterval(function () {
@@ -263,8 +263,8 @@
     play: function (id, scope) { play(id, scope); },
     fav: function (id) { var i = favs.indexOf(id), on = i < 0; if (on) favs.push(id); else favs.splice(i, 1); LS('live-favs', JSON.stringify(favs)); return on; },
     remind: function (id, title, s, e) { var k = id + ':' + s, on = !rems[k]; if (on) rems[k] = { id: id, name: (C[id] || {}).n || '', title: title, start: +s, stop: +e }; else delete rems[k]; LS('live-rem', JSON.stringify(rems)); return on; },
-    open: function (what) { if (what === 'settings') settings(); else if (what === 'reload') location.reload(); else say(what === 'catchup' ? 'Catch Up is coming to phones and tablets soon' : 'Standings, teams and replays are coming to phones and tablets soon'); },
-    game: function (json) { try { game(JSON.parse(json)); } catch (e) { } }
+    open: function (what) { if (what === 'settings') settings(); else if (what === 'reload') location.reload(); else if (what === 'catchup') OTG.catchup(); else OTG.hub(); },
+    game: function (json) { try { var g = JSON.parse(json); if (g.state === 'post' && OTG.replayGame) OTG.replayGame(g); else game(g); } catch (e) { } }
   };
   var ios = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1), alone = window.A2HS ? window.A2HS.alone : (navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches);
   function guide() {
