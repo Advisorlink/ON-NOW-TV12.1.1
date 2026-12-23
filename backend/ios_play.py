@@ -28,7 +28,7 @@ router = APIRouter(prefix="/api/ios", tags=["ios"])
 
 BASE = Path(tempfile.gettempdir()) / "onnow_ios_hls"
 for _old in (BASE.iterdir() if BASE.is_dir() else []):   # left behind by an earlier run; another process may be using the newer ones
-    if time.time() - _old.stat().st_mtime > 6 * 3600:
+    if _old.is_dir() and time.time() - _old.stat().st_mtime > 6 * 3600:
         shutil.rmtree(_old, ignore_errors=True)
 UA = "Vesper-ExoPlayer/2.7.43"
 AHEAD = 20        # segments prepared beyond the one the phone last asked for
@@ -170,6 +170,25 @@ async def play(body: PlayIn, authorization: Optional[str] = Header(default=None)
 
     for old in [k for k, v in _sessions.items() if v["account"] == account]:
         _close(old)
+    # One film at a time per customer, whichever process started the last one, and their line is taken back from Live TV on the phone.
+    mark = BASE / ("acct_" + re.sub(r"\W", "_", account)[:60])
+    waited = False
+    try:
+        prev = mark.read_text().strip()
+        if re.fullmatch(r"[\w-]{16,40}", prev) and (BASE / prev).is_dir():
+            (BASE / prev / "stop").touch()
+            waited = True
+    except OSError:
+        pass
+    try:
+        want = Path(tempfile.gettempdir()) / "onnow_ios_live" / "own" / re.sub(r"\W", "_", account)[:60] / "want.json"
+        if json.loads(want.read_text()).get("token"):
+            want.write_text(json.dumps({"token": ""}))
+            waited = True
+    except (OSError, ValueError):
+        pass
+    if waited:
+        await asyncio.sleep(1.5)
 
     url, info, source = "", {}, "direct"
     using = "direct"
@@ -243,6 +262,10 @@ async def play(body: PlayIn, authorization: Optional[str] = Header(default=None)
             "-hls_segment_filename", str(d / "s%05d.m4s"), str(d / "index.m3u8")]
     proc = await asyncio.create_subprocess_exec(*cmd, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE)
     _sessions[sid] = {"proc": proc, "dir": d, "account": account, "seen": time.time(), "last": 0, "stopped": False}
+    try:
+        mark.write_text(sid)
+    except OSError:
+        pass
 
     for _ in range(100):
         if (d / "index.m3u8").exists() and (d / "s00000.m4s").exists():

@@ -417,7 +417,14 @@ async def play(body: PlayIn, authorization: Optional[str] = Header(default=None)
     d = OWN / key
     d.mkdir(parents=True, exist_ok=True)
     was = _want(d)
-    handover = bool(was) and _age(d / "seen") < 25
+    try:   # a film this customer left playing on the phone lets go of the line
+        film = (Path(tempfile.gettempdir()) / "onnow_ios_hls" / f"acct_{key}").read_text().strip()
+        if re.fullmatch(r"[\w-]{16,40}", film) and (Path(tempfile.gettempdir()) / "onnow_ios_hls" / film).is_dir():
+            (Path(tempfile.gettempdir()) / "onnow_ios_hls" / film / "stop").touch()
+            was = was or film
+    except OSError:
+        pass
+    handover = bool(was)
     for f in d.iterdir():
         if not f.name.startswith(sid) and f.name not in ("want.json", "seen"):
             f.unlink(missing_ok=True)
