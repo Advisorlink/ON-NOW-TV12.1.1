@@ -94,7 +94,7 @@ async def boot(authorization: Optional[str] = Header(default=None)) -> Dict[str,
     cats = [{"id": str(c.get("id")), "name": c.get("name") or "", "n": counts.get(str(c.get("id")), 0)}
             for c in instant_bundle._state.get("categories") or [] if counts.get(str(c.get("id")))]
     first = next((c for c in chans if not str(c.get("name") or "").lstrip().startswith(("#", "="))), chans[0] if chans else None)
-    return {"user": account, "total": len(chans), "cats": cats, "first": _ch(first) if first else None}
+    return {"user": account, "total": len(chans), "cats": cats, "first": _ch(first) if first else None, "line": bool(await _line(account))}
 
 
 @router.get("/channels")
@@ -396,14 +396,39 @@ async def play(body: PlayIn, authorization: Optional[str] = Header(default=None)
     past = bool(body.at)
     if past and (not _AT.match(body.at) or str(c.get("tv_archive")) != "1" or not 1 <= body.mins <= 600):
         raise HTTPException(404, "That programme can't be watched back")
-    steady = body.mode == "steady" and not past
-    src = instant_bundle._build_stream_url(p, c["stream_id"], ext="m3u8")
+    line = await _line(account)
+    if not line:
+        return {"ok": False, "need": "line"}
+    base = instant_bundle._base_url(p)
+    state = await _line_state(line)
+    if state == "wrong":
+        return {"ok": False, "need": "line", "msg": "The Live TV login saved for you was not recognised. Enter it again."}
+    if state == "expired":
+        return {"ok": False, "msg": EXPIRED}
+    own_id = await _line_stream(line, c)
+    if not own_id:
+        return {"ok": False, "msg": "This channel isn't available on your Live TV line right now."}
     if past:
-        src = f"{instant_bundle._base_url(p)}/timeshift/{p['username']}/{p['password']}/{body.mins}/{body.at[:10]}:{body.at[11:13]}-{body.at[14:16]}/{c['stream_id']}.m3u8"
-    _sessions[sid] = {"account": account, "src": src, "list": "", "segs": {}, "seen": time.time(), "cap": 8000 if past else 300,
-                      "steady": re.sub(r"\W", "_", str(c["stream_id"])) if steady else ""}
+        src = f"{base}/timeshift/{line['username']}/{line['password']}/{body.mins}/{body.at[:10]}:{body.at[11:13]}-{body.at[14:16]}/{own_id}.m3u8"
+        _sessions[sid] = {"account": account, "src": src, "list": "", "segs": {}, "seen": time.time(), "cap": 8000, "steady": ""}
+        _keep(sid, _sessions[sid])
+        return {"ok": True, "sid": sid, "url": f"/api/ioslive/hls/{sid}/index.m3u8"}
+    key = re.sub(r"\W", "_", account)[:60]
+    d = OWN / key
+    d.mkdir(parents=True, exist_ok=True)
+    was = _want(d)
+    handover = bool(was) and _age(d / "seen") < 25
+    for f in d.iterdir():
+        if not f.name.startswith(sid) and f.name not in ("want.json", "seen"):
+            f.unlink(missing_ok=True)
+    (d / "want.json").write_text(json.dumps({"token": sid}))
+    (d / "seen").write_text("")
+    _sessions[sid] = {"account": account, "src": "", "list": "", "segs": {}, "seen": time.time(), "cap": 300, "steady": "", "own": key}
     _keep(sid, _sessions[sid])
-    return {"ok": True, "sid": sid, "url": f"/api/ioslive/{'steady' if steady else 'hls'}/{sid}/index.m3u8"}
+    task = asyncio.create_task(_own_feed(d, sid, f"{base}/live/{line['username']}/{line['password']}/{own_id}.ts", line, handover))
+    _feeds.add(task)
+    task.add_done_callback(_feeds.discard)
+    return {"ok": True, "sid": sid, "url": f"/api/ioslive/own/{sid}/index.m3u8"}
 
 
 async def _playlist(s: Dict[str, Any]) -> str:
@@ -618,6 +643,313 @@ async def steady_seg(sid: str, n: int):
     return FileResponse(f, media_type="video/mp2t", headers={"Cache-Control": "no-store"})
 
 
+# ---- Own line: every customer plays on their own Live TV line, exactly as their box does. The server takes the line's
+# continuous stream (the provider sends about 13 seconds up front, then real time) and cuts it into parts a phone can play.
+OWN = KEPT / "own"
+OWN_PART = 4.0
+OWN_KEEP = 8
+BUSY = "Sorry, you can only view one programme at a time between your phone and box with Live TV. For additional lines for multi use, contact Jason."
+EXPIRED = "Your Live TV line has run out. Contact Jason to renew it."
+_feeds: set = set()
+
+
+async def _line(account: str) -> Optional[Dict[str, str]]:
+    """The Live TV login saved on this customer's account."""
+    row = await reborn_cloud._db().vesper_accounts.find_one({"id": account}, {"_id": 0, "username": 1, "xtream_username": 1, "xtream_password": 1}) or {}
+    pw = (row.get("xtream_password") or "").strip()
+    u = (row.get("xtream_username") or row.get("username") or "").strip()
+    return {"username": u, "password": pw} if u and pw else None
+
+
+async def _line_state(line: Dict[str, str]) -> str:
+    """ok, wrong, expired, or unknown when the provider did not answer."""
+    p = instant_bundle._provider_from_env()
+    try:
+        r = await _http().get(f"{instant_bundle._base_url(p)}/player_api.php", params={"username": line["username"], "password": line["password"]})
+        if r.status_code in (401, 403, 404):
+            return "wrong"   # this provider answers an unknown login with a plain "not found" page
+        ui = (r.json() or {}).get("user_info") or {}
+    except (httpx.HTTPError, ValueError, AttributeError):
+        return "unknown"
+    if str(ui.get("auth")) != "1":
+        return "wrong"
+    exp = str(ui.get("exp_date") or "")
+    if str(ui.get("status") or "Active") != "Active" or (exp.isdigit() and int(exp) < time.time()):
+        return "expired"
+    return "ok"
+
+
+_line_lists: Dict[str, Dict[str, Any]] = {}
+
+
+async def _line_stream(line: Dict[str, str], c: Dict[str, Any]) -> Optional[str]:
+    """This channel's number on the customer's own line. The provider lists the same channels in the same order for
+    every line but numbers them differently, so the channel is found by its place in the list, checked by name."""
+    key = hashlib.sha1(line["username"].encode()).hexdigest()[:16]
+    hit = _line_lists.get(key)
+    f = KEPT / f"line_{key}.json"
+    if not hit and _age(f) < 6 * 3600:
+        try:
+            hit = _line_lists[key] = {"at": f.stat().st_mtime, "rows": json.loads(f.read_text())}
+        except (OSError, ValueError):
+            hit = None
+    if not hit or time.time() - hit["at"] > 6 * 3600:
+        p = instant_bundle._provider_from_env()
+        try:
+            r = await _http().get(f"{instant_bundle._base_url(p)}/player_api.php", params={"username": line["username"], "password": line["password"], "action": "get_live_streams"}, timeout=40)
+            rows = [[str(x.get("stream_id")), str(x.get("name") or "").strip()] for x in (r.json() if r.status_code == 200 else []) if isinstance(x, dict) and x.get("stream_id") is not None]
+        except (httpx.HTTPError, ValueError):
+            rows = []
+        if len(rows) < 50:
+            if not hit:
+                return None
+        else:
+            hit = _line_lists[key] = {"at": time.time(), "rows": rows}
+            try:
+                KEPT.mkdir(parents=True, exist_ok=True)
+                f.write_text(json.dumps(rows))
+            except OSError:
+                pass
+    rows = hit["rows"]
+    name = str(c.get("name") or "").strip()
+    chans = _channels()
+    at = next((i for i, x in enumerate(chans) if x is c), -1)
+    if 0 <= at < len(rows) and rows[at][1] == name:
+        return rows[at][0]
+    same = [r[0] for r in rows if r[1] == name]
+    if not same:
+        return None
+    nth = sum(1 for x in chans[:max(at, 0)] if str(x.get("name") or "").strip() == name)
+    return same[min(nth, len(same) - 1)]
+
+
+def _want(d: Path) -> str:
+    try:
+        return str(json.loads((d / "want.json").read_text()).get("token") or "")
+    except (OSError, ValueError):
+        return ""
+
+
+def _age(f: Path) -> float:
+    try:
+        return time.time() - f.stat().st_mtime
+    except OSError:
+        return 1e9
+
+
+class _Cutter:
+    """Cuts a continuous MPEG-TS stream into parts that each start on a key picture."""
+
+    def __init__(self) -> None:
+        self.buf = bytearray()
+        self.seg = bytearray()
+        self.pat = b""
+        self.pmt = b""
+        self.pmt_pid = -1
+        self.vpid = -1
+        self.t0: Optional[int] = None
+        self.v0: Optional[int] = None
+        self.keys = 0
+
+    def feed(self, data: bytes) -> List[tuple]:
+        buf = self.buf
+        buf += data
+        out: List[tuple] = []
+        i, n = 0, len(buf)
+        while i + 188 <= n:
+            if buf[i] != 0x47:
+                j = buf.find(b"\x47", i + 1)
+                i = j if j >= 0 else n
+                continue
+            b1 = buf[i + 1]
+            pid = ((b1 & 0x1F) << 8) | buf[i + 2]
+            start = b1 & 0x40
+            if pid == 0:
+                self.pat = bytes(buf[i:i + 188])
+                if start and buf[i + 3] & 0x10:
+                    o = i + 5 + buf[i + 4] + 8
+                    while o + 4 <= i + 184:
+                        if (buf[o] << 8) | buf[o + 1]:
+                            self.pmt_pid = ((buf[o + 2] & 0x1F) << 8) | buf[o + 3]
+                            break
+                        o += 4
+            elif pid == self.pmt_pid:
+                if start:
+                    self.pmt = bytes(buf[i:i + 188])
+            elif start:
+                afc = (buf[i + 3] >> 4) & 3
+                o = i + 4
+                key = False
+                if afc & 2:
+                    al = buf[i + 4]
+                    key = al > 0 and bool(buf[i + 5] & 0x40)
+                    o += 1 + al
+                if afc & 1 and o + 14 <= i + 188 and buf[o] == 0 and buf[o + 1] == 0 and buf[o + 2] == 1 and 0xE0 <= buf[o + 3] <= 0xEF and buf[o + 7] & 0x80:
+                    if self.vpid < 0:
+                        self.vpid = pid
+                    if pid == self.vpid:
+                        pts = ((buf[o + 9] >> 1) & 7) << 30 | buf[o + 10] << 22 | (buf[o + 11] >> 1) << 15 | buf[o + 12] << 7 | buf[o + 13] >> 1
+                        if self.v0 is None:
+                            self.v0 = pts
+                        if key:
+                            self.keys += 1
+                        elif not self.keys and ((pts - self.v0) & 0x1FFFFFFFF) > 8 * 90000:
+                            key = True   # this stream does not mark its key pictures: cut on any picture
+                        if key:
+                            if self.t0 is None:
+                                self.t0 = pts
+                                self.seg = bytearray(self.pat + self.pmt)
+                            else:
+                                secs = ((pts - self.t0) & 0x1FFFFFFFF) / 90000
+                                if secs >= OWN_PART or len(self.seg) > 40_000_000:
+                                    out.append((bytes(self.seg), secs if secs < 30 else OWN_PART))
+                                    self.seg = bytearray(self.pat + self.pmt)
+                                    self.t0 = pts
+            if self.t0 is not None:
+                self.seg += buf[i:i + 188]
+            i += 188
+        del buf[:i]
+        return out
+
+
+async def _own_feed(d: Path, token: str, url: str, line: Dict[str, str], handover: bool) -> None:
+    """Runs while this customer is watching: holds their one connection to the provider and writes the parts to disk."""
+    segs: List[tuple] = []
+    n, brk, gone, closes, refused = 0, False, 0, [], 0
+
+    def live() -> bool:
+        return _want(d) == token and _age(d / "seen") < 25
+
+    async def fail() -> None:
+        state = await _line_state(line)
+        (d / f"{token}.err").write_text(EXPIRED if state in ("expired", "wrong") else BUSY)
+
+    try:
+        if handover:
+            await asyncio.sleep(1.5)   # the channel this customer was on lets go of the line first
+        while live():
+            cut = _Cutter()
+            got = 0
+            try:
+                async with _http().stream("GET", url, timeout=httpx.Timeout(12, connect=8)) as r:
+                    if r.status_code != 200:
+                        refused += 1
+                        if refused >= 2:
+                            await fail()
+                            return
+                        await asyncio.sleep(2)
+                        continue
+                    checked = time.time()
+                    async for chunk in r.aiter_bytes(65536):
+                        for data, secs in cut.feed(chunk):
+                            tmp = d / f"{token}_{n}.tmp"
+                            tmp.write_bytes(data)
+                            tmp.replace(d / f"{token}_{n}.ts")
+                            segs.append((n, secs, brk))
+                            n, brk, got = n + 1, False, got + 1
+                            while len(segs) > OWN_KEEP:
+                                old = segs.pop(0)
+                                gone += 1 if old[2] else 0
+                                (d / f"{token}_{old[0]}.ts").unlink(missing_ok=True)
+                            text = ["#EXTM3U", "#EXT-X-VERSION:3", f"#EXT-X-TARGETDURATION:{max(int(x[1]) + 1 for x in segs)}", f"#EXT-X-MEDIA-SEQUENCE:{segs[0][0]}", f"#EXT-X-DISCONTINUITY-SEQUENCE:{gone}"]
+                            for x in segs:
+                                text += (["#EXT-X-DISCONTINUITY"] if x[2] else []) + [f"#EXTINF:{x[1]:.3f},", f"seg/{x[0]}.ts"]
+                            tmp = d / f"{token}.m3u8.tmp"
+                            tmp.write_text("\n".join(text) + "\n")
+                            tmp.replace(d / f"{token}.m3u8")
+                        if time.time() - checked > 1:
+                            checked = time.time()
+                            if not live():
+                                return
+            except httpx.HTTPError:
+                pass
+            if not live():
+                return
+            # The provider ended the stream. Once can be a hiccup; again and again means the line is in use somewhere else.
+            closes = [t for t in closes if time.time() - t < 90] + [time.time()]
+            if len(closes) >= 3 or (got == 0 and len(closes) >= 2):
+                await fail()
+                return
+            brk = True
+            await asyncio.sleep(1)
+    finally:
+        for f in (d.iterdir() if d.is_dir() else []):
+            if f.name.startswith(token) and not f.name.endswith(".err"):
+                f.unlink(missing_ok=True)
+
+
+def _own_dir(sid: str) -> Optional[Path]:
+    s = _sess(sid)
+    return OWN / s["own"] if s and s.get("own") else None
+
+
+def _own_problem(d: Path, sid: str) -> str:
+    try:
+        return (d / f"{sid}.err").read_text()
+    except OSError:
+        return "" if _want(d) == sid else BUSY
+
+
+@router.get("/own/{sid}/index.m3u8")
+async def own_list(sid: str):
+    d = _own_dir(sid)
+    if not d:
+        raise HTTPException(404, "gone")
+    f = d / f"{sid}.m3u8"
+    for _ in range(50):   # the first request waits here for the first parts
+        why = _own_problem(d, sid)
+        if why:
+            raise HTTPException(409, why)
+        try:
+            (d / "seen").write_text("")
+            text = f.read_text()
+            if text.count("#EXTINF") >= 2:
+                return Response(text, media_type="application/vnd.apple.mpegurl", headers={"Cache-Control": "no-store"})
+        except OSError:
+            pass
+        await asyncio.sleep(0.4)
+    raise HTTPException(502, "The channel is not answering")
+
+
+@router.get("/own/{sid}/seg/{n}.ts")
+async def own_seg(sid: str, n: int):
+    d = _own_dir(sid)
+    f = d / f"{sid}_{n}.ts" if d else None
+    if not f or not f.is_file():
+        raise HTTPException(404, "gone")
+    return FileResponse(f, media_type="video/mp2t", headers={"Cache-Control": "no-store"})
+
+
+@router.get("/own/{sid}/state")
+async def own_state(sid: str) -> Dict[str, Any]:
+    d = _own_dir(sid)
+    why = _own_problem(d, sid) if d else ""
+    return {"ok": not why, "msg": why}
+
+
+class LineIn(BaseModel):
+    username: str
+    password: str
+
+
+@router.post("/line")
+async def save_line(body: LineIn, authorization: Optional[str] = Header(default=None)) -> Dict[str, Any]:
+    """A customer whose account has no Live TV login saved enters it once; it is checked with the provider, then kept on their account."""
+    account = _need(authorization)
+    line = {"username": body.username.strip()[:80], "password": body.password.strip()[:80]}
+    if not line["username"] or not line["password"]:
+        raise HTTPException(400, "Enter your Live TV username and password")
+    state = await _line_state(line)
+    if state == "wrong":
+        raise HTTPException(400, "That Live TV login was not recognised. Check it and try again.")
+    if state == "expired":
+        raise HTTPException(400, EXPIRED)
+    if state != "ok":
+        raise HTTPException(503, "Couldn't check that login right now. Try again in a moment.")
+    await reborn_cloud._db().vesper_accounts.update_one({"id": account}, {"$set": {"xtream_username": line["username"], "xtream_password": line["password"]}})
+    return {"ok": True}
+
+
 _SPEED_BLOCK = secrets.token_bytes(4 * 1024 * 1024)
 
 
@@ -639,5 +971,8 @@ async def note(body: dict, authorization: Optional[str] = Header(default=None)) 
 
 @router.post("/stop/{sid}")
 async def stop(sid: str) -> Dict[str, Any]:
+    d = _own_dir(sid)
+    if d and _want(d) == sid:
+        (d / "want.json").write_text(json.dumps({"token": ""}))   # lets go of the customer's line straight away
     _sessions.pop(sid, None)
     return {"ok": True}

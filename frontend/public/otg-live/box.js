@@ -55,6 +55,26 @@
   var APPLE_SVG = '<svg viewBox="0 0 24 24"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>';
   /* ---------- sign in ---------- */
   function signOut() { tok = ''; LS('tok', null); closePlayer(); login(); }
+  // Asked once, when no Live TV login is saved on the customer's account: every customer plays on their own line.
+  function askLine(done, why, cancel) {
+    if (document.querySelector('.ov')) return;
+    var d = document.createElement('form'); d.className = 'ov'; d.style.zIndex = 9000; d.setAttribute('data-testid', 'line-page');
+    d.innerHTML = '<h1 style="line-height:1.15">Enter your Live TV login</h1><p>' + esc(why || 'Use the same Live TV username and password as on your box. You only need to do this once.') + '</p>' +
+      '<input name="u" placeholder="Live TV username" autocapitalize="none" autocorrect="off" autocomplete="off" data-testid="line-username"><input name="p" type="password" placeholder="Live TV password" autocomplete="off" data-testid="line-password">' +
+      '<button class="go press" type="submit" data-testid="line-submit">Save and watch</button><button class="press" type="button" data-testid="line-cancel" style="margin-top:10px;background:none;border:0;color:#9aa3bd;font:inherit;font-size:14px;padding:12px">Not now</button><div class="er" data-testid="line-error" role="alert"></div>';
+    document.body.appendChild(d);
+    d.querySelector('[data-testid=line-cancel]').onclick = function () { d.remove(); if (cancel) cancel(); else if (pl) closePlayer(); };
+    d.onsubmit = function (e) {
+      e.preventDefault(); var err = d.querySelector('.er');
+      if (!d.u.value.trim() || !d.p.value.trim()) { err.textContent = 'Enter your Live TV username and password'; return; }
+      err.textContent = 'Checking';
+      fetch(API + '/line', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify({ username: d.u.value.trim(), password: d.p.value.trim() }) })
+        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return [r.status, j]; }); }).then(function (x) {
+          if (x[0] === 200) { d.remove(); done(); } else err.textContent = (x[1] && typeof x[1].detail === 'string' && x[1].detail) || 'Could not save that login. Try again.';
+        }).catch(function () { err.textContent = 'No connection. Try again.'; });
+    };
+  }
+  OTG.askLine = askLine;
   function login() {
     if (document.querySelector('.ov')) return;
     var d = document.createElement('form'); d.className = 'ov'; d.setAttribute('data-testid', 'login-page');
@@ -139,11 +159,11 @@
     el.innerHTML = '<video playsinline webkit-playsinline autoplay x-webkit-airplay="allow" data-testid="player-video"></video><div class="xmsg" data-testid="player-message"></div><div class="xdg" data-testid="player-report"></div><div class="xpc">' +
       '<div class="xpt"><button data-c="x" data-testid="player-close">' + IC.back + '</button><i class="xlg"></i><div class="xti"><b data-testid="player-channel"></b><span data-testid="player-programme"></span></div><button data-c="fav" data-testid="player-fav">' + IC.star + '</button></div>' +
       '<div class="xpm"><button data-c="prev" data-testid="player-prev">' + IC.prev + '</button><button class="xpp" data-c="pp" data-testid="player-play-pause">' + IC.pause + '</button><button data-c="next" data-testid="player-next">' + IC.next + '</button></div>' +
-      '<div class="xpb"><span class="xlv"><i></i>LIVE</span><div class="xbar"><i style="width:0"></i></div><span class="xtl"></span><button data-c="sw" data-testid="player-swap" class="xsw"></button><button data-c="m" data-testid="player-mute">' + IC.vol + '</button><button data-c="air" data-testid="player-airplay" style="display:none">' + IC.air + '</button><button data-c="fs" data-testid="player-fullscreen">' + IC.full + '</button></div></div>';
+      '<div class="xpb"><span class="xlv"><i></i>LIVE</span><div class="xbar"><i style="width:0"></i></div><span class="xtl"></span><button data-c="m" data-testid="player-mute">' + IC.vol + '</button><button data-c="air" data-testid="player-airplay" style="display:none">' + IC.air + '</button><button data-c="fs" data-testid="player-fullscreen">' + IC.full + '</button></div></div>';
     if (dock) el.classList.add('dock'); document.body.appendChild(el);
     var v = el.querySelector('video'), q = function (s) { return el.querySelector(s); };
     try { var unlock = v.play(); if (unlock && unlock.catch) unlock.catch(function () { }); } catch (e) { }   // inside the tap, so the phone lets sound start later
-    var p = pl = { el: el, v: v, ch: ch, steady: LS('live-player') !== 'standard', base: '', queue: (lists[scope] || []).slice(), tries: 0, at: -1, still: 0, stalls: [], restarts: 0, waitAt: 0, probed: 0 };
+    var p = pl = { el: el, v: v, ch: ch, steady: true, base: '', queue: (lists[scope] || []).slice(), tries: 0, at: -1, still: 0, stalls: [], restarts: 0, waitAt: 0, probed: 0 };
     if (!p.queue.some(function (c) { return c.id === id; })) { p.queue = [ch]; if (ch.c) get('/channels?cat=' + encodeURIComponent(ch.c)).then(function (l) { if (pl === p && keep(l).some(function (c) { return c.id === p.ch.id; })) p.queue = l; }).catch(function () { }); }
     if (v.webkitShowPlaybackTargetPicker) q('[data-c=air]').style.display = '';
     function msg(t, spin) { q('.xmsg').innerHTML = t || spin ? (spin ? '<div class="xsp"></div>' : '') + esc(t || '') : ''; }
@@ -157,11 +177,11 @@
     }
     function bar() { var c = p.cur; q('.xbar i').style.width = c ? Math.max(0, Math.min(1, (Date.now() - c[1]) / Math.max(1, c[2] - c[1]))) * 100 + '%' : '0'; q('.xtl').textContent = c ? Math.max(1, Math.round((c[2] - Date.now()) / 60000)) + ' min left' : ''; }
     function start() {
-      clearTimeout(p.retryT); msg(p.tries ? 'Reconnecting' : 'Loading ' + p.ch.n + (p.steady ? ' on the Smooth player' : ''), 1); var c = p.ch; swLabel();
+      clearTimeout(p.retryT); q('.xmsg').style.top = ''; msg(p.tries ? 'Reconnecting' : 'Loading ' + p.ch.n, 1); var c = p.ch;
       if (p.hls) { p.hls.destroy(); p.hls = null; }
       if (p.sid) { fetch(API + '/stop/' + p.sid, { method: 'POST' }).catch(function () { }); p.sid = ''; }
-      fetch(API + '/play', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify({ id: c.id, mode: p.steady ? 'steady' : '' }) }).then(function (r) { if (r.status === 401) { signOut(); throw 0; } return r.json(); }).then(function (d) {
-        if (pl !== p || p.ch !== c) return; if (!d.ok) throw 0; p.sid = d.sid; p.base = d.url.replace('index.m3u8', '');
+      fetch(API + '/play', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify({ id: c.id }) }).then(function (r) { if (r.status === 401) { signOut(); throw 0; } return r.json(); }).then(function (d) {
+        if (pl !== p || p.ch !== c) return; if (d.need === 'line') { msg(''); askLine(function () { if (pl === p && p.ch === c) { p.tries = 0; start(); } }, d.msg); return; } if (!d.ok && d.msg) { halt(d.msg); return; } if (!d.ok) throw 0; p.sid = d.sid; p.base = d.url.replace('index.m3u8', '');
         if (APPLE && v.canPlayType('application/vnd.apple.mpegurl')) { v.src = d.url; v.play().catch(function () { if (pl === p && v.paused) { msg('Tap play to start'); q('[data-c=pp]').innerHTML = IC.play; el.classList.remove('hide'); } }); }
         else {
           var mk = function () { if (pl !== p || p.ch !== c) return; p.hls = new window.Hls({ liveSyncDurationCount: 3 }); p.hls.loadSource(d.url); p.hls.attachMedia(v); p.hls.on(window.Hls.Events.MANIFEST_PARSED, function () { v.play().catch(function () { }); }); p.hls.on(window.Hls.Events.ERROR, function (e, x) { if (x.fatal) again(); }); };
@@ -172,12 +192,12 @@
     // Works out why the picture keeps stopping and shows a short code the viewer can read out.
     function report(why) {
       if (pl !== p || !p.sid || Date.now() - p.probed < 30000) return; p.probed = Date.now();
-      var c = p.ch, sid = p.sid, base = p.base, t0 = Date.now(), out = { why: why, ch: c.id, name: c.n, player: p.steady ? 'smooth' : 'standard' };
+      var c = p.ch, sid = p.sid, base = p.base, t0 = Date.now(), out = { why: why, ch: c.id, name: c.n, player: 'own' };
       var ahead = 0; try { for (var i = 0; i < v.buffered.length; i++) if (v.buffered.start(i) <= v.currentTime + .5 && v.buffered.end(i) > v.currentTime) ahead = v.buffered.end(i) - v.currentTime; } catch (e) { }
       var tail = ' B' + Math.round(ahead) + ' W' + p.stalls.length + ' R' + p.restarts;
       function done(code, line) {
         if (pl !== p || p.ch !== c) return; out.code = code + tail; out.line = line || '';
-        q('.xdg').innerHTML = esc(line || 'This channel keeps stopping.') + (p.steady ? '' : ' Try Swap player below.') + '<b>Code ' + (p.steady ? 'M ' : '') + esc(out.code) + '</b>';
+        q('.xdg').innerHTML = esc(line || 'This channel keeps stopping.') + (p.steady ? '' : ' Try Swap player below.') + '<b>Code ' + esc(out.code) + '</b>';
         out.ua = UAS.slice(0, 200); out.home = !!(navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches)); out.net = (navigator.connection && navigator.connection.effectiveType) || '';
         fetch(API + '/note', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify(out) }).catch(function () { });
       }
@@ -210,8 +230,19 @@
         });
       }).catch(function () { done('N0', 'The request to the server was blocked or dropped.'); });
     }
-    function swLabel() { q('[data-c=sw]').innerHTML = IC.swap + '<span>' + (p.steady ? 'Smooth' : 'Standard') + '</span>'; }
+    // Stops for good with a reason on screen (the line is in use on the box, or has run out). Play tries again.
+    function halt(t) {
+      clearTimeout(p.retryT); p.tries = 99; if (p.hls) { p.hls.destroy(); p.hls = null; }
+      if (p.sid) { fetch(API + '/stop/' + p.sid, { method: 'POST' }).catch(function () { }); p.sid = ''; }
+      v.removeAttribute('src'); try { v.load(); } catch (e) { }
+      q('.xmsg').style.top = '27%'; q('.xmsg').innerHTML = '<span data-testid="player-stopped">' + esc(t) + '</span>'; q('.xdg').innerHTML = ''; q('[data-c=pp]').innerHTML = IC.play; el.classList.remove('hide'); clearTimeout(p.hideT);
+    }
     function again() {
+      if (pl !== p || p.tries > 6) return; var sid = p.sid;
+      if (!sid) return again2();
+      fetch(p.base + 'state', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) { if (pl !== p || p.sid !== sid) return; if (d.ok) again2(); else halt(d.msg); }).catch(function () { if (pl === p && p.sid === sid) again2(); });
+    }
+    function again2() {
       if (pl !== p) return; p.tries++; p.restarts++; if (p.played) report('restart');
       if (p.tries > 6) { msg('This channel is not answering right now. Try another channel.'); el.classList.remove('hide'); return; }
       msg('Reconnecting', 1); clearTimeout(p.retryT); p.retryT = setTimeout(start, Math.min(6000, 1200 * p.tries));
@@ -236,10 +267,9 @@
       var b = e.target.closest('[data-c]'); if (!b) { if (el.classList.contains('hide')) wake(); else if (!v.paused) el.classList.add('hide'); return; }
       wake(); var a = b.dataset.c;
       if (a === 'x') { if (history.state && history.state.pl) history.back(); else shut(); }
-      else if (a === 'pp') { if (v.paused) { p.tries = 0; v.play().catch(function () { }); start(); } else v.pause(); }   // live: play again joins the live picture, not where it was paused
+      else if (a === 'pp') { if (v.paused || p.tries > 6) { p.tries = 0; v.play().catch(function () { }); start(); } else v.pause(); }   // live: play again joins the live picture, not where it was paused
       else if (a === 'prev') step(-1); else if (a === 'next') step(1);
       else if (a === 'm') { v.muted = !v.muted; b.innerHTML = v.muted ? IC.mute : IC.vol; }
-      else if (a === 'sw') { p.steady = !p.steady; LS('live-player', p.steady ? 'steady' : 'standard'); p.tries = 0; p.stalls = []; p.restarts = 0; p.played = 0; p.waitAt = 0; p.probed = 0; q('.xdg').innerHTML = p.steady ? 'Smooth player on. The picture runs about 20 seconds behind live so it can ride out a weak connection.' : 'Standard player on. Closest to live.'; setTimeout(function () { if (pl === p && !p.probed) q('.xdg').innerHTML = ''; }, 6000); start(); }
       else if (a === 'air') v.webkitShowPlaybackTargetPicker();
       else if (a === 'fav') { var on = window.Box.fav(p.ch.id); b.classList.toggle('on', on); }
       else if (a === 'fs') { var fe = document.fullscreenElement || document.webkitFullscreenElement, rq = el.requestFullscreen || el.webkitRequestFullscreen; if (fe) (document.exitFullscreen || document.webkitExitFullscreen).call(document); else if (rq) { try { var pr = rq.call(el); if (pr && pr.catch) pr.catch(function () { }); } catch (x) { } } else if (v.webkitEnterFullscreen) v.webkitEnterFullscreen(); }

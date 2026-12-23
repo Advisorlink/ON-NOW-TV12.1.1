@@ -103,7 +103,7 @@
       clearTimeout(p.retryT); msg(p.tries ? 'Reconnecting' : 'Loading ' + x[0], 1);
       if (p.hls) { p.hls.destroy(); p.hls = null; }
       fetch(API + '/play', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + LS('tok') }, body: JSON.stringify({ id: ch.id, at: x[3], mins: Math.max(1, Math.round((x[2] - x[1]) / 60000)) }) }).then(function (r) { if (r.status === 401) { closePast(); OTG.signOut(); throw 0; } return r.json(); }).then(function (d) {
-        if (pp !== p) return; if (!d.ok) throw 0; p.sid = d.sid;
+        if (pp !== p) return; if (d.need === 'line') { msg(''); OTG.askLine(function () { if (pp === p) start(); }, d.msg, leave); return; } if (!d.ok && d.msg) { p.tries = 99; msg(d.msg); return; } if (!d.ok) throw 0; p.sid = d.sid;
         var ready = function () { if (pp !== p) return; if (p.want > 5) { try { v.currentTime = p.want; } catch (e) { } } v.play().catch(function () { if (pp === p && v.paused) { msg('Tap play to start'); q('[data-c=pp]').innerHTML = IC.play; el.classList.remove('hide'); } }); };
         if (APPLE && v.canPlayType('application/vnd.apple.mpegurl')) { v.src = d.url; v.addEventListener('loadedmetadata', ready, { once: true }); }
         else {

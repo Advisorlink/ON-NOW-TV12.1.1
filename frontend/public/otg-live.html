@@ -186,10 +186,10 @@ svg{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2;stroke-lin
  </div>
  <nav id="tabs" data-testid="mobile-tabs"></nav>
 </div>
-<script src="otg-live/logos.js?v=1798041577"></script>
-<script src="hub-assets/a2hs.js?v=1798041577"></script>
-<script src="otg-live/box.js?v=1798041577"></script>
-<script src="otg-live/more.js?v=1798041577"></script>
+<script src="otg-live/logos.js?v=1798043180"></script>
+<script src="hub-assets/a2hs.js?v=1798043180"></script>
+<script src="otg-live/box.js?v=1798043180"></script>
+<script src="otg-live/more.js?v=1798043180"></script>
 <script>
 const P=d=>'<svg viewBox="0 0 24 24">'+d+'</svg>';
 const I={home:P('<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>'),guide:P('<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M7 13h4M7 17h7"/>'),
@@ -248,7 +248,7 @@ function paintHero(){const c=S.hero;if(!c)return;const n=S.now[c.id],cur=n&&n.v&
   '<div class="acts"><button class="pill vio press" data-play="'+esc(c.id)+'" data-scope="'+esc(S.favs.has(c.id)?'__fav__':c.c)+'" data-testid="hero-watch-button">'+I.play+'Watch live</button><button class="pill press" data-sheet="'+esc(c.id)+'" data-testid="hero-guide-button">'+I.guide+'Schedule</button></div></div>';
  if(cur&&S.heroFor!=cur[0]){S.heroFor=cur[0];ask('art',cur[0]).then(u=>{if(u&&S.heroFor==cur[0]){S.heroArt=u;const a=$('hero-art');if(a)a.style.backgroundImage='url('+u+')'}})}}
 async function home(){const b=S.boot,h=$('home');S.hero=b.hero;S.C[b.hero&&b.hero.id]=b.hero;
- h.innerHTML='<div class="top"><img class="otg" data-testid="on-the-go-logo" src="otg-live/otg.png?v=1798041577" alt="On The Go" onerror="this.outerHTML=\'<div class=&quot;mark&quot;>\'+I.tv+\'</div>\'"><div class="brand"><b>Live TV</b></div><button class="rnd press" data-open="settings" data-testid="settings-button">'+I.gear+'</button></div>'+
+ h.innerHTML='<div class="top"><img class="otg" data-testid="on-the-go-logo" src="otg-live/otg.png?v=1798043180" alt="On The Go" onerror="this.outerHTML=\'<div class=&quot;mark&quot;>\'+I.tv+\'</div>\'"><div class="brand"><b>Live TV</b></div><button class="rnd press" data-open="settings" data-testid="settings-button">'+I.gear+'</button></div>'+
   '<div class="hero" id="hero" data-testid="home-hero"></div>'+
   '<button class="won press" data-won="1" data-testid="home-whats-on-live"><i class="dot"></i>What\'s On Live<em id="won-n" hidden></em></button>'+
   '<div class="hs" style="margin-top:14px;gap:8px"><button class="chip press" data-tab="guide" data-testid="home-chip-guide">'+I.guide+'TV Guide</button><button class="chip press" data-tab="sports" data-testid="home-chip-sports">'+I.trophy+'Sports Hub</button><button class="chip press" data-open="catchup" data-testid="home-chip-catchup">'+I.back+'Catch Up</button><button class="chip press" data-tab="favs" data-testid="home-chip-favs">'+I.star+'Favourites</button></div>'+
@@ -392,5 +392,5 @@ setInterval(()=>{if(document.hidden)return;const ids=new Set();document.querySel
  $('q-ic').innerHTML=I.search;document.querySelector('[data-close]').innerHTML=I.x;document.querySelector('[data-mode=list]').innerHTML=I.list+'List';document.querySelector('[data-mode=grid]').innerHTML=I.grid+'Timeline';
  const b=S.boot=await ask('boot');S.favs=new Set(b.favs);S.cn={};b.cats.forEach(c=>S.cn[c.id]=c.name);S.rem=new Set(b.reminders);await home();tab('home')})();
 </script>
-<script src="otg-live/tv.js?v=1798041577"></script>
+<script src="otg-live/tv.js?v=1798043180"></script>
 </body></html>
