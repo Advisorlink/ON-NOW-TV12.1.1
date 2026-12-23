@@ -190,6 +190,7 @@ stage.addEventListener('click', function (e) {
   if ((c = e.target.closest('[data-b]'))) return pushScr(brandScr(hubs[c.dataset.b]));
   if ((c = e.target.closest('[data-go]'))) { var g = c.dataset.go; if (g === 'movies' || g === 'series') goTab(g); else pushScr(g === 'boxsets' ? boxSets() : rails('Anime', function () { return get('/api/tmdb/anime?limit=40').then(function (d) { return (d.rails || []).map(function (r) { return { title: r.title || '', kicker: (r.eyebrow || '').split('· ')[1] || 'Anime', items: uniq((r.data || []).map(function (o) { return tmdbT(o); })) }; }).filter(function (r) { return r.items.length; }); }); })); return; }
   if ((c = e.target.closest('[data-person]'))) return pushScr(person(c.dataset.person, c.dataset.name));
+  if (e.target.closest('[data-wt]')) return wtScreen();
   if (e.target.closest('[data-account]')) return dialog('Account', 'Signed in as ' + user, 'Watching as ' + (profile ? profile.name : '') + '. Profiles, Continue Watching and My List are the same as ON NOW TV V2.', [['p', 'Profiles', I.user, 'pri', 'switch-profile'], ['o', 'Sign out', I.out, '', 'sign-out-button']].concat(installEv ? [['i', 'Install as an app', I.add, '', 'install-app-2']] : []).concat([ ['x', 'Close', '', '', 'account-close']]), function (a) { if (a === 'i') install(); else if (a === 'p') { profile = null; LS('profile', ''); boot(); } else if (a === 'o') signOut(); }, 'account-dialog');
 });
 
@@ -198,7 +199,7 @@ var art = null;
 function getArt() { return art ? Promise.resolve(art) : get('/api/collections/logos').then(function (d) { art = d.data || {}; return art; }).catch(function () { return {}; }); }
 var SHELVES = [['Popular Movies', 'Movies', 'movie', 'top'], ['Popular TV Shows', 'Series', 'series', 'top'], ['New Movies', 'Fresh this year', 'movie', 'year'], ['New TV Shows', 'Fresh this year', 'series', 'year'], ['Featured Movies', 'Highly rated', 'movie', 'imdbRating'], ['Featured TV Shows', 'Highly rated', 'series', 'imdbRating']];
 builders.home = function () {
-  var s = el('<div class="top"><span class="lg" data-testid="on-the-go-logo"><img src="' + LOGO + '" alt="On The Go"><i></i></span><span></span><button class="av press" data-account data-testid="account-button">' + esc((profile.name[0] || '?').toUpperCase()) + '</button></div><div id="hero" style="min-height:236rem"></div><div class="lane" style="gap:8rem;padding-top:14rem">' + chip('Box Sets', false, 'data-go="boxsets"', 'home-chip-boxsets') + chip('Anime', false, 'data-go="anime"', 'home-chip-anime') + chip('Movies', false, 'data-go="movies"', 'home-chip-movies') + chip('TV Shows', false, 'data-go="series"', 'home-chip-series') + '</div><div id="rows" style="display:flex;flex-direction:column"></div>', 'scr');
+  var s = el('<div class="top"><span class="lg" data-testid="on-the-go-logo"><img src="' + LOGO + '" alt="On The Go"><i></i></span><span></span><button class="av press" data-wt data-testid="party-open" style="margin-right:10rem;color:#fff">' + WTI + '</button><button class="av press" data-account data-testid="account-button">' + esc((profile.name[0] || '?').toUpperCase()) + '</button></div><div id="hero" style="min-height:236rem"></div><div class="lane" style="gap:8rem;padding-top:14rem">' + chip('Box Sets', false, 'data-go="boxsets"', 'home-chip-boxsets') + chip('Anime', false, 'data-go="anime"', 'home-chip-anime') + chip('Movies', false, 'data-go="movies"', 'home-chip-movies') + chip('TV Shows', false, 'data-go="series"', 'home-chip-series') + '</div><div id="rows" style="display:flex;flex-direction:column"></div>', 'scr');
   s.setAttribute('data-testid', 'home-screen');
   var rows = $('#rows', s), n = 0;
   function shelf(title, kicker, fn, o) { var box = el(shelfHead(title, kicker) + '<div class="b" style="min-height:183rem">' + spinner + '</div>'); box.style.order = n++; rows.appendChild(box); fn().then(function (list) { if (!list.length) return box.remove(); $('.b', box).innerHTML = lane(list.slice(0, o && o.rank ? 10 : 30).map(function (t, i) { return poster(t, { rank: o && o.rank ? i + 1 : 0, tv: true, tag: (o && o.tag || 'row') + '-' + i }); })); }).catch(function () { box.remove(); }); }
@@ -287,7 +288,7 @@ function detail(seed) {
     else {
       var res = resumeFor(t.id), nx = series ? upNext(m) : null, code = nx ? 'S' + ('0' + nx.season).slice(-2) + 'E' + ('0' + nx.number).slice(-2) : '';
       var label = res && series && nx ? 'Resume ' + code : res && !series ? 'Resume' : series && nx ? 'Play ' + code : 'Play', saved = inList(t.id);
-      h += '<div style="padding:16rem 16rem 0"><button class="play press" data-testid="detail-play-button">' + I.play + label + '</button>' + (res && !series && res.dur > 0 ? '<div class="mono" style="margin-top:8rem;font-size:9rem;letter-spacing:1.6rem;color:var(--brandhi)">' + Math.max(1, Math.round((res.dur - res.pos) / 60000)) + ' min left</div>' : '') + '<div class="acts"><button class="press" data-testid="detail-trailer">' + I.movies + 'Trailer</button><button class="press' + (saved ? ' on' : '') + '" data-testid="detail-mylist-button">' + (saved ? I.check + 'In My List' : I.plus + 'My List') + '</button></div></div>';
+      h += '<div style="padding:16rem 16rem 0"><button class="play press" data-testid="detail-play-button">' + I.play + label + '</button>' + (res && !series && res.dur > 0 ? '<div class="mono" style="margin-top:8rem;font-size:9rem;letter-spacing:1.6rem;color:var(--brandhi)">' + Math.max(1, Math.round((res.dur - res.pos) / 60000)) + ' min left</div>' : '') + '<div class="acts"><button class="press" data-testid="detail-trailer">' + I.movies + 'Trailer</button><button class="press" data-testid="detail-party-button">' + WTI + 'Watch Together</button><button class="press' + (saved ? ' on' : '') + '" data-testid="detail-mylist-button">' + (saved ? I.check + 'In My List' : I.plus + 'My List') + '</button></div></div>';
       if (t.synopsis) h += '<div class="syn c2' + (more ? ' more' : '') + '" data-testid="detail-synopsis">' + esc(t.synopsis) + '</div>';
       if (series) {
         var seasons = m.episodes.map(function (e) { return e.season; }).filter(function (v, i, a) { return a.indexOf(v) === i; }), eps = m.episodes.filter(function (e) { return e.season === season; });
@@ -309,6 +310,7 @@ function detail(seed) {
     if ((c = e.target.closest('[data-se]'))) { season = +c.dataset.se; draw(); }
     else if (e.target.closest('.syn')) { more = !more; draw(); }
     else if (e.target.closest('[data-testid="detail-mylist-button"]')) toggleList(Object.assign({}, m.t, { tmdb: m.t.tmdb || seed.tmdb }));
+    else if (e.target.closest('[data-testid="detail-party-button"]')) wtHost(m, m.t.type === 'series' && m.episodes.length ? upNext(m) : null);
     else if (e.target.closest('[data-testid="detail-trailer"]')) trailer(Object.assign({}, m.t, { tmdb: m.t.tmdb || seed.tmdb }));
     else if ((c = e.target.closest('[data-ep]'))) { var ep = m.episodes.filter(function (x) { return x.id === c.dataset.ep; })[0]; startPlay(m, ep, false); }
     else if (e.target.closest('.play')) {
@@ -330,8 +332,87 @@ function trailer(t) {
   }).catch(function () { toast('No trailer for ' + t.name + ' yet'); });
 }
 
+/* ---------- Watch Together: the same rooms, codes and messages the boxes use, so a phone and a box can share a party ---------- */
+var WTI = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:19rem;height:19rem"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>';
+var WT = { code: '', role: '', ws: null, id: '', off: 0, rtt: 1e9, st: null, onState: null, opened: '', scr: null, pick: null, err: '' };
+function wtNow() { return Date.now() + WT.off; }
+function wtSend(o) { try { if (WT.ws && WT.ws.readyState === 1) WT.ws.send(JSON.stringify(o)); } catch (e) {} }
+/** Where the host is in the film right now, in ms: their last reported place plus the time since they reported it. */
+function wtTarget(st) { return st.status === 'playing' && st.server_ms ? st.position_ms + Math.min(5000, Math.max(0, wtNow() - st.server_ms)) : st.position_ms; }
+function wtSock() {
+  var ws = WT.ws = new WebSocket(location.origin.replace(/^http/, 'ws') + '/api/watch-party/ws/' + WT.code), ping = function () { if (WT.ws === ws) wtSend({ type: 'ping', t1: Date.now() }); };
+  ws.onopen = function () {
+    var h = { type: 'hello', role: WT.role, name: profile.name, avatar: profile.avatarId || '' }; if (WT.id) h.member_id = WT.id; wtSend(h);
+    if (WT.role === 'host' && WT.pick && !(WT.st && WT.st.stream)) wtSend({ type: 'pick', payload: wtPickInfo() });
+    for (var i = 0; i < 5; i++) setTimeout(ping, i * 220); clearInterval(WT.pingT); WT.pingT = setInterval(ping, 30000);
+  };
+  ws.onmessage = function (e) {
+    if (WT.ws !== ws) return; var m = jp(e.data, null); if (!m) return;
+    if (m.type === 'pong') { var t3 = Date.now(), rtt = t3 - m.t1; if (rtt >= 0 && rtt < 5000 && rtt < WT.rtt) { WT.rtt = rtt; WT.off = Math.round(((m.server_ms - m.t1) + (m.server_ms - t3)) / 2); } }
+    else if (m.type === 'joined') WT.id = m.member_id;
+    else if (m.type === 'error') { toast('That party has ended'); wtLeave(); }
+    else if (m.type === 'state') { WT.st = m; wtDraw(); if (WT.onState) WT.onState(m); else wtFollow(m); }
+  };
+  ws.onclose = function () { if (WT.ws !== ws) return; WT.ws = null; clearInterval(WT.pingT); wtDraw(); clearTimeout(WT.reT); if (WT.code) WT.reT = setTimeout(function () { if (WT.code && !WT.ws) wtSock(); }, 2000); };
+}
+function wtJoin(code, role) { wtLeave(); WT.code = code; WT.role = role; wtSock(); clearInterval(WT.tick); WT.tick = setInterval(function () { if (WT.code && WT.scr && !WT.scr.isConnected && !$('.player') && !launchEl) wtLeave(); }, 1000); }
+function wtLeave() { var ws = WT.ws; WT.ws = null; WT.code = ''; WT.role = ''; WT.id = ''; WT.st = null; WT.opened = ''; WT.pick = null; WT.onState = null; WT.rtt = 1e9; WT.off = 0; clearInterval(WT.pingT); clearInterval(WT.tick); clearTimeout(WT.reT); if (ws) try { ws.close(); } catch (e) {} wtDraw(); }
+function wtPickInfo() { var m = WT.pick.m, ep = WT.pick.ep, t = m.t; return { title: ep ? t.name + ' · S' + ('0' + ep.season).slice(-2) + 'E' + ('0' + ep.number).slice(-2) : t.name, poster: t.poster, year: t.year, media_type: t.type === 'series' ? 'tv' : 'movie', tmdb_id: t.tmdb || 0 }; }
+/** Host: open a room for this film or episode. */
+function wtHost(m, ep) {
+  if (WT.code && WT.role === 'host') { WT.pick = { m: m, ep: ep }; wtSend({ type: 'pick', payload: wtPickInfo() }); return wtScreen(); }
+  toast('Starting a party…');
+  api('/api/watch-party/create', { method: 'POST', body: '{}' }).then(function (d) { if (!d.code) throw 0; wtJoin(d.code, 'host'); WT.pick = { m: m, ep: ep }; wtScreen(); }).catch(function () { toast('Couldn\'t start a party right now. Check the internet and try again'); });
+}
+/** Host: tell everyone which film it is, then open the player. Each member plays their own copy of it, kept in step. */
+function wtStart() {
+  if (!WT.pick || !WT.ws || !WT.id || !WT.st) return; var m = WT.pick.m, ep = WT.pick.ep, t = m.t, sid = ep ? ep.id : t.id;
+  var s = { url: 'onnow-own://' + sid, title: wtPickInfo().title, type: t.type, imdb_id: t.id, poster: t.poster || '', backdrop: (ep && ep.thumb) || t.backdrop || '', synopsis: (ep && ep.overview) || t.synopsis || '', year: t.year || '', rating: t.rating || '', runtime: m.runtime || '', cw_id: sid, position_ms: 0 };
+  if (ep) { s.season = ep.season; s.episode = ep.number; s.episode_title = ep.name; }
+  WT.opened = s.url; wtSend({ type: 'stream', payload: s }); startPlay(m, ep, true, true);
+}
+/** Guest: follow the host into the film as soon as they start it. */
+function wtFollow(st) {
+  var s = st.stream; if (WT.role !== 'guest' || !s || !s.url || st.status === 'lobby' || WT.opened === s.url || $('.player')) return;
+  WT.opened = s.url; var id = (s.imdb_id || '').split(':')[0], cw = s.cw_id || s.imdb_id || '';
+  if (id.indexOf('tt') !== 0) return toast('The host\'s pick can\'t be opened on this phone');
+  launchFor({ poster: s.poster, backdrop: s.backdrop }, s.title || 'Watch Together', 'Joining the party', s.backdrop, function () { wtLeave(); });
+  Cat.meta(s.type === 'series' || cw.indexOf(':') > 0 ? 'series' : 'movie', id).then(function (m) { if (!WT.code) return closeLaunch(); startPlay(m, m.episodes.filter(function (x) { return x.id === cw; })[0] || null, true, true); }).catch(function () { closeLaunch(); toast('Couldn\'t open the host\'s pick right now'); });
+}
+function wtScreen() { if (!WT.scr || !WT.scr.isConnected) { WT.scr = el('', 'scr'); WT.scr.setAttribute('data-testid', 'party-screen'); WT.scr.onclick = wtClick; pushScr(WT.scr); } WT.err = ''; wtDraw(); }
+function wtDraw() {
+  var s = WT.scr; if (!s || !s.isConnected) return; var st = WT.st, h = '<div class="mh">' + backChip + '<br><span class="mono kick">Watch Together</span>';
+  var btn = 'height:50rem;border-radius:99rem;width:100%;text-align:center;margin-top:12rem;font-size:15rem;font-weight:700;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.07)';
+  if (!WT.code) {
+    var typed = ($('#wtc', s) || {}).value || '';
+    h += '<h1>Join a party</h1></div><div style="padding:6rem 16rem"><p style="color:var(--t2);font-size:14rem;line-height:1.45">Enter the 6-character code from the host\'s screen. You\'ll watch the same thing at the same moment, wherever you are.</p>' +
+      '<input id="wtc" maxlength="6" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="CODE" data-testid="party-code-input" style="width:100%;height:58rem;margin-top:16rem;border-radius:14rem;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.18);color:#fff;text-align:center;font-size:26rem;font-weight:800;letter-spacing:8rem;text-transform:uppercase">' +
+      '<button class="play press" data-wtc="join" data-testid="party-join-submit" style="margin-top:14rem">Join</button><div data-testid="party-error" role="alert" style="min-height:20rem;margin-top:10rem;color:#FF8E6B;font-size:13rem">' + esc(WT.err) + '</div>' +
+      '<p style="margin-top:22rem;color:var(--t3,#8b93ad);font-size:13rem;line-height:1.45">To host a party, open any film or show and tap Watch Together.</p></div>';
+    s.innerHTML = h; $('#wtc', s).value = typed; return;
+  }
+  var host = WT.role === 'host', mv = host && WT.pick ? wtPickInfo() : st && st.movie, mem = (st && st.members) || [], ok = !!(WT.pick && WT.ws && WT.id && st);
+  h += '<h1 data-testid="party-code" style="letter-spacing:6rem">' + esc(WT.code) + '</h1></div><div style="padding:6rem 16rem 30rem"><p style="color:var(--t2);font-size:14rem;line-height:1.45">' + (host ? 'Share this code. Friends open Watch Together on their phone or box and enter it.' : 'You\'re in. The film starts on this phone the moment the host presses start.') + '</p>' +
+    '<div style="display:flex;gap:12rem;align-items:center;margin-top:16rem;padding:12rem;border-radius:14rem;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1)">' + (mv && mv.poster ? '<i class="img" style="width:54rem;height:80rem;border-radius:8rem;flex:none;background-image:url(&quot;' + esc(wimg(mv.poster, 'w185')) + '&quot;)"></i>' : '') + '<div><span class="mono kick">' + (mv ? 'Watching' : 'Nothing chosen yet') + '</span><div data-testid="party-movie" style="font-size:16rem;font-weight:700;margin-top:4rem">' + esc(mv ? mv.title : host ? 'Open a film or show and tap Watch Together' : 'The host is choosing') + '</div></div></div>' +
+    '<div class="mono kick" style="margin-top:18rem">' + (WT.ws ? mem.length + ' in the party' : 'Reconnecting') + '</div><div style="display:flex;flex-wrap:wrap;gap:8rem;margin-top:8rem">' + mem.map(function (x) { return '<span data-testid="party-member" style="padding:8rem 14rem;border-radius:99rem;background:rgba(255,255,255,.07);border:1px solid ' + (x.is_host ? 'var(--brandhi)' : 'rgba(255,255,255,.14)') + ';font-size:13rem;font-weight:600">' + esc(x.name) + (x.is_host ? ' · Host' : '') + '</span>'; }).join('') + '</div>' +
+    (st && st.stream_error && !host ? '<div style="margin-top:12rem;color:#FF8E6B;font-size:13rem">The host couldn\'t find a working copy. Waiting for another pick.</div>' : '') +
+    (host ? '<button class="play press" data-wtc="start" data-testid="party-start" style="margin-top:20rem' + (ok ? '' : ';opacity:.45') + '"' + (ok ? '' : ' disabled') + '>' + I.play + (WT.pick && !ok ? 'Connecting…' : 'Start for everyone') + '</button>' : '<div data-testid="party-waiting" style="margin-top:20rem;color:var(--t2);font-size:14rem">Waiting for the host to press start…</div>') +
+    '<button class="press" data-wtc="leave" data-testid="party-leave" style="' + btn + '">Leave party</button></div>';
+  s.innerHTML = h;
+}
+function wtClick(e) {
+  var c = e.target.closest('[data-wtc]'); if (!c) return; var a = c.dataset.wtc;
+  if (a === 'leave') { wtLeave(); toast('You left the party'); }
+  else if (a === 'start') wtStart();
+  else if (a === 'join') {
+    var code = ($('#wtc', WT.scr).value || '').trim().toUpperCase(); if (code.length !== 6) { WT.err = 'A party code has 6 letters and numbers'; return wtDraw(); }
+    WT.err = 'Joining'; wtDraw();
+    api('/api/watch-party/state/' + encodeURIComponent(code)).then(function (d) { if (d.error) { WT.err = 'No party with the code ' + code + '. Check it with the host'; return wtDraw(); } wtJoin(code, 'guest'); wtDraw(); }).catch(function () { WT.err = 'Couldn\'t reach the party. Check the internet and try again'; wtDraw(); });
+  }
+}
+
 /* ---------- playing ---------- */
-function openPlay(t) { launchFor(t, t.name, '', t.backdrop, null); Cat.imdbFor(t).then(function (id) { if (!id) throw 0; return Cat.meta(t.type, id); }).then(function (m) { var r = resumeFor(m.t.id); startPlay(m, m.t.type === 'series' ? upNext(m) : null, false, r); }).catch(function () { closeLaunch(); toast('Couldn\'t open ' + t.name + ' right now'); }); }
+function openPlay(t) { launchFor(t, t.name, '', t.backdrop, null); Cat.imdbFor(t).then(function (id) { if (!id) throw 0; return Cat.meta(t.type, id); }).then(function (m) { var r = resumeFor(m.t.id); startPlay(m, m.t.type === 'series' ? upNext(m) : null, false); }).catch(function () { closeLaunch(); toast('Couldn\'t open ' + t.name + ' right now'); }); }
 function resumeCw(e) { launchFor({ poster: e.poster, backdrop: e.backdrop }, e.label ? e.title + ' · ' + e.label : e.title, '', e.backdrop, null); Cat.meta(e.type, e.id.split(':')[0]).then(function (m) { startPlay(m, m.episodes.filter(function (x) { return x.id === e.id; })[0] || null, false); }).catch(function () { closeLaunch(); toast('Couldn\'t open ' + e.title + ' right now'); }); }
 var launchEl = null;
 function isApple() { return ios || /^((?!chrome|android|crios).)*safari/i.test(navigator.userAgent); }
@@ -348,16 +429,16 @@ var fmt = function (s) { s = Math.max(0, Math.floor(s)); var h = Math.floor(s / 
    and the film is ready seconds after their tap: every tap marks this element as allowed while it is idle. */
 var VID = document.createElement('video'); VID.setAttribute('playsinline', ''); VID.setAttribute('webkit-playsinline', ''); VID.setAttribute('data-testid', 'player-video');
 document.addEventListener('click', function () { if (!isApple() || VID.getAttribute('src') || VID.src || !VID.paused) return; try { var r = VID.play(); if (r && r.catch) r.catch(function () {}); VID.pause(); } catch (e) {} }, true);
-function startPlay(m, ep, fresh) {
+function startPlay(m, ep, fresh, party) {
   var t = m.t, sid = ep ? ep.id : t.id, code = ep ? 'S' + ('0' + ep.season).slice(-2) + 'E' + ('0' + ep.number).slice(-2) : '';
-  var c = cw.filter(function (x) { return x.id === sid; })[0], at = fresh || !c ? 0 : c.pos / 1000, dead = false;
-  launchFor(t, ep ? t.name + ' · ' + code : t.name, m.runtime, (ep && ep.thumb) || t.backdrop, function () { dead = true; });
-  var p = el('<video playsinline webkit-playsinline data-testid="player-video"></video><div class="pwait" hidden><div class="spin"></div></div><div class="dock"><button class="pb cl" data-c="x" data-testid="player-close">' + I.x + '</button><div class="info">' + (t.poster ? '<i class="cov img"' + bgi(wimg(t.poster, 'w342')) + '></i>' : '') + '<div><h2 class="one">' + esc(t.name) + '</h2>' + (ep ? '<div class="me" style="color:#5DC8FF;font-weight:700">S' + ep.season + ' E' + ep.number + '  ·  ' + esc(ep.name) + '</div>' : '') + '<div class="ab c2">' + esc((ep && ep.overview) || t.synopsis) + '</div><div class="me">' + esc([t.year, m.runtime ? 'Runtime ' + m.runtime : ''].filter(Boolean).join('  ·  ')) + '</div></div></div><div class="scrub"><span id="cur">0:00</span><div class="track" data-testid="player-seek"><i><s></s></i><b></b></div><span id="rem">-0:00</span></div><div class="ctl"><button class="pb" data-c="b" data-testid="player-back10">' + I.rew + '10s</button><button class="pb big" data-c="p" data-testid="player-playpause">' + I.pause + '</button><button class="pb" data-c="f" data-testid="player-fwd10">' + I.fwd + '10s</button><span class="vol"><button class="pb" data-c="m" data-testid="player-mute">' + I.vol + '</button><input type="range" min="0" max="1" step="0.05" value="1" data-testid="player-volume"></span><span class="sp"></span><button class="pp" data-c="n" data-testid="player-next" hidden>' + I.next + 'Next episode</button><button class="pp" data-c="sw" data-testid="player-swap">' + I.swap + 'Swap stream</button><button class="pp" data-c="cc" data-testid="player-subs">' + I.cc + 'Subs</button><button class="pp" data-c="au" data-testid="player-audio">' + I.note + '<span id="aul">Audio</span></button><button class="pb" data-c="i" data-testid="player-info">' + I.info + '</button><button class="pb" data-c="set" data-testid="player-settings">' + I.cog + '</button><button class="pb" data-c="fs" data-testid="player-fullscreen">' + I.full + '</button></div></div><div class="cue" data-testid="player-subtitle" hidden></div>', 'player');
+  var c = cw.filter(function (x) { return x.id === sid; })[0], at = party ? (WT.st ? wtTarget(WT.st) / 1000 : 0) : fresh || !c ? 0 : c.pos / 1000, dead = false;
+  launchFor(t, ep ? t.name + ' · ' + code : t.name, party ? 'Watch Together · getting everyone ready' : m.runtime, (ep && ep.thumb) || t.backdrop, function () { dead = true; if (party) wtLeave(); });
+  var p = el('<video playsinline webkit-playsinline data-testid="player-video"></video><div class="pwait" hidden><div class="spin"></div></div><div class="dock"><button class="pb cl" data-c="x" data-testid="player-close">' + I.x + '</button><div class="info">' + (t.poster ? '<i class="cov img"' + bgi(wimg(t.poster, 'w342')) + '></i>' : '') + '<div><h2 class="one">' + esc(t.name) + '</h2>' + (ep ? '<div class="me" style="color:#5DC8FF;font-weight:700">S' + ep.season + ' E' + ep.number + '  ·  ' + esc(ep.name) + '</div>' : '') + '<div class="ab c2">' + esc((ep && ep.overview) || t.synopsis) + '</div><div class="me">' + esc([t.year, m.runtime ? 'Runtime ' + m.runtime : ''].filter(Boolean).join('  ·  ')) + '</div></div></div><div class="scrub"><span id="cur">0:00</span><div class="track" data-testid="player-seek"><i><s></s></i><b></b></div><span id="rem">-0:00</span></div><div class="ctl"><button class="pb" data-c="b" data-testid="player-back10">' + I.rew + '10s</button><button class="pb big" data-c="p" data-testid="player-playpause">' + I.pause + '</button><button class="pb" data-c="f" data-testid="player-fwd10">' + I.fwd + '10s</button><span class="vol"><button class="pb" data-c="m" data-testid="player-mute">' + I.vol + '</button><input type="range" min="0" max="1" step="0.05" value="1" data-testid="player-volume"></span><span class="sp"></span><button class="pp" data-c="n" data-testid="player-next" hidden>' + I.next + 'Next episode</button><button class="pp" data-c="sw" data-testid="player-swap">' + I.swap + 'Swap stream</button><button class="pp" data-c="cc" data-testid="player-subs">' + I.cc + 'Subs</button><button class="pp" data-c="au" data-testid="player-audio">' + I.note + '<span id="aul">Audio</span></button><button class="pb" data-c="i" data-testid="player-info">' + I.info + '</button><button class="pb" data-c="set" data-testid="player-settings">' + I.cog + '</button><button class="pb" data-c="fs" data-testid="player-fullscreen">' + I.full + '</button></div></div><div class="cue" data-testid="player-subtitle" hidden></div><div class="mono" data-testid="party-badge" hidden style="position:absolute;top:calc(var(--st, 0px) + 14 * var(--u));left:50%;transform:translateX(-50%);z-index:3;padding:calc(9 * var(--u)) calc(20 * var(--u));border-radius:99px;background:rgba(6,11,20,.66);border:1px solid rgba(255,255,255,.2);font-size:max(9px,calc(15 * var(--u)));letter-spacing:.14em;white-space:nowrap;pointer-events:none"></div>', 'player');
   p.setAttribute('data-testid', 'player');
   var v0 = $('video', p); v0.parentNode.replaceChild(VID, v0); VID.muted = false; VID.style.objectFit = '';
   var offs = [], von = function (e, f) { VID.addEventListener(e, f); offs.push([e, f]); }, purl = '', relost = 0;
   var v = VID, dock = $('.dock', p), wait = $('.pwait', p), track = $('.track', p), ses = '', start = 0, dur = 0, hls = null, drag = null, hideT, lastSave = 0, shown = false;
-  var nextEp = ep ? m.episodes[m.episodes.indexOf(ep) + 1] : null; if (nextEp) $('[data-c="n"]', p).hidden = false;
+  var nextEp = ep && !party ? m.episodes[m.episodes.indexOf(ep) + 1] : null; if (nextEp) $('[data-c="n"]', p).hidden = false;
   var pos = function () { return start + (v.currentTime || 0); };
   function size() { var w = window.innerWidth, tall = window.innerHeight > w; p.classList.toggle('tall', tall); p.style.setProperty('--u', (w / (tall ? 900 : 1890)) + 'px'); }
   function wake() { dock.classList.remove('hide'); clearTimeout(hideT); hideT = setTimeout(function () { if (!v.paused && !drag) dock.classList.add('hide'); }, 4000); }
@@ -403,9 +484,39 @@ function startPlay(m, ep, fresh) {
   }
   var speed = function () { return hls ? hls.bandwidthEstimate / 1000 : 0; };
   function tell(what) { api('/api/ios/note', { method: 'POST', body: JSON.stringify({ what: what || 'stalls', kbps: kbps, cap: cap, id: sid, title: t.name, stalls: stalls, at: Math.round(pos()), source: src, video: codec, speed: hls ? Math.round(hls.bandwidthEstimate / 1000) : 0, net: (navigator.connection || {}).effectiveType || '', ua: navigator.userAgent }) }).catch(function () {}); }
+  /* Watch Together: the host's player sets the pace; everyone else is held to it to within a fraction of a second. */
+  var prep = !!party, hbT = 0, cdT = 0, lastJump = 0, stuck = 0, held = false, lastPos = at, badge = $('[data-testid="party-badge"]', p), isHost = party && WT.role === 'host', lastState = 0;
+  function say(x) { badge.hidden = false; badge.textContent = 'PARTY · ' + WT.code + ' · ' + x; }
+  function sync(st) {
+    if (dead || !party || !st) return; var n = (st.members || []).length; lastState = Date.now();
+    if (prep || !ses) return say(st.status === 'playing' ? 'CATCHING UP' : 'GETTING READY');
+    var tgt = wtTarget(st) / 1000, d = pos() - tgt;
+    if (st.status === 'paused') { clearTimeout(cdT); v.playbackRate = 1; if (!v.paused && !(isHost && held)) v.pause(); if (!isHost && Math.abs(d) > 0.35) to(tgt); say(isHost && held ? 'WAITING FOR YOUR CONNECTION' : 'PAUSED'); }
+    else if (st.status === 'countdown') {
+      clearTimeout(cdT); v.playbackRate = 1; if (Math.abs(pos() - st.position_ms / 1000) > 0.35) to(st.position_ms / 1000); say('STARTING');
+      cdT = setTimeout(function () { if (!dead && v.paused) v.play().catch(function () {}); say(n + ' WATCHING'); }, Math.max(0, st.at_ms - wtNow()));
+    } else if (st.status === 'playing') {
+      say(n + ' WATCHING'); if (isHost) return;
+      if (!(st.members || []).some(function (x) { return x.is_host; })) { v.playbackRate = 1; return say('THE HOST HAS LEFT'); }
+      if (v.paused) v.play().catch(function () {});
+      if (v.seeking || v.readyState < 3) return;
+      if (Math.abs(d) > 2.5) { v.playbackRate = 1; if (Date.now() - lastJump > 4000) { lastJump = Date.now(); to(tgt + 0.4); } }
+      else v.playbackRate = Math.abs(d) < 0.04 ? 1 : Math.min(1.3, Math.max(0.7, 1 - d * 0.5));
+      p.setAttribute('data-drift', Math.round(d * 1000));
+    } else say('GETTING READY');
+  }
+  if (party) {
+    WT.onState = sync;
+    hbT = setInterval(function () {
+      if (!dead && !isHost && Date.now() - lastState > 1500) v.playbackRate = 1;
+      if (dead || !isHost || prep) return; var st = WT.st || {};
+      if (ses && !v.paused && !v.seeking && v.readyState >= 3) { stuck = 0; held = false; lastPos = pos(); wtSend({ type: 'playing_now', position_ms: Math.round(lastPos * 1000) }); }
+      else if (st.status === 'playing' && (!ses || !v.paused) && (stuck += 500) >= 1500 && !held) { held = true; wtSend({ type: 'pause', position_ms: Math.round(lastPos * 1000) }); }
+    }, 500);
+  }
   function save() { if (ses && dur > 0 && pos() > 5) record(sid, m, code, pos() * 1000, dur * 1000); }
   function stop() { if (ses) fetch('/api/ios/stop/' + ses, { method: 'POST' }).catch(function () {}); ses = ''; if (hls) { hls.destroy(); hls = null; } else if (v.getAttribute('src')) { v.removeAttribute('src'); v.load(); } }
-  function close(msg) { dead = true; clearTimeout(wd); offs.forEach(function (o) { v.removeEventListener(o[0], o[1]); }); try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (e) {} if (stalls > 3) tell(); if (hls && frags > 6 && q === 'auto' && !pick) LS('cap', Math.max(700, Math.min(2500, Math.round(speed() * 0.7)))); save(); stop(); clearTimeout(hideT); window.removeEventListener('resize', size); v.pause(); v.removeAttribute('src'); v.load(); p.remove(); closeLaunch(); if (msg) toast(msg); refresh(); }
+  function close(msg) { dead = true; clearTimeout(wd); offs.forEach(function (o) { v.removeEventListener(o[0], o[1]); }); try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (e) {} if (stalls > 3) tell(); if (hls && frags > 6 && q === 'auto' && !pick) LS('cap', Math.max(700, Math.min(2500, Math.round(speed() * 0.7)))); save(); stop(); clearTimeout(hideT); if (party) { clearInterval(hbT); clearTimeout(cdT); v.playbackRate = 1; if (WT.onState === sync) { WT.onState = null; if (shown) { wtLeave(); if (!msg) msg = 'You left the party'; } else if (isHost) { wtSend({ type: 'stream_error', reason: 'no_streams' }); WT.opened = ''; } } } window.removeEventListener('resize', size); v.pause(); v.removeAttribute('src'); v.load(); p.remove(); closeLaunch(); if (msg) toast(msg); refresh(); }
   var skipDirect = false;
   function open(at) {
     stop(); srcList = null; wait.hidden = !shown;
@@ -439,7 +550,13 @@ function startPlay(m, ep, fresh) {
     }, 12000);
   }
   function to(x) { x = Math.max(0, Math.min(dur ? dur - 5 : x, x)); paint(x); var rel = x - start, end = v.seekable && v.seekable.length ? v.seekable.end(v.seekable.length - 1) : 0; if (ses && rel >= 0 && rel <= end - 1) v.currentTime = rel; else open(x); }
-  von('playing', function () { closeLaunch(); shown = true; wait.hidden = true; $('.big', p).innerHTML = I.pause; wake(); });
+  von('playing', function () {
+    closeLaunch(); shown = true; wait.hidden = true; $('.big', p).innerHTML = I.pause; wake();
+    if (!prep) return; prep = false; var st = WT.st;
+    // Loaded and showing a picture: hold here and say so. The room starts everyone together once all have loaded.
+    if (!st || st.status === 'loading' || st.status === 'lobby' || st.status === 'countdown' || st.status === 'paused') { v.pause(); wtSend({ type: 'ready' }); }
+    sync(st);
+  });
   von('waiting', function () { if (!shown) return; wait.hidden = false; if (!v.seeking && ++stalls === 3) { tell(); lighter(hls ? speed() * 0.7 : kbps * 0.5); } });
   von('play', function () { if (!hls && ses && purl && v.currentTime === 0) watch(purl, ses); });
   von('pause', function () { $('.big', p).innerHTML = I.playf; dock.classList.remove('hide'); save(); });
@@ -447,13 +564,16 @@ function startPlay(m, ep, fresh) {
   von('error', function () { if (!dead && ses && !hls && v.error && v.error.code !== 1) close('This one could not be played on this device'); });
   von('ended', function () { if (nextEp) { var n = nextEp; close(); startPlay(m, n, true); } else close(); });
   function where(e) { var r = track.getBoundingClientRect(), x = (e.touches ? e.touches[0] || e.changedTouches[0] : e).clientX; return Math.min(1, Math.max(0, (x - r.left) / r.width)) * dur; }
-  track.addEventListener('pointerdown', function (e) { if (!dur) return; drag = where(e); paint(drag); track.setPointerCapture(e.pointerId); wake(); });
+  track.addEventListener('pointerdown', function (e) { if (!dur) return; if (party && !isHost) return toast('The host controls play, pause and skipping'); drag = where(e); paint(drag); track.setPointerCapture(e.pointerId); wake(); });
   track.addEventListener('pointermove', function (e) { if (drag != null) { drag = where(e); paint(drag); } });
-  track.addEventListener('pointerup', function () { if (drag != null) { var x = drag; drag = null; to(x); wake(); } });
+  track.addEventListener('pointerup', function () { if (drag != null) { var x = drag; drag = null; to(x); if (isHost) { lastPos = x; wtSend({ type: 'seek', position_ms: Math.round(x * 1000) }); } wake(); } });
   p.onclick = function (e) {
     if (e.target.closest('.track') || e.target.closest('.vol input')) return; var b = e.target.closest('[data-c]');
     if (!b) { if (dock.classList.contains('hide')) wake(); else if (!v.paused) dock.classList.add('hide'); return; }
     wake(); var c = b.dataset.c;
+    if (party && !isHost && (c === 'p' || c === 'b' || c === 'f')) { if (c === 'p' && v.paused && WT.st && WT.st.status === 'playing') v.play(); else toast('The host controls play, pause and skipping'); return; }
+    if (party && c === 'p') { if (prep) return; if (v.paused) wtSend({ type: 'resume', position_ms: Math.round(pos() * 1000), lead_ms: 1200 }); else { v.pause(); wtSend({ type: 'pause', position_ms: Math.round(pos() * 1000) }); } return; }
+    if (party && (c === 'b' || c === 'f')) { var nx = Math.max(0, pos() + (c === 'b' ? -10 : 10)); lastPos = nx; to(nx); wtSend({ type: 'seek', position_ms: Math.round(nx * 1000) }); return; }
     if (c === 'p') { if (v.paused) v.play(); else v.pause(); } else if (c === 'b') to(pos() - 10); else if (c === 'f') to(pos() + 10); else if (c === 'n') { var n = nextEp; close(); startPlay(m, n, true); } else if (c === 'm') { v.muted = !v.muted; b.innerHTML = v.muted ? I.mute : I.vol; }
     else if (c === 'sw') swapSheet(); else if (c === 'cc') subsSheet();
     else if (c === 'au') sheet('Audio', audios.length ? audios.map(function (a) { return { label: (a.lang || 'Unknown').toUpperCase() + (chan(a) ? ' · ' + chan(a) : ''), sub: [a.name, a.codec.toUpperCase()].filter(Boolean).join('  ·  '), index: a.index, on: a.index === audio }; }) : [{ label: 'No other sound tracks' }], audios.length ? function (r) { if (r.index !== audio) { audio = r.index; open(pos()); } } : null, 'audio-sheet');

@@ -72,7 +72,7 @@ class EpgRefreshWorker(
         return try {
             // Server guide only: small (~12 MB), pre-built, 3 days deep. The provider's 145 MB
             // XMLTV is no longer downloaded in the background — it bogged down budget boxes.
-            val merged = GuideKeeper.mergeFromServer(ctx, session, wantedIds)
+            val merged = GuideKeeper.mergeFromServer(ctx, session, GuideKeeper.nameKeys(bundle.channels))
             Log.i(TAG, "server guide top-up: $merged channels")
             if (merged >= GuideKeeper.MIN_CHANNELS || merged == -1 || !GuideKeeper.needsRefresh(ctx)) Result.success() else Result.retry()
         } catch (t: Throwable) {

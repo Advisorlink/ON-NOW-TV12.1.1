@@ -32,16 +32,34 @@ object GuideKeeper {
     fun needsRefresh(ctx: Context, now: Long = System.currentTimeMillis()): Boolean =
         EpgCache.horizonMs(ctx) - now < 36 * HOUR || EpgCache.ageMs(ctx) > 6 * HOUR
 
+    /**
+     * The server's guide key for each channel -> where this box keeps that channel's guide.
+     * The provider numbers channels differently on every line, so the server's channel numbers mean nothing on a
+     * customer's own line: channels are matched by name, and by which one of that name it is (same order on every line).
+     */
+    fun nameKeys(channels: List<Channel>): Map<String, String> {
+        val seen = HashMap<String, Int>()
+        val out = HashMap<String, String>(channels.size * 2)
+        for (c in channels) {
+            val name = c.name.trim()
+            val nth = seen[name] ?: 0
+            seen[name] = nth + 1
+            val local = c.epgChannelId?.takeIf { it.isNotBlank() } ?: continue
+            out["$name\t$nth"] = local
+        }
+        return out
+    }
+
     /** Returns channels merged, or -1 when another refresh is already running. */
     suspend fun mergeFromServer(
         ctx: Context,
         session: String,
-        keepIds: Set<String>?,
+        names: Map<String, String>,
         backendBase: String = XtreamRepository.BACKEND_BASE,
     ): Int = withContext(Dispatchers.IO) {
         if (!running.compareAndSet(false, true)) return@withContext -1
         try {
-            val conn = (URL(backendBase.trimEnd('/') + "/api/xtream/instant-bundle/epg-only").openConnection() as HttpURLConnection).apply {
+            val conn = (URL(backendBase.trimEnd('/') + "/api/xtream/instant-bundle/epg-only?key=name").openConnection() as HttpURLConnection).apply {
                 connectTimeout = 10_000
                 readTimeout = 60_000
                 setRequestProperty("Accept-Encoding", "gzip")
@@ -63,8 +81,8 @@ object GuideKeeper {
                         r.beginObject()
                         while (r.hasNext()) {
                             currentCoroutineContext().ensureActive()
-                            val sid = r.nextName()
-                            if (keepIds != null && sid !in keepIds) { r.skipValue(); continue }
+                            val sid = names[r.nextName()]
+                            if (sid == null) { r.skipValue(); continue }
                             val progs = readProgrammes(r)
                             if (progs.isEmpty()) continue
                             AuthStore.withSession(ctx, session) { EpgCache.mergeChannel(ctx, sid, progs) }

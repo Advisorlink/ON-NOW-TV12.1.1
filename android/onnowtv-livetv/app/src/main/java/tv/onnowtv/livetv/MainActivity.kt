@@ -1042,7 +1042,7 @@ class MainActivity : AppCompatActivity() {
                     substatus.text = "Provider guide unavailable — using cached server guide"
                     // Full 3-day server guide (was an 8 h window that ran dry overnight).
                     val merged = tv.onnowtv.livetv.data.GuideKeeper
-                        .mergeFromServer(applicationContext, session, wantedChannelIds)
+                        .mergeFromServer(applicationContext, session, tv.onnowtv.livetv.data.GuideKeeper.nameKeys(bundle.channels))
                     Log.i("MainActivity", "backend EPG fallback: $merged channels merged")
                 } catch (t: Throwable) {
                     if (t is CancellationException) throw t

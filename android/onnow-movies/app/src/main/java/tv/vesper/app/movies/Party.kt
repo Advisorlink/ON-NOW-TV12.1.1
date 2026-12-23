@@ -49,6 +49,7 @@ object Party {
     private var ws: WebSocket? = null
     private var opened = ""
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
+    private val scope = kotlinx.coroutines.MainScope()
     private val client by lazy { Net.http.newBuilder().readTimeout(0, TimeUnit.MILLISECONDS).pingInterval(20, TimeUnit.SECONDS).build() }
     private fun wsUrl() = BASE.replaceFirst("http", "ws") + "/api/watch-party/ws/$code"
 
@@ -79,7 +80,9 @@ object Party {
                 m.optString("stream_error").takeIf { it.isNotEmpty() && it != "null" && role == "guest" }?.let { note = "The host couldn't find a working copy. Waiting for another pick" }
                 val s = m.optJSONObject("stream"); val url = s?.optString("url").orEmpty()
                 // A guest follows the host into the player as soon as the host has a file.
-                if (role == "guest" && s != null && url.isNotEmpty() && m.optString("status") != "lobby" && opened != url) open(ctx, s)
+                if (role == "guest" && s != null && url.isNotEmpty() && m.optString("status") != "lobby" && opened != url) {
+                    if (url.startsWith("onnow-own://")) ownCopy(ctx, s, url) else open(ctx, s)
+                }
             }
         }
     }
@@ -133,9 +136,21 @@ object Party {
         open(ctx, s)
     }
 
+    /** A phone is hosting: it names the film, and this box finds its own copy of it to play in step. */
+    private fun ownCopy(ctx: Context, s: JSONObject, key: String) {
+        opened = key; note = "Finding ${s.optString("title")} for the party"
+        scope.launch {
+            val sid = s.optString("cw_id").ifEmpty { s.optString("imdb_id") }
+            val pick = runCatching { Sources.find(if (s.optString("type") == "series" || sid.contains(":")) "series" else "movie", sid).first }.getOrDefault(emptyList()).firstOrNull { !it.url.startsWith("magnet:", true) }
+            if (code.isEmpty() || opened != key) return@launch
+            if (pick == null) { note = "No working copy of ${s.optString("title")} was found on this box" ; return@launch }
+            note = ""; open(ctx, JSONObject(s.toString()).put("url", pick.url), key)
+        }
+    }
+
     /** Hands this member over to the player, which keeps everyone in step from there. */
-    private fun open(ctx: Context, s: JSONObject) {
-        opened = s.optString("url")
+    private fun open(ctx: Context, s: JSONObject, key: String = s.optString("url")) {
+        opened = key
         val c = code; val r = role; val id = memberId; val url = wsUrl(); val name = Store.profile?.name ?: Account.user
         // The lobby's line is dropped first: the room allows one line per member, and the player opens its own.
         ws?.close(1000, null); ws = null; live = false

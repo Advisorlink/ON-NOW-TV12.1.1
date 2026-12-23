@@ -1170,8 +1170,26 @@ async def instant_bundle() -> Response:
     )
 
 
+def _epg_by_name_gz() -> bytes:
+    """The guide keyed by channel name + which-one-of-that-name instead of the server line's channel numbers.
+    The provider numbers channels differently on every line, so a box on its own line can only match by name."""
+    full = json.loads(gzip.decompress(_state["cached_epg_only_gz"]))
+    seen: Dict[str, int] = {}
+    out: Dict[str, Any] = {}
+    for c in _state["channels"] or []:
+        name = str(c.get("name") or "").strip()
+        nth = seen.get(name, 0)
+        seen[name] = nth + 1
+        progs = (full.get("epg") or {}).get(str(c.get("stream_id")))
+        if progs:
+            out[f"{name}\t{nth}"] = progs
+    full["epg"] = out
+    full["key"] = "name"
+    return gzip.compress(json.dumps(full, separators=(",", ":")).encode("utf-8"), compresslevel=6)
+
+
 @router.get("/instant-bundle/epg-only")
-async def instant_bundle_epg_only(window_hours: int = 0) -> Response:
+async def instant_bundle_epg_only(window_hours: int = 0, key: str = "") -> Response:
     """v2.16.37 — Return ONLY the EPG map (no channels, no
     categories), gzipped.
 
@@ -1253,6 +1271,11 @@ async def instant_bundle_epg_only(window_hours: int = 0) -> Response:
                 gz = _state.get("cached_epg_only_gz")
     if not gz:
         raise HTTPException(503, "EPG not warmed yet.")
+    if key == "name":
+        made = _state.get("epg_by_name")
+        if not made or made[0] != _state["epg_fetched_at"]:
+            made = _state["epg_by_name"] = (_state["epg_fetched_at"], await asyncio.to_thread(_epg_by_name_gz))
+        gz = made[1]
     return Response(
         content=gz,
         media_type="application/json",

@@ -2604,7 +2604,7 @@ class EpgActivity : AppCompatActivity() {
         val ids = bundle.channels.mapNotNull { it.epgChannelId?.takeIf { s -> s.isNotBlank() } }.toHashSet()
         if (ids.isEmpty()) return@withContext
         if (tv.onnowtv.livetv.data.AuthStore.isSignedIn(ctx) && tv.onnowtv.livetv.data.GuideKeeper.needsRefresh(ctx)) {
-            val n = tv.onnowtv.livetv.data.GuideKeeper.mergeFromServer(ctx, tv.onnowtv.livetv.data.AuthStore.sessionId(ctx), ids)
+            val n = tv.onnowtv.livetv.data.GuideKeeper.mergeFromServer(ctx, tv.onnowtv.livetv.data.AuthStore.sessionId(ctx), tv.onnowtv.livetv.data.GuideKeeper.nameKeys(bundle.channels))
             Log.i("EpgActivity", "guide guard: server merge $n channels")
         }
         val soon = System.currentTimeMillis() + 12 * 60 * 60 * 1000L
