@@ -63,6 +63,7 @@
       '<input name="u" placeholder="Username" autocapitalize="none" autocorrect="off" autocomplete="username" data-testid="login-username"><input name="p" type="password" placeholder="Password" autocomplete="current-password" data-testid="login-password">' +
       '<button class="go press" type="submit" data-testid="login-submit">Sign in</button><div class="er" data-testid="login-error" role="alert"></div>';
     document.body.appendChild(d);
+    if (window.A2HS) window.A2HS.offer(d);
     d.onsubmit = function (e) {
       e.preventDefault(); var err = d.querySelector('.er');
       if (!d.u.value.trim() || !d.p.value) { err.textContent = 'Enter your username and password'; return; }
@@ -265,7 +266,7 @@
     open: function (what) { if (what === 'settings') settings(); else if (what === 'reload') location.reload(); else say(what === 'catchup' ? 'Catch Up is coming to iPhone and iPad soon' : 'Standings, teams and replays are coming to iPhone and iPad soon'); },
     game: function (json) { try { game(JSON.parse(json)); } catch (e) { } }
   };
-  var ios = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1), alone = navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
+  var ios = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1), alone = window.A2HS ? window.A2HS.alone : (navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches);
   function guide() {
     var d = document.createElement('div'); d.className = 'ov'; d.setAttribute('data-testid', 'ios-install-guide');
     var sv = function (p) { return '<svg viewBox="0 0 24 24" style="width:22px;height:22px;fill:none;stroke:#9FE3FA;stroke-width:2;stroke-linecap:round;stroke-linejoin:round">' + p + '</svg>'; };

@@ -1,7 +1,7 @@
 {
  "name": "On The Go Movies · Powered by ON NOW TV",
  "short_name": "On The Go",
- "start_url": "/otg-movies.html",
+ "start_url": "/otg-movies.html?pwa=1",
  "scope": "/otg-movies",
  "display": "standalone",
  "orientation": "any",

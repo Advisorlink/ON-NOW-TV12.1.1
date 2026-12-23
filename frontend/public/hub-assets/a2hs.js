@@ -5,6 +5,23 @@
   var pad = /iPad/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   var droid = /Android/i.test(ua) && !/iPhone|iPad/.test(ua), ask = null;
   window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); ask = e; });
+  /* On Android one installed app can end up showing another app's page inside its own window. That page looks installed
+     to the browser but is not: it has no icon of its own. It only counts as installed when it was opened as itself. */
+  var standalone = navigator.standalone === true || !!(window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+  var base = function (path) { return (path.split('/')[1] || '').replace(/\.html$/, ''); };
+  var foreign = false, sure = !droid, ownKey = 'a2hs-own:' + base(location.pathname);
+  if (droid && standalone) {
+    var flag = ''; try { flag = sessionStorage.getItem(ownKey) || ''; } catch (x) { }
+    if (/[?&]pwa=1/.test(location.search)) flag = 'm';
+    if (!flag) {
+      var ref = document.referrer || '', from = ref.indexOf(location.origin + '/') === 0 ? base(ref.slice(location.origin.length).split(/[?#]/)[0]) : null;
+      if (from !== null && from !== base(location.pathname)) foreign = true; else flag = '1';
+    }
+    if (flag) try { sessionStorage.setItem(ownKey, flag); } catch (x) { }
+    sure = flag === 'm';
+  }
+  var inChrome = function (extra) { return 'intent://' + location.host + location.pathname + (extra || '') + '#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=' + encodeURIComponent(location.origin + location.pathname + '?noguide=1') + ';end'; };
+  if (droid) { var hs = document.createElement('style'); hs.textContent = '[data-testid="apple-logo"]{display:none!important}'; document.head.appendChild(hs); }
   var chrome = /CriOS/.test(ua), other = /FxiOS|EdgiOS|OPiOS|DuckDuckGo/.test(ua);
   var inApp = /FBAN|FBAV|FB_IAB|Instagram|Messenger|Line\/|GSA\/|Snapchat|TikTok|musical_ly|LinkedInApp|Twitter|Pinterest|WhatsApp|MicroMessenger/i.test(ua) || (/iPhone|iPad|iPod/.test(ua) && !/Safari\//.test(ua));
   var ver = +((ua.match(/Version\/(\d+)/) || [])[1] || 0);
@@ -91,6 +108,13 @@
         var n = 0, t = setInterval(function () { if (ask) { clearInterval(t); go(); } else if (++n >= 8) { clearInterval(t); manual(); } }, 300);
       };
       last.parentNode.insertBefore(w, last.nextSibling);
+      if (foreign) {
+        /* Another app's window cannot install this one. Chrome can. */
+        btn.textContent = 'Open in Chrome to install'; btn.setAttribute('data-testid', 'a2hs-open-chrome');
+        btn.onclick = function () { location.href = inChrome(); };
+        [].forEach.call(root.querySelectorAll('h1,p,div'), function (x) { if (!x.children.length && /installs on your phone like any other app/.test(x.textContent)) x.textContent = 'This page is open inside another ON NOW app, so it is not installed as its own app yet. Open it in Chrome, then tap Install app.'; });
+        return;
+      }
       var had = false; try { had = !!localStorage.getItem(key); } catch (x) { }
       if (had) already();
       if (navigator.getInstalledRelatedApps) navigator.getInstalledRelatedApps().then(function (l) { if (l && l.length) already(); }, function () { });
@@ -111,5 +135,16 @@
       root.insertBefore(box, rows[0]);
     }
   }
-  window.A2HS = { droid: droid, enhance: enhance, where: where, inApp: inApp };
+  /* Sign-in screens on Android: when the phone says this app is not installed, offer the way to install it. */
+  function offer(el) {
+    if (!droid || !standalone || foreign || sure || !el || !navigator.getInstalledRelatedApps || el.querySelector('[data-testid="a2hs-offer"]')) return;
+    navigator.getInstalledRelatedApps().then(function (l) {
+      if ((l && l.length) || el.querySelector('[data-testid="a2hs-offer"]')) return;
+      var a = document.createElement('a'); a.setAttribute('data-testid', 'a2hs-offer'); a.href = inChrome();
+      a.style.cssText = 'display:block;margin-top:18px;font-size:14px;font-weight:700;color:#9FE3FA;text-decoration:underline';
+      a.textContent = 'Not on your Home screen yet? Install this app';
+      el.appendChild(a);
+    }, function () { });
+  }
+  window.A2HS = { droid: droid, enhance: enhance, where: where, inApp: inApp, alone: standalone && !foreign, foreign: foreign, offer: offer };
 })();

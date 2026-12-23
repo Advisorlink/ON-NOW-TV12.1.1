@@ -1,7 +1,7 @@
 {
  "name": "On The Go Live TV · Powered by ON NOW TV",
  "short_name": "LIVE TV",
- "start_url": "/otg-live.html",
+ "start_url": "/otg-live.html?pwa=1",
  "scope": "/otg-live",
  "display": "standalone",
  "orientation": "any",

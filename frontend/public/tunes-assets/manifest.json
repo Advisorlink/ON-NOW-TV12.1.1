@@ -2,7 +2,7 @@
  "name": "On The Go Music · Powered by ON NOW TV",
  "short_name": "MUSIC",
  "id": "/tunes",
- "start_url": "/tunes",
+ "start_url": "/tunes?pwa=1",
  "scope": "/tunes",
  "display": "standalone",
  "orientation": "any",
