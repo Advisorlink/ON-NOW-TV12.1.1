@@ -33,6 +33,7 @@
     '#pl.dock{left:calc(102.5px + env(safe-area-inset-left));top:34px;right:auto;bottom:auto;width:387px;height:212px;border-radius:8px;overflow:hidden;z-index:60}#pl.dock .xpc{display:none}#pl.dock .xmsg{font-size:12px}'+
     '.tvmode .sset{align-items:center;justify-content:center}.tvmode .sset>div{width:460px;border-radius:24px;padding-bottom:22px}'+
     '#pl video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}' +
+    '#pl .xdg{position:absolute;left:12px;right:12px;top:calc(64px + env(safe-area-inset-top));z-index:5;padding:10px 14px;border-radius:12px;background:rgba(6,9,20,.86);border:1px solid rgba(255,255,255,.18);color:#fff;font-size:13px;line-height:1.4;pointer-events:none}#pl .xdg b{display:block;font-size:15px;letter-spacing:.04em;margin-top:2px}#pl .xdg:empty,#pl.dock .xdg{display:none}' +
     '#pl .xpc{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;background:linear-gradient(180deg,rgba(0,0,0,.75),transparent 28%,transparent 62%,rgba(0,0,0,.85));transition:opacity .25s}#pl.hide .xpc{opacity:0;pointer-events:none}' +
     '#pl .xpt{display:flex;align-items:center;gap:12px;padding:calc(12px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) 0 calc(14px + env(safe-area-inset-left))}' +
     '#pl .xpb{display:flex;align-items:center;gap:10px;padding:0 calc(16px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left))}' +
@@ -133,14 +134,14 @@
     if (pl) closePlayer();
     if (!OTG.tv()) vp.content = VPP;
     var el = document.createElement('div'); el.id = 'pl'; el.setAttribute('data-testid', 'player');
-    el.innerHTML = '<video playsinline webkit-playsinline autoplay x-webkit-airplay="allow" data-testid="player-video"></video><div class="xmsg" data-testid="player-message"></div><div class="xpc">' +
+    el.innerHTML = '<video playsinline webkit-playsinline autoplay x-webkit-airplay="allow" data-testid="player-video"></video><div class="xmsg" data-testid="player-message"></div><div class="xdg" data-testid="player-report"></div><div class="xpc">' +
       '<div class="xpt"><button data-c="x" data-testid="player-close">' + IC.back + '</button><i class="xlg"></i><div class="xti"><b data-testid="player-channel"></b><span data-testid="player-programme"></span></div><button data-c="fav" data-testid="player-fav">' + IC.star + '</button></div>' +
       '<div class="xpm"><button data-c="prev" data-testid="player-prev">' + IC.prev + '</button><button class="xpp" data-c="pp" data-testid="player-play-pause">' + IC.pause + '</button><button data-c="next" data-testid="player-next">' + IC.next + '</button></div>' +
       '<div class="xpb"><span class="xlv"><i></i>LIVE</span><div class="xbar"><i style="width:0"></i></div><span class="xtl"></span><button data-c="m" data-testid="player-mute">' + IC.vol + '</button><button data-c="air" data-testid="player-airplay" style="display:none">' + IC.air + '</button><button data-c="fs" data-testid="player-fullscreen">' + IC.full + '</button></div></div>';
     if (dock) el.classList.add('dock'); document.body.appendChild(el);
     var v = el.querySelector('video'), q = function (s) { return el.querySelector(s); };
     try { var unlock = v.play(); if (unlock && unlock.catch) unlock.catch(function () { }); } catch (e) { }   // inside the tap, so the phone lets sound start later
-    var p = pl = { el: el, v: v, ch: ch, queue: (lists[scope] || []).slice(), tries: 0, at: -1, still: 0 };
+    var p = pl = { el: el, v: v, ch: ch, queue: (lists[scope] || []).slice(), tries: 0, at: -1, still: 0, stalls: [], restarts: 0, waitAt: 0, probed: 0 };
     if (!p.queue.some(function (c) { return c.id === id; })) { p.queue = [ch]; if (ch.c) get('/channels?cat=' + encodeURIComponent(ch.c)).then(function (l) { if (pl === p && keep(l).some(function (c) { return c.id === p.ch.id; })) p.queue = l; }).catch(function () { }); }
     if (v.webkitShowPlaybackTargetPicker) q('[data-c=air]').style.display = '';
     function msg(t, spin) { q('.xmsg').innerHTML = t || spin ? (spin ? '<div class="xsp"></div>' : '') + esc(t || '') : ''; }
@@ -166,20 +167,55 @@
         }
       }).catch(again);
     }
+    // Works out why the picture keeps stopping and shows a short code the viewer can read out.
+    function report(why) {
+      if (pl !== p || !p.sid || Date.now() - p.probed < 30000) return; p.probed = Date.now();
+      var c = p.ch, sid = p.sid, base = API + '/hls/' + sid + '/', t0 = Date.now(), out = { why: why, ch: c.id, name: c.n };
+      var ahead = 0; try { for (var i = 0; i < v.buffered.length; i++) if (v.buffered.start(i) <= v.currentTime + .5 && v.buffered.end(i) > v.currentTime) ahead = v.buffered.end(i) - v.currentTime; } catch (e) { }
+      var tail = ' B' + Math.round(ahead) + ' W' + p.stalls.length + ' R' + p.restarts;
+      function done(code, line) {
+        if (pl !== p || p.ch !== c) return; out.code = code + tail; out.line = line || '';
+        q('.xdg').innerHTML = esc(line || 'This channel keeps stopping.') + '<b>Code ' + esc(out.code) + '</b>';
+        out.ua = UAS.slice(0, 200); out.home = !!(navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches)); out.net = (navigator.connection && navigator.connection.effectiveType) || '';
+        fetch(API + '/note', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify(out) }).catch(function () { });
+      }
+      fetch(base + 'index.m3u8', { cache: 'no-store' }).then(function (r) {
+        if (r.status !== 200) { done('L' + r.status, r.status === 404 ? 'The server lost this channel session.' : 'The channel is not answering the server.'); return; }
+        return r.text().then(function (t) {
+          out.listMs = Date.now() - t0; var L = t.split('\n'), seg = '', dur = 2;
+          for (var i = 0; i < L.length; i++) { if (L[i].indexOf('#EXTINF:') === 0) dur = parseFloat(L[i].slice(8)) || 2; else if (L[i] && L[i].charAt(0) !== '#') seg = L[i].trim(); }
+          if (!seg) { done('L0', 'The channel sent an empty list.'); return; }
+          var t1 = Date.now();
+          return fetch(base + seg, { cache: 'no-store' }).then(function (g) {
+            if (g.status !== 200) { done('P' + g.status, 'The server could not fetch the picture from the channel.'); return; }
+            var first = Date.now() - t1;
+            return g.arrayBuffer().then(function (b) {
+              var secs = Math.max(.05, (Date.now() - t1) / 1000), got = b.byteLength * 8 / secs / 1e6, need = b.byteLength * 8 / dur / 1e6;
+              out.gotMbps = +got.toFixed(1); out.needMbps = +need.toFixed(1); out.firstMs = first; out.bytes = b.byteLength;
+              done('S' + Math.round(got * 10) + ' N' + Math.round(need * 10) + ' F' + Math.round(first / 100), 'This channel needs ' + need.toFixed(1) + ' Mbps. This device is getting ' + got.toFixed(1) + '.');
+            });
+          });
+        });
+      }).catch(function () { done('N0', 'The request to the server was blocked or dropped.'); });
+    }
     function again() {
-      if (pl !== p) return; p.tries++;
+      if (pl !== p) return; p.tries++; p.restarts++; if (p.played) report('restart');
       if (p.tries > 6) { msg('This channel is not answering right now. Try another channel.'); el.classList.remove('hide'); return; }
       msg('Reconnecting', 1); clearTimeout(p.retryT); p.retryT = setTimeout(start, Math.min(6000, 1200 * p.tries));
     }
-    function tune(c) { p.ch = c; if (OTG.onTune) OTG.onTune(c); p.tries = 0; p.cur = null; q('.xti span').textContent = ''; LS('live-last', JSON.stringify(c)); info(); start(); wake(); }
+    function tune(c) { p.ch = c; p.stalls = []; p.restarts = 0; p.played = 0; p.waitAt = 0; p.probed = 0; q('.xdg').innerHTML = ''; if (OTG.onTune) OTG.onTune(c); p.tries = 0; p.cur = null; q('.xti span').textContent = ''; LS('live-last', JSON.stringify(c)); info(); start(); wake(); }
     function step(n) { var i = p.queue.findIndex(function (c) { return c.id === p.ch.id; }); if (p.queue.length < 2 || i < 0) return; tune(p.queue[(i + n + p.queue.length) % p.queue.length]); }
-    v.addEventListener('playing', function () { p.tries = 0; msg(''); q('[data-c=pp]').innerHTML = IC.pause; wake(); });
+    v.addEventListener('playing', function () { p.tries = 0; p.played = 1; p.waitAt = 0; msg(''); q('[data-c=pp]').innerHTML = IC.pause; wake(); });
     v.addEventListener('pause', function () { q('[data-c=pp]').innerHTML = IC.play; el.classList.remove('hide'); });
-    v.addEventListener('waiting', function () { if (!v.paused) msg('', 1); });
+    v.addEventListener('waiting', function () {
+      if (v.paused) return; msg('', 1); if (!p.played) return;
+      var n = Date.now(); p.waitAt = n; p.stalls.push(n); p.stalls = p.stalls.filter(function (t) { return n - t < 90000; }); if (p.stalls.length >= 3) report('stalls');
+    });
     v.addEventListener('error', function () { if (v.getAttribute('src')) again(); });
     p.tick = setInterval(function () {   // a picture that stops moving is started again
       bar(); if (p.cur && Date.now() > p.cur[2]) info();
       if (v.paused || p.tries > 6) { p.still = 0; return; }
+      if (p.waitAt && Date.now() - p.waitAt > 8000) report('long');
       if (v.currentTime === p.at) { if (++p.still >= 6) { p.still = 0; again(); } } else { p.still = 0; p.at = v.currentTime; }
     }, 2000);
     el.addEventListener('click', function (e) {

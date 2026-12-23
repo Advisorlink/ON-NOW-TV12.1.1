@@ -20,6 +20,7 @@ from pydantic import BaseModel
 
 import asyncio
 import instant_bundle
+import reborn_cloud
 import ios_live_sport
 import vod_match
 
@@ -315,6 +316,16 @@ async def hls_seg(sid: str, key: str):
     if r.headers.get("content-length"):
         head["Content-Length"] = r.headers["content-length"]
     return StreamingResponse(body(), media_type="video/mp2t", headers=head)
+
+
+@router.post("/note")
+async def note(body: dict, authorization: Optional[str] = Header(default=None)) -> Dict[str, Any]:
+    """Keeps what a phone reports about a channel that kept stopping, so the cause can be found."""
+    account = _need(authorization)
+    doc = {k: (v if isinstance(v, (int, float, bool)) else str(v)[:300]) for k, v in list(body.items())[:20]}
+    doc.update({"ts": time.time(), "app": "otg-live", "account": account})
+    await reborn_cloud._db().reborn_diag.insert_one(doc)
+    return {"ok": True}
 
 
 @router.post("/stop/{sid}")
