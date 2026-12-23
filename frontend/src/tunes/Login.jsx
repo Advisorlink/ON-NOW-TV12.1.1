@@ -5,7 +5,7 @@ import { OtgLogo, Spinner } from './ui';
 
 const isIos = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const isDroid = () => /android/i.test(navigator.userAgent) && !isIos();
-const A2HS_SRC = '/hub-assets/a2hs.js?v=1798024859';
+const A2HS_SRC = '/hub-assets/a2hs.js?v=1798027304';
 /** Runs fn once the shared install helper is loaded. */
 const withA2hs = (fn) => {
     if (window.A2HS) { fn(); return; }
@@ -88,7 +88,7 @@ export function Login({ onDone }) {
                         <input data-testid="login-password" className={`${field} pr-12`} placeholder="Password" type={show ? 'text' : 'password'} autoComplete="current-password" value={p} onChange={(e) => setP(e.target.value)} />
                         <button type="button" data-testid="login-show-password" onClick={() => setShow(!show)} className="absolute right-3 top-1/2 -translate-y-1/2 p-1">{show ? <EyeOff className="w-5 h-5 text-[var(--txt2)]" /> : <Eye className="w-5 h-5 text-[var(--txt2)]" />}</button>
                     </div>
-                    <button type="submit" data-testid="login-submit" disabled={busy} className="tn-press h-[52px] rounded-full mt-[6px] flex items-center justify-center gap-2 text-[16px] font-bold text-white" style={{ background: 'linear-gradient(180deg,#48BBFA,#1B7FD0)' }}>
+                    <button type="submit" data-testid="login-submit" disabled={busy} className="tn-press h-[52px] rounded-full mt-[6px] flex items-center justify-center gap-2 text-[16px] font-bold text-white" style={{ background: 'linear-gradient(180deg,#34E07A,#0F9D4F)' }}>
                         {busy ? <Spinner size={20} /> : <><LogIn className="w-5 h-5" /> Sign in</>}
                     </button>
                     <div data-testid="login-error" role="alert" className="min-h-[20px] text-[13px] font-semibold text-[#FFB4C0]">{err}</div>

@@ -7,10 +7,10 @@
 
 html.tunes, html.tunes body { margin: 0; height: 100%; background: #060914; overscroll-behavior: none; overflow: hidden; }
 .tn {
-  --bg: #060914; --surface: #0D1224; --elev: #151B33; --brand: #9FE3FA; --brand-hi: #DFF6FF; --violet: #2190E3;
+  --bg: #060914; --surface: #0D1224; --elev: #151B33; --brand: #1ED760; --brand-hi: #C9FBD9; --violet: #12A150;
   --ink: #07101C; --txt2: rgba(255,255,255,.72); --txt3: rgba(255,255,255,.40); --hair: rgba(255,255,255,.08);
   position: fixed; inset: 0; color: #fff; font-family: 'Geist', system-ui, sans-serif; font-weight: 500;
-  background: linear-gradient(180deg, #0F2C50 0%, rgba(15,44,80,0) 35%), var(--bg);
+  background: linear-gradient(180deg, #0E3A22 0%, rgba(14,58,34,0) 35%), var(--bg);
   -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none;
   display: flex; flex-direction: column; padding-top: env(safe-area-inset-top); padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right);
 }
@@ -35,11 +35,11 @@ html.tunes, html.tunes body { margin: 0; height: 100%; background: #060914; over
 .tn-range { -webkit-appearance: none; appearance: none; width: 100%; height: 4px; border-radius: 4px; background: rgba(255,255,255,.16); outline: none; }
 .tn-range::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: var(--brand-hi); }
 #tunes-yt-host { position: fixed; left: 0; bottom: 0; width: 2px; height: 2px; opacity: .01; pointer-events: none; z-index: 1; overflow: hidden; }
-#tunes-yt-host.tap { left: 50%; top: 50%; bottom: auto; width: min(86vw, 420px); height: calc(min(86vw, 420px) * .5625); transform: translate(-50%, -50%); opacity: 1; pointer-events: auto; z-index: 90; border-radius: 14px; box-shadow: 0 0 0 1px rgba(159,227,250,.5), 0 30px 80px rgba(0,0,0,.7); }
+#tunes-yt-host.tap { left: 50%; top: 50%; bottom: auto; width: min(86vw, 420px); height: calc(min(86vw, 420px) * .5625); transform: translate(-50%, -50%); opacity: 1; pointer-events: auto; z-index: 90; border-radius: 14px; box-shadow: 0 0 0 1px rgba(30,215,96,.5), 0 30px 80px rgba(0,0,0,.7); }
 #tunes-yt-host iframe { width: 100%; height: 100%; border: 0; }
 
 /* Sideways on a tablet: the TV box layout, drawn 1280 across. */
-.tn.tv { background: linear-gradient(180deg, #0F2C50 0%, rgba(15,44,80,0) 45%), var(--bg); }
+.tn.tv { background: linear-gradient(180deg, #0E3A22 0%, rgba(14,58,34,0) 45%), var(--bg); }
 .tn.tv .px-4 { padding-left: 48px; padding-right: 48px; }
 .tn.tv .mx-4 { margin-left: 48px; margin-right: 48px; }
 .tn.tv .tn-row-scroll { padding: 0 48px; gap: 18px; }
@@ -52,12 +52,12 @@ html.tunes, html.tunes body { margin: 0; height: 100%; background: #060914; over
 .tn.tv [data-testid="dj-source-list"] { max-width: 620px; }
 
 /* My DJ */
-.dj-brush { background: linear-gradient(90deg, #FF4FD8, #8B7BFF, #39D5FF); }
-.dj-text { background: linear-gradient(90deg, #FF4FD8, #8B7BFF, #39D5FF); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.dj-brush { background: linear-gradient(90deg, #FF4FD8, #8B7BFF, #3BE477); }
+.dj-text { background: linear-gradient(90deg, #FF4FD8, #8B7BFF, #3BE477); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .dj-blob { position: absolute; width: 100vw; height: 100vw; border-radius: 50%; filter: blur(30px); pointer-events: none; animation: djDrift 9s ease-in-out infinite alternate; }
 .dj-beam { position: absolute; top: -10%; width: 3.5vw; height: 120%; border-radius: 4vw; transform-origin: top center; pointer-events: none; animation: djSweep 5s ease-in-out infinite alternate; }
 .dj-bars { display: flex; align-items: flex-end; gap: 2%; }
-.dj-bars span { flex: 1; height: 100%; border-radius: 99px; background: linear-gradient(180deg, #FF4FD8, #8B7BFF, #39D5FF); transform-origin: bottom; animation: djBar 1s ease-in-out infinite alternate; }
+.dj-bars span { flex: 1; height: 100%; border-radius: 99px; background: linear-gradient(180deg, #FF4FD8, #8B7BFF, #3BE477); transform-origin: bottom; animation: djBar 1s ease-in-out infinite alternate; }
 .dj-spin { animation: tnSpin 2.4s linear infinite; }
 .dj-spin.rev { animation-duration: 2.8s; animation-direction: reverse; }
 .dj-glow { animation: djPulse .9s ease-in-out infinite alternate; }

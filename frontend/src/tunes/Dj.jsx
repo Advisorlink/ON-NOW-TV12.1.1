@@ -9,7 +9,7 @@ import { armedGo } from './mix';
 import { MixEntry } from './Mix';
 
 const PINK = '#FF4FD8';
-const BLUE = '#39D5FF';
+const BLUE = '#3BE477';
 const STEPS = ['ON NOW DJ is learning your tracks', 'Reading your favourite artists', 'Finding new songs that fit', 'Building your set'];
 const songs = (l) => (l || []).filter((t) => t.kind === 'song');
 const covers = (l) => [...new Set(l.map((t) => t.cover).filter(Boolean))].slice(0, 2);

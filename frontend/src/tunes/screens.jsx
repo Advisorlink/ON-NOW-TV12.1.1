@@ -34,7 +34,7 @@ export function Avatar({ size = 38 }) {
 
 function Hero({ xmas, tv }) {
     return (
-        <div data-testid="home-hero" className="relative mx-4 rounded-[18px] overflow-hidden bg-[var(--surface)]" style={{ height: tv ? 300 : 214, marginTop: tv ? 8 : 0, border: '1.5px solid rgba(72,187,250,.8)' }}>
+        <div data-testid="home-hero" className="relative mx-4 rounded-[18px] overflow-hidden bg-[var(--surface)]" style={{ height: tv ? 300 : 214, marginTop: tv ? 8 : 0, border: '1.5px solid rgba(52,224,122,.8)' }}>
             <img src="/tunes-assets/tunes_christmas.jpg" alt="" className="absolute inset-0 w-full h-full object-cover object-right" />
             <div className="absolute inset-0" style={{ background: tv ? 'linear-gradient(90deg,rgba(11,10,42,.95),rgba(11,10,42,.5) 50%,transparent)' : 'linear-gradient(180deg,rgba(11,10,42,.4),rgba(11,10,42,.95))' }} />
             <div className="absolute" style={tv ? { left: 28, top: '50%', transform: 'translateY(-38%)', width: '62%' } : { left: 16, right: 16, bottom: 16 }}>

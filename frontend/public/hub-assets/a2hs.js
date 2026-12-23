@@ -2,6 +2,8 @@
    A web page cannot press the browser's Share button for anyone so the steps say exactly where it is on their device. */
 (function () {
   var ua = navigator.userAgent;
+  /* Music is green; Movies and Live TV keep the ice blue. */
+  var TUNES = /^\/tunes/.test(location.pathname), ACC = TUNES ? '#1ED760' : '#9FE3FA', ACCN = TUNES ? '30,215,96' : '159,227,250';
   var pad = /iPad/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   var droid = /Android/i.test(ua) && !/iPhone|iPad/.test(ua), ask = null;
   /* Music loads this file late, after the browser has already made its install offer, so the page keeps that offer in window.__bip. */
@@ -48,7 +50,7 @@
     /* The round pictures looked like buttons people could tap. They are numbered steps now. */
     rows.forEach(function (r, i) {
       var s = r.querySelector('[data-a2hs]'); if (s && t[i]) s.textContent = t[i];
-      var ic = r.firstElementChild; if (ic && ic !== s) ic.innerHTML = '<b style="font-size:1.15em;font-weight:800;color:#9FE3FA">' + (i + 1) + '</b>';
+      var ic = r.firstElementChild; if (ic && ic !== s) ic.innerHTML = '<b style="font-size:1.15em;font-weight:800;color:' + ACC + '">' + (i + 1) + '</b>';
     });
     var last = rows[rows.length - 1];
     if (!droid && !inApp) {
@@ -67,24 +69,24 @@
       rows.forEach(function (r) { r.style.display = 'none'; });
       var w = document.createElement('div');
       w.style.cssText = 'font-size:' + px + 'px;margin-top:1.2em;max-width:34em';
-      w.innerHTML = '<button type="button" data-testid="a2hs-install" style="display:block;width:100%;text-align:center;font:800 1.05em inherit;font-family:inherit;color:#07101C;background:#9FE3FA;border:0;border-radius:99em;padding:.95em 1.4em;margin-bottom:1em">Install app</button>'
+      w.innerHTML = '<button type="button" data-testid="a2hs-install" style="display:block;width:100%;text-align:center;font:800 1.05em inherit;font-family:inherit;color:#07101C;background:' + ACC + ';border:0;border-radius:99em;padding:.95em 1.4em;margin-bottom:1em">Install app</button>'
         + '<a data-testid="a2hs-skip" href="' + location.pathname + '?noguide=1" style="display:inline-block;font-weight:600;font-size:.9em;color:inherit;opacity:.65;text-decoration:underline">Not now, use it in the browser</a>';
       var btn = w.querySelector('button'), st = document.createElement('div');
-      st.setAttribute('data-testid', 'a2hs-progress'); st.style.cssText = 'display:none;margin-bottom:1em;padding:1em 1.1em;border-radius:1em;border:1.5px solid #9FE3FA;background:rgba(159,227,250,.08)';
+      st.setAttribute('data-testid', 'a2hs-progress'); st.style.cssText = 'display:none;margin-bottom:1em;padding:1em 1.1em;border-radius:1em;border:1.5px solid ' + ACC + ';background:rgba(' + ACCN + ',.08)';
       w.insertBefore(st, w.firstChild);
       if (!document.getElementById('a2hs-kf')) { var k = document.createElement('style'); k.id = 'a2hs-kf'; k.textContent = '@keyframes a2hsSpin{to{transform:rotate(360deg)}}@keyframes a2hsBar{0%{left:-40%}100%{left:100%}}'; document.head.appendChild(k); }
       var show = function (h) { st.style.display = 'block'; st.innerHTML = h; }, done = false, t0 = 0, how = null, key = 'a2hs-done:' + location.pathname;
       var mark = function (v) { try { if (v) localStorage.setItem(key, '1'); else localStorage.removeItem(key); } catch (x) { } };
       var body = function (head, sub, id) { return '<div style="font-weight:800;font-size:1.1em" data-testid="' + id + '">' + head + '</div><div style="font-weight:400;font-size:.9em;line-height:1.45;opacity:.8;margin:.4em 0 .9em">' + sub + '</div>'; };
       /* Opens the installed app itself. If the phone will not hand over to it, the app opens right here in the browser instead, never the install page again. */
-      var open = '<a data-testid="a2hs-open" href="intent://' + location.host + location.pathname + '?noguide=1#Intent;scheme=https;S.browser_fallback_url=' + encodeURIComponent(location.origin + location.pathname + '?noguide=1') + ';end" style="display:block;text-align:center;font-weight:800;font-size:1.05em;color:#07101C;background:#9FE3FA;border-radius:99em;padding:.9em 1.4em;text-decoration:none">Open app</a>';
+      var open = '<a data-testid="a2hs-open" href="intent://' + location.host + location.pathname + '?noguide=1#Intent;scheme=https;S.browser_fallback_url=' + encodeURIComponent(location.origin + location.pathname + '?noguide=1') + ';end" style="display:block;text-align:center;font-weight:800;font-size:1.05em;color:#07101C;background:' + ACC + ';border-radius:99em;padding:.9em 1.4em;text-decoration:none">Open app</a>';
       /* This phone already has it, so the page says so rather than offering to install it again. */
       var already = function () {
         if (done) return; btn.style.display = 'none';
         show(body('Already installed', 'It is on this phone. Open it from your Home screen or your app list, where it sits with your other apps.', 'a2hs-already') + open + '<button type="button" data-testid="a2hs-again" style="display:block;margin:.9em auto 0;font:600 .9em inherit;font-family:inherit;color:inherit;opacity:.65;text-decoration:underline;background:none;border:0">I can\'t find it, install again</button>');
         st.querySelector('[data-testid="a2hs-again"]').onclick = function () { mark(false); st.style.display = 'none'; btn.style.display = 'block'; };
       };
-      var spin = function (head, sub, bar) { show('<div style="display:flex;align-items:center;gap:.8em;font-weight:800;font-size:1.05em" data-testid="a2hs-state"><span style="width:1.3em;height:1.3em;flex:none;border-radius:50%;border:.2em solid rgba(159,227,250,.3);border-top-color:#9FE3FA;animation:a2hsSpin .8s linear infinite"></span>' + head + '</div><div style="font-weight:400;font-size:.9em;line-height:1.45;opacity:.8;margin:.5em 0 ' + (bar ? '.8em' : '0') + '">' + sub + '</div>' + (bar ? '<div style="position:relative;height:.35em;border-radius:1em;overflow:hidden;background:rgba(255,255,255,.14)"><i style="position:absolute;top:0;bottom:0;width:40%;border-radius:1em;background:#9FE3FA;animation:a2hsBar 1.2s ease-in-out infinite"></i></div>' : '')); };
+      var spin = function (head, sub, bar) { show('<div style="display:flex;align-items:center;gap:.8em;font-weight:800;font-size:1.05em" data-testid="a2hs-state"><span style="width:1.3em;height:1.3em;flex:none;border-radius:50%;border:.2em solid rgba(' + ACCN + ',.3);border-top-color:' + ACC + ';animation:a2hsSpin .8s linear infinite"></span>' + head + '</div><div style="font-weight:400;font-size:.9em;line-height:1.45;opacity:.8;margin:.5em 0 ' + (bar ? '.8em' : '0') + '">' + sub + '</div>' + (bar ? '<div style="position:relative;height:.35em;border-radius:1em;overflow:hidden;background:rgba(255,255,255,.14)"><i style="position:absolute;top:0;bottom:0;width:40%;border-radius:1em;background:' + ACC + ';animation:a2hsBar 1.2s ease-in-out infinite"></i></div>' : '')); };
       var busy = function () { t0 = Date.now(); spin('Installing\u2026', 'Stay on this page. It takes a few seconds, then the app appears on your Home screen.', true); };
       var finished = function (sure) { if (done) return; done = true; mark(true); btn.style.display = 'none'; if (how) how.style.display = 'none'; rows.forEach(function (r) { r.style.display = 'none'; }); show(body(sure ? 'Installed' : 'Nearly there', sure ? 'It is on your Home screen or in your app list with your other apps. It can take a few more seconds to appear. You can close this page.' : 'Check your Home screen or app list for the new icon. If it is not there yet, give it a few more seconds.', 'a2hs-installed') + open); };
       /* The browser did not offer its install message, so the steps for its own menu are shown instead. */
@@ -132,9 +134,9 @@
     box.style.cssText = 'font-size:' + px + 'px;margin-bottom:1em;max-width:34em';
     if (inApp) {
       box.setAttribute('data-testid', 'a2hs-open-safari');
-      box.innerHTML = '<div style="border:1.5px solid #9FE3FA;border-radius:1em;padding:1em;background:rgba(159,227,250,.08)"><div style="font-weight:800;font-size:1.1em">Open this page in Safari first</div>'
+      box.innerHTML = '<div style="border:1.5px solid ' + ACC + ';border-radius:1em;padding:1em;background:rgba(' + ACCN + ',.08)"><div style="font-weight:800;font-size:1.1em">Open this page in Safari first</div>'
         + '<div style="font-weight:400;font-size:.9em;line-height:1.5;opacity:.8;margin:.4em 0 .9em">It is open inside another app, which cannot add it to your Home Screen. Copy the link, open ' + name + ', and paste it into the address bar.</div>'
-        + '<button type="button" data-testid="a2hs-copy-link" style="font:700 1em inherit;font-family:inherit;color:#07101C;background:#9FE3FA;border:0;border-radius:99em;padding:.7em 1.4em">Copy link</button></div>';
+        + '<button type="button" data-testid="a2hs-copy-link" style="font:700 1em inherit;font-family:inherit;color:#07101C;background:' + ACC + ';border:0;border-radius:99em;padding:.7em 1.4em">Copy link</button></div>';
       var b = box.querySelector('button');
       b.onclick = function () {
         var url = location.href.split('#')[0], done = function () { b.textContent = 'Link copied. Now open ' + name; };
@@ -150,7 +152,7 @@
     navigator.getInstalledRelatedApps().then(function (l) {
       if ((l && l.length) || el.querySelector('[data-testid="a2hs-offer"]')) return;
       var a = document.createElement('a'); a.setAttribute('data-testid', 'a2hs-offer'); a.href = inChrome();
-      a.style.cssText = 'display:block;margin-top:18px;font-size:14px;font-weight:700;color:#9FE3FA;text-decoration:underline';
+      a.style.cssText = 'display:block;margin-top:18px;font-size:14px;font-weight:700;color:' + ACC + ';text-decoration:underline';
       a.textContent = 'Not on your Home screen yet? Install this app';
       el.appendChild(a);
     }, function () { });

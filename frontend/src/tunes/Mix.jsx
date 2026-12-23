@@ -7,7 +7,7 @@ import * as mix from './mix';
 import { Press, Cover, IconBtn, Pill } from './ui';
 import { Backdrop } from './Dj';
 
-const BLUE = '#39D5FF';
+const BLUE = '#3BE477';
 
 function Qr({ size }) {
     const code = useT((s) => s.mixCode);

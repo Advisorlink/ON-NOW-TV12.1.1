@@ -36,7 +36,7 @@ function BottomBar() {
                 const on = tab === id;
                 return (
                     <Press key={id} onClick={() => nav.tab(id)} testid={`tunes-nav-${id}`} className="flex-1 h-[58px] flex flex-col items-center justify-center">
-                        <div className="w-[46px] h-[26px] rounded-full flex items-center justify-center" style={{ background: on ? 'rgba(159,227,250,.18)' : 'transparent' }}>
+                        <div className="w-[46px] h-[26px] rounded-full flex items-center justify-center" style={{ background: on ? 'rgba(30,215,96,.18)' : 'transparent' }}>
                             <Icon className="w-[18px] h-[18px]" style={{ color: on ? 'var(--brand-hi)' : 'var(--txt2)' }} />
                         </div>
                         <div className="text-[10px] mt-[3px]" style={{ color: on ? 'var(--brand-hi)' : 'var(--txt2)', fontWeight: on ? 700 : 500 }}>{label}</div>

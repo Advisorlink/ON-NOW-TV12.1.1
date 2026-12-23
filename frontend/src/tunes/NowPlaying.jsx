@@ -21,7 +21,7 @@ export function Mini() {
     const buffering = useT((s) => s.buffering);
     if (!t) return null;
     return (
-        <div data-testid="tunes-mini-player" className="mx-2 my-[6px] h-14 rounded-[14px] bg-[var(--elev)] flex items-center tn-up" style={{ border: '1px solid rgba(159,227,250,.35)' }}>
+        <div data-testid="tunes-mini-player" className="mx-2 my-[6px] h-14 rounded-[14px] bg-[var(--elev)] flex items-center tn-up" style={{ border: '1px solid rgba(30,215,96,.35)' }}>
             <Press onClick={() => set({ nowOpen: true })} testid="tunes-mini-open" className="flex-1 min-w-0 h-full flex items-center pl-2">
                 <Cover src={t.cover} size={40} radius={8} />
                 <div className="min-w-0 ml-[10px]">
@@ -107,7 +107,7 @@ export function NowPlaying() {
             <div className={tv ? 'h-full flex flex-col flex-1 min-w-0' : 'h-full flex flex-col px-[22px]'} style={tv ? undefined : { paddingTop: 'calc(env(safe-area-inset-top) + 8px)', paddingBottom: 'calc(env(safe-area-inset-bottom) + 14px)' }}>
                 <div className="flex items-center">
                     <IconBtn icon={ChevronDown} size={42} onClick={() => set({ nowOpen: false })} testid="player-close-button" />
-                    <div className="flex-1 text-center tn-mono text-[10px] tracking-[2.6px]" data-testid="player-kicker" style={{ color: mixOn || (dj && !live) ? '#39D5FF' : 'var(--brand)' }}>{mixOn ? `Join the Mix  ·  ${mixCode}` : live ? 'Live radio' : t.kind === 'episode' ? 'Podcast' : dj ? 'My DJ' : 'Now playing'}</div>
+                    <div className="flex-1 text-center tn-mono text-[10px] tracking-[2.6px]" data-testid="player-kicker" style={{ color: mixOn || (dj && !live) ? '#3BE477' : 'var(--brand)' }}>{mixOn ? `Join the Mix  ·  ${mixCode}` : live ? 'Live radio' : t.kind === 'episode' ? 'Podcast' : dj ? 'My DJ' : 'Now playing'}</div>
                     <IconBtn icon={Heart} size={42} tint={lib.liked(t) ? 'var(--brand)' : '#fff'} onClick={() => lib.toggleLike(t)} testid="player-like-button" />
                 </div>
                 <div className="flex-1 min-h-0 py-[14px] flex items-center justify-center">

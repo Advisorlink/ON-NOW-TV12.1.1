@@ -142,7 +142,7 @@ export function Search() {
     return (
         <div className="h-full flex flex-col tn-fade" data-testid="search-screen">
             <Head title="Search" kicker="Find something to play" />
-            <div className="mx-4 h-[50px] rounded-[14px] bg-[#10162C] flex items-center px-4 gap-3" style={{ border: '1.5px solid rgba(159,227,250,.7)' }}>
+            <div className="mx-4 h-[50px] rounded-[14px] bg-[#10162C] flex items-center px-4 gap-3" style={{ border: '1.5px solid rgba(30,215,96,.7)' }}>
                 <SearchIcon className="w-4 h-4 text-[var(--txt2)]" />
                 <input data-testid="search-input" value={q} onChange={(e) => setQ(e.target.value)} enterKeyHint="search" placeholder="Songs, artists, podcasts, radio"
                     onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} className="flex-1 bg-transparent outline-none text-[16px] font-semibold text-white placeholder:text-[var(--txt3)] placeholder:font-medium" />

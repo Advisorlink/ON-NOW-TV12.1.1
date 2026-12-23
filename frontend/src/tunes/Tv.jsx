@@ -23,12 +23,12 @@ export function TopBar() {
         <div className="absolute inset-x-0 top-0 h-[96px] z-[42] pointer-events-none" data-testid="tv-top-bar">
             <div className="absolute" style={{ left: big ? 36 : 40, top: 14 }}><TvLogo big={big} /></div>
             <div className="absolute left-1/2 -translate-x-1/2 top-[26px] h-[46px] rounded-full flex items-center gap-[22px] px-3 pointer-events-auto"
-                style={{ background: 'linear-gradient(180deg,rgba(42,50,96,.95),rgba(18,23,51,.95),rgba(8,11,26,.95))', border: '1px solid rgba(255,255,255,.22)', boxShadow: '0 14px 30px -10px rgba(33,144,227,.55)' }}>
+                style={{ background: 'linear-gradient(180deg,rgba(42,50,96,.95),rgba(18,23,51,.95),rgba(8,11,26,.95))', border: '1px solid rgba(255,255,255,.22)', boxShadow: '0 14px 30px -10px rgba(18,161,80,.55)' }}>
                 {TABS.map(([id, label, Icon], i) => {
                     const on = i === sel;
                     return (
                         <Press key={id} testid={`tunes-nav-${id}`} onClick={() => open(id)} className="relative w-9 h-9 rounded-full flex items-center justify-center"
-                            style={on ? { background: 'linear-gradient(135deg,rgba(159,227,250,.3),rgba(72,187,250,.3))', boxShadow: '0 0 0 1.5px rgba(255,255,255,.4) inset' } : undefined}>
+                            style={on ? { background: 'linear-gradient(135deg,rgba(30,215,96,.3),rgba(52,224,122,.3))', boxShadow: '0 0 0 1.5px rgba(255,255,255,.4) inset' } : undefined}>
                             <Icon className="w-[17px] h-[17px]" style={{ color: on ? 'var(--brand-hi)' : 'var(--txt2)' }} />
                             {on ? <div className="absolute top-[42px] left-1/2 -translate-x-1/2 whitespace-nowrap rounded-[8px] px-[10px] py-1 text-[10.5px] font-bold text-[var(--brand-hi)]" style={{ background: 'rgba(18,23,51,.95)', border: '1px solid rgba(255,255,255,.12)' }}>{label}</div> : null}
                         </Press>
