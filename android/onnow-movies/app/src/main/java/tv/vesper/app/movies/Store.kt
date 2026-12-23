@@ -51,7 +51,8 @@ object Store {
         data = d?.optJSONObject("data") ?: JSONObject()
         readProfiles()
         val last = app.getSharedPreferences("movies_account", Context.MODE_PRIVATE).getString("profile", null)
-        profile = profiles.firstOrNull { it.id == last }?.takeIf { profiles.size > 1 } ?: if (profiles.size == 1) profiles.first() else null
+        // A box that has never chosen a profile always asks who is watching, even when there is only one.
+        profile = profiles.firstOrNull { it.id == last }
         if (profile != null) readProfile()
         ready = true
     }

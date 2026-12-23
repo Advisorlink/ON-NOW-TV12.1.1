@@ -4,6 +4,8 @@
   var ua = navigator.userAgent;
   var pad = /iPad/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   var droid = /Android/i.test(ua) && !/iPhone|iPad/.test(ua), ask = null;
+  /* Music loads this file late, after the browser has already made its install offer, so the page keeps that offer in window.__bip. */
+  ask = window.__bip || null;
   window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); ask = e; });
   /* On Android one installed app can end up showing another app's page inside its own window. That page looks installed
      to the browser but is not: it has no icon of its own. It only counts as installed when it was opened as itself. */
@@ -94,7 +96,7 @@
       /* Chrome can report the install a moment before the icon is really there, so "Installing" always stays up for a few seconds. */
       window.addEventListener('appinstalled', function () { setTimeout(function () { finished(true); }, t0 ? Math.max(0, 6000 - (Date.now() - t0)) : 0); });
       var go = function () {
-        var e = ask, bad = function () { manual(); }; ask = null; btn.style.display = 'none';
+        var e = ask, bad = function () { manual(); }; ask = null; window.__bip = null; btn.style.display = 'none';
         spin('Tap Install', 'Your phone is asking if you want to install it. Tap Install to carry on.', false);
         try { var p = e.prompt(); if (p && p.catch) p.catch(bad); } catch (x) { return bad(); }
         e.userChoice.then(function (c) {
@@ -103,9 +105,10 @@
         }, bad);
       };
       btn.onclick = function () {
+        ask = ask || window.__bip || null;
         if (ask) return go();
         btn.style.display = 'none'; spin('Getting ready\u2026', 'One moment.', false);
-        var n = 0, t = setInterval(function () { if (ask) { clearInterval(t); go(); } else if (++n >= 8) { clearInterval(t); manual(); } }, 300);
+        var n = 0, t = setInterval(function () { ask = ask || window.__bip || null; if (ask) { clearInterval(t); go(); } else if (++n >= 8) { clearInterval(t); manual(); } }, 300);
       };
       last.parentNode.insertBefore(w, last.nextSibling);
       if (foreign) {

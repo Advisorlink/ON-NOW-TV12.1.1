@@ -58,6 +58,7 @@
                 left: -99999px !important;
             }
         </style>
+        <script>if(location.pathname.indexOf('/tunes')===0)window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__bip=e;});</script>
         <script>
             /* v2.6.72: aggressive runtime guard against Emergent's
                preview-hibernation banner.  When the preview pod
