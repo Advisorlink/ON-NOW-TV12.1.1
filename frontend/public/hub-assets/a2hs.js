@@ -115,9 +115,15 @@
         [].forEach.call(root.querySelectorAll('h1,p,div'), function (x) { if (!x.children.length && /installs on your phone like any other app/.test(x.textContent)) x.textContent = 'This page is open inside another ON NOW app, so it is not installed as its own app yet. Open it in Chrome, then tap Install app.'; });
         return;
       }
+      /* The phone's own answer decides, when the browser can ask it. A remembered install alone is not proof: the app may have been removed since. */
       var had = false; try { had = !!localStorage.getItem(key); } catch (x) { }
-      if (had) already();
-      if (navigator.getInstalledRelatedApps) navigator.getInstalledRelatedApps().then(function (l) { if (l && l.length) already(); }, function () { });
+      if (navigator.getInstalledRelatedApps) navigator.getInstalledRelatedApps().then(function (l) { if (l && l.length) already(); else mark(false); }, function () { });
+      else if (had) {
+        var o = document.createElement('a'); o.setAttribute('data-testid', 'a2hs-have-it'); o.href = location.pathname + '?noguide=1';
+        o.style.cssText = 'display:block;margin:0 0 1em;font-weight:600;font-size:.9em;color:inherit;opacity:.65;text-decoration:underline';
+        o.textContent = 'Already installed? Open it from your Home screen, or tap here';
+        w.insertBefore(o, btn.nextSibling);
+      }
     }
     var box = document.createElement('div');
     box.style.cssText = 'font-size:' + px + 'px;margin-bottom:1em;max-width:34em';

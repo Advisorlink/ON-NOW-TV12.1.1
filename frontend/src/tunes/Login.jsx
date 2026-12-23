@@ -5,7 +5,7 @@ import { OtgLogo, Spinner } from './ui';
 
 const isIos = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const isDroid = () => /android/i.test(navigator.userAgent) && !isIos();
-const A2HS_SRC = '/hub-assets/a2hs.js?v=1798014311';
+const A2HS_SRC = '/hub-assets/a2hs.js?v=1798021680';
 /** Runs fn once the shared install helper is loaded. */
 const withA2hs = (fn) => {
     if (window.A2HS) { fn(); return; }
