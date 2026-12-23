@@ -105,6 +105,33 @@ async def channels(cat: str = "", ids: str = "", authorization: Optional[str] = 
     return [_ch(c) for c in _channels() if str(c.get("category_id") or "") == cat]
 
 
+_QUALITY = [(4, r"\b(4k|uhd)\b"), (3, r"\bfhd\b"), (2, r"\bhd\b"), (1, r"\bsd\b")]
+
+
+def _grade(name: str) -> tuple:
+    """A channel name split into what it is and how heavy its picture is: 'BBC One FHD' -> ('bbc one', 3)."""
+    low = name.lower()
+    rank = next((n for n, pat in _QUALITY if re.search(pat, low)), 2)
+    base = re.sub(r"\b(4k|uhd|fhd|hd|sd|hevc|h265|50fps|60fps)\b", " ", low)
+    return re.sub(r"[^a-z0-9]+", " ", base).strip(), rank
+
+
+@router.get("/lighter/{cid}")
+async def lighter(cid: str, authorization: Optional[str] = Header(default=None)) -> Dict[str, Any]:
+    """The same channel in a lighter picture (FHD -> HD -> SD), for a connection that can't keep up."""
+    _need(authorization)
+    c = _by_id().get(cid)
+    if not c:
+        return {}
+    base, rank = _grade(str(c.get("name") or ""))
+    best = None
+    for x in _channels():
+        b, r = _grade(str(x.get("name") or ""))
+        if b == base and r < rank and (best is None or r > best[0]):
+            best = (r, x)
+    return {"ch": _ch(best[1])} if best and base else {}
+
+
 @router.get("/now")
 async def now(ids: str, authorization: Optional[str] = Header(default=None)) -> Dict[str, Any]:
     _need(authorization)
@@ -654,7 +681,7 @@ async def steady_seg(sid: str, n: int):
 # continuous stream (the provider sends about 13 seconds up front, then real time) and cuts it into parts a phone can play.
 OWN = KEPT / "own"
 OWN_PART = 4.0
-OWN_KEEP = 8
+OWN_KEEP = 24   # about 96 s: a phone whose connection dips catches up from here instead of losing the channel
 BUSY = "Sorry, you can only view one programme at a time between your phone and box with Live TV. For additional lines for multi use, contact Jason."
 EXPIRED = "Your Live TV line has run out. Contact Jason to renew it."
 _feeds: set = set()
@@ -943,7 +970,8 @@ async def own_seg(sid: str, n: int, range: Optional[str] = Header(default=None))
 async def own_state(sid: str) -> Dict[str, Any]:
     d = _own_dir(sid)
     why = _own_problem(d, sid) if d else ""
-    return {"ok": not why, "msg": why}
+    lag = _age(d / f"{sid}.m3u8") if d else 0   # seconds since the channel last sent this server a part
+    return {"ok": not why, "msg": why, "lag": round(min(lag, 999), 1)}
 
 
 class LineIn(BaseModel):
@@ -973,9 +1001,9 @@ _SPEED_BLOCK = secrets.token_bytes(4 * 1024 * 1024)
 
 
 @router.get("/speed")
-async def speed() -> Response:
-    """A plain 4 MB download, so the player can time this device's own connection."""
-    return Response(_SPEED_BLOCK, media_type="application/octet-stream", headers={"Cache-Control": "no-store", "Content-Encoding": "identity"})
+async def speed(mb: int = 4) -> Response:
+    """A plain download of 1 to 4 MB, so the player can time this device's own connection."""
+    return Response(_SPEED_BLOCK[: max(1, min(4, mb)) * 1024 * 1024], media_type="application/octet-stream", headers={"Cache-Control": "no-store", "Content-Encoding": "identity"})
 
 
 @router.post("/note")

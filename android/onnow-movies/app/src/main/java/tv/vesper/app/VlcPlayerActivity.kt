@@ -231,6 +231,7 @@ class VlcPlayerActivity : AppCompatActivity() {
     // at the same wallclock with already-buffered streams.  Without
     // this, the slowest-loading device lags several seconds behind.
     private var partyPreparing: Boolean = false
+    private var partyLastJumpAt: Long = 0L
     private val partyHandler = Handler(Looper.getMainLooper())
     private val partyHeartbeat = object : Runnable {
         override fun run() {
@@ -1325,14 +1326,25 @@ class VlcPlayerActivity : AppCompatActivity() {
                     }
                     if (mediaPlayer.isPlaying) {
                         partyArmed = false
+                        mediaPlayer.rate = 1f
                         try { mediaPlayer.pause() } catch (_: Exception) {}
                     }
                 }
                 "playing" -> {
                     val drift = mediaPlayer.time - targetMs   // positive = ahead, negative = behind
-                    if (mediaPlayer.length > 0 && Math.abs(drift) > DRIFT_TOLERANCE_MS) {
-                        Log.d(TAG, "drift-correct: guest=${mediaPlayer.time}ms host_target=${targetMs}ms drift=${drift}ms")
-                        mediaPlayer.time = targetMs
+                    // A jump makes the player load again, which puts it behind again, so jumps are rare: only when
+                    // far out, and not twice in a row. Anything smaller is closed by playing slightly faster or slower.
+                    val tick = android.os.SystemClock.elapsedRealtime()
+                    if (mediaPlayer.length > 0 && mediaPlayer.isPlaying) {
+                        if (Math.abs(drift) > 3000L) {
+                            if (tick - partyLastJumpAt > 10_000L) {
+                                partyLastJumpAt = tick
+                                mediaPlayer.rate = 1f
+                                mediaPlayer.time = targetMs + 1500L   // lands where the host will be once this has loaded
+                            }
+                        } else if (tick - partyLastJumpAt > 4000L) {
+                            mediaPlayer.rate = if (Math.abs(drift) < 80L) 1f else (1f - drift / 2500f).coerceIn(0.88f, 1.12f)
+                        }
                     }
                     if (!mediaPlayer.isPlaying) {
                         partyArmed = false

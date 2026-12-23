@@ -364,17 +364,19 @@ function wtHost(m, ep) {
   toast('Starting a party…');
   api('/api/watch-party/create', { method: 'POST', body: '{}' }).then(function (d) { if (!d.code) throw 0; wtJoin(d.code, 'host'); WT.pick = { m: m, ep: ep }; wtScreen(); }).catch(function () { toast('Couldn\'t start a party right now. Check the internet and try again'); });
 }
+function runMins(s) { var h = /(\d+)\s*h/i.exec(s || ''), n = /(\d+)\s*m/i.exec(s || ''); return (h ? +h[1] * 60 : 0) + (n ? +n[1] : 0); }
 /** Host: tell everyone which film it is, then open the player. Each member plays their own copy of it, kept in step. */
 function wtStart() {
   if (!WT.pick || !WT.ws || !WT.id || !WT.st) return; var m = WT.pick.m, ep = WT.pick.ep, t = m.t, sid = ep ? ep.id : t.id;
   var s = { url: 'onnow-own://' + sid, title: wtPickInfo().title, type: t.type, imdb_id: t.id, poster: t.poster || '', backdrop: (ep && ep.thumb) || t.backdrop || '', synopsis: (ep && ep.overview) || t.synopsis || '', year: t.year || '', rating: t.rating || '', runtime: m.runtime || '', cw_id: sid, position_ms: 0 };
   if (ep) { s.season = ep.season; s.episode = ep.number; s.episode_title = ep.name; }
-  WT.opened = s.url; wtSend({ type: 'stream', payload: s }); startPlay(m, ep, true, true);
+  // The host's phone finds a working stream first (never ON NOW Direct, which only one screen can use). Everyone is called in once it has one, and is given that same stream.
+  WT.opened = s.url; WT.announce = function (pickId) { WT.announce = null; if (pickId) s.url += '?pick=' + pickId; WT.opened = s.url; wtSend({ type: 'stream', payload: s }); }; startPlay(m, ep, true, true);
 }
 /** Guest: follow the host into the film as soon as they start it. */
 function wtFollow(st) {
   var s = st.stream; if (WT.role !== 'guest' || !s || !s.url || st.status === 'lobby' || WT.opened === s.url || $('.player')) return;
-  WT.opened = s.url; var id = (s.imdb_id || '').split(':')[0], cw = s.cw_id || s.imdb_id || '';
+  WT.opened = s.url; var id = (s.imdb_id || '').split(':')[0], cw = s.cw_id || s.imdb_id || '', pk = /^onnow-own:.*[?&]pick=(\d+)/.exec(s.url); WT.pickId = pk ? pk[1] : null; WT.hostUrl = /^https?:/.test(s.url) ? s.url : '';
   if (id.indexOf('tt') !== 0) return toast('The host\'s pick can\'t be opened on this phone');
   launchFor({ poster: s.poster, backdrop: s.backdrop }, s.title || 'Watch Together', 'Joining the party', s.backdrop, function () { wtLeave(); });
   Cat.meta(s.type === 'series' || cw.indexOf(':') > 0 ? 'series' : 'movie', id).then(function (m) { if (!WT.code) return closeLaunch(); startPlay(m, m.episodes.filter(function (x) { return x.id === cw; })[0] || null, true, true); }).catch(function () { closeLaunch(); toast('Couldn\'t open the host\'s pick right now'); });
@@ -432,7 +434,7 @@ document.addEventListener('click', function () { if (!isApple() || VID.getAttrib
 function startPlay(m, ep, fresh, party) {
   var t = m.t, sid = ep ? ep.id : t.id, code = ep ? 'S' + ('0' + ep.season).slice(-2) + 'E' + ('0' + ep.number).slice(-2) : '';
   var c = cw.filter(function (x) { return x.id === sid; })[0], at = party ? (WT.st ? wtTarget(WT.st) / 1000 : 0) : fresh || !c ? 0 : c.pos / 1000, dead = false;
-  launchFor(t, ep ? t.name + ' · ' + code : t.name, party ? 'Watch Together · getting everyone ready' : m.runtime, (ep && ep.thumb) || t.backdrop, function () { dead = true; if (party) wtLeave(); });
+  launchFor(t, ep ? t.name + ' · ' + code : t.name, party ? (WT.role === 'host' ? 'Watch Together · finding the best stream for everyone' : 'Watch Together · joining the host\'s stream') : m.runtime, (ep && ep.thumb) || t.backdrop, function () { dead = true; if (party) wtLeave(); });
   var p = el('<video playsinline webkit-playsinline data-testid="player-video"></video><div class="pwait" hidden><div class="spin"></div></div><div class="dock"><button class="pb cl" data-c="x" data-testid="player-close">' + I.x + '</button><div class="info">' + (t.poster ? '<i class="cov img"' + bgi(wimg(t.poster, 'w342')) + '></i>' : '') + '<div><h2 class="one">' + esc(t.name) + '</h2>' + (ep ? '<div class="me" style="color:#5DC8FF;font-weight:700">S' + ep.season + ' E' + ep.number + '  ·  ' + esc(ep.name) + '</div>' : '') + '<div class="ab c2">' + esc((ep && ep.overview) || t.synopsis) + '</div><div class="me">' + esc([t.year, m.runtime ? 'Runtime ' + m.runtime : ''].filter(Boolean).join('  ·  ')) + '</div></div></div><div class="scrub"><span id="cur">0:00</span><div class="track" data-testid="player-seek"><i><s></s></i><b></b></div><span id="rem">-0:00</span></div><div class="ctl"><button class="pb" data-c="b" data-testid="player-back10">' + I.rew + '10s</button><button class="pb big" data-c="p" data-testid="player-playpause">' + I.pause + '</button><button class="pb" data-c="f" data-testid="player-fwd10">' + I.fwd + '10s</button><span class="vol"><button class="pb" data-c="m" data-testid="player-mute">' + I.vol + '</button><input type="range" min="0" max="1" step="0.05" value="1" data-testid="player-volume"></span><span class="sp"></span><button class="pp" data-c="n" data-testid="player-next" hidden>' + I.next + 'Next episode</button><button class="pp" data-c="sw" data-testid="player-swap">' + I.swap + 'Swap stream</button><button class="pp" data-c="cc" data-testid="player-subs">' + I.cc + 'Subs</button><button class="pp" data-c="au" data-testid="player-audio">' + I.note + '<span id="aul">Audio</span></button><button class="pb" data-c="i" data-testid="player-info">' + I.info + '</button><button class="pb" data-c="set" data-testid="player-settings">' + I.cog + '</button><button class="pb" data-c="fs" data-testid="player-fullscreen">' + I.full + '</button></div></div><div class="cue" data-testid="player-subtitle" hidden></div><div class="mono" data-testid="party-badge" hidden style="position:absolute;top:calc(var(--st, 0px) + 14 * var(--u));left:50%;transform:translateX(-50%);z-index:3;padding:calc(9 * var(--u)) calc(20 * var(--u));border-radius:99px;background:rgba(6,11,20,.66);border:1px solid rgba(255,255,255,.2);font-size:max(9px,calc(15 * var(--u)));letter-spacing:.14em;white-space:nowrap;pointer-events:none"></div>', 'player');
   p.setAttribute('data-testid', 'player');
   var v0 = $('video', p); v0.parentNode.replaceChild(VID, v0); VID.muted = false; VID.style.objectFit = '';
@@ -490,6 +492,7 @@ function startPlay(m, ep, fresh, party) {
   function sync(st) {
     if (dead || !party || !st) return; var n = (st.members || []).length; lastState = Date.now();
     if (prep || !ses) return say(st.status === 'playing' ? 'CATCHING UP' : 'GETTING READY');
+    if (isHost && st.status === 'loading') return say('WAITING FOR ' + Math.max(0, n - 1) + ' TO LOAD');
     var tgt = wtTarget(st) / 1000, d = pos() - tgt;
     if (st.status === 'paused') { clearTimeout(cdT); v.playbackRate = 1; if (!v.paused && !(isHost && held)) v.pause(); if (!isHost && Math.abs(d) > 0.35) to(tgt); say(isHost && held ? 'WAITING FOR YOUR CONNECTION' : 'PAUSED'); }
     else if (st.status === 'countdown') {
@@ -516,13 +519,15 @@ function startPlay(m, ep, fresh, party) {
   }
   function save() { if (ses && dur > 0 && pos() > 5) record(sid, m, code, pos() * 1000, dur * 1000); }
   function stop() { if (ses) fetch('/api/ios/stop/' + ses, { method: 'POST' }).catch(function () {}); ses = ''; if (hls) { hls.destroy(); hls = null; } else if (v.getAttribute('src')) { v.removeAttribute('src'); v.load(); } }
-  function close(msg) { dead = true; clearTimeout(wd); offs.forEach(function (o) { v.removeEventListener(o[0], o[1]); }); try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (e) {} if (stalls > 3) tell(); if (hls && frags > 6 && q === 'auto' && !pick) LS('cap', Math.max(700, Math.min(2500, Math.round(speed() * 0.7)))); save(); stop(); clearTimeout(hideT); if (party) { clearInterval(hbT); clearTimeout(cdT); v.playbackRate = 1; if (WT.onState === sync) { WT.onState = null; if (shown) { wtLeave(); if (!msg) msg = 'You left the party'; } else if (isHost) { wtSend({ type: 'stream_error', reason: 'no_streams' }); WT.opened = ''; } } } window.removeEventListener('resize', size); v.pause(); v.removeAttribute('src'); v.load(); p.remove(); closeLaunch(); if (msg) toast(msg); refresh(); }
-  var skipDirect = false;
+  function close(msg) { dead = true; clearTimeout(wd); offs.forEach(function (o) { v.removeEventListener(o[0], o[1]); }); try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (e) {} if (stalls > 3) tell(); if (hls && frags > 6 && q === 'auto' && !pick) LS('cap', Math.max(700, Math.min(2500, Math.round(speed() * 0.7)))); save(); stop(); clearTimeout(hideT); if (party) { clearInterval(hbT); clearTimeout(cdT); v.playbackRate = 1; if (WT.onState === sync) { WT.onState = null; if (shown) { wtLeave(); if (!msg) msg = 'You left the party'; } else if (isHost) { WT.announce = null; wtSend({ type: 'stream_error', reason: 'no_streams' }); WT.opened = ''; } } } window.removeEventListener('resize', size); v.pause(); v.removeAttribute('src'); v.load(); p.remove(); closeLaunch(); if (msg) toast(msg); refresh(); }
+  var skipDirect = !!party, avoid = [];
+  if (party && !isHost && WT.pickId) pick = WT.pickId;
   function open(at) {
     stop(); srcList = null; wait.hidden = !shown;
-    api('/api/ios/play', { method: 'POST', auth: true, body: JSON.stringify({ id: sid, title: t.name, year: parseInt(t.year) || null, t: at || 0, max_kbps: cap, pick: pick, audio: audio, skip_direct: !!skipDirect }) }).then(function (d) {
+    api('/api/ios/play', { method: 'POST', auth: true, body: JSON.stringify({ id: sid, title: t.name, year: parseInt(t.year) || null, t: at || 0, max_kbps: cap, pick: pick, audio: audio, skip_direct: !!skipDirect, avoid: avoid, h264: !!party, mins: runMins(ep ? '' : m.runtime), url: party && !isHost && WT.hostUrl || null }) }).then(function (d) {
       if (dead) { if (d.sid) fetch('/api/ios/stop/' + d.sid, { method: 'POST' }); return; }
       if (!d.ok && d.reason === 'line busy' && !skipDirect) { skipDirect = true; toast('Finding you the next best stream because your Live TV direct link is already in use. Won\'t be long.', 9000); return open(at); }
+      if (!d.ok && party && pick) { pick = null; return open(at); }
       if (!d.ok && ses === '' && shown && pick) { pick = null; toast('That stream could not be opened'); return open(at); }
       if (!d.ok) return close(d.reason === 'format' ? 'This one is in a format that can\'t be played on an iPhone yet' : d.reason === 'not found' || d.reason === 'not on the line' ? t.name + ' isn\'t on your ON NOW line yet' : 'This one could not be started. Please try again in a moment');
       ses = d.sid; start = d.start; dur = d.duration; src = d.source || ''; using = d.pick || (src === 'direct' ? 'direct' : ''); codec = d.video || ''; kbps = d.kbps || 0; frags = 0; paint(start); audios = d.audios || []; audio = d.audio; dims = d.width ? d.width + ' × ' + d.height : '';
@@ -531,7 +536,7 @@ function startPlay(m, ep, fresh, party) {
       if (!p.parentNode) { document.body.appendChild(p); size(); }
       var go = function () { v.play().catch(function () { closeLaunch(); shown = true; wait.hidden = true; $('.big', p).innerHTML = I.playf; dock.classList.remove('hide'); }); };
       if (isApple() && v.canPlayType('application/vnd.apple.mpegurl')) { purl = d.url; v.src = d.url; go(); watch(d.url, d.sid); }
-      else { var mk = function () { hls = new window.Hls({ startPosition: 0, backBufferLength: 30, maxBufferLength: 60, maxMaxBufferLength: 120 }); hls.loadSource(d.url); hls.attachMedia(v); hls.on(window.Hls.Events.MANIFEST_PARSED, go); hls.on(window.Hls.Events.FRAG_LOADED, function () { if (++frags === 4 && speed() < kbps * 1.15) lighter(speed() * 0.7); }); hls.on(window.Hls.Events.ERROR, function (_, x) { if (x.fatal && !dead) close('This one could not be played on this device'); }); }; if (window.Hls) mk(); else { var sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js'; sc.onload = mk; sc.onerror = function () { close('This browser can\'t play the film'); }; document.head.appendChild(sc); } }
+      else { var mk = function () { hls = new window.Hls({ startPosition: 0, backBufferLength: 30, maxBufferLength: 60, maxMaxBufferLength: 120 }); hls.loadSource(d.url); hls.attachMedia(v); hls.on(window.Hls.Events.MANIFEST_PARSED, go); hls.on(window.Hls.Events.FRAG_LOADED, function () { if (++frags === 4 && speed() < kbps * 1.15) lighter(speed() * 0.7); }); hls.on(window.Hls.Events.ERROR, function (_, x) { if (!x.fatal || dead) return; if (party && isHost && WT.announce && using && avoid.length < 3) { avoid.push(using); return open(at); } close('This one could not be played on this device'); }); }; if (window.Hls) mk(); else { var sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js'; sc.onload = mk; sc.onerror = function () { close('This browser can\'t play the film'); }; document.head.appendChild(sc); } }
     }).catch(function () { if (!dead) close('Can\'t reach ON NOW right now. Check the internet'); });
   }
   /** Nothing on screen 12 seconds after opening: find out why, say so, and try a lighter copy when the connection is the reason. */
@@ -554,7 +559,8 @@ function startPlay(m, ep, fresh, party) {
     closeLaunch(); shown = true; wait.hidden = true; $('.big', p).innerHTML = I.pause; wake();
     if (!prep) return; prep = false; var st = WT.st;
     // Loaded and showing a picture: hold here and say so. The room starts everyone together once all have loaded.
-    if (!st || st.status === 'loading' || st.status === 'lobby' || st.status === 'countdown' || st.status === 'paused') { v.pause(); wtSend({ type: 'ready' }); }
+    if (isHost && WT.announce) { v.pause(); WT.announce(using && using !== 'direct' ? using : ''); wtSend({ type: 'ready' }); }
+    else if (!st || st.status === 'loading' || st.status === 'lobby' || st.status === 'countdown' || st.status === 'paused') { v.pause(); wtSend({ type: 'ready' }); }
     sync(st);
   });
   von('waiting', function () { if (!shown) return; wait.hidden = false; if (!v.seeking && ++stalls === 3) { tell(); lighter(hls ? speed() * 0.7 : kbps * 0.5); } });

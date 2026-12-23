@@ -55,12 +55,22 @@
   var APPLE_SVG = '<svg viewBox="0 0 24 24"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>';
   /* ---------- sign in ---------- */
   function signOut() { tok = ''; LS('tok', null); closePlayer(); login(); }
-  // Fetches each part of the picture as four slices at once. One download from a far-away server crawls; four side by side do not.
+  // Two ways reach the ON NOW server: the site's own address, and the server's direct address. Whichever is quicker to this device carries the picture.
+  var ALT = /(^|\.)onnowhub\.com$/.test(location.hostname) ? 'https://onnowtv.duckdns.org' : '', ROUTE = { at: 0, a: 0, b: 0, best: '' };
+  function mbps(host, n) {
+    var t = Date.now(), jobs = []; for (var i = 0; i < n; i++) jobs.push(fetch(host + API + '/speed?mb=1&r=' + t + i, { cache: 'no-store' }).then(function (r) { if (!r.ok) throw 0; return r.arrayBuffer(); }));
+    return Promise.all(jobs).then(function (l) { var b = 0; l.forEach(function (x) { b += x.byteLength; }); return b * 8 / Math.max(.02, (Date.now() - t) / 1000) / 1e6; }).catch(function () { return 0; });
+  }
+  function pickRoute() {
+    if (Date.now() - ROUTE.at < 600000) return; ROUTE.at = Date.now();
+    mbps('', 1).then(function (a) { ROUTE.a = a; if (!ALT) return; return mbps(ALT, 1).then(function (b) { ROUTE.b = b; ROUTE.best = b > a * 1.3 ? ALT : ''; }); });
+  }
+  // Fetches each part of the picture as six slices at once. One download from a far-away server crawls; four side by side do not.
   function ParLoader() { this.stats = { aborted: false, loaded: 0, retry: 0, total: 0, chunkCount: 0, bwEstimate: 0, loading: { start: 0, first: 0, end: 0 }, parsing: { start: 0, end: 0 }, buffering: { start: 0, first: 0, end: 0 } }; this.context = null; this.ctrl = null; }
   ParLoader.prototype.destroy = function () { this.abort(); };
   ParLoader.prototype.abort = function () { this.stats.aborted = true; clearTimeout(this.timer); if (this.ctrl) this.ctrl.abort(); };
   ParLoader.prototype.load = function (context, config, cb) {
-    var self = this, st = this.stats, url = context.url, ctrl = this.ctrl = new AbortController(), sig = ctrl.signal, HEAD = 262144, N = 4; this.context = context; st.loading.start = performance.now();
+    var self = this, st = this.stats, url = ROUTE.best ? ROUTE.best + context.url.replace(/^https?:\/\/[^/]+/, '') : context.url, ctrl = this.ctrl = new AbortController(), sig = ctrl.signal, HEAD = 262144, N = 6; this.context = context; st.loading.start = performance.now();
     var get = function (a, b) { return fetch(url, { headers: { Range: 'bytes=' + a + '-' + b }, signal: sig, cache: 'no-store' }); };
     this.timer = setTimeout(function () { if (st.aborted) return; st.aborted = true; ctrl.abort(); cb.onTimeout(st, context, null); }, 20000);
     get(0, HEAD - 1).then(function (r) {
@@ -204,10 +214,10 @@
       if (p.hls) { p.hls.destroy(); p.hls = null; }
       if (p.sid) { fetch(API + '/stop/' + p.sid, { method: 'POST' }).catch(function () { }); p.sid = ''; }
       fetch(API + '/play', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify({ id: c.id }) }).then(function (r) { if (r.status === 401) { signOut(); throw 0; } return r.json(); }).then(function (d) {
-        if (pl !== p || p.ch !== c) return; if (d.need === 'line') { msg(''); askLine(function () { if (pl === p && p.ch === c) { p.tries = 0; start(); } }, d.msg); return; } if (!d.ok && d.msg) { halt(d.msg); return; } if (!d.ok) throw 0; p.sid = d.sid; p.base = d.url.replace('index.m3u8', '');
-        if (APPLE && v.canPlayType('application/vnd.apple.mpegurl')) { v.src = d.url; v.play().catch(function () { if (pl === p && v.paused) { msg('Tap play to start'); q('[data-c=pp]').innerHTML = IC.play; el.classList.remove('hide'); } }); }
+        if (pl !== p || p.ch !== c) return; if (d.need === 'line') { msg(''); askLine(function () { if (pl === p && p.ch === c) { p.tries = 0; start(); } }, d.msg); return; } if (!d.ok && d.msg) { halt(d.msg); return; } if (!d.ok) throw 0; p.sid = d.sid; p.url = d.url; p.base = d.url.replace('index.m3u8', '');
+        pickRoute(); if (APPLE && v.canPlayType('application/vnd.apple.mpegurl')) { v.src = ROUTE.best + d.url; v.play().catch(function () { if (pl === p && v.paused) { msg('Tap play to start'); q('[data-c=pp]').innerHTML = IC.play; el.classList.remove('hide'); } }); }
         else {
-          var mk = function () { if (pl !== p || p.ch !== c) return; p.hls = new window.Hls({ liveSyncDurationCount: 3, fLoader: ParLoader }); p.hls.loadSource(d.url); p.hls.attachMedia(v); p.hls.on(window.Hls.Events.MANIFEST_PARSED, function () { v.play().catch(function () { }); }); p.hls.on(window.Hls.Events.ERROR, function (e, x) { if (x.fatal) again(); }); };
+          var mk = function () { if (pl !== p || p.ch !== c) return; p.hls = new window.Hls({ liveSyncDurationCount: 3, fLoader: ParLoader }); p.hls.loadSource(d.url); p.hls.attachMedia(v); p.hls.on(window.Hls.Events.MANIFEST_PARSED, function () { v.play().catch(function () { }); }); p.hls.on(window.Hls.Events.ERROR, function (e, x) { if (x.fatal && !soft(x.type === 'mediaError')) again(); }); };
           if (window.Hls) mk(); else { var s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js'; s.onload = mk; s.onerror = again; document.head.appendChild(s); }
         }
       }).catch(again);
@@ -224,6 +234,7 @@
         out.ua = UAS.slice(0, 200); out.home = !!(navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches)); out.net = (navigator.connection && navigator.connection.effectiveType) || '';
         fetch(API + '/note', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify(out) }).catch(function () { });
       }
+      var lag = 0; fetch(base + 'state', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) { lag = j.lag || 0; out.lag = lag; }).catch(function () { });
       fetch(base + 'index.m3u8', { cache: 'no-store' }).then(function (r) {
         if (r.status !== 200) { done('L' + r.status, r.status === 404 ? 'The server lost this channel session.' : 'The channel is not answering the server.'); return; }
         return r.text().then(function (t) {
@@ -236,15 +247,21 @@
             var first = Date.now() - t1;
             return g.arrayBuffer().then(function (b) {
               // The newest part is still being made by the channel, so how fast it arrives says nothing about this device. Time a plain download for that.
-              var partSecs = Math.max(.05, (Date.now() - t1) / 1000), need = b.byteLength * 8 / dur / 1e6, late = partSecs > dur * .9;
+              var partSecs = Math.max(.05, (Date.now() - t1) / 1000), need = b.byteLength * 8 / dur / 1e6, late = lag > 9, slowPart = partSecs > dur * .9;
               out.needMbps = +need.toFixed(1); out.firstMs = first; out.bytes = b.byteLength; out.partMs = Math.round(partSecs * 1000);
-              var mid = 'N' + Math.round(need * 10) + ' F' + Math.round(first / 100) + ' P' + Math.round(partSecs * 10);
-              return fetch(API + '/speed?r=' + Date.now(), { cache: 'no-store' }).then(function (z) {
-                var t2 = Date.now();
-                return z.arrayBuffer().then(function (y) {
-                  var got = y.byteLength * 8 / Math.max(.02, (Date.now() - t2) / 1000) / 1e6, show = got >= 50 ? 'over 50' : got.toFixed(1); out.gotMbps = +got.toFixed(1);
-                  done('S' + Math.round(got * 10) + ' ' + mid, got < need * 1.25 ? 'This channel needs ' + need.toFixed(1) + ' Mbps. This device is getting ' + show + '.'
+              var mid = 'N' + Math.round(need * 10) + ' F' + Math.round(first / 100) + ' P' + Math.round(partSecs * 10) + ' G' + Math.round(lag);
+              // One download, then six side by side, on the route in use: tells a slow link to this device apart from a late channel.
+              return mbps(ROUTE.best, 1).then(function (got) {
+                return mbps(ROUTE.best, 6).then(function (par) {
+                  if (!got && !par) throw 0; var top = Math.max(got, par), show = top >= 50 ? 'over 50' : top.toFixed(1); out.gotMbps = +got.toFixed(1); out.parMbps = +par.toFixed(1); out.routeA = +ROUTE.a.toFixed(1); out.routeB = +ROUTE.b.toFixed(1); out.route = ROUTE.best ? 'direct' : 'site';
+                  // Too slow for this channel: offer the same channel in a lighter picture, when the provider has one.
+                  if (top < need * 1.25) fetch(API + '/lighter/' + encodeURIComponent(c.id), { headers: { Authorization: 'Bearer ' + tok } }).then(function (r) { return r.json(); }).then(function (j) {
+                    if (pl !== p || p.ch !== c || !j.ch) return; keep([j.ch]); p.lite = j.ch;
+                    q('.xdg').insertAdjacentHTML('beforeend', '<button data-c="lite" data-testid="player-lighter" style="pointer-events:auto;display:block;width:auto;height:auto;min-height:44px;margin-top:10px;padding:10px 18px;border-radius:99px;font-size:14px;line-height:1.2;border:0;background:#fff;color:#0b1020;font:inherit;font-weight:700">Switch to ' + esc(j.ch.n) + ' (lighter picture)</button>');
+                  }).catch(function () { });
+                  done('S' + Math.round(got * 10) + ' X' + Math.round(par * 10) + ' A' + Math.round(ROUTE.a * 10) + ' D' + Math.round(ROUTE.b * 10) + (ROUTE.best ? 'd ' : ' ') + mid, top < need * 1.25 ? 'This channel needs ' + need.toFixed(1) + ' Mbps. Our server is only reaching this device at ' + show + '.'
                     : late ? 'Your internet is fine (' + show + ' Mbps). The channel itself is arriving late from its source.'
+                      : slowPart ? 'Your connection dropped for a moment. It tests fine again now (' + show + ' Mbps).'
                       : 'Your internet is fine (' + show + ' Mbps). The picture stopped for another reason.');
                 });
               }).catch(function () { done('S0 ' + mid, late ? 'The channel itself is arriving late from its source.' : ''); });
@@ -260,6 +277,14 @@
       v.removeAttribute('src'); try { v.load(); } catch (e) { }
       q('.xmsg').style.top = '27%'; q('.xmsg').innerHTML = '<span data-testid="player-stopped">' + esc(t) + '</span>'; q('.xdg').innerHTML = ''; q('[data-c=pp]').innerHTML = IC.play; el.classList.remove('hide'); clearTimeout(p.hideT);
     }
+    // A stuck picture first picks the channel back up on the connection it already has, as a box does. A brand new connection is the last resort.
+    function soft(media) {
+      var n = Date.now(); p.softs = (p.softs || []).filter(function (t) { return n - t < 90000; });
+      if (pl !== p || !p.sid || !p.played || p.softs.length >= 3) return false; p.softs.push(n); msg('', 1);
+      if (p.hls) { if (media) p.hls.recoverMediaError(); else { p.hls.stopLoad(); p.hls.startLoad(-1); } }
+      else { v.src = ROUTE.best + p.url; v.play().catch(function () { }); }
+      report('soft'); return true;
+    }
     function again() {
       if (pl !== p || p.tries > 6) return; var sid = p.sid;
       if (!sid) return again2();
@@ -270,7 +295,7 @@
       if (p.tries > 6) { msg('This channel is not answering right now. Try another channel.'); el.classList.remove('hide'); return; }
       msg('Reconnecting', 1); clearTimeout(p.retryT); p.retryT = setTimeout(start, Math.min(6000, 1200 * p.tries));
     }
-    function tune(c) { p.ch = c; p.stalls = []; p.restarts = 0; p.played = 0; p.waitAt = 0; p.probed = 0; q('.xdg').innerHTML = ''; if (OTG.onTune) OTG.onTune(c); p.tries = 0; p.cur = null; q('.xti span').textContent = ''; LS('live-last', JSON.stringify(c)); info(); start(); wake(); }
+    function tune(c) { p.ch = c; p.stalls = []; p.restarts = 0; p.played = 0; p.waitAt = 0; p.probed = 0; p.softs = []; q('.xdg').innerHTML = ''; if (OTG.onTune) OTG.onTune(c); p.tries = 0; p.cur = null; q('.xti span').textContent = ''; LS('live-last', JSON.stringify(c)); info(); start(); wake(); }
     function step(n) { var i = p.queue.findIndex(function (c) { return c.id === p.ch.id; }); if (p.queue.length < 2 || i < 0) return; tune(p.queue[(i + n + p.queue.length) % p.queue.length]); }
     v.addEventListener('playing', function () { p.tries = 0; p.played = 1; p.waitAt = 0; msg(''); q('[data-c=pp]').innerHTML = IC.pause; wake(); });
     v.addEventListener('pause', function () { q('[data-c=pp]').innerHTML = IC.play; el.classList.remove('hide'); });
@@ -278,12 +303,12 @@
       if (v.paused) return; msg('', 1); if (!p.played) return;
       var n = Date.now(); p.waitAt = n; p.stalls.push(n); p.stalls = p.stalls.filter(function (t) { return n - t < 90000; }); if (p.stalls.length >= 3) report('stalls');
     });
-    v.addEventListener('error', function () { if (v.getAttribute('src')) again(); });
+    v.addEventListener('error', function () { if (v.getAttribute('src') && !soft()) again(); });
     p.tick = setInterval(function () {   // a picture that stops moving is started again
       bar(); if (p.cur && Date.now() > p.cur[2]) info();
       if (v.paused || p.tries > 6) { p.still = 0; return; }
       if (p.waitAt && Date.now() - p.waitAt > 8000) report('long');
-      if (v.currentTime === p.at) { if (++p.still >= 6) { p.still = 0; again(); } } else { p.still = 0; p.at = v.currentTime; }
+      if (v.currentTime === p.at) { if (++p.still >= 6) { p.still = 0; if (!soft()) again(); } } else { p.still = 0; p.at = v.currentTime; }
     }, 2000);
     el.addEventListener('click', function (e) {
       if (el.classList.contains('dock')) return expand();
@@ -293,6 +318,7 @@
       else if (a === 'pp') { if (v.paused || p.tries > 6) { p.tries = 0; v.play().catch(function () { }); start(); } else v.pause(); }   // live: play again joins the live picture, not where it was paused
       else if (a === 'prev') step(-1); else if (a === 'next') step(1);
       else if (a === 'm') { v.muted = !v.muted; b.innerHTML = v.muted ? IC.mute : IC.vol; }
+      else if (a === 'lite') { if (p.lite) play(p.lite.id); }
       else if (a === 'air') v.webkitShowPlaybackTargetPicker();
       else if (a === 'fav') { var on = window.Box.fav(p.ch.id); b.classList.toggle('on', on); }
       else if (a === 'fs') { var fe = document.fullscreenElement || document.webkitFullscreenElement, rq = el.requestFullscreen || el.webkitRequestFullscreen; if (fe) (document.exitFullscreen || document.webkitExitFullscreen).call(document); else if (rq) { try { var pr = rq.call(el); if (pr && pr.catch) pr.catch(function () { }); } catch (x) { } } else if (v.webkitEnterFullscreen) v.webkitEnterFullscreen(); }

@@ -125,7 +125,7 @@ object Party {
         val ep = chosenEp
         val sid = ep?.id ?: m?.t?.id.orEmpty()
         val list = if (m == null) emptyList() else runCatching { Sources.find(m.t.type, sid).first }.getOrDefault(emptyList())
-        val pick = list.firstOrNull { !it.url.startsWith("magnet:", true) }
+        val pick = shareable(list)
         busy = false
         if (m == null || pick == null) { send(JSONObject().put("type", "stream_error").put("reason", "no_streams")); note = "No working copy of ${t.name} was found. Pick something else"; return }
         val s = JSONObject().put("url", pick.url).put("title", if (ep != null) "${m.t.name} · S%02dE%02d ${ep.name}".format(ep.season, ep.number) else m.t.name).put("type", m.t.type).put("imdb_id", m.t.id)
@@ -136,12 +136,23 @@ object Party {
         open(ctx, s)
     }
 
+    private val lineLink = Regex("/(movie|series)/[^/]+/[^/]+/\\d+\\.")
+    /** The best stream a whole party can use. ON NOW Direct runs on one customer's line, which only one screen can use, so it is the last resort. */
+    private fun shareable(list: List<Stream>): Stream? {
+        val ok = list.filter { !it.url.startsWith("magnet:", true) }
+        return ok.firstOrNull { !it.label.contains("Direct", true) && !it.source.contains("Direct", true) && !lineLink.containsMatchIn(it.url) } ?: ok.firstOrNull()
+    }
+
     /** A phone is hosting: it names the film, and this box finds its own copy of it to play in step. */
     private fun ownCopy(ctx: Context, s: JSONObject, key: String) {
         opened = key; note = "Finding ${s.optString("title")} for the party"
         scope.launch {
             val sid = s.optString("cw_id").ifEmpty { s.optString("imdb_id") }
-            val pick = runCatching { Sources.find(if (s.optString("type") == "series" || sid.contains(":")) "series" else "movie", sid).first }.getOrDefault(emptyList()).firstOrNull { !it.url.startsWith("magnet:", true) }
+            // The very file the host's phone chose, so both screens show the same cut of the film.
+            val n = Regex("[?&]pick=(\\d+)").find(key)?.groupValues?.get(1)
+            val same = if (n == null) "" else runCatching { Net.get("/api/ios/source/$sid?pick=$n", auth = true).optString("url") }.getOrDefault("")
+            if (same.startsWith("http")) { if (code.isNotEmpty() && opened == key) { note = ""; open(ctx, JSONObject(s.toString()).put("url", same), key) }; return@launch }
+            val pick = runCatching { Sources.find(if (s.optString("type") == "series" || sid.contains(":")) "series" else "movie", sid).first }.getOrDefault(emptyList()).let { shareable(it) }
             if (code.isEmpty() || opened != key) return@launch
             if (pick == null) { note = "No working copy of ${s.optString("title")} was found on this box" ; return@launch }
             note = ""; open(ctx, JSONObject(s.toString()).put("url", pick.url), key)

@@ -13,7 +13,7 @@ import signal
 import tempfile
 import time
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Header, HTTPException
 from fastapi.responses import FileResponse, Response
@@ -72,8 +72,16 @@ def _kbps(info: Dict[str, Any]) -> float:
 
 def _usable(info: Dict[str, Any]) -> bool:
     """A picture a phone can play, and never 4K: 1080p and 720p only."""
+    secs = float((info.get("format") or {}).get("duration") or 0)
+    if 0 < secs < 240:   # a short clip standing in for the film ("this file is not available")
+        return False
     return any(x.get("codec_type") == "video" and x.get("codec_name") in ("h264", "hevc")
                and int(x.get("width") or 0) <= 1920 and int(x.get("height") or 0) <= 1090 for x in info.get("streams", []))
+
+
+def _right_length(info: Dict[str, Any], mins: float) -> bool:
+    secs = float((info.get("format") or {}).get("duration") or 0)
+    return not mins or not secs or 0.6 * mins * 60 <= secs <= 1.6 * mins * 60
 
 
 class PlayIn(BaseModel):
@@ -85,6 +93,10 @@ class PlayIn(BaseModel):
     pick: Optional[str] = None         # a source the person chose: "direct" or a row number from /sources
     audio: Optional[int] = None        # a sound track the person chose
     skip_direct: bool = False          # the customer's line would not open: go straight to the other sources
+    avoid: List[str] = []              # sources that would not play on this device
+    h264: bool = False                 # Watch Together: a picture every phone, browser and box can play
+    url: Optional[str] = None          # Watch Together: the exact file a box hosting the party is playing
+    mins: float = 0                    # how long the film or episode runs, to tell the real thing from a stand-in
 
 
 def _seg_no(name: str) -> int:
@@ -169,19 +181,22 @@ async def play(body: PlayIn, authorization: Optional[str] = Header(default=None)
         found = await vod_match.vod_match(imdb_id=sid_in, title=body.title, year=body.year, authorization=authorization)
     streams = found.get("streams") or []
 
-    for old in [k for k, v in _sessions.items() if v["account"] == account]:
+    together = body.h264   # Watch Together: the same customer may be on two screens, and neither uses their line
+    for old in [] if together else [k for k, v in _sessions.items() if v["account"] == account]:
         _close(old)
     # One film at a time per customer, whichever process started the last one, and their line is taken back from Live TV on the phone.
     mark = BASE / ("acct_" + re.sub(r"\W", "_", account)[:60])
     waited = False
     try:
-        prev = mark.read_text().strip()
+        prev = "" if together else mark.read_text().strip()
         if re.fullmatch(r"[\w-]{16,40}", prev) and (BASE / prev).is_dir():
             (BASE / prev / "stop").touch()
             waited = True
     except OSError:
         pass
     try:
+        if together:
+            raise OSError
         want = Path(tempfile.gettempdir()) / "onnow_ios_live" / "own" / re.sub(r"\W", "_", account)[:60] / "want.json"
         if json.loads(want.read_text()).get("token"):
             want.write_text(json.dumps({"token": ""}))
@@ -206,7 +221,11 @@ async def play(body: PlayIn, authorization: Optional[str] = Header(default=None)
             # The phone says so, then asks again for the next best source.
             return {"ok": False, "reason": "line busy"}
     cap = min(40000.0, max(700.0, float(body.max_kbps or 8000)))
-    if body.pick and body.pick.isdigit():
+    shared = (body.url or "").strip()
+    got = await _probe(shared) if re.match(r"https?://(?!localhost|127\.|10\.|192\.168\.|169\.254\.)[\w.-]+", shared) else {}
+    if _usable(got):
+        url, info, source, using = shared, got, "other", "host"
+    elif body.pick and body.pick.isdigit():
         row = next((r for r in await _others(sid_in) if r[5] == int(body.pick)), None)
         got = await _probe(row[1]) if row else {}
         if not _usable(got):
@@ -227,14 +246,20 @@ async def play(body: PlayIn, authorization: Optional[str] = Header(default=None)
         if _usable(info):   # a lighter copy is wanted: smallest first when nothing fits
             rest = sorted([r for r in rest if r[2] and not r[0][0]], key=lambda r: r[2])
         best = None
-        for r in (fits[:3] + rest[:3])[:5]:
+        tries = [r for r in fits[:5] + rest[:5] if str(r[5]) not in body.avoid][:8 if body.h264 or body.avoid else 5]
+        odd = None
+        for r in tries:
             got = await _probe(r[1])
-            if not _usable(got):
+            if not _usable(got) or not _right_length(got, body.mins):
+                continue
+            if body.h264 and not any(x.get("codec_name") == "h264" for x in got.get("streams", [])):
+                odd = odd or (r[1], got, r[5])   # kept only in case nothing plainer turns up
                 continue
             if best is None or _kbps(got) < _kbps(best[1]):
                 best = (r[1], got, r[5])
             if _kbps(got) <= cap * 1.15:
                 break
+        best = best or odd
         if best and (not _usable(info) or _kbps(best[1]) < _kbps(info)):
             url, info, source = best[0], best[1], "other"
             using = str(best[2])
@@ -317,6 +342,15 @@ def _fits(rows: list, fit_gb: float) -> list:
     fits = [r for r in rows if r[2] and r[2] <= fit_gb and not r[0][0]]
     first = [r for r in fits if r[0][1] == 0 and r[0][4] == 0 and not KINDS[4][1].search(r[6])]
     return first + sorted([r for r in fits if r not in first], key=lambda r: (r[3], r[0][4], -r[2]))
+
+
+@router.get("/source/{item}")
+async def source(item: str, pick: int, authorization: Optional[str] = Header(default=None)) -> Dict[str, Any]:
+    """Watch Together: the file a phone hosting the party chose, so a box in the party plays that same one."""
+    if not vod_match._account_from_bearer(authorization):
+        raise HTTPException(401, "Sign in again")
+    row = next((r for r in await _others(item.strip()) if r[5] == pick), None)
+    return {"url": row[1] if row else ""}
 
 
 @router.get("/sources/{item}")

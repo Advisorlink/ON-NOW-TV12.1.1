@@ -118,6 +118,8 @@ jobs:
               # Optional extra route for the score service; the backend runs without it.
               /opt/onnowtv/venv/bin/pip install --quiet --disable-pip-version-check curl_cffi || echo 'curl_cffi not available on this server (optional).'
               /opt/onnowtv/venv/bin/python --version
+              # Viewers far from this server (Australia from Europe): BBR keeps a connection fast over a long path. Optional; skipped if not allowed.
+              (modprobe tcp_bbr; printf 'net.core.default_qdisc=fq\nnet.ipv4.tcp_congestion_control=bbr\n' > /etc/sysctl.d/90-onnow-bbr.conf && sysctl -q -p /etc/sysctl.d/90-onnow-bbr.conf; sysctl net.ipv4.tcp_congestion_control) 2>&1 || echo 'BBR not set (optional).'
             "
 
       - name: Set kill switch password on VPS (only this one key in .env)
