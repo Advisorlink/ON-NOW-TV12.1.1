@@ -65,6 +65,9 @@ val N64_LIGHT = mapOf("mupen64plus-43screensize" to "320x240", "mupen64plus-aspe
 
 /** The shortest a button press lasts for the game, however quick the tap: about four pictures. */
 const val HOLD_MS = 70L
+/** After a game closes or Back is pressed, phone buttons that open things are ignored this long. */
+const val QUIET_MS = 3000L
+private val OPENERS = setOf(0, 1, 3, 8)
 
 class RetroHub(port: Int, private val asset: (String) -> InputStream?, private val dir: File) : NanoWSD(port) {
     private val lock = Any()
@@ -364,8 +367,12 @@ class MainActivity : Activity() {
     @Volatile private var starting: String? = null
     /** When each button last went down, and a count that tells a late "up" it has been overtaken by a newer press. */
     private val downAt = Array(4) { LongArray(18) }; private val taps = Array(4) { IntArray(18) }
-    private fun press(p: Int, k: Int, v: Int, rep: Boolean = false) { val n = game
-        if (n == null) { val m = menu; if (m == null || webPlay) js("pad($p,$k,$v)") else if (v != 0) ui.post { if (game == null && !webPlay && menu === m) runCatching { m.pad(k, rep) }.onFailure { menuFailed() } }; return }
+    /** Phones cannot open a game until this time: a thumb still on a button as a game closes must not start it again. */
+    @Volatile private var quietUntil = 0L
+    private fun press(p: Int, k: Int, v: Int, rep: Boolean = false, phone: Boolean = false) { val n = game
+        if (n == null) { val m = menu
+            if (phone && k in OPENERS && SystemClock.uptimeMillis() < quietUntil) return
+            if (m == null || webPlay) js("pad($p,$k,$v)") else if (v != 0) ui.post { if (game == null && !webPlay && menu === m) runCatching { m.pad(k, rep) }.onFailure { menuFailed() } }; return }
         // The four yellow C buttons of the Nintendo 64 are the right stick to the emulator.
         if (k in 14..17) { if (n.sys == "n64") { val h = n.held2[p]; h[k - 14] = v != 0
             n.view.sendMotionEvent(GLRetroView.MOTION_SOURCE_ANALOG_RIGHT, (if (h[3]) 1f else 0f) - (if (h[2]) 1f else 0f), (if (h[1]) 1f else 0f) - (if (h[0]) 1f else 0f), p) }; return }
@@ -456,7 +463,7 @@ class MainActivity : Activity() {
         runCatching { if (n.reg.currentState.isAtLeast(Lifecycle.State.CREATED)) n.reg.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY) }
         root?.removeView(n.view); hub?.now("", "") }
     /** Back, or Game list on controller 1: keep the game where it is and return to the list. */
-    private fun leave() { val n = game
+    private fun leave() { val n = game; quietUntil = SystemClock.uptimeMillis() + QUIET_MS
         if (n == null) { val m = menu; if (m == null || webPlay) js("back()") else if (!(runCatching { m.back() }.getOrElse { menuFailed(); true })) finish(); return }
         save(n); close(n); toList(n.id) }
 
@@ -504,7 +511,7 @@ class MainActivity : Activity() {
             @JavascriptInterface fun play(id: String, resume: Boolean): Boolean { if (!nativeOk && h.game(id)?.optString("sys") in setOf("snes", "nes")) return false; ui.post { startNative(id, resume) }; return true }
         }, "A")
         h.qr = { qrPng(port) }
-        h.onButton = { p, k, v -> press(p, k, v) }
+        h.onButton = { p, k, v -> press(p, k, v, phone = true) }
         h.onMenu = { ui.post { if (game != null || webPlay) leave() else runCatching { menu?.list() } } }
         h.onStick = { p, x, y, off -> stick(p, x, y, off) }
         h.onPlayers = { n -> js("players($n)"); ui.post { menu?.players(n) } }

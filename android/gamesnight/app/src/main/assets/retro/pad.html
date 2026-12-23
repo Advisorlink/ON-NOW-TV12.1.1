@@ -1,7 +1,7 @@
-<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#d2d2db"><title>Retro controller</title>
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Controller"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#d2d2db"><title>Retro controller</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-html,body{margin:0;height:100%;overflow:hidden;background:#0b0b12;color:#fff;font-family:system-ui,Roboto,sans-serif;touch-action:none;overscroll-behavior:none}
+html,body{margin:0;height:100%;height:100dvh;position:fixed;width:100%;overflow:hidden;background:#0b0b12;color:#fff;font-family:system-ui,Roboto,sans-serif;touch-action:none;overscroll-behavior:none}
 :root{--p1:#e9e9ef;--p2:#d2d2db;--p3:#b9b9c5;--rim:#f4f4f8;--w1:#dedee5;--w2:#c3c3ce;--b1:#a9a9b5;--b2:#9797a4;--dp:#2a2a31;--ink:#5b3fc4;--ink2:#6a6a78;--ink3:#4a4a57}
 body.k-nes{--p1:#e6e2d8;--p2:#d5d0c4;--p3:#bcb6a8;--rim:#f3f0e8;--w1:#2b2b31;--w2:#1b1b20;--b1:#2b2b31;--b2:#1b1b20;--dp:#0d0d10;--ink:#c8102e}
 body.k-gb{--p1:#dad7ce;--p2:#c8c5bb;--p3:#aeaba1;--rim:#ebe8e0;--w1:#d0cdc4;--w2:#b9b6ac;--b1:#d0cdc4;--b2:#b9b6ac;--ink:#2b3a8c}
@@ -12,8 +12,8 @@ body.k-atari #pad:before{height:16vmin;background:repeating-linear-gradient(90de
 body.k-ps1,body.k-dc{--p1:#c9cace;--p2:#b0b1b7;--p3:#909198;--rim:#dcdde1;--w1:#babbc1;--w2:#a2a3aa;--b1:#babbc1;--b2:#a2a3aa;--ink:#3f6fd1}body.k-dc{--ink:#e2531c}
 body.k-sat,body.k-psp,body.k-nds{--p1:#2e2e35;--p2:#1f1f25;--p3:#121216;--rim:#3d3d46;--w1:#3b3b44;--w2:#26262d;--b1:#3b3b44;--b2:#26262d;--dp:#0b0b0e;--ink:#fff;--ink2:#a9a9b6;--ink3:#c9c9d4}body.k-nds{--ink:#ff4b4b}
 body.k-n64{--p1:#c3c4ca;--p2:#a9aab1;--p3:#8a8b93;--rim:#d6d7dc;--w1:#b4b5bc;--w2:#9c9da5;--b1:#b4b5bc;--b2:#9c9da5;--ink:#d9202f}
-#pad{position:fixed;left:0;top:0;width:100vw;height:100vh;background:linear-gradient(180deg,var(--p1) 0,var(--p2) 45%,var(--p3) 100%);box-shadow:inset 0 0 0 1vmin var(--rim),inset 0 -3vmin 6vmin rgba(0,0,0,.22)}
-@media (orientation:portrait){#pad{width:100vh;height:100vw;transform-origin:0 0;transform:rotate(90deg) translateY(-100%)}}
+#pad{position:fixed;left:env(safe-area-inset-left,0px);top:0;width:calc(100vw - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px));height:100vh;height:100dvh;background:linear-gradient(180deg,var(--p1) 0,var(--p2) 45%,var(--p3) 100%);box-shadow:inset 0 0 0 1vmin var(--rim),inset 0 -3vmin 6vmin rgba(0,0,0,.22)}
+@media (orientation:portrait){#pad{left:0;top:env(safe-area-inset-top,0px);width:100vh;width:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));height:100vw;transform-origin:0 0;transform:rotate(90deg) translateY(-100%)}}
 #pad:before{content:"";position:absolute;left:0;right:0;top:0;height:21vmin;background:linear-gradient(180deg,rgba(90,90,110,.22),rgba(90,90,110,0))}
 .sh{position:absolute;top:3vmin;width:34%;height:15vmin;border-radius:5vmin;background:linear-gradient(180deg,#8f8f9d,#6c6c7a);box-shadow:inset 0 .8vmin 0 #b4b4c1,0 1vmin 0 #4c4c58,0 1.8vmin 2vmin rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center;font-size:6vmin;font-weight:900;color:#f4f4f8;text-shadow:0 .3vmin 0 rgba(0,0,0,.35)}
 #bL{left:3%}#bR{right:3%}.sh.on{background:#565663;box-shadow:inset 0 .6vmin 1vmin rgba(0,0,0,.4);transform:translateY(1vmin)}
@@ -90,13 +90,13 @@ body.k-sms #dp i.c{background:radial-gradient(circle,rgba(0,0,0,.5) 0,rgba(0,0,0
 body.k-atari #kn{background:radial-gradient(circle at 40% 32%,#55555f 0,#1c1c22 60%,#060608 100%)}
 #lost{position:fixed;left:0;right:0;top:0;padding:8px;text-align:center;background:#b3261e;font-size:14px;display:none;z-index:9}
 #join,#fs{position:fixed;inset:0;background:#0b0b12;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center}
-#join{z-index:8}#fs{z-index:7;display:none;background:rgba(11,11,18,.94)}#fs b{font-size:26px}#fs span{font-size:16px;color:#b9b9c8}
+#tip{display:none;margin:0;max-width:300px;font-size:14px;line-height:1.4;color:#b9b9c8}#join{z-index:8}#fs{z-index:7;display:none;background:rgba(11,11,18,.94)}#fs b{font-size:26px}#fs span{font-size:16px;color:#b9b9c8}
 #fs i{width:76px;height:76px;border-radius:50%;background:#d9202f;box-shadow:inset 0 6px 8px rgba(255,255,255,.35),inset 0 -8px 8px rgba(0,0,0,.3),0 5px 0 rgba(0,0,0,.4);animation:p 1.2s ease-in-out infinite}@keyframes p{50%{transform:scale(.9)}}
 #join img{height:90px;object-fit:contain}#join h2{margin:0;font-size:26px}#join input{font-size:20px;padding:14px 18px;border-radius:14px;border:2px solid #6a6a78;background:#1b1b24;color:#fff;width:min(80vw,320px);text-align:center;-webkit-user-select:text;user-select:text}
 #join button{font-size:20px;font-weight:800;padding:14px 40px;border-radius:40px;border:0;background:#d9202f;color:#fff}
 </style></head><body>
 <div id="lost">Reconnecting to the TV…</div>
-<div id="join"><img src="gn.png" alt="" onerror="this.style.display='none'"><h2>Retro Arcade</h2><input id="name" maxlength="12" placeholder="Your name" autocomplete="off" data-testid="name-input"><button id="go" data-testid="join-button">Join</button></div>
+<div id="join"><img src="gn.png" alt="" onerror="this.style.display='none'"><h2>Retro Arcade</h2><input id="name" maxlength="12" placeholder="Your name" autocomplete="off" data-testid="name-input"><button id="go" data-testid="join-button">Join</button><p id="tip" data-testid="iphone-tip">For a full-screen controller on iPhone: tap Share, then Add to Home Screen, and open it from there.</p></div>
 <div id="fs" data-testid="fullscreen-prompt"><i></i><b>Tap to start</b><span>The controller opens full screen</span></div>
 <div id="pad" data-testid="retro-pad">
  <img id="gnl" src="gn.png" alt="" data-testid="pad-logo" onerror="this.style.display='none'">
@@ -112,6 +112,11 @@ body.k-atari #kn{background:radial-gradient(circle at 40% 32%,#55555f 0,#1c1c22 
    <div id="face"></div></div>
 </div>
 <script>
+/* Sizes follow the part of the screen that is really visible, so nothing hides under an iPhone's address bar. */
+const DV=window.CSS&&CSS.supports&&CSS.supports('width','1dvmin'),VM=DV?'dvmin':'vmin';
+if(DV)document.querySelectorAll('style').forEach(st=>{st.textContent=st.textContent.replace(/vmin/g,'dvmin')});
+const IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1),PHONE=/iPhone|iPod/.test(navigator.userAgent),HOMEAPP=!!navigator.standalone;
+if(IOS){document.documentElement.classList.add('ios');['gesturestart','gesturechange','dblclick'].forEach(ev=>document.addEventListener(ev,e=>e.preventDefault(),{passive:false}))}
 (function(){const q=new URLSearchParams(location.search);if(!q.get('gn'))return;sessionStorage.gn=q.get('gn');if(q.get('name'))localStorage.kName=q.get('name');try{history.replaceState(null,'','/')}catch(e){}})();
 const $=id=>document.getElementById(id),COL=['#2e9bff','#ff3ea5','#e09a00','#1fa04c'];
 let ws,me=-1,joined=false,sock=0,retry=0,lastRx=0,gnT=0,down=new Set();
@@ -148,12 +153,12 @@ let skin='';
 function dress(sys){const key=PADS[sys]?sys:'snes';if(key==skin)return;skin=key;const c=PADS[key],sm=c.sm||['SELECT','START'];
  document.body.className='k-'+(key=='gbc'?'gb':key=='gg'?'sms':key)+(c.sh?'':' nosh')+(c.lz?'':' nolz');
  $('brand').innerHTML=c.brand;const sk=c.shk||[10,11],sn=c.shn||['L','R'];$('bL').dataset.k=sk[0];$('bR').dataset.k=sk[1];$('bL').textContent=sn[0];$('bR').textContent=sn[1];$('smA').textContent=sm[0];$('smB').textContent=sm[1];$('smA').parentNode.classList.toggle('off',!sm[0]);
- $('face').innerHTML=c.b.map(b=>{const z=b[6]||20;return '<div class="b'+(b[5]?' dark':'')+'" data-k="'+b[1]+'" data-testid="pad-btn-'+b[1]+'" style="background:'+b[2]+';left:calc(var(--u,1vmin)*'+b[3]+');top:calc(var(--u,1vmin)*'+b[4]+');width:calc(var(--u,1vmin)*'+z+');height:calc(var(--u,1vmin)*'+z+');font-size:'+(b[0].length>1?z*.2:z*.39)+'vmin">'+b[0]+'</div>'}).join('')}
+ $('face').innerHTML=c.b.map(b=>{const z=b[6]||20;return '<div class="b'+(b[5]?' dark':'')+'" data-k="'+b[1]+'" data-testid="pad-btn-'+b[1]+'" style="background:'+b[2]+';left:calc(var(--u,1'+VM+')*'+b[3]+');top:calc(var(--u,1'+VM+')*'+b[4]+');width:calc(var(--u,1'+VM+')*'+z+');height:calc(var(--u,1'+VM+')*'+z+');font-size:'+(b[0].length>1?z*.2:z*.39)+VM+'">'+b[0]+'</div>'}).join('')}
 dress('snes');
 const STICK=['n64','ps1','dc','psp','arcade','atari'],ANALOG=['n64','dc','psp'];let stickOn=false,stId=null,stMouse=false,lastA=0,ax=0,ay=0;
 function mode(){const c=localStorage.padStick;stickOn=c==null?STICK.includes(skin):c=='1';document.body.classList.toggle('stick',stickOn);$('tg').textContent=stickOn?'USE ARROWS':'USE STICK';
  if(!stickOn){knob(0,0);if(ANALOG.includes(skin))send({t:'a',off:1})}}
-function knob(x,y){$('kn').style.transform='translate('+x*10.5+'vmin,'+y*10.5+'vmin)'}
+function knob(x,y){$('kn').style.transform='translate('+x*10.5+VM+','+y*10.5+VM+')'}
 /* Where the thumb is on the stick, as a push from -1 to 1 each way, whichever way up the phone is held. */
 function push(t){const r=$('dw').getBoundingClientRect(),R=Math.min(r.width,r.height)*.36;let dx=(t.clientX-(r.left+r.width/2))/R,dy=(t.clientY-(r.top+r.height/2))/R;
  if(matchMedia('(orientation:portrait)').matches){const q=dx;dx=dy;dy=-q}const m=Math.hypot(dx,dy);if(m>1){dx/=m;dy/=m}return [dx,dy,Math.min(1,m)]}
@@ -176,7 +181,7 @@ function check(wake){if(document.hidden)return;const st=ws?ws.readyState:3,quiet
  if(st>1||quiet>(st==0?5000:wake?4500:9000)){lost(true);connect()}else send({t:'ping'})}
 setInterval(()=>check(false),3000);document.addEventListener('visibilitychange',()=>check(true));
 ['pageshow','focus','online'].forEach(ev=>window.addEventListener(ev,()=>check(true)));
-$('name').value=localStorage.kName||'';
+$('name').value=localStorage.kName||'';if(PHONE&&!HOMEAPP)$('tip').style.display='block';
 $('go').onclick=()=>{localStorage.kName=$('name').value.trim()||'Player';full();join()};
 $('menu').addEventListener('touchstart',e=>{e.preventDefault();e.stopPropagation();send({t:'menu'})},{passive:false});$('menu').onclick=()=>send({t:'menu'});
 /* The cabinet's two start buttons press Start for player 1 or player 2, whoever's phone it is. */

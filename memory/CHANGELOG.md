@@ -12971,3 +12971,8 @@ User picked the final setup after testing; Settings → Performance section, HUD
 - Live now: Live TV test listing 33c1e3f34faf package_id set to tv.onnowtv.livetv (Live TV has no in-app updater, so nobody is offered it).
 - Preview only (needs Save to GitHub -> deploy-launcher): launcher-backend/main.py _real_packages(): /api/launcher/config strips ".store" for boxes; device_id starting "tunes-" / "gn-" (the apps' own updaters) still get the label, so no update is offered. Unit-checked only.
 - Launcher install paths (ApkInstaller): device owner -> silent session; installed+root -> pm install (forceClean); else system prompt. Downloads go to launcher cacheDir/downloads (Games = 110 MB download, 312 MB unpacked).
+
+## 2026-12-23 Games Night 3.34.1-74: Retro games re-opening + iPhone controller fit
+- Report: after backing out of a retro game it "keeps opening a game", even from the console rail. Cause in code (not reproduced on a box): in the menu every phone face button is a menu key (A/Start/Y = open, B = start fresh), so a thumb still on the controller re-opens the game. Fix in Retro.kt: phone presses of keys 0,1,3,8 are ignored for QUIET_MS (3 s) after leave()/Back; remote unaffected.
+- iPhone controller (assets/retro/pad.html): iPhone Safari cannot enter full screen from a page (iPad and Android can, unchanged). Pad now sizes to the visible screen (dvh/dvmin, safe-area insets, no zoom/bounce), has apple-mobile-web-app meta so Add to Home Screen opens it with no Safari bars, and shows that tip on iPhone. Layout checked in Chromium at 844x340 and 390x660 only; NOT on a real iPhone or box.
+- Live store: Games Night listing replaced with 3.34.1 (label still tv.onnow.gamesnight.store, not offered as update).
