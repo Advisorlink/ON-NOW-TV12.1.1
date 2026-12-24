@@ -2345,3 +2345,9 @@ Live TV runs as a web app at /otg-live.html for iPhone/iPad (2026-12-19): portra
 - App Store Movies entry now 8345922f3d9a (1.23.5 lite), replaced b881b9784e47. Scripts: `/root/tile_push.py file=key`, `/root/m56_push.py`.
 - User will design the "V2.1 Movies TV" tile picture himself; movies-v2 keeps its current picture until then.
 - Not seen on a real box. Boxes show an UPDATE pill on the four tiles.
+
+## 24 Dec 2026 (later) — banner missing on boxes: fixed via tile wallpapers; App Store tidy
+- ROOT CAUSE: customer boxes run the classic launcher, where the "banner" is baked into every tile's 1920x1080 wallpaper (banner at x96..1824, y196..556 on bg b30). The `promo` image slot only shows in NEON builds. Always update BOTH.
+- New composite `android/onnowtv-launcher/promo-wallpaper/otg-home.jpg` (user's banner on b30) uploaded as the wallpaper of all 12 live tiles (POST /api/admin/dock/{key}/wallpaper). Verified: 12/12 serve it, QR decodes to https://onnowhub.com/get-apps.html. Old movies-v2 and games-night ("Coming Soon") wallpapers saved in `/app/memory/backup-home-20261224/`; the old Christmas Deal composite is `promo-wallpaper/christmas-home.jpg`.
+- App Store: Live TV now dddfc1d80ea5 (2.13.15, icon added), Music ac8468ebb37d (4.8.2); removed 73b8451c90df, ea9960a6a216 (guide fix test), fdbaf9fa5338, 682bb6d8cb74 (scan sign-in test). Script `/root/store_tidy.py`.
+- Still waiting on the user's own "V2.1 Movies TV" tile picture (upload -> POST /api/admin/dock/movies-v2/image).
