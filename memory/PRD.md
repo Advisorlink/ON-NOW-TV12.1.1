@@ -2351,3 +2351,8 @@ Live TV runs as a web app at /otg-live.html for iPhone/iPad (2026-12-19): portra
 - New composite `android/onnowtv-launcher/promo-wallpaper/otg-home.jpg` (user's banner on b30) uploaded as the wallpaper of all 12 live tiles (POST /api/admin/dock/{key}/wallpaper). Verified: 12/12 serve it, QR decodes to https://onnowhub.com/get-apps.html. Old movies-v2 and games-night ("Coming Soon") wallpapers saved in `/app/memory/backup-home-20261224/`; the old Christmas Deal composite is `promo-wallpaper/christmas-home.jpg`.
 - App Store: Live TV now dddfc1d80ea5 (2.13.15, icon added), Music ac8468ebb37d (4.8.2); removed 73b8451c90df, ea9960a6a216 (guide fix test), fdbaf9fa5338, 682bb6d8cb74 (scan sign-in test). Script `/root/store_tidy.py`.
 - Still waiting on the user's own "V2.1 Movies TV" tile picture (upload -> POST /api/admin/dock/movies-v2/image).
+
+## 24 Dec 2026 — user's own tile pictures on the LIVE launcher
+- 8 user-designed tiles (zip "On-Now-TV-Launcher-Tiles") uploaded as tile images (1672x941): games-night, movies-v2, live-tv2, music, kids, free-to-air, google, you-tube-no-ads. Accents set to match each tile's glow: #d946ef, #2b7bff, #ffb600, #19ff5a, #ffa200, #19f0e6, #ffffff, #ff2a2a (POST /api/admin/dock with the raw store tiles; verified no other field changed).
+- Old tile pictures (half size) in `/app/memory/backup-home-20261224/tiles/`. apps, settings, vip-backup, sports keep their old pictures (no new design supplied).
+- /app disk back at 99% (180 MB free).
