@@ -13,7 +13,7 @@ export async function login(username, password) {
     const r = await fetch(`${API}/api/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, password, client_id: 'tv.onnow.tunes.web' }),
+        body: JSON.stringify({ username, password, client_id: 'tv.onnow.tunes.web', otg: true }),
     });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(typeof d.detail === 'string' ? d.detail : r.status === 429 ? 'Too many tries. Wait a minute and try again.' : 'Could not sign in');

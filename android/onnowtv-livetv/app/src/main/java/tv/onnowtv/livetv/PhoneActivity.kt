@@ -136,6 +136,48 @@ class PhoneActivity : AppCompatActivity() {
         // Settings may have locked a group or cleaned the names while we were away.
         BundleHolder.current?.let { load(it) }
         if (::web.isInitialized) web.evaluateJavascript("window.onResume&&window.onResume()", null)
+        trial()
+    }
+
+    private var trialCover: android.view.View? = null
+
+    /** On The Go one-month free trial: asks the ON NOW server and covers the app once the month is over. No answer leaves things as they were. */
+    private fun trial() {
+        val p = getSharedPreferences("otg_trial", MODE_PRIVATE)
+        cover(p.getString("ended", "").orEmpty())
+        val u = AuthStore.username(this); val pw = AuthStore.password(this)
+        io.execute {
+            val said = runCatching {
+                val c = java.net.URL(XtreamRepository.BACKEND_BASE.trimEnd('/') + "/api/otg/trial/line").openConnection() as java.net.HttpURLConnection
+                try {
+                    c.requestMethod = "POST"; c.connectTimeout = 8000; c.readTimeout = 8000; c.doOutput = true
+                    c.setRequestProperty("Content-Type", "application/json")
+                    c.outputStream.use { it.write(org.json.JSONObject().put("username", u).put("password", pw).toString().toByteArray()) }
+                    if (c.responseCode == 200) org.json.JSONObject(c.inputStream.bufferedReader().use { it.readText() }) else null
+                } finally { c.disconnect() }
+            }.getOrNull() ?: return@execute
+            val msg = if (said.optBoolean("ok", true)) "" else said.optString("message").ifBlank { "Your one-month free trial has ended. Please contact Jason to upgrade." }
+            p.edit().putString("ended", msg).apply()
+            runOnUiThread { cover(msg) }
+        }
+    }
+
+    private fun cover(msg: String) {
+        val root = (if (::web.isInitialized) web.parent else null) as? FrameLayout ?: return
+        trialCover?.let { root.removeView(it) }; trialCover = null
+        if (msg.isEmpty()) return
+        web.evaluateJavascript("document.querySelectorAll('video,audio').forEach(function(v){try{v.pause()}catch(e){}})", null)
+        val d = resources.displayMetrics.density
+        val box = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL; gravity = android.view.Gravity.CENTER
+            setBackgroundColor(Color.parseColor("#060914")); isClickable = true; contentDescription = "trial-ended"
+            setPadding((30 * d).toInt(), 0, (30 * d).toInt(), 0)
+            addView(android.widget.TextView(context).apply { text = "Your free trial has ended"; setTextColor(Color.WHITE); textSize = 24f; typeface = android.graphics.Typeface.DEFAULT_BOLD; gravity = android.view.Gravity.CENTER })
+            addView(android.widget.TextView(context).apply { text = msg; setTextColor(Color.parseColor("#C3CAE0")); textSize = 15f; gravity = android.view.Gravity.CENTER; setPadding(0, (14 * d).toInt(), 0, (26 * d).toInt()); setLineSpacing(0f, 1.3f) })
+            addView(android.widget.Button(context).apply { text = "I have upgraded, check again"; isAllCaps = false; setOnClickListener { trial() } })
+        }
+        trialCover = box
+        root.addView(box, ViewGroup.LayoutParams(-1, -1))
     }
 
     @Deprecated("Deprecated in Java")

@@ -122,6 +122,8 @@ def _admin_account_shape(row: Dict[str, Any]) -> Dict[str, Any]:
         **_account_to_public(row),
         "password":        row.get("password", ""),
         "xtream_password": row.get("xtream_password", ""),
+        "otg_full":        bool(row.get("otg_full")),
+        "otg":             __import__("otg_trial").summary(row),
     }
 
 
@@ -165,6 +167,8 @@ class LoginRequest(BaseModel):
     # (web browser, older APK) we keep the legacy keying so
     # behaviour stays identical.
     client_id: Optional[str] = Field(default=None, max_length=64)
+    # True when the sign-in comes from an On The Go phone or tablet app.
+    otg: Optional[bool] = None
 
 
 class AccountCreate(BaseModel):
@@ -192,6 +196,8 @@ class AccountUpdate(BaseModel):
     notes:           Optional[str] = None
     xtream_username: Optional[str] = None
     xtream_password: Optional[str] = None
+    # On The Go: True = paid, no trial limit. False = back on the one-month trial.
+    otg_full:        Optional[bool] = None
 
 
 # ---------------------------------------------------------------------------
@@ -362,6 +368,10 @@ async def login_account(db, req: "LoginRequest", request: Request) -> Dict[str, 
 
     _check_usable(row)
     await _record_attempt(db, identifier, success=True)
+    if req.otg:
+        import otg_trial
+        if not (await otg_trial.check(db, row))["ok"]:
+            raise HTTPException(403, otg_trial.ENDED)
     return session_for(row)
 
 
@@ -472,6 +482,7 @@ def build_auth_router(db_provider) -> APIRouter:
         )
         if res.matched_count == 0:
             raise HTTPException(404, "Account not found")
+        __import__("otg_trial")._seen.pop(account_id, None)
         row = await db.vesper_accounts.find_one({"id": account_id}, {"_id": 0})
         return {"ok": True, "account": _admin_account_shape(row)}
 

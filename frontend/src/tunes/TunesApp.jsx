@@ -55,6 +55,7 @@ export default function TunesApp() {
     const tv = useT((s) => s.tv);
     useEffect(() => {
         document.documentElement.classList.add('tunes');
+        if (!GUIDE) { window.OTG_API_BASE = process.env.REACT_APP_BACKEND_URL; const t = document.createElement('script'); t.src = '/hub-assets/trial.js?v=1'; document.body.appendChild(t); }
         watchLayout(GUIDE);
         const out = () => { endMix(true); stop(); set({ stack: [{ t: 'tab', id: 'home' }], nowOpen: false, dj: false, importOpen: false }); setUser(''); };
         window.addEventListener('tunes-signed-out', out);

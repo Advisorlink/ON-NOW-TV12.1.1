@@ -123,7 +123,7 @@
       e.preventDefault(); var err = d.querySelector('.er');
       if (!d.u.value.trim() || !d.p.value) { err.textContent = 'Enter your username and password'; return; }
       err.textContent = '';
-      fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: d.u.value.trim(), password: d.p.value, client_id: 'livetv' }) })
+      fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: d.u.value.trim(), password: d.p.value, client_id: 'livetv', otg: true }) })
         .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return [r.status, j]; }); }).then(function (x) {
           if (x[0] !== 200) { err.textContent = typeof x[1].detail === 'string' && x[1].detail ? x[1].detail : x[0] === 429 ? 'Too many tries. Wait a minute and try again.' : 'Wrong username or password'; return; }
           tok = x[1].access_token; user = (x[1].account && x[1].account.username) || d.u.value.trim(); LS('tok', tok); LS('user', user); location.reload();

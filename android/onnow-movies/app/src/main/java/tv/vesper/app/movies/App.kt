@@ -222,6 +222,7 @@ class MoviesActivity : ComponentActivity() {
         EpisodeQueue.install(this)
         Diag.install()
         Device.phone = isPhone(this)
+        Trial.init(this)
         requestedOrientation = if (Device.phone) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         if (Device.phone) {
             // A phone keeps its status bar and lets the keyboard push the page up; the TV stays full screen.
@@ -236,7 +237,7 @@ class MoviesActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); if (intent.getStringExtra("open") == "calendar") { Nav.launch = null; Nav.tab("calendar") } }
 
-    override fun onResume() { super.onResume(); Nav.paused = false; closePlayers = { startActivity(Intent(this, MoviesActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NO_ANIMATION)) }; Player.returned(this) }
+    override fun onResume() { super.onResume(); MainScope().launch { Trial.check() }; Nav.paused = false; closePlayers = { startActivity(Intent(this, MoviesActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NO_ANIMATION)) }; Player.returned(this) }
     override fun onPause() { super.onPause(); Nav.paused = true }
     override fun onDestroy() { super.onDestroy(); closePlayers = null }
     companion object { var closePlayers: (() -> Unit)? = null }
@@ -247,11 +248,30 @@ private fun Root() {
     val ctx = LocalContext.current
     LaunchedEffect(Account.token) { if (Account.signedIn && !Store.ready) Store.load(ctx) }
     LaunchedEffect(Store.profile?.id) { if (Store.profile != null) Calendar.refresh(ctx, force = true) }
+    LaunchedEffect(Account.token) { Trial.check() }
     when {
         !Account.signedIn -> LoginScreen()
+        Device.phone && Trial.ended.isNotEmpty() -> TrialEnded()
         !Store.ready -> Box(Modifier.fillMaxSize().background(Bg), contentAlignment = Alignment.Center) { Spinner() }
         Store.profile == null -> ProfilesScreen()
         else -> if (Device.phone) MobileApp() else App()
+    }
+}
+
+/** Covers the phone app once the free month is over. */
+@Composable
+private fun TrialEnded() {
+    val scope = rememberCoroutineScope()
+    Column(Modifier.fillMaxSize().background(Bg).padding(horizontal = 30.dp).testTag("trial-ended"), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+        Icon(Lucide.Clock, null, tint = Color(0xFF9FE3FA), modifier = Modifier.size(54.dp))
+        Spacer(Modifier.height(20.dp))
+        T("Your free trial has ended", 24.sp, FontWeight.ExtraBold, lines = 2, align = androidx.compose.ui.text.style.TextAlign.Center)
+        Spacer(Modifier.height(12.dp))
+        T(Trial.ended, 15.sp, color = Color(0xFFC3CAE0), lines = 8, align = androidx.compose.ui.text.style.TextAlign.Center, lh = 1.5f, modifier = Modifier.testTag("trial-ended-message"))
+        Spacer(Modifier.height(26.dp))
+        PillButton("I have upgraded, check again", primary = true, tag = "trial-ended-retry") { scope.launch { Trial.check() } }
+        Spacer(Modifier.height(12.dp))
+        PillButton("Sign out", Lucide.LogOut, tag = "trial-ended-signout") { Account.signOut() }
     }
 }
 

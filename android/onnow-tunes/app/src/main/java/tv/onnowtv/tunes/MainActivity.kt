@@ -105,10 +105,10 @@ class MainActivity : ComponentActivity() {
         if (phone && android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1)
         shared(intent)
         kotlinx.coroutines.MainScope().launch { Account.check() }
-        setContent { if (phone) PhoneCanvas { if (Account.signedIn) MobileApp() else LoginScreen() } else TvCanvas(true) { if (Account.signedIn) App() else LoginScreen() } }
+        setContent { if (phone) PhoneCanvas { LaunchedEffect(Account.signedIn) { Account.trial() }; if (!Account.signedIn) LoginScreen() else if (Account.trialEnded.isNotEmpty()) TrialEnded() else MobileApp() } else TvCanvas(true) { if (Account.signedIn) App() else LoginScreen() } }
     }
 
-    override fun onResume() { super.onResume(); Updater.check(this) }
+    override fun onResume() { super.onResume(); Updater.check(this); if (phone) kotlinx.coroutines.MainScope().launch { Account.trial() } }
 
     private fun shared(i: android.content.Intent?) { if (phone && i?.action == android.content.Intent.ACTION_SEND) i.getStringExtra(android.content.Intent.EXTRA_TEXT)?.takeIf { "spotify" in it }?.let { Nav.importLink = it } }
     override fun onNewIntent(intent: android.content.Intent) { super.onNewIntent(intent); shared(intent) }
@@ -133,6 +133,23 @@ class MainActivity : ComponentActivity() {
     }
 
     fun keepOn(on: Boolean) { if (on) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+}
+
+/** Covers the phone app once the free month is over. */
+@Composable
+private fun TrialEnded() {
+    val scope = rememberCoroutineScope()
+    Column(Modifier.fillMaxSize().background(Bg).padding(horizontal = 30.dp).testTag("trial-ended"), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+        Icon(Lucide.Clock, null, tint = Color(0xFF9FE3FA), modifier = Modifier.size(54.dp))
+        Spacer(Modifier.height(20.dp))
+        T("Your free trial has ended", 24.sp, FontWeight.ExtraBold, lines = 2, align = androidx.compose.ui.text.style.TextAlign.Center)
+        Spacer(Modifier.height(12.dp))
+        T(Account.trialEnded, 15.sp, color = Color(0xFFC3CAE0), lines = 8, align = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.testTag("trial-ended-message"))
+        Spacer(Modifier.height(26.dp))
+        PillButton("I have upgraded, check again", primary = true, tag = "trial-ended-retry") { scope.launch { Account.trial() } }
+        Spacer(Modifier.height(12.dp))
+        PillButton("Sign out", Lucide.LogOut, tag = "trial-ended-signout") { Account.signOut() }
+    }
 }
 
 /** The chip top-right and the hint line along the bottom, for whatever is on screen. */

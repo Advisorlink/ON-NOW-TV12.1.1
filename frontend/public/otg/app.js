@@ -34,7 +34,7 @@ var stage = $('#stage'), tabsEl = $('#tabs');
 
 /* ---------- network ---------- */
 function api(p, o) {
-  o = o || {}; o.headers = Object.assign({ 'Content-Type': 'application/json' }, tok ? { Authorization: 'Bearer ' + tok } : {}, o.headers || {});
+  o = o || {}; o.headers = Object.assign({ 'Content-Type': 'application/json' }, tok ? { Authorization: 'Bearer ' + tok, 'X-OTG': '1' } : {}, o.headers || {});
   return fetch(p, o).then(function (r) { if (r.status === 401 && o.auth) { signOut(); throw new Error('401'); } if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
 }
 var memo = {};
@@ -606,7 +606,7 @@ function login() {
     e.preventDefault(); var f = e.target, err = $('[data-testid="login-error"]', d);
     if (!f.u.value.trim() || !f.p.value) { err.textContent = 'Enter your username and password'; return; }
     err.textContent = '';
-    fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: f.u.value.trim(), password: f.p.value, client_id: 'tv.onnow.movies' }) }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return [r.status, j]; }); }).then(function (x) {
+    fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: f.u.value.trim(), password: f.p.value, client_id: 'tv.onnow.movies', otg: true }) }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return [r.status, j]; }); }).then(function (x) {
       if (x[0] !== 200) { err.textContent = typeof x[1].detail === 'string' && x[1].detail ? x[1].detail : x[0] === 429 ? 'Too many tries. Wait a minute and try again.' : 'Wrong username or password'; return; }
       tok = x[1].access_token; user = (x[1].account && x[1].account.username) || f.u.value.trim(); LS('tok', tok); LS('user', user); boot();
     }).catch(function () { err.textContent = 'Can\'t reach ON NOW right now. Check the internet'; });

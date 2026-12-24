@@ -2686,6 +2686,13 @@ const Vesper = {
         rows.forEach(r => this.wireRow(r));
     },
 
+    otgLabel(r) {
+        const o = r.otg || {};
+        if (r.otg_full) return 'upgraded';
+        if (!o.started_at) return 'trial not started';
+        return o.ok ? `trial, ${o.days_left} day${o.days_left === 1 ? '' : 's'} left` : 'trial ended';
+    },
+
     renderRow(r) {
         const isEditing = this.editingId === r.id;
         const exp = this.fmtExpires(r.expires_at);
@@ -2729,6 +2736,13 @@ const Vesper = {
             <input data-v-field="xtream_password" type="text" value="${xp}" placeholder="Xtream password">
         </div>
     </div>
+    <div class="v-cell" style="grid-column: 1 / -1;">
+        <span class="v-eyebrow">On The Go (phones and tablets) — ${this.otgLabel(r)}</span>
+        <select data-v-field="otg_full" data-testid="vesper-otg-select" style="height:34px;padding:0 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--txt);font-size:13px;font-weight:500;">
+            <option value="0" ${ r.otg_full ? '' : 'selected' }>One-month free trial</option>
+            <option value="1" ${ r.otg_full ? 'selected' : '' }>Upgraded — keeps working</option>
+        </select>
+    </div>
     <div class="v-actions">
         <button data-v-save="${r.id}" class="primary">Save</button>
         <button data-v-cancel="${r.id}">Cancel</button>
@@ -2762,6 +2776,7 @@ const Vesper = {
         <span class="v-eyebrow">Status</span>
         <span class="v-status ${st.cls}"><span class="dot"></span>${st.label}</span>
         ${iptvPill}
+        <span class="v-status" data-testid="vesper-otg-pill"><span class="dot" style="background:${r.otg_full ? '#3ddc97' : (r.otg && r.otg.ok === false) ? '#ff6b81' : 'var(--txt-faint,#5a6577)'}"></span>On The Go: ${this.otgLabel(r)}</span>
     </div>
     <div class="v-actions">
         <button data-v-edit="${r.id}">Edit</button>
@@ -2814,6 +2829,7 @@ const Vesper = {
             // value (or empty if freshly created).
             xtream_username: get('xtream_username').trim(),
             xtream_password: get('xtream_password'),
+            otg_full:        get('otg_full') === '1',
         };
         if (!payload.username || !payload.password) {
             toast('Username and password are required', true);

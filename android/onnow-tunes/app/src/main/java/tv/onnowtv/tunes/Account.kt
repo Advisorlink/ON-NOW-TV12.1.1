@@ -71,13 +71,30 @@ object Account {
     }
 
     suspend fun login(username: String, password: String) {
-        val (code, body) = try { withContext(Dispatchers.IO) { call("/api/auth/login", null, JSONObject().put("username", username).put("password", password).put("client_id", BuildConfig.APPLICATION_ID)) } }
+        val (code, body) = try { withContext(Dispatchers.IO) { call("/api/auth/login", null, JSONObject().put("username", username).put("password", password).put("client_id", BuildConfig.APPLICATION_ID).apply { if (isPhone(ctx)) put("otg", true) }) } }
             catch (e: java.io.IOException) { throw java.io.IOException("Can't reach the sign-in service. Check the internet connection and try again.") }
         val o = runCatching { JSONObject(body) }.getOrDefault(JSONObject())
         val token = o.optString("access_token")
         if (code !in 200..299 || token.isEmpty()) throw java.io.IOException((o.opt("detail") as? String)?.takeIf { it.isNotBlank() } ?: "Sign-in failed ($code). Try again.")
         prefs.edit().putString("token", token).putString("user", username).apply()
         user = username; notice = ""; signedIn = true
+    }
+
+    /** On The Go one-month free trial, phones and tablets only. The words to show once it is over; empty while it is running. */
+    var trialEnded by mutableStateOf("")
+
+    /** No answer (no internet) leaves things as they were. */
+    suspend fun trial() {
+        if (!isPhone(ctx)) { trialEnded = ""; return }
+        val p = ctx.getSharedPreferences("otg_trial", Context.MODE_PRIVATE)
+        trialEnded = p.getString("ended", "").orEmpty()
+        val token = prefs.getString("token", null)?.takeIf { it.isNotEmpty() } ?: return
+        val (code, body) = runCatching { withContext(Dispatchers.IO) { call("/api/otg/trial", token, null) } }.getOrNull() ?: return
+        if (code != 200) return
+        val d = runCatching { JSONObject(body) }.getOrNull() ?: return
+        trialEnded = if (d.optBoolean("ok", true)) "" else d.optString("message").ifBlank { "Your one-month free trial has ended. Please contact Jason to upgrade." }
+        p.edit().putString("ended", trialEnded).apply()
+        if (trialEnded.isNotEmpty()) Playback.stop()
     }
 
     /** On start: an account that has been switched off or has run out goes back to sign-in. No internet leaves things as they are. */

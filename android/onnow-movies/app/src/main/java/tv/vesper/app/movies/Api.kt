@@ -33,7 +33,7 @@ object Net {
     suspend fun get(path: String, auth: Boolean = false, timeoutS: Long = 30): JSONObject = withContext(Dispatchers.IO) {
         val c = if (timeoutS == 30L) http else http.newBuilder().readTimeout(timeoutS, TimeUnit.SECONDS).build()
         val b = Request.Builder().url(if (path.startsWith("http")) path else BASE + path)
-        if (auth && Account.token.isNotEmpty()) b.header("Authorization", "Bearer ${Account.token}")
+        if (auth && Account.token.isNotEmpty()) { b.header("Authorization", "Bearer ${Account.token}"); if (Device.phone) b.header("X-OTG", "1") }
         val call = c.newCall(b.build())
         // Dropping a request must end it at once, not leave the caller waiting for the answer.
         val (code, body) = kotlinx.coroutines.suspendCancellableCoroutine<Pair<Int, String>> { k ->
@@ -53,7 +53,7 @@ object Net {
 
     suspend fun post(path: String, body: JSONObject, auth: Boolean = false): Pair<Int, JSONObject> = withContext(Dispatchers.IO) {
         val b = Request.Builder().url(BASE + path).post(body.toString().toRequestBody(JSONT))
-        if (auth) b.header("Authorization", "Bearer ${Account.token}")
+        if (auth) { b.header("Authorization", "Bearer ${Account.token}"); if (Device.phone) b.header("X-OTG", "1") }
         http.newCall(b.build()).execute().use { r -> r.code to runCatching { JSONObject(r.body?.string().orEmpty()) }.getOrDefault(JSONObject()) }
     }
 }
@@ -61,6 +61,23 @@ object Net {
 fun enc(s: String): String = URLEncoder.encode(s, "UTF-8")
 private fun JSONObject.s(k: String) = optString(k, "").let { if (it == "null") "" else it }
 private fun JSONArray?.strings(): List<String> = if (this == null) emptyList() else (0 until length()).mapNotNull { optString(it).takeIf { s -> s.isNotBlank() } }
+
+/** On The Go one-month free trial. Phones and tablets only: a TV box never asks. */
+object Trial {
+    var ended by mutableStateOf("")
+    private var prefs: android.content.SharedPreferences? = null
+
+    fun init(ctx: Context) { prefs = ctx.getSharedPreferences("otg_trial", Context.MODE_PRIVATE); ended = if (Device.phone) prefs?.getString("ended", "").orEmpty() else "" }
+
+    /** No answer (no internet) leaves things as they were. */
+    suspend fun check() {
+        if (!Device.phone || !Account.signedIn) return
+        val b = Request.Builder().url("$BASE/api/otg/trial").header("Authorization", "Bearer ${Account.token}").build()
+        val d = runCatching { withContext(Dispatchers.IO) { Net.http.newCall(b).execute().use { r -> if (r.code == 200) JSONObject(r.body?.string().orEmpty()) else null } } }.getOrNull() ?: return
+        ended = if (d.optBoolean("ok", true)) "" else d.optString("message").ifBlank { "Your one-month free trial has ended. Please contact Jason to upgrade." }
+        prefs?.edit()?.putString("ended", ended)?.apply()
+    }
+}
 
 /** Vesper login — the same username and password as ON NOW TV V2. */
 object Account {
@@ -76,7 +93,7 @@ object Account {
     val signedIn get() = token.isNotEmpty()
 
     suspend fun login(u: String, p: String): String? {
-        val (code, d) = runCatching { Net.post("/api/auth/login", JSONObject().put("username", u).put("password", p).put("client_id", "tv.onnow.movies")) }.getOrElse { return "Can't reach ON NOW right now — check the internet" }
+        val (code, d) = runCatching { Net.post("/api/auth/login", JSONObject().put("username", u).put("password", p).put("client_id", "tv.onnow.movies").apply { if (Device.phone) put("otg", true) }) }.getOrElse { return "Can't reach ON NOW right now — check the internet" }
         if (code != 200) return d.optString("detail").takeIf { it.isNotBlank() && it != "null" } ?: if (code == 429) "Too many tries. Wait a minute and try again." else "Wrong username or password"
         token = d.optString("access_token"); user = d.optJSONObject("account")?.optString("username")?.takeIf { it.isNotBlank() } ?: u
         prefs.edit().putString("token", token).putString("user", user).apply()

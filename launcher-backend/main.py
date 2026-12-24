@@ -2728,7 +2728,7 @@ async def vesper_update_account(account_id: str, payload: dict = Body(...)) -> J
         k: payload.get(k)
         for k in (
             "username", "password", "label", "expires_at", "status", "notes",
-            "xtream_username", "xtream_password",
+            "xtream_username", "xtream_password", "otg_full",
         )
         if k in payload
     }
