@@ -19,3 +19,4 @@ const plans=[
 {name:'Amazon Music Unlimited',color:'#40c6ff',source:'https://music.amazon.com.au/',choices:[],default:0,manual:true},
 {name:'DAZN',color:'#9bd4f4',source:'https://www.dazn.com/en-AU/welcome',choices:[],default:0,manual:true}
 ];
+window.onNowPlans=plans;

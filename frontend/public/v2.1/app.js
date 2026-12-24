@@ -1,4 +1,4 @@
-/* global plans */
+(function(plans){
 const logos=['netflix.svg','prime.svg','disney.svg','spotify.png','kayo.png','stan.svg','extra-logos/binge.png','extra-logos/paramount-plus-full.png','extra-logos/apple-tv.png','extra-logos/hbo-max.png','extra-logos/foxtel-now.png','extra-logos/britbox.png','extra-logos/apple-music.png','extra-logos/ufc-fight-pass.png','extra-logos/youtube-premium.png','extra-logos/crunchyroll.png','extra-logos/amazon-music-unlimited.png','extra-logos/dazn.png'];
 const money=n=>n.toLocaleString('en-AU',{style:'currency',currency:'AUD'});
 const services=document.getElementById('services'),extra=document.getElementById('extra');
@@ -56,3 +56,4 @@ function update(animated=true){updateOtg();let total=Math.max(0,Number(extra.val
 document.getElementById('all').onclick=()=>{selected.forEach((s,i)=>s.on=!plans[i].manual||s.monthly>0);showMore(true);update()};document.getElementById('clear').onclick=()=>{selected.forEach(s=>s.on=false);update()};document.getElementById('reset').onclick=()=>{selected.forEach((s,i)=>{s.on=i<originalCount;s.plan=plans[i].default;s.monthly=0;if(plans[i].manual)document.getElementById('plan'+i).value=''});extra.value=0;otgEnabled.checked=false;otgPeople=0;showMore(false);update()};extra.addEventListener('input',()=>update());render();if('IntersectionObserver'in window){document.documentElement.classList.add('js');const io=new IntersectionObserver(entries=>entries.forEach(e=>{if(e.isIntersecting){e.target.classList.add('visible');io.unobserve(e.target)}}),{threshold:.1});document.querySelectorAll('.reveal').forEach(el=>io.observe(el))}
 
 if('IntersectionObserver' in window){let compareVisible=false,resultVisible=false;const mini=document.getElementById('mobile-total');const show=()=>{mini.hidden=!(compareVisible&&!resultVisible)};const io2=new IntersectionObserver(es=>{es.forEach(e=>{if(e.target.id==='compare')compareVisible=e.isIntersecting;else resultVisible=e.isIntersecting});show()},{threshold:0});io2.observe(document.getElementById('compare'));io2.observe(document.getElementById('result'))}
+})(window.onNowPlans);
