@@ -252,9 +252,24 @@ private fun Root() {
     when {
         !Account.signedIn -> LoginScreen()
         Device.phone && Trial.ended.isNotEmpty() -> TrialEnded()
+        Device.phone && Trial.welcome > 0 -> TrialWelcome()
         !Store.ready -> Box(Modifier.fillMaxSize().background(Bg), contentAlignment = Alignment.Center) { Spinner() }
         Store.profile == null -> ProfilesScreen()
         else -> if (Device.phone) MobileApp() else App()
+    }
+}
+
+/** Shown once, the first time someone signs in on a phone. */
+@Composable
+private fun TrialWelcome() {
+    Column(Modifier.fillMaxSize().background(Bg).padding(horizontal = 30.dp).testTag("trial-welcome"), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+        Icon(Lucide.Gift, null, tint = Color(0xFF9FE3FA), modifier = Modifier.size(54.dp))
+        Spacer(Modifier.height(20.dp))
+        T("Welcome to your one-month free trial", 25.sp, FontWeight.ExtraBold, lines = 3, align = androidx.compose.ui.text.style.TextAlign.Center)
+        Spacer(Modifier.height(14.dp))
+        T("Movies, Live TV and Music are yours on your phone and tablet, free for the next ${Trial.welcome} days. We hope you enjoy it.", 15.sp, color = Color(0xFFC3CAE0), lines = 8, align = androidx.compose.ui.text.style.TextAlign.Center, lh = 1.5f, modifier = Modifier.testTag("trial-welcome-message"))
+        Spacer(Modifier.height(28.dp))
+        PillButton("Start watching", primary = true, tag = "trial-welcome-start") { Trial.welcomed() }
     }
 }
 

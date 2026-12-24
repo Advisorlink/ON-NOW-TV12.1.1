@@ -82,6 +82,9 @@ object Account {
 
     /** On The Go one-month free trial, phones and tablets only. The words to show once it is over; empty while it is running. */
     var trialEnded by mutableStateOf("")
+    /** Days left, shown once on the welcome page; 0 when there is nothing to show. */
+    var trialWelcome by mutableStateOf(0)
+    fun welcomed() { ctx.getSharedPreferences("otg_trial", Context.MODE_PRIVATE).edit().putString("welcomed", user).apply(); trialWelcome = 0 }
 
     /** No answer (no internet) leaves things as they were. */
     suspend fun trial() {
@@ -94,6 +97,7 @@ object Account {
         val d = runCatching { JSONObject(body) }.getOrNull() ?: return
         trialEnded = if (d.optBoolean("ok", true)) "" else d.optString("message").ifBlank { "Your one-month free trial has ended. Please contact Jason to upgrade." }
         p.edit().putString("ended", trialEnded).apply()
+        trialWelcome = if (trialEnded.isEmpty() && !d.optBoolean("full") && p.getString("welcomed", null) != user) d.optInt("days_left") else 0
         if (trialEnded.isNotEmpty()) Playback.stop()
     }
 

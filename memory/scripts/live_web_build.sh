@@ -19,7 +19,7 @@ mock = """<script>if(!window.Box)document.write('<script src="mock.js"><\\/scrip
 assert mock in s; s = s.replace(mock, '<script src="hub-assets/a2hs.js?v=%s"></script>\n<script src="otg-live/box.js?v=%s"></script>\n<script src="otg-live/more.js?v=%s"></script>' % (v, v, v))
 assert "Live TV '+esc(b.version)+'  /  Phone" in s; s = s.replace("Live TV '+esc(b.version)+'  /  Phone", "Live TV '+esc(b.version)+'")
 end = '</script>\n</body></html>'
-assert end in s; s = s.replace(end, '</script>\n<script src="otg-live/tv.js?v=%s"></script>\n<script src="hub-assets/trial.js?v=1"></script>\n</body></html>' % v)
+assert end in s; s = s.replace(end, '</script>\n<script src="otg-live/tv.js?v=%s"></script>\n<script src="hub-assets/trial.js?v=3"></script>\n</body></html>' % v)
 open(sys.argv[2], 'w').write(s)
 E
 echo "otg-live.html built"

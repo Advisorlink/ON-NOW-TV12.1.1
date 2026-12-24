@@ -65,6 +65,9 @@ private fun JSONArray?.strings(): List<String> = if (this == null) emptyList() e
 /** On The Go one-month free trial. Phones and tablets only: a TV box never asks. */
 object Trial {
     var ended by mutableStateOf("")
+    /** Days left, shown once on the welcome page; 0 when there is nothing to show. */
+    var welcome by mutableStateOf(0)
+    fun welcomed() { prefs?.edit()?.putString("welcomed", Account.user)?.apply(); welcome = 0 }
     private var prefs: android.content.SharedPreferences? = null
 
     fun init(ctx: Context) { prefs = ctx.getSharedPreferences("otg_trial", Context.MODE_PRIVATE); ended = if (Device.phone) prefs?.getString("ended", "").orEmpty() else "" }
@@ -76,6 +79,7 @@ object Trial {
         val d = runCatching { withContext(Dispatchers.IO) { Net.http.newCall(b).execute().use { r -> if (r.code == 200) JSONObject(r.body?.string().orEmpty()) else null } } }.getOrNull() ?: return
         ended = if (d.optBoolean("ok", true)) "" else d.optString("message").ifBlank { "Your one-month free trial has ended. Please contact Jason to upgrade." }
         prefs?.edit()?.putString("ended", ended)?.apply()
+        welcome = if (ended.isEmpty() && !d.optBoolean("full") && prefs?.getString("welcomed", null) != Account.user) d.optInt("days_left") else 0
     }
 }
 

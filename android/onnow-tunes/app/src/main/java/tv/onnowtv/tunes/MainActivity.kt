@@ -105,7 +105,7 @@ class MainActivity : ComponentActivity() {
         if (phone && android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1)
         shared(intent)
         kotlinx.coroutines.MainScope().launch { Account.check() }
-        setContent { if (phone) PhoneCanvas { LaunchedEffect(Account.signedIn) { Account.trial() }; if (!Account.signedIn) LoginScreen() else if (Account.trialEnded.isNotEmpty()) TrialEnded() else MobileApp() } else TvCanvas(true) { if (Account.signedIn) App() else LoginScreen() } }
+        setContent { if (phone) PhoneCanvas { LaunchedEffect(Account.signedIn) { Account.trial() }; if (!Account.signedIn) LoginScreen() else if (Account.trialEnded.isNotEmpty()) TrialEnded() else if (Account.trialWelcome > 0) TrialWelcome() else MobileApp() } else TvCanvas(true) { if (Account.signedIn) App() else LoginScreen() } }
     }
 
     override fun onResume() { super.onResume(); Updater.check(this); if (phone) kotlinx.coroutines.MainScope().launch { Account.trial() } }
@@ -133,6 +133,20 @@ class MainActivity : ComponentActivity() {
     }
 
     fun keepOn(on: Boolean) { if (on) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+}
+
+/** Shown once, the first time someone signs in on a phone. */
+@Composable
+private fun TrialWelcome() {
+    Column(Modifier.fillMaxSize().background(Bg).padding(horizontal = 30.dp).testTag("trial-welcome"), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+        Icon(Lucide.Gift, null, tint = Color(0xFF9FE3FA), modifier = Modifier.size(54.dp))
+        Spacer(Modifier.height(20.dp))
+        T("Welcome to your one-month free trial", 25.sp, FontWeight.ExtraBold, lines = 3, align = androidx.compose.ui.text.style.TextAlign.Center)
+        Spacer(Modifier.height(14.dp))
+        T("Movies, Live TV and Music are yours on your phone and tablet, free for the next ${Account.trialWelcome} days. We hope you enjoy it.", 15.sp, color = Color(0xFFC3CAE0), lines = 8, align = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.testTag("trial-welcome-message"))
+        Spacer(Modifier.height(28.dp))
+        PillButton("Start listening", primary = true, tag = "trial-welcome-start") { Account.welcomed() }
+    }
 }
 
 /** Covers the phone app once the free month is over. */

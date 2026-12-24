@@ -158,14 +158,28 @@ class PhoneActivity : AppCompatActivity() {
             }.getOrNull() ?: return@execute
             val msg = if (said.optBoolean("ok", true)) "" else said.optString("message").ifBlank { "Your one-month free trial has ended. Please contact Jason to upgrade." }
             p.edit().putString("ended", msg).apply()
-            runOnUiThread { cover(msg) }
+            val days = if (msg.isEmpty() && !said.optBoolean("full") && p.getString("welcomed", null) != u) said.optInt("days_left") else 0
+            runOnUiThread { cover(msg, days) }
         }
     }
 
-    private fun cover(msg: String) {
+    private fun cover(msg: String, welcomeDays: Int = 0) {
         val root = (if (::web.isInitialized) web.parent else null) as? FrameLayout ?: return
         trialCover?.let { root.removeView(it) }; trialCover = null
-        if (msg.isEmpty()) return
+        if (msg.isEmpty() && welcomeDays <= 0) return
+        if (msg.isEmpty()) {
+            val dd = resources.displayMetrics.density
+            val w = android.widget.LinearLayout(this).apply {
+                orientation = android.widget.LinearLayout.VERTICAL; gravity = android.view.Gravity.CENTER
+                setBackgroundColor(Color.parseColor("#060914")); isClickable = true; contentDescription = "trial-welcome"
+                setPadding((30 * dd).toInt(), 0, (30 * dd).toInt(), 0)
+                addView(android.widget.TextView(context).apply { text = "Welcome to your one-month free trial"; setTextColor(Color.WHITE); textSize = 25f; typeface = android.graphics.Typeface.DEFAULT_BOLD; gravity = android.view.Gravity.CENTER })
+                addView(android.widget.TextView(context).apply { text = "Movies, Live TV and Music are yours on your phone and tablet, free for the next $welcomeDays days. We hope you enjoy it."; setTextColor(Color.parseColor("#C3CAE0")); textSize = 15f; gravity = android.view.Gravity.CENTER; setPadding(0, (14 * dd).toInt(), 0, (28 * dd).toInt()); setLineSpacing(0f, 1.3f) })
+                addView(android.widget.Button(context).apply { text = "Start watching"; isAllCaps = false; setOnClickListener {
+                    getSharedPreferences("otg_trial", MODE_PRIVATE).edit().putString("welcomed", AuthStore.username(this@PhoneActivity)).apply(); cover("") } })
+            }
+            trialCover = w; root.addView(w, ViewGroup.LayoutParams(-1, -1)); return
+        }
         web.evaluateJavascript("document.querySelectorAll('video,audio').forEach(function(v){try{v.pause()}catch(e){}})", null)
         val d = resources.displayMetrics.density
         val box = android.widget.LinearLayout(this).apply {
