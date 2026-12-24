@@ -2358,3 +2358,10 @@ Live TV runs as a web app at /otg-live.html for iPhone/iPad (2026-12-19): portra
 - /app disk back at 99% (180 MB free).
 - 24 Dec 2026 (v2 of user's tiles): second zip = same 8 tiles WITHOUT glowing borders + `On-Now-TV-Christmas-Wallpaper.png`. Tiles re-uploaded; all 12 tile wallpapers now = user's Christmas wallpaper with the On The Go banner composited at (96,196) 1728x360 (`promo-wallpaper/otg-home.jpg`). Accents unchanged from the first zip.
 - 24 Dec 2026: all 12 live tile pictures now carry a thin white rounded outline baked into the image (1.25dp line, 16dp radius = the launcher's own tile clip radius; tile is 300x168dp, image 1672x941, centre-cropped first). Plain copies of apps/settings/vip-backup/sports in `/app/memory/backup-home-20261224/tiles-plain/`. All 12 accents (focus halo colour) = #1FA2FF electric blue. Rounded corners come from the launcher's clip, not the image.
+
+## 24 Dec 2026 (late) — Watch Together stop/start loop, Live TV phone source zip, Movies tile
+- Watch Together "buffer, catch up, buffer": no device data available; fixed the likely causes in code. Guests (web `otg/app.js` sync(), box `VlcPlayerActivity.handlePartyMessage`) no longer seek on small gaps: ahead 1.2-8 s = stand still until host arrives (`ahead` / `partyHold`); small gap = one fixed speed nudge with hysteresis, rate set only when it changes (box was changing VLC rate every 500 ms); jump only when >2.5 s (web) / >4 s (box) behind; paused state no longer seeks unless far out. Web host pauses the room after 3 s stall (was 1.5 s); `lighter()` disabled in a party.
+- Preview browser test (2 sessions, same login): played together, guest held when ahead and rejoined at ~0.3 s. Box/VLC side compiled only; unit tests not run; NOT run on a box.
+- Movies 1.23.6 (57): App Store 068f9259e919 (replaced 8345922f3d9a) + movies-v2 home tile; website full build via /root/pub.sh movies (/root/m57.sh).
+- Live TV phone source zip: `frontend/public/ON-NOW-Live-TV-Phone-Source-<random>.zip` (git-ignored, preview only; no keystores/APKs).
+- movies-v2 tile picture replaced with the user's upload + white outline.

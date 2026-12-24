@@ -481,30 +481,34 @@ function startPlay(m, ep, fresh, party) {
   function lockLand() { try { if (document.fullscreenElement && screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(function () {}); } catch (e) {} }
   /** The film needs more than this connection carries: carry on from the same spot with a lighter copy. */
   function lighter(want) {
-    want = Math.max(700, Math.round(want)); if (pick || q !== 'auto' || !kbps || want >= kbps * 0.9 || kbps <= 900) return;
+    want = Math.max(700, Math.round(want)); if (party || pick || q !== 'auto' || !kbps || want >= kbps * 0.9 || kbps <= 900) return;
     cap = want; LS('cap', cap); stalls = 0; tell('lighter'); toast('Switching to a lighter copy for your connection'); open(pos());
   }
   var speed = function () { return hls ? hls.bandwidthEstimate / 1000 : 0; };
   function tell(what) { api('/api/ios/note', { method: 'POST', body: JSON.stringify({ what: what || 'stalls', kbps: kbps, cap: cap, id: sid, title: t.name, stalls: stalls, at: Math.round(pos()), source: src, video: codec, speed: hls ? Math.round(hls.bandwidthEstimate / 1000) : 0, net: (navigator.connection || {}).effectiveType || '', ua: navigator.userAgent }) }).catch(function () {}); }
   /* Watch Together: the host's player sets the pace; everyone else is held to it to within a fraction of a second. */
-  var prep = !!party, hbT = 0, cdT = 0, lastJump = 0, stuck = 0, held = false, lastPos = at, badge = $('[data-testid="party-badge"]', p), isHost = party && WT.role === 'host', lastState = 0;
+  var prep = !!party, hbT = 0, cdT = 0, lastJump = 0, stuck = 0, held = false, ahead = false, fix = 0, lastPos = at, badge = $('[data-testid="party-badge"]', p), isHost = party && WT.role === 'host', lastState = 0;
   function say(x) { badge.hidden = false; badge.textContent = 'PARTY · ' + WT.code + ' · ' + x; }
   function sync(st) {
     if (dead || !party || !st) return; var n = (st.members || []).length; lastState = Date.now();
     if (prep || !ses) return say(st.status === 'playing' ? 'CATCHING UP' : 'GETTING READY');
     if (isHost && st.status === 'loading') return say('WAITING FOR ' + Math.max(0, n - 1) + ' TO LOAD');
     var tgt = wtTarget(st) / 1000, d = pos() - tgt;
-    if (st.status === 'paused') { clearTimeout(cdT); v.playbackRate = 1; if (!v.paused && !(isHost && held)) v.pause(); if (!isHost && Math.abs(d) > 0.35) to(tgt); say(isHost && held ? 'WAITING FOR YOUR CONNECTION' : 'PAUSED'); }
+    if (st.status === 'paused') { clearTimeout(cdT); v.playbackRate = 1; if (!v.paused && !(isHost && held)) v.pause(); if (!isHost && (d < -1.5 || d > 3)) to(tgt); say(isHost && held ? 'WAITING FOR YOUR CONNECTION' : 'PAUSED'); }
     else if (st.status === 'countdown') {
       clearTimeout(cdT); v.playbackRate = 1; if (Math.abs(pos() - st.position_ms / 1000) > 0.35) to(st.position_ms / 1000); say('STARTING');
       cdT = setTimeout(function () { if (!dead && v.paused) v.play().catch(function () {}); say(n + ' WATCHING'); }, Math.max(0, st.at_ms - wtNow()));
     } else if (st.status === 'playing') {
       say(n + ' WATCHING'); if (isHost) return;
       if (!(st.members || []).some(function (x) { return x.is_host; })) { v.playbackRate = 1; return say('THE HOST HAS LEFT'); }
+      p.setAttribute('data-drift', Math.round(d * 1000));
+      // A little ahead of the host: stand still until the host arrives. Going back would mean loading again.
+      if (ahead && d <= 0.15) ahead = false; else if (d > 1.2 && d < 8 && v.readyState >= 3) ahead = true;
+      if (ahead) { fix = 0; v.playbackRate = 1; if (!v.paused) v.pause(); return say('WAITING FOR THE HOST'); }
       if (v.paused) v.play().catch(function () {});
       if (v.seeking || v.readyState < 3) return;
-      if (Math.abs(d) > 2.5) { v.playbackRate = 1; if (Date.now() - lastJump > 4000) { lastJump = Date.now(); to(tgt + 0.4); } }
-      else v.playbackRate = Math.abs(d) < 0.04 ? 1 : Math.min(1.3, Math.max(0.7, 1 - d * 0.5));
+      if (d < -2.5 || d >= 8) { fix = 0; v.playbackRate = 1; if (Date.now() - lastJump > 6000) { lastJump = Date.now(); to(tgt + 0.6); } }
+      else { if (Math.abs(d) < 0.06) fix = 0; else if (Math.abs(d) > 0.3) fix = 1; var r = !fix ? 1 : (d > 0 ? 1 : -1) * (Math.abs(d) > 1 ? -0.12 : -0.06) + 1; if (v.playbackRate !== r) v.playbackRate = r; }
       p.setAttribute('data-drift', Math.round(d * 1000));
     } else say('GETTING READY');
   }
@@ -514,7 +518,7 @@ function startPlay(m, ep, fresh, party) {
       if (!dead && !isHost && Date.now() - lastState > 1500) v.playbackRate = 1;
       if (dead || !isHost || prep) return; var st = WT.st || {};
       if (ses && !v.paused && !v.seeking && v.readyState >= 3) { stuck = 0; held = false; lastPos = pos(); wtSend({ type: 'playing_now', position_ms: Math.round(lastPos * 1000) }); }
-      else if (st.status === 'playing' && (!ses || !v.paused) && (stuck += 500) >= 1500 && !held) { held = true; wtSend({ type: 'pause', position_ms: Math.round(lastPos * 1000) }); }
+      else if (st.status === 'playing' && (!ses || !v.paused) && (stuck += 500) >= 3000 && !held) { held = true; wtSend({ type: 'pause', position_ms: Math.round(lastPos * 1000) }); }
     }, 500);
   }
   function save() { if (ses && dur > 0 && pos() > 5) record(sid, m, code, pos() * 1000, dur * 1000); }

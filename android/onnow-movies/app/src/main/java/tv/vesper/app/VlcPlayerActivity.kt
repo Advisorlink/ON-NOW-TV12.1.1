@@ -232,6 +232,10 @@ class VlcPlayerActivity : AppCompatActivity() {
     // this, the slowest-loading device lags several seconds behind.
     private var partyPreparing: Boolean = false
     private var partyLastJumpAt: Long = 0L
+    private var partyHold: Boolean = false   // ahead of the host: standing still until the host arrives
+    private var partyFix: Boolean = false
+    private var partyRate: Float = 1f
+    private fun partySetRate(r: Float) { if (partyRate != r) { partyRate = r; try { mediaPlayer.rate = r } catch (_: Exception) {} } }
     private val partyHandler = Handler(Looper.getMainLooper())
     private val partyHeartbeat = object : Runnable {
         override fun run() {
@@ -1321,38 +1325,43 @@ class VlcPlayerActivity : AppCompatActivity() {
             val DRIFT_TOLERANCE_MS = 350L
             when (status) {
                 "paused" -> {
-                    if (mediaPlayer.length > 0 && Math.abs(mediaPlayer.time - targetMs) > DRIFT_TOLERANCE_MS) {
-                        mediaPlayer.time = targetMs
-                    }
+                    // Only a big gap is worth a jump here: a jump makes the box load again when play resumes.
+                    val gap = mediaPlayer.time - targetMs
+                    if (mediaPlayer.length > 0 && (gap < -2000L || gap > 3000L)) mediaPlayer.time = targetMs
+                    partyHold = false; partyFix = false; partySetRate(1f)
                     if (mediaPlayer.isPlaying) {
                         partyArmed = false
-                        mediaPlayer.rate = 1f
                         try { mediaPlayer.pause() } catch (_: Exception) {}
                     }
                 }
                 "playing" -> {
                     val drift = mediaPlayer.time - targetMs   // positive = ahead, negative = behind
-                    // A jump makes the player load again, which puts it behind again, so jumps are rare: only when
-                    // far out, and not twice in a row. Anything smaller is closed by playing slightly faster or slower.
                     val tick = android.os.SystemClock.elapsedRealtime()
-                    if (mediaPlayer.length > 0 && mediaPlayer.isPlaying) {
-                        if (Math.abs(drift) > 3000L) {
-                            if (tick - partyLastJumpAt > 10_000L) {
-                                partyLastJumpAt = tick
-                                mediaPlayer.rate = 1f
-                                mediaPlayer.time = targetMs + 1500L   // lands where the host will be once this has loaded
-                            }
-                        } else if (tick - partyLastJumpAt > 4000L) {
-                            mediaPlayer.rate = if (Math.abs(drift) < 80L) 1f else (1f - drift / 2500f).coerceIn(0.88f, 1.12f)
-                        }
-                    }
-                    if (!mediaPlayer.isPlaying) {
+                    if (partyHold) {
+                        // Ahead of the host: wait here until the host arrives. Going back would mean loading again.
+                        if (drift <= 150L) { partyHold = false; partyArmed = false; try { mediaPlayer.play() } catch (_: Exception) {} }
+                    } else if (!mediaPlayer.isPlaying) {
                         partyArmed = false
                         try { mediaPlayer.play() } catch (_: Exception) {}
+                    } else if (mediaPlayer.length > 0) {
+                        if (drift in 1200L..8000L) {
+                            partyHold = true; partyFix = false; partySetRate(1f)
+                            try { mediaPlayer.pause() } catch (_: Exception) {}
+                        } else if (drift < -4000L || drift > 8000L) {
+                            // Far out: one jump, then leave it alone long enough to load and settle.
+                            partyFix = false; partySetRate(1f)
+                            if (tick - partyLastJumpAt > 12_000L) { partyLastJumpAt = tick; mediaPlayer.time = targetMs + 1500L }
+                        } else if (tick - partyLastJumpAt > 5000L) {
+                            // Small gap: one steady nudge, set once, held until the gap has closed.
+                            val gap = Math.abs(drift)
+                            if (gap < 120L) partyFix = false else if (gap > 500L) partyFix = true
+                            partySetRate(if (!partyFix) 1f else if (drift > 0) 0.95f else if (gap > 1500L) 1.10f else 1.05f)
+                        }
                     }
                 }
                 "countdown" -> {
-                    if (mediaPlayer.length > 0 && Math.abs(mediaPlayer.time - targetMs) > DRIFT_TOLERANCE_MS) {
+                    partyHold = false; partyFix = false; partySetRate(1f)
+                    if (mediaPlayer.length > 0 && Math.abs(mediaPlayer.time - targetMs) > 1000L) {
                         mediaPlayer.time = targetMs
                     }
                     // Server stamps `at_ms` in its own wallclock.  We
@@ -1701,7 +1710,7 @@ class VlcPlayerActivity : AppCompatActivity() {
                     // synopsis) so the user always knows what
                     // they're watching when paused — matches the
                     // web PlayerOverlay design exactly.
-                    setInfoCardForPaused(true)
+                    if (!partyHold) setInfoCardForPaused(true)
                 }
                 MediaPlayer.Event.Buffering -> {
                     // v2.7.30 — user request: drop the "Loading · 73%"
