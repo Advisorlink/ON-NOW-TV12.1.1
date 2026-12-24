@@ -124,16 +124,20 @@ object Party {
         val m = chosenMeta ?: runCatching { val imdb = Catalog.imdbFor(t); if (imdb.isEmpty()) null else Catalog.meta(t.type, imdb) }.getOrNull()
         val ep = chosenEp
         val sid = ep?.id ?: m?.t?.id.orEmpty()
-        val list = if (m == null) emptyList() else runCatching { Sources.find(m.t.type, sid).first }.getOrDefault(emptyList())
-        val pick = shareable(list)
+        // The copy every screen in the room can carry, phones included: a box left to choose takes the heaviest one, which a phone can't keep up with.
+        val light = if (m == null) null else runCatching { Net.get("/api/ios/party-pick/$sid", auth = true, timeoutS = 90) }.getOrNull()?.takeIf { it.optBoolean("ok") && it.optString("url").startsWith("http") }
+        val list = if (m == null || light != null) emptyList() else runCatching { Sources.find(m.t.type, sid).first }.getOrDefault(emptyList())
+        val pick = if (light != null) Stream(light.optString("url"), "", "", "", true, true, "", 0) else shareable(list)
         busy = false
         if (m == null || pick == null) { send(JSONObject().put("type", "stream_error").put("reason", "no_streams")); note = "No working copy of ${t.name} was found. Pick something else"; return }
         val s = JSONObject().put("url", pick.url).put("title", if (ep != null) "${m.t.name} · S%02dE%02d ${ep.name}".format(ep.season, ep.number) else m.t.name).put("type", m.t.type).put("imdb_id", m.t.id)
             .put("poster", m.t.poster).put("backdrop", ep?.thumb?.ifEmpty { null } ?: m.t.backdrop).put("synopsis", ep?.overview?.ifEmpty { null } ?: m.t.synopsis).put("year", m.t.year).put("rating", m.t.rating).put("runtime", m.runtime)
             .put("cw_id", sid).put("position_ms", 0)
         if (ep != null) s.put("season", ep.season).put("episode", ep.number).put("episode_title", ep.name)
-        send(JSONObject().put("type", "stream").put("payload", s))
-        open(ctx, s)
+        // Named by its number so every guest opens this very file.
+        val key = if (light != null) "onnow-own://$sid?pick=${light.optInt("pick")}" else pick.url
+        send(JSONObject().put("type", "stream").put("payload", JSONObject(s.toString()).put("url", key)))
+        open(ctx, s, key)
     }
 
     private val lineLink = Regex("/(movie|series)/[^/]+/[^/]+/\\d+\\.")

@@ -238,28 +238,7 @@ async def play(body: PlayIn, authorization: Optional[str] = Header(default=None)
     elif not _usable(info) or _kbps(info) > cap * 1.15:
         # Not on ON NOW Direct, its file can't be read, or it is too heavy for this phone's connection
         # (many Direct films are 4K at 20 Mbps): use the other sources, like the Android app does.
-        secs = float((info.get("format") or {}).get("duration") or 0) or (2700 if sid_in.count(":") >= 2 else 6600)
-        fit_gb = cap * secs / 8 / 1024 / 1024
-        rows = await _others(sid_in)
-        fits = _fits(rows, fit_gb)
-        rest = [r for r in rows if r not in fits]
-        if _usable(info):   # a lighter copy is wanted: smallest first when nothing fits
-            rest = sorted([r for r in rest if r[2] and not r[0][0]], key=lambda r: r[2])
-        best = None
-        tries = [r for r in fits[:5] + rest[:5] if str(r[5]) not in body.avoid][:8 if body.h264 or body.avoid else 5]
-        odd = None
-        for r in tries:
-            got = await _probe(r[1])
-            if not _usable(got) or not _right_length(got, body.mins):
-                continue
-            if body.h264 and not any(x.get("codec_name") == "h264" for x in got.get("streams", [])):
-                odd = odd or (r[1], got, r[5])   # kept only in case nothing plainer turns up
-                continue
-            if best is None or _kbps(got) < _kbps(best[1]):
-                best = (r[1], got, r[5])
-            if _kbps(got) <= cap * 1.15:
-                break
-        best = best or odd
+        best = await _best_other(sid_in, info, cap, body.h264, body.avoid, body.mins)
         if best and (not _usable(info) or _kbps(best[1]) < _kbps(info)):
             url, info, source = best[0], best[1], "other"
             using = str(best[2])
@@ -342,6 +321,43 @@ def _fits(rows: list, fit_gb: float) -> list:
     fits = [r for r in rows if r[2] and r[2] <= fit_gb and not r[0][0]]
     first = [r for r in fits if r[0][1] == 0 and r[0][4] == 0 and not KINDS[4][1].search(r[6])]
     return first + sorted([r for r in fits if r not in first], key=lambda r: (r[3], r[0][4], -r[2]))
+
+
+async def _best_other(sid_in: str, info: Dict[str, Any], cap: float, h264: bool, avoid: List[str], mins: float):
+    """The copy from the other sources that suits this connection: (url, probe, pick number), or None."""
+    secs = float((info.get("format") or {}).get("duration") or 0) or (2700 if sid_in.count(":") >= 2 else 6600)
+    fit_gb = cap * secs / 8 / 1024 / 1024
+    rows = await _others(sid_in)
+    fits = _fits(rows, fit_gb)
+    rest = [r for r in rows if r not in fits]
+    if _usable(info):   # a lighter copy is wanted: smallest first when nothing fits
+        rest = sorted([r for r in rest if r[2] and not r[0][0]], key=lambda r: r[2])
+    best = None
+    tries = [r for r in fits[:5] + rest[:5] if str(r[5]) not in avoid][:8 if h264 or avoid else 5]
+    odd = None
+    for r in tries:
+        got = await _probe(r[1])
+        if not _usable(got) or not _right_length(got, mins):
+            continue
+        if h264 and not any(x.get("codec_name") == "h264" for x in got.get("streams", [])):
+            odd = odd or (r[1], got, r[5])   # kept only in case nothing plainer turns up
+            continue
+        if best is None or _kbps(got) < _kbps(best[1]):
+            best = (r[1], got, r[5])
+        if _kbps(got) <= cap * 1.15:
+            break
+    return best or odd
+
+
+@router.get("/party-pick/{item}")
+async def party_pick(item: str, mins: float = 0, authorization: Optional[str] = Header(default=None)) -> Dict[str, Any]:
+    """A box hosting Watch Together asks for the copy every screen in the room can carry, phones included."""
+    if not vod_match._account_from_bearer(authorization):
+        raise HTTPException(401, "Sign in again")
+    best = await _best_other(item.strip(), {}, 2500.0, True, [], mins)
+    if not best:
+        return {"ok": False}
+    return {"ok": True, "url": best[0], "pick": best[2], "kbps": round(_kbps(best[1]))}
 
 
 @router.get("/source/{item}")

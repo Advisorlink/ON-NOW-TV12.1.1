@@ -18,7 +18,7 @@ ENDED = ("Your one-month free trial of ON NOW On The Go has ended. "
          "Please contact Jason to upgrade and keep it on your phone, tablet and other On The Go devices.")
 # Paths only the phone and tablet web apps use. /api/ios/source is asked by TV boxes in Watch Together.
 _WEB_ONLY = ("/api/ios/", "/api/ioslive/", "/api/tunes/")
-_BOX_OK = ("/api/ios/source/",)
+_BOX_OK = ("/api/ios/source/", "/api/ios/party-pick/")
 _seen: Dict[str, tuple] = {}
 
 

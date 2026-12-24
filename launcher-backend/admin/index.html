@@ -1377,7 +1377,8 @@
                 const kind     = KIND_LABELS[s.content_kind] || s.content_kind || '';
                 return '<tr data-username="' + esc(s.username) + '" data-testid="live-row-' + esc(s.username) + '">' +
                     '<td><span class="live-app-badge" data-app="' + esc(s.app) + '">' + esc(appLabel) + '</span></td>' +
-                    '<td><span class="live-username">' + esc(s.username || '(unknown)') + '</span></td>' +
+                    '<td><span class="live-username">' + esc(s.username || '(unknown)') + '</span>' +
+                    (s.device_hint ? '<div class="live-ip" data-testid="live-matched-' + esc(s.session_id) + '">' + esc(s.device_hint) + '</div>' : '') + '</td>' +
                     '<td><div class="live-what"><span class="live-what-title">' + esc(s.content_title || '&mdash;') + '</span>' +
                     (kind ? '<span class="live-what-kind">' + esc(kind) + '</span>' : '') +
                     '</div></td>' +

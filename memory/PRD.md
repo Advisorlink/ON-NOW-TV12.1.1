@@ -2365,3 +2365,9 @@ Live TV runs as a web app at /otg-live.html for iPhone/iPad (2026-12-19): portra
 - Movies 1.23.6 (57): App Store 068f9259e919 (replaced 8345922f3d9a) + movies-v2 home tile; website full build via /root/pub.sh movies (/root/m57.sh).
 - Live TV phone source zip: `frontend/public/ON-NOW-Live-TV-Phone-Source-<random>.zip` (git-ignored, preview only; no keystores/APKs).
 - movies-v2 tile picture replaced with the user's upload + white outline.
+
+## 24 Dec 2026 (night) — Watch Together heavy-file fix; names for Games Night in "Live now"
+- User: Dune (cam copy) synced well, Ray Gunn and others buffered "like crazy". No prod diag access (prod APK_DOWNLOAD_CAPABILITY_TOKEN differs, /api/reborn/diag/recent 404). Most likely cause found in code: a BOX hosting chose the first non-Direct stream in its list (usually the heaviest copy); phone guests were then handed that file. Phone host already capped at ~2.5 Mbps.
+- Fix: `GET /api/ios/party-pick/{item}` (ios_play.py, shares `_best_other()` with /play; exempt from trial block in otg_trial `_BOX_OK`) returns the light h264 copy; box host (`Party.start`) uses it and announces `onnow-own://<id>?pick=N` so all guests open that same file. Ray Gunn tt18270542 -> pick 34, 2.6 Mbps (was 7.5 Mbps+). Falls back to the old choice if the call fails.
+- Movies 1.23.7 (58): App Store + movies-v2 tile + website. Compiled only, not run on a box.
+- Presence: Games Night has no sign-in and reported "Box XXXXXX". `presence.py` `_name_for_box()` now names it with the username last seen on the same device_id (Music shares the signing key, so same ANDROID_ID) or, failing that, the same IP in the last 60 days; `device_hint` = "Box XXXXXX · same box|same home internet", shown under the name in launcher admin Live now. Music already reports the signed-in username + track. No app update needed. Needs deploy.

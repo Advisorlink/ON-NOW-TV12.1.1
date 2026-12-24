@@ -29,6 +29,7 @@ rest of the Vesper admin API uses.
 from __future__ import annotations
 
 import os
+import time
 import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
@@ -285,6 +286,26 @@ def _place(geo: Dict[str, Any]) -> str:
 
 
 # ---------------------------------------------------------------------------
+_box_names: Dict[str, Any] = {}
+
+
+async def _name_for_box(db: AsyncIOMotorDatabase, label: str, device_id: str, ip: str):
+    """Apps with no sign-in (Games Night) report only a box label. Give it the customer's name: the name last signed in
+    on the same box, or failing that on the same home internet connection."""
+    hit = _box_names.get(device_id or ip)
+    if hit and hit[0] > time.time():
+        return hit[1], hit[2]
+    named = {"username": {"$not": {"$regex": "^Box "}, "$nin": ["", None]}, "last_heartbeat_at": {"$gte": _now() - timedelta(days=60)}}
+    doc = await db.presence_sessions.find_one({**named, "device_id": device_id}, {"_id": 0, "username": 1}, sort=[("last_heartbeat_at", -1)]) if device_id else None
+    how = f"{label} · same box"
+    if not doc and ip:
+        doc = await db.presence_sessions.find_one({**named, "ip": ip}, {"_id": 0, "username": 1}, sort=[("last_heartbeat_at", -1)])
+        how = f"{label} · same home internet"
+    out = (doc["username"], how) if doc else (label, "")
+    _box_names[device_id or ip] = (time.time() + (600 if doc else 60), out[0], out[1])
+    return out
+
+
 # Endpoints — client-facing
 # ---------------------------------------------------------------------------
 @router.post("/heartbeat")
@@ -301,6 +322,9 @@ async def heartbeat(
     key = {"session_id": body.session_id, "app": body.app}
     ip = _client_ip(request)
     geo = await _geo_lookup(ip)
+    if who["source"] == "ingest_key" and who["username"].startswith("Box "):
+        who["username"], matched = await _name_for_box(db, who["username"], body.device_id or "", ip)
+        body.device_hint = matched or body.device_hint
     set_fields: Dict[str, Any] = {
         "ip":               ip,
         "geo":              geo,
