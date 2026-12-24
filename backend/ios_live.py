@@ -680,8 +680,8 @@ async def steady_seg(sid: str, n: int):
 # ---- Own line: every customer plays on their own Live TV line, exactly as their box does. The server takes the line's
 # continuous stream (the provider sends about 13 seconds up front, then real time) and cuts it into parts a phone can play.
 OWN = KEPT / "own"
-OWN_PART = 4.0
-OWN_KEEP = 24   # about 96 s: a phone whose connection dips catches up from here instead of losing the channel
+OWN_PART = 2.0   # short parts: the phone hears about new picture every 2 s, not every 4
+OWN_KEEP = 48   # about 96 s: a phone whose connection dips catches up from here instead of losing the channel
 BUSY = "Sorry, you can only view one programme at a time between your phone and box with Live TV. For additional lines for multi use, contact Jason."
 EXPIRED = "Your Live TV line has run out. Contact Jason to renew it."
 _feeds: set = set()
@@ -937,7 +937,7 @@ async def own_list(sid: str):
         try:
             (d / "seen").write_text("")
             text = f.read_text()
-            if text.count("#EXTINF") >= 2:
+            if text.count("#EXTINF") >= 3:
                 return Response(text, media_type="application/vnd.apple.mpegurl", headers={"Cache-Control": "no-store"})
         except OSError:
             pass

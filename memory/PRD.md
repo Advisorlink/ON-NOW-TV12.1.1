@@ -2310,3 +2310,9 @@ Live TV runs as a web app at /otg-live.html for iPhone/iPad (2026-12-19): portra
 - Watch Together phone (`otg/app.js`, `ios_play.py`): host finds the stream first (never Direct, h264 only, right running time via `mins`, stand-in clips <4 min rejected, retries next source if it will not play), guests are called in after and given the same pick. Party sessions no longer close the same account's other session (same login on two screens). `/api/ios/source/{item}?pick=N` gives a box the phone host's file; `PlayIn.url` gives a phone the box host's file.
 - Movies box 1.23.3 (54) in App Store listing `b881b9784e47`: guest no longer hard-seeks on every 350 ms drift (was a seek/buffer loop); uses playback rate, jumps only >3 s and at most every 10 s. Not verified on a real box.
 - Build after pod restart: `/root/m54b.sh` (sets up SDK, `/tmp/m2`), push `/root/m54_push.py`.
+
+## 24 Dec 2026 — phone Live TV freeze after a few seconds (user screen recording, Android Chrome)
+- Recording: BBC Two HD played ~3 s, froze ~13 s, jumped; Channel 5 HD played 20 s fine.
+- Found 1: on the direct route (onnowhub.com page -> onnowtv.duckdns.org, cross-site) the browser could not read `Content-Range` (CORS did not expose it), so `ParLoader` in `otg-live/box.js` kept only the first 256 KB of each part. Fixed: `expose_headers` in `server.py` CORS + ParLoader falls back to one whole download when the size is unreadable. Never showed in preview because preview is same-site. Not confirmed that the user's phone was on the direct route.
+- Found 2: only 0.9-8 s buffered ahead even on a perfect link (4 s parts, list polled every 5 s). Now `OWN_PART=2.0`, `OWN_KEEP=48`, first list waits for 3 parts: 6.5-8.4 s ahead, 0 stalls over 66 s in preview browser, start ~5 s.
+- NOT deployed, not tested on the user's phone. Production has its own accounts (testuser does not exist there), so production playback cannot be probed from here without a customer login.

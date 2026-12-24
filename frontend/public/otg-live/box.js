@@ -76,6 +76,8 @@
     get(0, HEAD - 1).then(function (r) {
       if (r.status !== 206 && r.status !== 200) throw { code: r.status, text: 'http ' + r.status };
       st.loading.first = performance.now();
+      // The size of the part could not be read (the direct route hides it): take the whole part in one go rather than a cut-off piece.
+      if (r.status === 206 && !r.headers.get('Content-Range')) return fetch(url, { signal: sig, cache: 'no-store' }).then(function (x) { if (!x.ok) throw { code: x.status, text: 'http ' + x.status }; return x.arrayBuffer(); });
       return r.arrayBuffer().then(function (first) {
         var total = r.status === 206 ? parseInt((r.headers.get('Content-Range') || '').split('/')[1], 10) || first.byteLength : first.byteLength;
         if (total <= first.byteLength) return first;
