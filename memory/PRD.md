@@ -2379,3 +2379,13 @@ Live TV runs as a web app at /otg-live.html for iPhone/iPad (2026-12-19): portra
 - Results post to THIS preview's `/api/reborn/diag` (app="n64test"); read with `python3 /root/n64_results.py`.
 - NOT run on any device (no emulator here). M64Plus FZ standalone is a third-party app and is not bundled.
 - Next: once results arrive, set per-game core/profile in Games Night `Retro.kt` (CORES["n64"], N64_LIGHT).
+
+## 24 Dec 2026 — Live page redesign (launcher admin) + "app open" reporting
+- `GET /api/presence/admin/overview?hours=24` (presence.py): one entry per customer: `now` (one line per app, playing beats browsing), `recent` (last 3 distinct non-browsing titles per app, 14 days), `live` + `recent` (on in last 24h) lists. Proxied at launcher `/api/admin/presence/overview`.
+- `launcher-backend/admin/index.html` Live tab: cards (`live-cards`, `live-recent`, `live-card-<user>`, `live-app-<user>-<app>`), green = playing, amber = app open/browsing; click = existing history modal. Old table removed.
+- Finding: the native Movies app never reported presence (username only set by the old web shell). `VesperPresenceReporter` now falls back to `movies.Account.user`, has `init(app)` (called in OnNowApplication) that reports "Browsing" while the app is on screen with nothing playing, and sends device_id/model. Live TV `PresenceReporter.init` same (LiveTVApp).
+- Web phone apps: `hub-assets/trial.js` (v=4) sends presence with the customer's token: Browsing, or the film (`window.OTG_NOW` set in otg/app.js), channel (`player-channel` text) or song (mediaSession).
+- Published: Movies 1.23.8 (59) App Store fae5ac732654 + movies-v2 tile + website; Live TV 2.13.16 (214) App Store e77a8f0eb0e5 + live-tv2 tile + website. Compiled only; unit tests not run; not run on devices.
+- Tested in preview: overview API + admin page with seeded sessions (cleaned up after). Server/admin/web parts need deploy.
+- Pod /tmp and /android-sdk were wiped again mid-build; /app disk ~80 MB free.
+- 24 Dec 2026 (storage): /app hit 0 MB free. Cleared node_modules/.cache, .ruff_cache, two android .gradle dirs, a git tmp_obj and 9 dangling git objects. Moved the git-ignored, unreferenced, superseded `frontend/public/downloads/onnow-gamesnight-3.34.0-73.apk` (110 MB, sha256 432d0584...) to `/tmp/keep-artifacts/` (volatile: lost on pod restart; rebuildable from android/gamesnight). ~219 MB free after. Each round that rebuilds Movies + Live TV adds ~145-230 MB of tracked downloads to git (5.2 GB .git on a 9.8 GB disk): the downloads need moving out of git before many more builds.

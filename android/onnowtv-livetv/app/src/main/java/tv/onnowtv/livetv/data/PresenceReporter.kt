@@ -60,6 +60,41 @@ object PresenceReporter {
     @Volatile private var future: ScheduledFuture<*>? = null
 
     /** Kick off (or update) heartbeats for the currently-tuned channel. */
+    // "App open": while the app is on screen with no channel playing, the panel shows the customer as browsing.
+    @Volatile private var open = 0
+    @Volatile private var browseId: String? = null
+    private var device = ""
+    private var started = false
+
+    fun init(app: android.app.Application) {
+        if (started) return
+        started = true
+        device = android.provider.Settings.Secure.getString(app.contentResolver, android.provider.Settings.Secure.ANDROID_ID).orEmpty()
+        app.registerActivityLifecycleCallbacks(object : android.app.Application.ActivityLifecycleCallbacks {
+            override fun onActivityStarted(a: android.app.Activity) { open++ }
+            override fun onActivityStopped(a: android.app.Activity) { if (open > 0) open-- }
+            override fun onActivityCreated(a: android.app.Activity, b: android.os.Bundle?) {}
+            override fun onActivityResumed(a: android.app.Activity) {}
+            override fun onActivityPaused(a: android.app.Activity) {}
+            override fun onActivitySaveInstanceState(a: android.app.Activity, b: android.os.Bundle) {}
+            override fun onActivityDestroyed(a: android.app.Activity) {}
+        })
+        io.scheduleWithFixedDelay({ runCatching { browseTick(app) } }, 5, 30, TimeUnit.SECONDS)
+    }
+
+    private fun browseTick(ctx: Context) {
+        val user = AuthStore.username(ctx)
+        if (open <= 0 || sessionId != null || user.isBlank()) { browseId?.let { browseId = null; postEnd(it) }; return }
+        val id = browseId ?: UUID.randomUUID().toString().also { browseId = it }
+        send(JSONObject().put("session_id", id).put("app", "livetv").put("content_kind", "browsing").put("content_title", "Browsing").put("client_key", user))
+    }
+
+    private fun send(payload: JSONObject) {
+        payload.put("device_id", device).put("device_model", android.os.Build.MODEL ?: "")
+        val req = Request.Builder().url("${apiBase()}/api/presence/heartbeat").addHeader("X-Presence-Key", INGEST_KEY).post(payload.toString().toRequestBody(jsonMedia)).build()
+        try { http.newCall(req).execute().use { r -> if (!r.isSuccessful) Log.w(TAG, "heartbeat http ${r.code}") } } catch (t: Throwable) { Log.d(TAG, "heartbeat failed: ${t.message}") }
+    }
+
     fun start(ctx: Context, channel: Channel) {
         val user = AuthStore.username(ctx)
         if (user.isBlank()) {
@@ -115,22 +150,7 @@ object PresenceReporter {
             put("content_title", name)
             put("client_key", user)
         }
-        val req = Request.Builder()
-            .url("${apiBase()}/api/presence/heartbeat")
-            .addHeader("X-Presence-Key", INGEST_KEY)
-            .post(payload.toString().toRequestBody(jsonMedia))
-            .build()
-        try {
-            http.newCall(req).execute().use { r ->
-                if (!r.isSuccessful) {
-                    Log.w(TAG, "heartbeat http ${r.code}")
-                }
-            }
-        } catch (t: Throwable) {
-            // Best-effort; missed heartbeat just delays the admin's
-            // update by 30 s.  Never crash the player over it.
-            Log.d(TAG, "heartbeat failed: ${t.message}")
-        }
+        send(payload)
     }
 
     private fun postEnd(ses: String) {

@@ -67,6 +67,41 @@ object VesperPresenceReporter {
 
     /** Store the Vesper username + API base URL for later use by the
      *  native player.  Called from `WebAppInterface.setPresenceUser`. */
+    // "App open": while the app is on screen with nothing playing, the panel shows the customer as browsing.
+    @Volatile private var open = 0
+    @Volatile private var browseId: String? = null
+    private var device = ""
+    private var started = false
+
+    fun init(app: android.app.Application) {
+        if (started) return
+        started = true
+        device = android.provider.Settings.Secure.getString(app.contentResolver, android.provider.Settings.Secure.ANDROID_ID).orEmpty()
+        app.registerActivityLifecycleCallbacks(object : android.app.Application.ActivityLifecycleCallbacks {
+            override fun onActivityStarted(a: android.app.Activity) { open++ }
+            override fun onActivityStopped(a: android.app.Activity) { if (open > 0) open-- }
+            override fun onActivityCreated(a: android.app.Activity, b: android.os.Bundle?) {}
+            override fun onActivityResumed(a: android.app.Activity) {}
+            override fun onActivityPaused(a: android.app.Activity) {}
+            override fun onActivitySaveInstanceState(a: android.app.Activity, b: android.os.Bundle) {}
+            override fun onActivityDestroyed(a: android.app.Activity) {}
+        })
+        io.scheduleWithFixedDelay({ runCatching { browseTick(app) } }, 5, 30, TimeUnit.SECONDS)
+    }
+
+    private fun browseTick(ctx: Context) {
+        val user = readUsername(ctx); val base = readApiBase(ctx)
+        if (open <= 0 || sessionId != null || user.isBlank()) { browseId?.let { browseId = null; postEnd(base, it) }; return }
+        val id = browseId ?: UUID.randomUUID().toString().also { browseId = it }
+        send(base, JSONObject().put("session_id", id).put("app", "movies").put("content_kind", "browsing").put("content_title", "Browsing").put("client_key", user))
+    }
+
+    private fun send(base: String, payload: JSONObject) {
+        payload.put("device_id", device).put("device_model", android.os.Build.MODEL ?: "")
+        val req = Request.Builder().url("$base/api/presence/heartbeat").addHeader("X-Presence-Key", INGEST_KEY).post(payload.toString().toRequestBody(jsonMedia)).build()
+        try { http.newCall(req).execute().use { r -> if (!r.isSuccessful) Log.w(TAG, "hb http ${r.code}") } } catch (t: Throwable) { Log.d(TAG, "hb failed: ${t.message}") }
+    }
+
     fun setUser(ctx: Context, username: String?, apiBaseUrl: String?) {
         val prefs = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
         if (!username.isNullOrBlank()) prefs.putString(KEY_USERNAME, username.trim())
@@ -79,6 +114,9 @@ object VesperPresenceReporter {
     }
 
     private fun readUsername(ctx: Context): String {
+        // The Movies app signs in through its own account; the older stored name is only a fallback.
+        val signedIn = try { tv.vesper.app.movies.Account.user.trim() } catch (_: Throwable) { "" }
+        if (signedIn.isNotBlank()) return signedIn
         return try {
             ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                 .getString(KEY_USERNAME, "").orEmpty().trim()
@@ -143,18 +181,7 @@ object VesperPresenceReporter {
             put("content_title", title)
             put("client_key", user)
         }
-        val req = Request.Builder()
-            .url("$base/api/presence/heartbeat")
-            .addHeader("X-Presence-Key", INGEST_KEY)
-            .post(payload.toString().toRequestBody(jsonMedia))
-            .build()
-        try {
-            http.newCall(req).execute().use { r ->
-                if (!r.isSuccessful) Log.w(TAG, "hb http ${r.code}")
-            }
-        } catch (t: Throwable) {
-            Log.d(TAG, "hb failed: ${t.message}")
-        }
+        send(base, payload)
     }
 
     private fun postEnd(base: String, ses: String) {

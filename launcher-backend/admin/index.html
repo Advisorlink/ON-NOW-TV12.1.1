@@ -75,6 +75,28 @@
         padding: 14px 18px; font: 400 13px/1.35 Inter, sans-serif;
         color: #e0e6f0; vertical-align: middle;
     }
+
+    .lv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 16px; margin-top: 16px; }
+    .lv-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 14px; padding: 16px 18px; cursor: pointer; transition: border-color .15s, transform .15s; }
+    .lv-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+    .lv-card.off { opacity: .78; }
+    .lv-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+    .lv-name { font-size: 19px; font-weight: 700; color: #F4F7FB; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .lv-meta { font-size: 12px; color: #8FA3C2; margin-top: 2px; }
+    .lv-seen { font-size: 12px; color: #8FA3C2; white-space: nowrap; }
+    .lv-apps { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 4px; }
+    .lv-app { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; padding: 4px 9px; border-radius: 999px; border: 1px solid var(--border); color: #5F7393; }
+    .lv-app.play { background: #0E3A26; border-color: #1E7A4E; color: #7BE6B0; }
+    .lv-app.open { background: #3A2C0C; border-color: #7A5C1A; color: #FFD27A; }
+    .lv-now { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: rgba(255,255,255,.04); border-left: 3px solid #1E7A4E; }
+    .lv-now.open { border-left-color: #7A5C1A; }
+    .lv-now b { color: #F4F7FB; font-weight: 600; }
+    .lv-now span { display: block; font-size: 12px; color: #8FA3C2; margin-top: 2px; }
+    .lv-hist { margin-top: 12px; display: grid; grid-template-columns: 96px 1fr; gap: 6px 10px; font-size: 13px; }
+    .lv-hist dt { color: #8FA3C2; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; padding-top: 2px; }
+    .lv-hist dd { margin: 0; color: #C9D6EA; }
+    .lv-hist dd div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .lv-hist dd small { color: #6F84A6; }
     .live-empty {
         padding: 60px 20px !important; text-align: center;
         color: #6c7891; font-size: 14px;
@@ -1054,8 +1076,8 @@
     <!-- LIVE PRESENCE TAB (v2.16.29) -->
     <section id="tab-live" class="tab-panel">
         <div class="panel-head">
-            <h2>Live · Who's watching right now</h2>
-            <p>Every user who's currently streaming something across Movies, Live TV, Music, Kids, FTA and Games Night.  Click any row to see that user's last 7 days of activity.  Auto-refreshes every 10 seconds.</p>
+            <h2>Live · Who's on right now</h2>
+            <p>One card per customer. Green means something is playing, amber means the app is open but they are only browsing. Each card also shows the last three things they played in every app. Click a card for the full history. Refreshes every 10 seconds.</p>
         </div>
 
         <div class="live-toolbar">
@@ -1081,24 +1103,9 @@
             <div id="liveUserResults" class="live-user-results" hidden data-testid="live-user-results"></div>
         </div>
 
-        <div id="liveTableWrap" class="live-table-wrap">
-            <table class="live-table" data-testid="live-table">
-                <thead>
-                    <tr>
-                        <th style="width:100px;">App</th>
-                        <th style="width:170px;">User</th>
-                        <th>Watching</th>
-                        <th style="width:110px;">Duration</th>
-                        <th style="width:120px;">Started</th>
-                        <th style="width:150px;">Device</th>
-                        <th style="width:220px;">Location</th>
-                    </tr>
-                </thead>
-                <tbody id="liveTbody" data-testid="live-tbody">
-                    <tr><td colspan="7" class="live-empty">Loading&hellip;</td></tr>
-                </tbody>
-            </table>
-        </div>
+        <div id="liveCards" class="lv-grid" data-testid="live-cards"><div class="live-empty">Loading&hellip;</div></div>
+        <h3 class="sub" style="margin-top:34px;">Online earlier · last 24 hours</h3>
+        <div id="liveRecent" class="lv-grid" data-testid="live-recent"></div>
     </section>
 
     <!-- Live history modal (per-user 7-day drilldown) -->
@@ -1262,7 +1269,9 @@
         const $  = (sel, root) => (root || document).querySelector(sel);
         const $$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
 
-        const tbody       = $('#liveTbody');
+        const cardsEl     = $('#liveCards');
+        const recentEl    = $('#liveRecent');
+        let recent        = [];
         const countBadge  = $('#liveCountBadge');
         const updatedAt   = $('#liveUpdatedAt');
         const refreshBtn  = $('#liveRefreshBtn');
@@ -1295,7 +1304,7 @@
            the launcher-backend, which then proxies to Vesper's
            `/api/presence/admin/active`. */
         async function fetchActive() {
-            const r = await fetch('../api/admin/presence/active', { credentials: 'include' });
+            const r = await fetch('../api/admin/presence/overview?hours=24', { credentials: 'include' });
             if (!r.ok) throw new Error('HTTP ' + r.status);
             return await r.json();
         }
@@ -1355,40 +1364,37 @@
                 .replaceAll('"', '&quot;').replaceAll("'", '&#39;');
         }
 
-        /* Render the live-now table for the current filter. */
+        const HIST = [['tunes', 'Songs'], ['gamesnight', 'Games'], ['movies', 'Films & shows'], ['livetv', 'Live TV'], ['kids', 'Kids'], ['fta', 'FTA']];
+        const CHIPS = ['movies', 'livetv', 'tunes', 'gamesnight'];
+        function card(c) {
+            const on = {}; (c.now || []).forEach(n => { on[n.app] = n; });
+            const chips = CHIPS.concat(Object.keys(on).filter(a => CHIPS.indexOf(a) < 0)).map(a => {
+                const n = on[a], st = !n ? '' : n.browsing ? ' open' : ' play';
+                return '<span class="lv-app' + st + '" data-testid="live-app-' + esc(c.username) + '-' + a + '">' + esc(APP_LABELS[a] || a) + (n ? (n.browsing ? ' · open' : ' · playing') : '') + '</span>';
+            }).join('');
+            const now = (c.now || []).map(n =>
+                '<div class="lv-now' + (n.browsing ? ' open' : '') + '"><b>' + esc(APP_LABELS[n.app] || n.app) + ' · ' + esc(n.browsing ? 'App open, browsing' : (n.title || '')) + '</b>' +
+                '<span>' + esc(fmtDuration(n.duration_secs)) + (n.device ? ' · ' + esc(n.device) : '') + (!n.browsing && KIND_LABELS[n.kind] ? ' · ' + esc(KIND_LABELS[n.kind]) : '') + '</span></div>').join('');
+            const hist = HIST.filter(h => (c.recent[h[0]] || []).length).map(h =>
+                '<dt>' + h[1] + '</dt><dd>' + c.recent[h[0]].map(x => '<div>' + esc(x.title) + ' <small>' + (x.live ? 'now' : esc(fmtRelative(x.at))) + '</small></div>').join('') + '</dd>').join('');
+            return '<div class="lv-card' + (c.is_live ? '' : ' off') + '" data-username="' + esc(c.username) + '" data-testid="live-card-' + esc(c.username) + '">' +
+                '<div class="lv-head"><div class="lv-name">' + esc(c.username) + '</div><div class="lv-seen">' + (c.is_live ? '<span style="color:#7BE6B0">● Online</span>' : 'Last on ' + esc(fmtRelative(c.last_seen))) + '</div></div>' +
+                '<div class="lv-meta">' + esc(c.place || c.ip || '') + (c.matched ? ' · ' + esc(c.matched) : '') + '</div>' +
+                '<div class="lv-apps">' + chips + '</div>' + now +
+                (hist ? '<dl class="lv-hist">' + hist + '</dl>' : '<div class="lv-meta" style="margin-top:10px">Nothing played yet in the last two weeks.</div>') + '</div>';
+        }
         function renderTable() {
-            const rows = activeFilter === 'all'
-                ? latest
-                : latest.filter(s => s.app === activeFilter);
-            countBadge.textContent = rows.length + ' online';
+            const uses = c => activeFilter === 'all' || (c.now || []).some(n => n.app === activeFilter);
+            const rows = latest.filter(uses);
+            countBadge.textContent = latest.length + ' online';
             $$('.live-filter').forEach(b => {
                 const a = b.dataset.app;
-                b.dataset.count = a === 'all' ? latest.length : latest.filter(s => s.app === a).length;
+                b.dataset.count = a === 'all' ? latest.length : latest.filter(c => (c.now || []).some(n => n.app === a)).length;
             });
-            if (!rows.length) {
-                tbody.innerHTML =
-                    '<tr><td colspan="7" class="live-empty">Nobody is watching anything on ' +
-                    (activeFilter === 'all' ? 'any app' : esc(APP_LABELS[activeFilter] || activeFilter)) +
-                    ' right now.</td></tr>';
-                return;
-            }
-            tbody.innerHTML = rows.map(s => {
-                const appLabel = APP_LABELS[s.app] || s.app || '?';
-                const kind     = KIND_LABELS[s.content_kind] || s.content_kind || '';
-                return '<tr data-username="' + esc(s.username) + '" data-testid="live-row-' + esc(s.username) + '">' +
-                    '<td><span class="live-app-badge" data-app="' + esc(s.app) + '">' + esc(appLabel) + '</span></td>' +
-                    '<td><span class="live-username">' + esc(s.username || '(unknown)') + '</span>' +
-                    (s.device_hint ? '<div class="live-ip" data-testid="live-matched-' + esc(s.session_id) + '">' + esc(s.device_hint) + '</div>' : '') + '</td>' +
-                    '<td><div class="live-what"><span class="live-what-title">' + esc(s.content_title || '&mdash;') + '</span>' +
-                    (kind ? '<span class="live-what-kind">' + esc(kind) + '</span>' : '') +
-                    '</div></td>' +
-                    '<td><span class="live-duration">' + esc(fmtDuration(s.duration_secs)) + '</span></td>' +
-                    '<td><span class="live-relative">' + esc(fmtRelative(s.started_at)) + '</span></td>' +
-                    '<td><span class="live-device">' + esc(s.device_model || s.device_hint || '') + '</span></td>' +
-                    '<td><span class="live-place">' + esc(s.place || (s.ip ? s.ip : '—')) + '</span>' +
-                    (s.ip && s.place ? '<span class="live-ip">' + esc(s.ip) + '</span>' : '') + '</td>' +
-                    '</tr>';
-            }).join('');
+            cardsEl.innerHTML = rows.length ? rows.map(card).join('') :
+                '<div class="live-empty">Nobody has ' + (activeFilter === 'all' ? 'an app' : esc(APP_LABELS[activeFilter] || activeFilter)) + ' open right now.</div>';
+            const old = activeFilter === 'all' ? recent : recent.filter(c => (c.recent[activeFilter] || []).length);
+            recentEl.innerHTML = old.length ? old.map(card).join('') : '<div class="live-empty">Nobody else has been on in the last 24 hours.</div>';
         }
 
         async function poll() {
@@ -1396,14 +1402,13 @@
             inFlight = true;
             try {
                 const data = await fetchActive();
-                latest = Array.isArray(data.sessions) ? data.sessions : [];
+                latest = Array.isArray(data.live) ? data.live : [];
+                recent = Array.isArray(data.recent) ? data.recent : [];
                 renderTable();
                 updatedAt.textContent = 'Updated ' + new Date().toLocaleTimeString();
             } catch (err) {
                 updatedAt.textContent = 'Update failed · retrying';
-                tbody.innerHTML =
-                    '<tr><td colspan="7" class="live-empty">Failed to load presence: ' +
-                    esc(err.message || err) + '</td></tr>';
+                cardsEl.innerHTML = '<div class="live-empty">Could not load the live list: ' + esc(err.message || err) + '</div>';
             } finally {
                 inFlight = false;
             }
@@ -1536,16 +1541,10 @@
             activeFilter = btn.getAttribute('data-app') || 'all';
             renderTable();
         }));
-        tbody.addEventListener('click', ev => {
-            const row = ev.target.closest('tr[data-username]');
-            if (!row) return;
-            openHistory(row.getAttribute('data-username'));
-        });
-        modalClose.addEventListener('click', closeHistory);
-        modal.addEventListener('click', ev => { if (ev.target === modal) closeHistory(); });
-        document.addEventListener('keydown', ev => {
-            if (ev.key === 'Escape' && !modal.hidden) closeHistory();
-        });
+        [cardsEl, recentEl].forEach(el => el.addEventListener('click', ev => {
+            const c = ev.target.closest('.lv-card');
+            if (c) openHistory(c.getAttribute('data-username'));
+        }));
         refreshBtn.addEventListener('click', () => poll());
 
         /* User finder — search Vesper logins, click → full profile. */

@@ -442,6 +442,59 @@ async def admin_active(
     }
 
 
+_IDLE_TITLES = {"browsing", "choosing a game", "app open", ""}
+
+
+def _is_browsing(doc: Dict[str, Any]) -> bool:
+    return (doc.get("content_kind") or "") == "browsing" or (doc.get("content_title") or "").strip().lower() in _IDLE_TITLES
+
+
+@router.get("/admin/overview")
+async def admin_overview(
+    hours: int = 24,
+    x_admin_key: Optional[str] = Header(default=None, alias="X-Admin-Key"),
+):
+    """One entry per customer: what each app is doing right now, the last three things played in each app,
+    and everyone else who was on in the last `hours`."""
+    _require_admin(x_admin_key)
+    db = _require_db()
+    now = _now()
+    hours = max(1, min(int(hours or 24), 168))
+    names = await db.presence_sessions.distinct("username", {"last_heartbeat_at": {"$gte": now - timedelta(hours=hours)}})
+    names = [n for n in names if n][:800]
+    rows = await db.presence_sessions.find(
+        {"username": {"$in": names}, "last_heartbeat_at": {"$gte": now - timedelta(days=14)}},
+        {"_id": 0, "geo.raw": 0, "user_agent": 0, "content_meta": 0},
+    ).sort("last_heartbeat_at", -1).to_list(30000)
+    people: Dict[str, Dict[str, Any]] = {}
+    for r in rows:
+        s = _shape_session(r, now)
+        c = people.setdefault(s["username"], {"username": s["username"], "is_live": False, "last_seen": s["last_heartbeat_at"],
+                                              "place": s["place"], "ip": s["ip"], "now": [], "recent": {}, "matched": ""})
+        idle = _is_browsing(r)
+        if s["is_live"]:
+            c["is_live"] = True
+            c["matched"] = c["matched"] or s["device_hint"]
+            c["now"].append({"app": s["app"], "title": s["content_title"], "kind": s["content_kind"], "browsing": idle,
+                             "duration_secs": s["duration_secs"], "started_at": s["started_at"],
+                             "device": s["device_model"] or s["device_hint"], "place": s["place"], "ip": s["ip"]})
+        if not idle:
+            lst = c["recent"].setdefault(s["app"], [])
+            if len(lst) < 3 and all(x["title"] != s["content_title"] for x in lst):
+                lst.append({"title": s["content_title"], "kind": s["content_kind"], "at": s["last_heartbeat_at"], "live": s["is_live"]})
+    for c in people.values():
+        # One line per app: something playing beats an open app.
+        best: Dict[str, Dict[str, Any]] = {}
+        for n in c["now"]:
+            cur = best.get(n["app"])
+            if cur is None or (cur["browsing"] and not n["browsing"]):
+                best[n["app"]] = n
+        c["now"] = sorted(best.values(), key=lambda n: (n["browsing"], n["app"]))
+    out = sorted(people.values(), key=lambda c: c["last_seen"] or "", reverse=True)
+    return {"as_of": now.isoformat(), "hours": hours,
+            "live": [c for c in out if c["is_live"]], "recent": [c for c in out if not c["is_live"]][:300]}
+
+
 @router.get("/admin/user/{username}/history")
 async def admin_user_history(
     username: str,

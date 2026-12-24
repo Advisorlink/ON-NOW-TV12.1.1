@@ -34,6 +34,7 @@ class OnNowApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        tv.vesper.app.data.VesperPresenceReporter.init(this)
         // v2.7.80 SECURITY — Tamper-detection runs once, BEFORE any
         // WebView / ExoPlayer / network setup.  On debug builds this
         // is a no-op (see IntegrityGuard); on release it kills the

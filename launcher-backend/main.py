@@ -2760,6 +2760,11 @@ async def presence_active() -> JSONResponse:
     return await _vesper_proxy("GET", "/api/presence/admin/active")
 
 
+@app.get("/api/admin/presence/overview", dependencies=[Depends(require_admin)])
+async def presence_overview(hours: int = 24) -> JSONResponse:
+    return await _vesper_proxy("GET", f"/api/presence/admin/overview?hours={int(hours)}")
+
+
 @app.get("/api/admin/presence/user/{username}/history",
          dependencies=[Depends(require_admin)])
 async def presence_user_history(username: str, days: int = 7) -> JSONResponse:

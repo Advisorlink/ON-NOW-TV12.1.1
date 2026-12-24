@@ -29,6 +29,7 @@ class LiveTVApp : Application() {
         val manager = getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager
         val processName = manager.runningAppProcesses?.firstOrNull { it.pid == Process.myPid() }?.processName
         if (processName?.endsWith(":crash") == true) return
+        tv.onnowtv.livetv.data.PresenceReporter.init(this)
         // SECURITY — tamper / re-sign / debugger / Frida / Xposed checks.
         // No-op on debug builds; hard-kills a compromised release build.
         try { tv.onnowtv.livetv.security.IntegrityGuard.runChecks(this) } catch (_: Throwable) { }

@@ -42,6 +42,29 @@
       if (!d.ok) block(d.message); else if (shown) { if (reload) location.reload(); else { shown.remove(); shown = null; } }
     }).catch(function () { });
   }
+  /* Tells the ON NOW panel this customer has the app open, and what is playing, so the owner can see who is really using it. */
+  var pApp = /tunes/i.test(location.pathname) ? 'tunes' : /live/i.test(location.pathname) ? 'livetv' : 'movies', pSes = '', pTitle = '';
+  function uid() { return 'w' + Date.now().toString(36) + Math.random().toString(36).slice(2, 12); }
+  function playingNow() {
+    var on = [].some.call(document.querySelectorAll('video,audio'), function (v) { return !v.paused && !v.ended && v.currentTime > 0; });
+    if (!on) return null;
+    if (window.OTG_NOW && window.OTG_NOW.title) return window.OTG_NOW;
+    var c = document.querySelector('[data-testid="player-channel"]'); if (c && c.textContent.trim()) return { title: c.textContent.trim(), kind: 'live_channel' };
+    var m = navigator.mediaSession && navigator.mediaSession.metadata;
+    if (m && m.title) return { title: m.artist ? m.title + ' - ' + m.artist : m.title, kind: pApp === 'tunes' ? 'music_track' : pApp === 'livetv' ? 'live_channel' : 'movie' };
+    return null;
+  }
+  function pPost(path, body) { var t = tok(); if (!t) return; try { fetch(base + path, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + t }, body: JSON.stringify(body) }).catch(function () { }); } catch (e) { } }
+  function pEnd() { if (pSes) pPost('/api/presence/end', { session_id: pSes, app: pApp }); pSes = ''; pTitle = ''; }
+  function beat() {
+    if (!tok() || document.hidden || shown) return pEnd();
+    var n = playingNow(), title = n ? String(n.title).slice(0, 120) : 'Browsing';
+    if (title !== pTitle) { pEnd(); pSes = uid(); pTitle = title; }
+    pPost('/api/presence/heartbeat', { session_id: pSes, app: pApp, content_kind: n ? n.kind || 'movie' : 'browsing', content_title: title, device_hint: 'Phone or tablet', device_model: /iPhone/.test(navigator.userAgent) ? 'iPhone' : /iPad/.test(navigator.userAgent) ? 'iPad' : /Android/.test(navigator.userAgent) ? 'Android phone' : 'Web browser' });
+  }
+  setTimeout(beat, 4000); setInterval(beat, 30000);
+  document.addEventListener('visibilitychange', function () { if (document.hidden) pEnd(); else setTimeout(beat, 1500); });
+  window.addEventListener('pagehide', pEnd);
   ask();
   setInterval(function () { if (tok() !== last) ask(); }, 3000);
   setInterval(ask, 10 * 60 * 1000);
