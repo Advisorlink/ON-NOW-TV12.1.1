@@ -2336,3 +2336,12 @@ Live TV runs as a web app at /otg-live.html for iPhone/iPad (2026-12-19): portra
 - Website phone builds now Movies 1.23.5 (56), Live TV 2.13.15 (213), Music 4.8.2 (423). Built with `/root/pub.sh tunes|livetv|movies` (builds one app and publishes it straight to `frontend/public/downloads`, because the pod's /tmp was wiped twice mid-build). Unit tests could NOT run this round: Maven Central returned 429 for a Robolectric jar. Compiled and signed only.
 - Save to GitHub: /app disk was 100% full (62 MB free) when the user tried; automatic commit also failed then. Freed space (dangling git objects pruned, gradle caches removed); ~300 MB free. No blob over 100 MB in history. No remote in the pod, so the push itself cannot be tested from here.
 - /tmp/keep-artifacts was lost when /tmp was wiped: local copies of gamesnight 3.34.1-74, reborn-play 3.9.113-152 and onnow-tv-v2 1.0.12-13 APKs are gone from the pod (git-ignored build outputs; App Store copies are separate and untouched; rebuild from source if needed).
+
+## 24 Dec 2026 — LIVE launcher home refresh (onnowhub.com/launcher), done via admin API
+- Backup before changes: `/app/memory/backup-home-20261224/` (store.json, old Movies tile image + wallpaper, old top logo).
+- Promo banner = user's 1920x400 Christmas/On The Go image (`hero-promo-31ac7106.png`); promo title/subtitle/phone blanked so nothing is drawn over it (its own QR -> https://onnowhub.com/get-apps.html).
+- Top-bar logo = `frontend/public/hub-assets/v21-logo.png` (trimmed) via `/api/admin/appstore/logo`.
+- Tiles (order now): movies-v2 (tv.onnow.movies 1.23.5 lite, first), live-tv2 (Live TV 2.13.15), music (Music 4.8.2), games-night (3.34.1), kids, free-to-air, google, you-tube-no-ads, apps, settings, vip-backup, sports. Old `movies` tile (tv.onnowtv.app 2.10.109) deleted from the dock; that app is still App Store entry 81eef0326796.
+- App Store Movies entry now 8345922f3d9a (1.23.5 lite), replaced b881b9784e47. Scripts: `/root/tile_push.py file=key`, `/root/m56_push.py`.
+- User will design the "V2.1 Movies TV" tile picture himself; movies-v2 keeps its current picture until then.
+- Not seen on a real box. Boxes show an UPDATE pill on the four tiles.
