@@ -2371,3 +2371,11 @@ Live TV runs as a web app at /otg-live.html for iPhone/iPad (2026-12-19): portra
 - Fix: `GET /api/ios/party-pick/{item}` (ios_play.py, shares `_best_other()` with /play; exempt from trial block in otg_trial `_BOX_OK`) returns the light h264 copy; box host (`Party.start`) uses it and announces `onnow-own://<id>?pick=N` so all guests open that same file. Ray Gunn tt18270542 -> pick 34, 2.6 Mbps (was 7.5 Mbps+). Falls back to the old choice if the call fails.
 - Movies 1.23.7 (58): App Store + movies-v2 tile + website. Compiled only, not run on a box.
 - Presence: Games Night has no sign-in and reported "Box XXXXXX". `presence.py` `_name_for_box()` now names it with the username last seen on the same device_id (Music shares the signing key, so same ANDROID_ID) or, failing that, the same IP in the last 60 days; `device_hint` = "Box XXXXXX · same box|same home internet", shown under the name in launcher admin Live now. Music already reports the signed-in username + track. No app update needed. Needs deploy.
+
+## 24 Dec 2026 — N64 on HK1 S905X (Mali-450, GLES2): separate test app
+- Games Night today loads `mupen64plus_next_gles3` for N64, which a GLES2-only chip cannot run. Games Night NOT changed.
+- New project `android/n64-test` (package tv.onnow.n64test, `build.sh`, cores fetched to /tmp/n64-cores from buildbot.libretro.com, LibretroDroid 0.13.2). App Store entry 0270482c6040 "N64 Test (for Jason)" 0.1.0, not on any home tile.
+- Automatic test: Super Mario 64, Mario Kart 64, GoldenEye 007 × 6 set-ups (Next GLES2 GLideN64 fast, same threaded, ParaLLEl Rice / Glide64 / gln64, Next GLES3 baseline), 30 s each after 8 s warm-up, each run in its own process. Shows ABI, GL renderer/driver, frames per second, longest freeze, % late frames. Audio underruns are NOT measured (LibretroDroid does not expose them).
+- Results post to THIS preview's `/api/reborn/diag` (app="n64test"); read with `python3 /root/n64_results.py`.
+- NOT run on any device (no emulator here). M64Plus FZ standalone is a third-party app and is not bundled.
+- Next: once results arrive, set per-game core/profile in Games Night `Retro.kt` (CORES["n64"], N64_LIGHT).
