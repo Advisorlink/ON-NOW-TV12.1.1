@@ -5448,6 +5448,8 @@ from ios_live import router as ios_live_router  # noqa: E402
 app.include_router(ios_live_router)
 import otg_trial as _otg_trial  # noqa: E402
 _otg_trial.install(app, lambda: db)
+import setup_provision as _setup_provision  # noqa: E402
+_setup_provision.install(app, lambda: db)
 from mix import router as mix_router  # noqa: E402
 app.include_router(mix_router)
 from vod_test_provider import router as vod_test_router  # noqa: E402
