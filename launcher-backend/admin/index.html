@@ -76,6 +76,8 @@
         color: #e0e6f0; vertical-align: middle;
     }
 
+    .lv-hist details summary { cursor: pointer; color: #AEE4FF; font-size: 12px; margin-top: 4px; }
+    .lv-hist dt small { opacity: .6; font-weight: 400; }
     .hx-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 14px 0 12px; }
     .hx-bar input, .hx-bar select { padding: 9px 12px; border-radius: 10px; border: 1px solid var(--border); background: rgba(255,255,255,0.04); color: inherit; font-size: 13px; }
     .hx-bar input { min-width: 280px; }
@@ -101,8 +103,8 @@
     .lv-now.open { border-left-color: #7A5C1A; }
     .lv-now b { color: #F4F7FB; font-weight: 600; }
     .lv-now span { display: block; font-size: 12px; color: #8FA3C2; margin-top: 2px; }
-    .lv-hist { margin-top: 12px; display: grid; grid-template-columns: 96px 1fr; gap: 6px 10px; font-size: 13px; }
-    .lv-hist dt { color: #8FA3C2; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; padding-top: 2px; }
+    .lv-hist { margin-top: 12px; display: grid; grid-template-columns: 118px 1fr; gap: 6px 10px; font-size: 13px; }
+    .lv-hist dt { color: #8FA3C2; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; padding-top: 2px; white-space: nowrap; }
     .lv-hist dd { margin: 0; color: #C9D6EA; }
     .lv-hist dd div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .lv-hist dd small { color: #6F84A6; }
@@ -1086,7 +1088,7 @@
     <section id="tab-live" class="tab-panel">
         <div class="panel-head">
             <h2>Live · Who's on right now</h2>
-            <p>One card per customer. Green means something is playing, amber means the app is open but they are only browsing. Each card also shows the last three things they played in every app. Click a card for the full history. Refreshes every 10 seconds.</p>
+            <p>One card per customer. Green means something is playing, amber means the app is open but they are only browsing. Each card lists everything they played in every app over the last 7 days, whether or not they are on right now. Click a card for the full history. Refreshes every 10 seconds.</p>
         </div>
 
         <div class="live-toolbar">
@@ -1113,7 +1115,7 @@
         </div>
 
         <div id="liveCards" class="lv-grid" data-testid="live-cards"><div class="live-empty">Loading&hellip;</div></div>
-        <h3 class="sub" style="margin-top:34px;">Online earlier · last 24 hours</h3>
+        <h3 class="sub" style="margin-top:34px;">Not on right now · everything they played in the last 7 days</h3>
         <div id="liveRecent" class="lv-grid" data-testid="live-recent"></div>
 
         <h3 class="sub" style="margin-top:44px;">What customers are playing most</h3>
@@ -1338,7 +1340,7 @@
            the launcher-backend, which then proxies to Vesper's
            `/api/presence/admin/active`. */
         async function fetchActive() {
-            const r = await fetch('../api/admin/presence/overview?hours=24', { credentials: 'include' });
+            const r = await fetch('../api/admin/presence/overview?hours=168', { credentials: 'include' });
             if (!r.ok) throw new Error('HTTP ' + r.status);
             return await r.json();
         }
@@ -1410,12 +1412,17 @@
                 '<div class="lv-now' + (n.browsing ? ' open' : '') + '"><b>' + esc(APP_LABELS[n.app] || n.app) + ' · ' + esc(n.browsing ? 'App open, browsing' : (n.title || '')) + '</b>' +
                 '<span>' + esc(fmtDuration(n.duration_secs)) + (n.device ? ' · ' + esc(n.device) : '') + (!n.browsing && KIND_LABELS[n.kind] ? ' · ' + esc(KIND_LABELS[n.kind]) : '') + '</span></div>').join('');
             const hist = HIST.filter(h => (c.recent[h[0]] || []).length).map(h =>
-                '<dt>' + h[1] + '</dt><dd>' + c.recent[h[0]].map(x => '<div>' + esc(x.title) + ' <small>' + (x.live ? 'now' : esc(fmtRelative(x.at))) + '</small></div>').join('') + '</dd>').join('');
+                {
+                    const line = x => '<div>' + esc(x.title) + ' <small>' + (x.live ? 'now' : esc(fmtRelative(x.at))) + '</small></div>';
+                    const all = c.recent[h[0]], rest = all.slice(5);
+                    return '<dt>' + h[1] + ' <small>' + all.length + '</small></dt><dd>' + all.slice(0, 5).map(line).join('') +
+                        (rest.length ? '<details data-testid="live-more-' + esc(c.username) + '-' + h[0] + '"><summary>Show ' + rest.length + ' more</summary>' + rest.map(line).join('') + '</details>' : '') + '</dd>';
+                }).join('');
             return '<div class="lv-card' + (c.is_live ? '' : ' off') + '" data-username="' + esc(c.username) + '" data-testid="live-card-' + esc(c.username) + '">' +
                 '<div class="lv-head"><div class="lv-name">' + esc(c.username) + '</div><div class="lv-seen">' + (c.is_live ? '<span style="color:#7BE6B0">● Online</span>' : 'Last on ' + esc(fmtRelative(c.last_seen))) + '</div></div>' +
                 '<div class="lv-meta">' + esc(c.place || c.ip || '') + (c.matched ? ' · ' + esc(c.matched) : '') + '</div>' +
                 '<div class="lv-apps">' + chips + '</div>' + now +
-                (hist ? '<dl class="lv-hist">' + hist + '</dl>' : '<div class="lv-meta" style="margin-top:10px">Nothing played yet in the last two weeks.</div>') + '</div>';
+                (hist ? '<dl class="lv-hist">' + hist + '</dl>' : '<div class="lv-meta" style="margin-top:10px">Opened an app but played nothing in the last 7 days.</div>') + '</div>';
         }
         function renderTable() {
             const uses = c => activeFilter === 'all' || (c.now || []).some(n => n.app === activeFilter);
@@ -1428,7 +1435,7 @@
             cardsEl.innerHTML = rows.length ? rows.map(card).join('') :
                 '<div class="live-empty">Nobody has ' + (activeFilter === 'all' ? 'an app' : esc(APP_LABELS[activeFilter] || activeFilter)) + ' open right now.</div>';
             const old = activeFilter === 'all' ? recent : recent.filter(c => (c.recent[activeFilter] || []).length);
-            recentEl.innerHTML = old.length ? old.map(card).join('') : '<div class="live-empty">Nobody else has been on in the last 24 hours.</div>';
+            recentEl.innerHTML = old.length ? old.map(card).join('') : '<div class="live-empty">Nobody else has been on in the last 7 days.</div>';
         }
 
         async function poll() {
@@ -1590,6 +1597,7 @@
             renderTable();
         }));
         [cardsEl, recentEl].forEach(el => el.addEventListener('click', ev => {
+            if (ev.target.closest('details')) return;
             const c = ev.target.closest('.lv-card');
             if (c) openHistory(c.getAttribute('data-username'));
         }));

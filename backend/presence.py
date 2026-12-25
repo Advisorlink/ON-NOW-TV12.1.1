@@ -477,7 +477,7 @@ def _is_browsing(doc: Dict[str, Any]) -> bool:
 
 @router.get("/admin/overview")
 async def admin_overview(
-    hours: int = 24,
+    hours: int = 168,
     x_admin_key: Optional[str] = Header(default=None, alias="X-Admin-Key"),
 ):
     """One entry per customer: what each app is doing right now, the last three things played in each app,
@@ -485,7 +485,7 @@ async def admin_overview(
     _require_admin(x_admin_key)
     db = _require_db()
     now = _now()
-    hours = max(1, min(int(hours or 24), 168))
+    hours = max(1, min(int(hours or 168), 168))
     names = await db.presence_sessions.distinct("username", {"last_heartbeat_at": {"$gte": now - timedelta(hours=hours)}})
     names = [n for n in names if n][:800]
     rows = await db.presence_sessions.find(
@@ -504,10 +504,22 @@ async def admin_overview(
             c["now"].append({"app": s["app"], "title": s["content_title"], "kind": s["content_kind"], "browsing": idle,
                              "duration_secs": s["duration_secs"], "started_at": s["started_at"],
                              "device": s["device_model"] or s["device_hint"], "place": s["place"], "ip": s["ip"]})
-        if not idle:
-            lst = c["recent"].setdefault(s["app"], [])
-            if len(lst) < 3 and all(x["title"] != s["content_title"] for x in lst):
-                lst.append({"title": s["content_title"], "kind": s["content_kind"], "at": s["last_heartbeat_at"], "live": s["is_live"]})
+        if not idle and s["is_live"]:
+            c.setdefault("playing", set()).add((s["app"], s["content_title"]))
+    # Everything each customer played this week, newest first, one line per title.
+    played = await db.play_history.find(
+        {"username": {"$in": names}}, {"_id": 0, "username": 1, "app": 1, "content_title": 1, "content_kind": 1, "last_at": 1},
+    ).sort("last_at", -1).to_list(60000)
+    for h in played:
+        c = people.get(h.get("username"))
+        if not c:
+            continue
+        lst = c["recent"].setdefault(h["app"], [])
+        if len(lst) < 40 and all(x["title"] != h["content_title"] for x in lst):
+            lst.append({"title": h["content_title"], "kind": h.get("content_kind") or "", "at": _iso(h.get("last_at")),
+                        "live": (h["app"], h["content_title"]) in c.get("playing", ())})
+    for c in people.values():
+        c.pop("playing", None)
     for c in people.values():
         # One line per app: something playing beats an open app.
         best: Dict[str, Dict[str, Any]] = {}

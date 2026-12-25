@@ -2761,7 +2761,7 @@ async def presence_active() -> JSONResponse:
 
 
 @app.get("/api/admin/presence/overview", dependencies=[Depends(require_admin)])
-async def presence_overview(hours: int = 24) -> JSONResponse:
+async def presence_overview(hours: int = 168) -> JSONResponse:
     return await _vesper_proxy("GET", f"/api/presence/admin/overview?hours={int(hours)}")
 
 
