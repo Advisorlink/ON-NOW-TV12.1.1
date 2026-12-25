@@ -2421,3 +2421,4 @@ Live TV runs as a web app at /otg-live.html for iPhone/iPad (2026-12-19): portra
 ## 2026-12-25 — Launcher admin mobile layout
 - Phone-width rules added in launcher-backend/admin/static/style.css (mobile media block) + cache-bust to style.css?v=2.10.69 in admin/index.html. CSS only, no JS/backend change.
 - Self-tested in PREVIEW: all 12 tabs at 340/360/400/430px have no horizontal overflow; history modal fits; desktop 1920px unchanged. Not yet deployed to the live launcher backend; not tested on a physical phone; testing agent not run.
+- Installable web app: admin/static/manifest.webmanifest + icons (192/512/maskable/apple-touch), manifest + iOS meta tags in admin/index.html, style.css?v=2.10.70. No service worker (no offline). Verified in PREVIEW that manifest/icons serve 200; install not tested on a physical phone; not yet deployed live.

@@ -2640,3 +2640,5 @@ header nav { display: flex; gap: 8px; align-items: center; }
     .appstore-colors-row > label[style*="flex:1"] { flex: 1 1 100% !important; }
     #tab-apks details input { width: 100%; }
 }
+
+@media (display-mode: standalone) { body { padding-bottom: env(safe-area-inset-bottom); } }
