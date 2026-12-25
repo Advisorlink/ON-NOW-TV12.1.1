@@ -116,6 +116,13 @@ def configure_presence(db: AsyncIOMotorDatabase) -> None:
             await db.presence_sessions.create_index([("username", 1), ("started_at", -1)])
             await db.presence_sessions.create_index([("app", 1), ("last_heartbeat_at", -1)])
             await db.presence_geo_cache.create_index("ip", unique=True)
+            await db.play_history.create_index([("session_id", 1), ("app", 1), ("content_title", 1)], unique=True)
+            await db.play_history.create_index([("started_at", -1)])
+            await db.play_history.create_index([("username", 1), ("started_at", -1)])
+            await db.play_history.create_index([("app", 1), ("started_at", -1)])
+            if not await db.play_history.find_one({}, {"_id": 1}):
+                async for d in db.presence_sessions.find({}, {"_id": 0}):
+                    await _keep_history(db, d, d.get("last_heartbeat_at") or _now(), d.get("started_at"))
             # TTL index — sessions auto-purge 7 days after last heartbeat.
             await db.presence_sessions.create_index(
                 "last_heartbeat_at",
@@ -308,6 +315,20 @@ async def _name_for_box(db: AsyncIOMotorDatabase, label: str, device_id: str, ip
 
 # Endpoints — client-facing
 # ---------------------------------------------------------------------------
+async def _keep_history(db: AsyncIOMotorDatabase, f: Dict[str, Any], now: datetime, started: Optional[datetime] = None) -> None:
+    """Permanent record of everything played: one row per session and title. Never expires."""
+    if _is_browsing(f) or not (f.get("content_title") or "").strip() or not f.get("username"):
+        return
+    await db.play_history.update_one(
+        {"session_id": f["session_id"], "app": f["app"], "content_title": f["content_title"]},
+        {"$set": {"username": f["username"], "content_kind": f.get("content_kind") or "", "content_id": f.get("content_id") or "",
+                  "device_model": f.get("device_model") or "", "device_hint": f.get("device_hint") or "",
+                  "place": _place(f.get("geo") or {}), "last_at": now},
+         "$setOnInsert": {"id": f"ph_{uuid.uuid4().hex[:20]}", "started_at": started or now}},
+        upsert=True,
+    )
+
+
 @router.post("/heartbeat")
 async def heartbeat(
     body: HeartbeatBody,
@@ -353,6 +374,10 @@ async def heartbeat(
         {"$set": set_fields, "$setOnInsert": set_on_insert},
         upsert=True,
     )
+    try:
+        await _keep_history(db, set_fields, now)
+    except Exception:
+        pass
     return {"ok": True, "server_time": now.isoformat()}
 
 
@@ -493,6 +518,85 @@ async def admin_overview(
     out = sorted(people.values(), key=lambda c: c["last_seen"] or "", reverse=True)
     return {"as_of": now.isoformat(), "hours": hours,
             "live": [c for c in out if c["is_live"]], "recent": [c for c in out if not c["is_live"]][:300]}
+
+
+def _history_filter(app: str, days: int, q: str = "", username: str = "") -> Dict[str, Any]:
+    f: Dict[str, Any] = {}
+    if app and app != "all":
+        f["app"] = app
+    if days and days > 0:
+        f["started_at"] = {"$gte": _now() - timedelta(days=days)}
+    if username:
+        f["username"] = username
+    elif q.strip():
+        rx = {"$regex": re.escape(q.strip()[:80]), "$options": "i"}
+        f["$or"] = [{"username": rx}, {"content_title": rx}]
+    return f
+
+
+def _iso(dt: Any) -> Optional[str]:
+    if not isinstance(dt, datetime):
+        return None
+    return (dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)).isoformat()
+
+
+@router.get("/admin/history")
+async def admin_history(
+    q: str = "", username: str = "", app: str = "all",
+    days: int = Query(default=0, ge=0, le=3650),
+    skip: int = Query(default=0, ge=0), limit: int = Query(default=100, ge=1, le=500),
+    x_admin_key: Optional[str] = Header(default=None, alias="X-Admin-Key"),
+):
+    """Everything customers have played, newest first. days=0 means all time."""
+    _require_admin(x_admin_key)
+    db = _require_db()
+    f = _history_filter(app, days, q, username)
+    total = await db.play_history.count_documents(f)
+    rows = await db.play_history.find(f, {"_id": 0}).sort("started_at", -1).skip(skip).limit(limit).to_list(limit)
+    out = []
+    for r in rows:
+        st, la = r.get("started_at"), r.get("last_at")
+        out.append({"id": r.get("id"), "username": r.get("username"), "app": r.get("app"),
+                    "content_title": r.get("content_title"), "content_kind": r.get("content_kind") or "",
+                    "started_at": _iso(st), "last_at": _iso(la),
+                    "duration_secs": int((la - st).total_seconds()) if isinstance(st, datetime) and isinstance(la, datetime) else 0,
+                    "device_model": r.get("device_model") or r.get("device_hint") or "", "place": r.get("place") or ""})
+    first = await db.play_history.find_one({}, {"_id": 0, "started_at": 1}, sort=[("started_at", 1)])
+    return {"total": total, "skip": skip, "rows": out, "since": _iso((first or {}).get("started_at"))}
+
+
+@router.get("/admin/popular")
+async def admin_popular(
+    app: str = "all", days: int = Query(default=30, ge=0, le=3650),
+    limit: int = Query(default=50, ge=1, le=200),
+    x_admin_key: Optional[str] = Header(default=None, alias="X-Admin-Key"),
+):
+    """What is played most: one line per title with how many customers, plays and total time."""
+    _require_admin(x_admin_key)
+    db = _require_db()
+    f = _history_filter(app, days)
+    rows = await db.play_history.aggregate([
+        {"$match": f},
+        {"$group": {"_id": {"app": "$app", "title": "$content_title"}, "plays": {"$sum": 1},
+                    "people": {"$addToSet": "$username"}, "last_at": {"$max": "$last_at"},
+                    "secs": {"$sum": {"$divide": [{"$subtract": ["$last_at", "$started_at"]}, 1000]}}}},
+        {"$project": {"_id": 0, "app": "$_id.app", "title": "$_id.title", "plays": 1, "customers": {"$size": "$people"},
+                      "last_at": 1, "secs": 1}},
+        {"$sort": {"customers": -1, "plays": -1, "secs": -1}},
+        {"$limit": limit},
+    ]).to_list(limit)
+    apps = await db.play_history.aggregate([
+        {"$match": f},
+        {"$group": {"_id": "$app", "plays": {"$sum": 1}, "people": {"$addToSet": "$username"},
+                    "secs": {"$sum": {"$divide": [{"$subtract": ["$last_at", "$started_at"]}, 1000]}}}},
+        {"$project": {"_id": 0, "app": "$_id", "plays": 1, "customers": {"$size": "$people"}, "secs": 1}},
+        {"$sort": {"customers": -1, "plays": -1}},
+    ]).to_list(50)
+    for r in rows:
+        r["last_at"] = _iso(r.get("last_at")); r["secs"] = int(r.get("secs") or 0)
+    for a in apps:
+        a["secs"] = int(a.get("secs") or 0)
+    return {"days": days, "titles": rows, "apps": apps}
 
 
 @router.get("/admin/user/{username}/history")

@@ -2776,6 +2776,19 @@ async def presence_user_history(username: str, days: int = 7) -> JSONResponse:
     )
 
 
+@app.get("/api/admin/presence/history", dependencies=[Depends(require_admin)])
+async def presence_history(q: str = "", username: str = "", app: str = "all", days: int = 0, skip: int = 0, limit: int = 100) -> JSONResponse:
+    from urllib.parse import quote
+    return await _vesper_proxy("GET", f"/api/presence/admin/history?q={quote(q[:80])}&username={quote(username[:128])}"
+                                      f"&app={quote(app[:20])}&days={int(days)}&skip={int(skip)}&limit={int(limit)}")
+
+
+@app.get("/api/admin/presence/popular", dependencies=[Depends(require_admin)])
+async def presence_popular(app: str = "all", days: int = 30) -> JSONResponse:
+    from urllib.parse import quote
+    return await _vesper_proxy("GET", f"/api/presence/admin/popular?app={quote(app[:20])}&days={int(days)}")
+
+
 @app.get("/api/admin/presence/users", dependencies=[Depends(require_admin)])
 async def presence_users(q: str = "", days: int = 30) -> JSONResponse:
     days = max(1, min(days, 30))
