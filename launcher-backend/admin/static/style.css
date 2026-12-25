@@ -2560,3 +2560,83 @@ header nav { display: flex; gap: 8px; align-items: center; }
 @media (max-width: 1000px) {
     .backup-cards { grid-template-columns: 1fr; }
 }
+
+/* ───── Phone layout (≤760px) ───── */
+@media (max-width: 760px) {
+    html, body { max-width: 100%; overflow-x: hidden; }
+    header { flex-wrap: wrap; padding: 10px 12px; gap: 8px; position: sticky; top: 0; z-index: 50; }
+    header nav { max-width: 100%; width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; flex-wrap: nowrap; padding-bottom: 4px; scrollbar-width: none; }
+    header nav::-webkit-scrollbar { display: none; }
+    header nav .tab, header nav a, header nav button { flex: 0 0 auto; min-height: 40px; }
+    .tab-panel { padding: 18px 14px 60px; }
+    .panel-head h2 { font-size: 21px; }
+    .panel-head p { font-size: 14px; }
+    img, video, canvas, table, pre, code { max-width: 100%; }
+    pre, code { white-space: pre-wrap; word-break: break-word; }
+    input, select, textarea { max-width: 100%; font-size: 16px; }
+    input[type="text"], input[type="search"], input[type="url"], input[type="password"], input[type="number"], input[type="date"], input[type="datetime-local"], select { min-height: 44px; }
+    button, .ghost, .primary, a.button { min-height: 40px; }
+    label { max-width: 100%; }
+    .appstore-colors-row { gap: 12px; }
+    .appstore-color-field, .qr-field-toggle { flex-wrap: wrap; white-space: normal; }
+    .vesper-list-tools { flex-wrap: wrap; }
+    .vesper-list-tools input { width: 100%; height: 44px; }
+    .vesper-row { grid-template-columns: 1fr 1fr; gap: 10px 12px; padding: 14px; }
+    .vesper-row .v-actions { grid-column: 1 / -1; justify-content: flex-start; flex-wrap: wrap; }
+    .vesper-row .v-actions button { height: 40px; padding: 0 16px; font-size: 13px; }
+    .vesper-row .v-cell .v-value { overflow-wrap: anywhere; }
+    .live-toolbar { flex-direction: column; align-items: stretch; gap: 10px; }
+    .live-filters { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 4px; }
+    .live-filter { flex: 0 0 auto; }
+    .live-finder input { max-width: 100%; }
+    .lv-grid { grid-template-columns: 1fr; }
+    .live-empty { width: auto; max-width: 100%; box-sizing: border-box; }
+    .live-modal { width: 96vw; max-height: 92vh; padding: 18px 14px; }
+    .live-profile { padding: 0; }
+    .live-cards { grid-template-columns: 1fr; }
+    .live-history-row { flex-wrap: wrap; }
+    .pop-table thead { display: none; }
+    .pop-table tbody tr { display: grid; grid-template-columns: auto 1fr auto; gap: 2px 10px; padding: 12px 14px; align-items: baseline; }
+    .pop-table tbody td { padding: 0; border: 0; }
+    .pop-table td:nth-child(1) { grid-row: 1; grid-column: 1; }
+    .pop-table td:nth-child(2) { grid-row: 1; grid-column: 2; font-size: 16px; font-weight: 600; white-space: normal; }
+    .pop-table td:nth-child(3) { grid-row: 1; grid-column: 3; }
+    .pop-table td:nth-child(4) { grid-row: 2; grid-column: 2; }
+    .pop-table td:nth-child(4)::after { content: " customers"; font-weight: 400; opacity: .7; }
+    .pop-table td:nth-child(5) { grid-row: 2; grid-column: 3; justify-self: end; }
+    .pop-table td:nth-child(5)::after { content: " plays"; opacity: .7; }
+    .pop-table td:nth-child(6) { grid-row: 3; grid-column: 2; opacity: .8; }
+    .pop-table td:nth-child(7) { grid-row: 3; grid-column: 3; justify-self: end; }
+    .pop-table td[colspan] { grid-column: 1 / -1; }
+    .device-card-top { flex-wrap: wrap; }
+    .device-card-top > * { min-width: 0; }
+    .device-card-id { overflow-wrap: anywhere; word-break: break-all; }
+    #rgList { grid-template-columns: 1fr !important; }
+    #rgList input { min-height: 44px; }
+    #tab-apks label:not([style*="column"]), #tab-v2ai label:not([style*="column"]), #tab-qrvideos label:not([style*="column"]) { flex-wrap: wrap; white-space: normal; min-width: 0; }
+    #tab-apks label:not([style*="column"]) input:not([type="color"]):not([type="checkbox"]), #tab-v2ai label:not([style*="column"]) input:not([type="color"]):not([type="checkbox"]) { flex: 1 1 100%; min-width: 0; }
+    label[style*="column"] input { width: 100%; box-sizing: border-box; min-width: 0; }
+    .vesper-row .v-cell > div[style*="flex"] { flex-wrap: wrap; }
+    .vesper-row .v-cell input, .vesper-row .v-cell select { width: 100%; min-width: 0; box-sizing: border-box; min-height: 44px; }
+    input[type="checkbox"] { min-width: 22px; min-height: 22px; }
+    input[type="color"] { min-height: 40px; min-width: 52px; }
+    .device-card-status { position: static; margin-left: auto; }
+    .layout-form { grid-template-columns: minmax(0, 1fr) !important; }
+    .layout-form, .layout-group, .layout-row, .live-empty, .lv-grid > * { min-width: 0; max-width: 100%; box-sizing: border-box; }
+    .tab-panel * { overflow-wrap: break-word; }
+    .layout-row { grid-template-columns: minmax(0, 1fr) !important; }
+    .layout-row .span-2, .layout-row > [class*="span-"] { grid-column: 1 / -1 !important; min-width: 0; }
+    .layout-row .span-2[style*="flex"] { flex-wrap: wrap; }
+    .hx-table td[colspan] { grid-column: 1 / -1; }
+    .thumb-grid, .devices-grid, .appstore-grid, .qr-list, .lv-grid, .live-cards { grid-template-columns: minmax(0, 1fr) !important; }
+    .tab-panel li, .device-card { min-width: 0; max-width: 100%; box-sizing: border-box; }
+    .tab-panel div[style*="display:flex"] { flex-wrap: wrap; }
+    .tab-panel div[style*="display:flex"] > input[style*="flex:1"] { flex: 1 1 100% !important; min-width: 0; }
+    .live-empty { white-space: normal; padding: 30px 12px !important; }
+    .appstore-hero-clear { top: 8px; right: 8px; min-height: 32px; padding: 4px 12px; }
+    .tab-panel [style*="1fr 1fr"] { grid-template-columns: 1fr !important; }
+    .tab-panel input[style*="min-width"], .tab-panel select[style*="min-width"] { min-width: 0 !important; }
+    .tab-panel input[type="text"], .tab-panel input[type="password"], .tab-panel input[type="url"], .tab-panel input[type="search"] { box-sizing: border-box; }
+    .appstore-colors-row > label[style*="flex:1"] { flex: 1 1 100% !important; }
+    #tab-apks details input { width: 100%; }
+}
