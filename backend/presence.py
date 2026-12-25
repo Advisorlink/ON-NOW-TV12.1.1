@@ -533,12 +533,17 @@ async def admin_overview(
             "live": [c for c in out if c["is_live"]], "recent": [c for c in out if not c["is_live"]][:300]}
 
 
-def _history_filter(app: str, days: int, q: str = "", username: str = "") -> Dict[str, Any]:
+def _history_filter(app: str, days: int, q: str = "", username: str = "", since: str = "") -> Dict[str, Any]:
     f: Dict[str, Any] = {}
     if app and app != "all":
         f["app"] = app
     if days and days > 0:
         f["started_at"] = {"$gte": _now() - timedelta(days=days)}
+    if since:
+        try:
+            f["last_at"] = {"$gte": datetime.fromisoformat(since.replace("Z", "+00:00"))}
+        except ValueError:
+            raise HTTPException(422, "since must be an ISO date and time")
     if username:
         f["username"] = username
     elif q.strip():
@@ -555,7 +560,7 @@ def _iso(dt: Any) -> Optional[str]:
 
 @router.get("/admin/history")
 async def admin_history(
-    q: str = "", username: str = "", app: str = "all",
+    q: str = "", username: str = "", app: str = "all", since: str = "",
     days: int = Query(default=7, ge=0, le=7),
     skip: int = Query(default=0, ge=0), limit: int = Query(default=100, ge=1, le=500),
     x_admin_key: Optional[str] = Header(default=None, alias="X-Admin-Key"),
@@ -563,7 +568,7 @@ async def admin_history(
     """Everything customers have played in the last 7 days, newest first."""
     _require_admin(x_admin_key)
     db = _require_db()
-    f = _history_filter(app, days, q, username)
+    f = _history_filter(app, days, q, username, since)
     total = await db.play_history.count_documents(f)
     rows = await db.play_history.find(f, {"_id": 0}).sort("started_at", -1).skip(skip).limit(limit).to_list(limit)
     out = []

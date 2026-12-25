@@ -78,6 +78,25 @@
 
     .lv-hist details summary { cursor: pointer; color: #AEE4FF; font-size: 12px; margin-top: 4px; }
     .lv-hist dt small { opacity: .6; font-weight: 400; }
+    .hx-scroll { max-height: 70vh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+    .hx-table thead th { position: sticky; top: 0; background: var(--bg-card, #0d1626); z-index: 1; }
+    @media (max-width: 760px) {
+        html, body { max-width: 100%; overflow-x: hidden; }
+        header { flex-wrap: wrap; }
+        header nav { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; flex-wrap: nowrap; }
+        header nav .tab { flex: 0 0 auto; }
+        .hx-bar input { min-width: 0; width: 100%; }
+        .hx-bar select { flex: 1 1 40%; font-size: 16px; padding: 12px; }
+        .hx-table thead { display: none; }
+        .hx-table tbody tr { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 12px 14px; }
+        .hx-table tbody td { padding: 0; border: 0; }
+        .hx-table td.c-what { grid-column: 1 / -1; grid-row: 1; font-size: 16px; font-weight: 600; white-space: normal; }
+        .hx-table td.c-user { grid-column: 1; grid-row: 2; font-size: 14px; }
+        .hx-table td.c-app  { grid-column: 2; grid-row: 2; justify-self: end; }
+        .hx-table td.c-when { grid-column: 1; grid-row: 3; }
+        .hx-table td.c-for  { grid-column: 2; grid-row: 3; justify-self: end; }
+        .hx-table td.c-where { display: none; }
+    }
     .hx-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 14px 0 12px; }
     .hx-bar input, .hx-bar select { padding: 9px 12px; border-radius: 10px; border: 1px solid var(--border); background: rgba(255,255,255,0.04); color: inherit; font-size: 13px; }
     .hx-bar input { min-width: 280px; }
@@ -1087,10 +1106,24 @@
     <!-- LIVE PRESENCE TAB (v2.16.29) -->
     <section id="tab-live" class="tab-panel">
         <div class="panel-head">
-            <h2>Live · Who's on right now</h2>
-            <p>One card per customer. Green means something is playing, amber means the app is open but they are only browsing. Each card lists everything they played in every app over the last 7 days, whether or not they are on right now. Click a card for the full history. Refreshes every 10 seconds.</p>
+            <h2>Live</h2>
+            <p>The played list comes first: choose what (games, films, songs) and when (tonight, today, this week) and scroll. Below it is one card per customer: green means something is playing, amber means the app is open but they are only browsing.</p>
         </div>
 
+        <h3 class="sub" style="margin-top:8px;">Played list</h3>
+        <p id="hxSince" class="hint" style="opacity:.65;font-size:12px;margin:4px 0 0;" data-testid="history-since"></p>
+        <div class="hx-bar">
+            <input id="hxQ" type="search" placeholder="Search a customer or a title" autocomplete="off" data-testid="history-search">
+            <select id="hxApp" data-testid="history-app"><option value="all">Everything</option><option value="gamesnight">Games</option><option value="movies">Films &amp; shows</option><option value="tunes">Songs</option><option value="livetv">Live TV</option><option value="kids">Kids</option><option value="fta">Free-to-Air</option></select>
+            <select id="hxDays" data-testid="history-days"><option value="tonight" selected>Tonight</option><option value="today">Today</option><option value="yesterday">Yesterday</option><option value="7">Last 7 days</option></select>
+            <span id="hxCount" class="live-updated" data-testid="history-count"></span>
+        </div>
+        <div class="live-table-wrap hx-scroll"><table class="live-table hx-table" data-testid="history-table">
+            <thead><tr><th>When</th><th>Customer</th><th>App</th><th>What</th><th>For</th><th>Where</th></tr></thead>
+            <tbody id="hxBody"><tr><td colspan="6" class="live-empty">Loading&hellip;</td></tr></tbody>
+        </table></div>
+        <button id="hxMore" type="button" class="ghost" style="margin-top:12px;" hidden data-testid="history-more">Show more</button>
+        <h3 class="sub" style="margin-top:44px;">Who's on right now</h3>
         <div class="live-toolbar">
             <div class="live-filters" role="tablist" aria-label="Filter by app">
                 <button type="button" class="live-filter active" data-app="all"    data-testid="live-filter-all">All</button>
@@ -1129,19 +1162,6 @@
             <tbody id="hxPopBody"><tr><td colspan="7" class="live-empty">Loading&hellip;</td></tr></tbody>
         </table></div>
 
-        <h3 class="sub" style="margin-top:44px;">Everything played</h3>
-        <p id="hxSince" class="hint" style="opacity:.65;font-size:12px;margin:4px 0 0;" data-testid="history-since"></p>
-        <div class="hx-bar">
-            <input id="hxQ" type="search" placeholder="Search a customer or a title" autocomplete="off" data-testid="history-search">
-            <select id="hxApp" data-testid="history-app"><option value="all">All apps</option><option value="movies">Movies</option><option value="livetv">Live TV</option><option value="tunes">Music</option><option value="gamesnight">Games Night</option><option value="kids">Kids</option><option value="fta">FTA</option></select>
-            <select id="hxDays" data-testid="history-days"><option value="1">Today and yesterday</option><option value="7" selected>Last 7 days</option></select>
-            <span id="hxCount" class="live-updated" data-testid="history-count"></span>
-        </div>
-        <div class="live-table-wrap"><table class="live-table" data-testid="history-table">
-            <thead><tr><th>When</th><th>Customer</th><th>App</th><th>What</th><th>For</th><th>Where</th></tr></thead>
-            <tbody id="hxBody"><tr><td colspan="6" class="live-empty">Loading&hellip;</td></tr></tbody>
-        </table></div>
-        <button id="hxMore" type="button" class="ghost" style="margin-top:12px;" hidden data-testid="history-more">Show more</button>
     </section>
 
     <!-- Live history modal (per-user 7-day drilldown) -->
@@ -1606,25 +1626,38 @@
         /* Everything played + what is played most (permanent record). */
         const hxBody = $('#hxBody'), hxMore = $('#hxMore'), hxQ = $('#hxQ'), hxApp = $('#hxApp'), hxDays = $('#hxDays');
         const hxPopBody = $('#hxPopBody'), hxPopApp = $('#hxPopApp'), hxPopDays = $('#hxPopDays');
-        let hxRows = [], hxTimer = null;
+        let hxRows = [], hxTimer = null, hxSeq = 0;
         function fmtWhen(iso) { return iso ? fmtDay(iso) + ' · ' + fmtClock(iso) : ''; }
+        /* Tonight = since 5pm (or since 5pm yesterday if it is before 5am). */
+        function hxPeriod() {
+            const v = hxDays.value, d = new Date();
+            if (v === '7') return '&days=7';
+            if (v === 'tonight') { if (d.getHours() < 5) d.setDate(d.getDate() - 1); d.setHours(17, 0, 0, 0); }
+            else { d.setHours(0, 0, 0, 0); if (v === 'yesterday') d.setDate(d.getDate() - 1); }
+            return '&days=7&since=' + encodeURIComponent(d.toISOString());
+        }
+        { const h = new Date().getHours(); hxDays.value = (h >= 17 || h < 5) ? 'tonight' : 'today'; }
+        const HX_WORD = { all: 'thing', gamesnight: 'game', movies: 'film or show', tunes: 'song', livetv: 'channel', kids: 'kids show', fta: 'channel' };
+        const HX_WHEN = { tonight: 'tonight', today: 'today', yesterday: 'since yesterday morning', '7': 'in the last 7 days' };
         async function loadHistory(more) {
-            if (!more) hxRows = [];
+            const my = ++hxSeq, base = more ? hxRows : [];
             try {
-                const r = await fetch('../api/admin/presence/history?q=' + encodeURIComponent(hxQ.value.trim()) + '&app=' + hxApp.value + '&days=' + hxDays.value + '&limit=100&skip=' + hxRows.length, { credentials: 'include' });
+                const r = await fetch('../api/admin/presence/history?q=' + encodeURIComponent(hxQ.value.trim()) + '&app=' + hxApp.value + hxPeriod() + '&limit=100&skip=' + base.length, { credentials: 'include' });
                 if (!r.ok) throw new Error('HTTP ' + r.status);
                 const d = await r.json();
-                hxRows = hxRows.concat(d.rows || []);
-                $('#hxCount').textContent = d.total + ' in total';
-                $('#hxSince').textContent = 'Shows the last 7 days. Older records are removed automatically.';
+                if (my !== hxSeq) return;
+                hxRows = base.concat(d.rows || []);
+                const w = HX_WORD[hxApp.value] || 'thing';
+                $('#hxCount').textContent = d.total + ' ' + (d.total === 1 ? w : (w === 'film or show' ? 'films and shows' : w + 's')) + ' played ' + HX_WHEN[hxDays.value];
+                $('#hxSince').textContent = 'Pick what and when. Records are kept for 7 days.';
                 hxBody.innerHTML = hxRows.length ? hxRows.map(x =>
-                    '<tr data-testid="history-row"><td class="live-relative">' + esc(fmtWhen(x.started_at)) + '</td>' +
-                    '<td><span class="hx-user" data-username="' + esc(x.username) + '">' + esc(x.username) + '</span></td>' +
-                    '<td><span class="live-app-badge" data-app="' + esc(x.app) + '">' + esc(APP_LABELS[x.app] || x.app) + '</span></td>' +
-                    '<td class="live-what-title">' + esc(x.content_title) + '</td>' +
-                    '<td class="live-duration">' + esc(fmtDuration(x.duration_secs)) + '</td>' +
-                    '<td class="live-device">' + esc([x.place, x.device_model].filter(Boolean).join(' · ')) + '</td></tr>').join('')
-                    : '<tr><td colspan="6" class="live-empty">Nothing matches.</td></tr>';
+                    '<tr data-testid="history-row"><td class="live-relative c-when">' + esc(fmtWhen(x.started_at)) + '</td>' +
+                    '<td class="c-user"><span class="hx-user" data-username="' + esc(x.username) + '">' + esc(x.username) + '</span></td>' +
+                    '<td class="c-app"><span class="live-app-badge" data-app="' + esc(x.app) + '">' + esc(APP_LABELS[x.app] || x.app) + '</span></td>' +
+                    '<td class="live-what-title c-what">' + esc(x.content_title) + '</td>' +
+                    '<td class="live-duration c-for">' + esc(fmtDuration(x.duration_secs)) + '</td>' +
+                    '<td class="live-device c-where">' + esc([x.place, x.device_model].filter(Boolean).join(' · ')) + '</td></tr>').join('')
+                    : '<tr><td colspan="6" class="live-empty">Nothing played ' + HX_WHEN[hxDays.value] + '.</td></tr>';
                 hxMore.hidden = hxRows.length >= d.total;
             } catch (err) {
                 hxBody.innerHTML = '<tr><td colspan="6" class="live-empty">Could not load the history: ' + esc(err.message || err) + '</td></tr>';

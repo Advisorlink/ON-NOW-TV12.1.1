@@ -2777,10 +2777,10 @@ async def presence_user_history(username: str, days: int = 7) -> JSONResponse:
 
 
 @app.get("/api/admin/presence/history", dependencies=[Depends(require_admin)])
-async def presence_history(q: str = "", username: str = "", app: str = "all", days: int = 7, skip: int = 0, limit: int = 100) -> JSONResponse:
+async def presence_history(q: str = "", username: str = "", app: str = "all", days: int = 7, skip: int = 0, limit: int = 100, since: str = "") -> JSONResponse:
     from urllib.parse import quote
     return await _vesper_proxy("GET", f"/api/presence/admin/history?q={quote(q[:80])}&username={quote(username[:128])}"
-                                      f"&app={quote(app[:20])}&days={int(days)}&skip={int(skip)}&limit={int(limit)}")
+                                      f"&app={quote(app[:20])}&days={int(days)}&skip={int(skip)}&limit={int(limit)}&since={quote(since[:40])}")
 
 
 @app.get("/api/admin/presence/popular", dependencies=[Depends(require_admin)])
