@@ -14,10 +14,10 @@
 <style>
 :root{--bg:#060914;--surface:#0D1224;--ice:#9FE3FA;--ice-hi:#DFF6FF;--violet:#2190E3;--violet-hi:#48BBFA;--ink:#07101C;--txt:#fff;--txt2:#B7C0DA;--txt3:#6F7896;--hair:rgba(255,255,255,.1)}
 *{box-sizing:border-box;margin:0;padding:0}
-html{scroll-behavior:smooth}
+html{scroll-behavior:smooth;overflow-x:hidden;max-width:100%}
 body{min-height:100vh;overflow-x:hidden;color:var(--txt);font-family:Geist,system-ui,sans-serif;-webkit-font-smoothing:antialiased;background:radial-gradient(90vw 60vh at 12% -10%,rgba(33,144,227,.38),transparent 60%),radial-gradient(70vw 50vh at 100% 20%,rgba(159,227,250,.13),transparent 60%),var(--bg)}
 body:before{content:"";position:fixed;top:0;right:0;bottom:0;left:0;pointer-events:none;opacity:.08;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E")}
-.wrap{max-width:1180px;margin:0 auto;padding:28px 24px 72px;position:relative}
+.wrap{max-width:1180px;margin:0 auto;padding:28px 24px 72px;position:relative;overflow-x:hidden;overflow-x:clip}
 .mono{font:500 11px "Geist Mono",monospace;letter-spacing:.22em;text-transform:uppercase;color:var(--ice)}
 header{display:flex;align-items:center;gap:12px}
 .logo{height:clamp(96px,12vw,140px);width:auto;display:block;mix-blend-mode:screen;animation:float 6s ease-in-out infinite}
@@ -156,7 +156,6 @@ footer{margin-top:72px;padding-top:22px;border-top:1px solid var(--hair);font-si
       <b data-testid="platform-heading">Now available on<br>Android and Apple</b>
     </div>
     <div class="share in d4" data-testid="share-top"><p data-testid="share-top-text">Share the ON NOW TV official website with your friends</p><a href="/v2.1/" target="_blank" rel="noopener" data-testid="share-top-button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>Open the official website</a></div>
-    </div>
   </section>
 
   <section class="sec" style="margin-top:44px">
