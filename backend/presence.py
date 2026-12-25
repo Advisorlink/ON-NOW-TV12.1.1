@@ -120,6 +120,7 @@ def configure_presence(db: AsyncIOMotorDatabase) -> None:
             await db.play_history.create_index([("started_at", -1)])
             await db.play_history.create_index([("username", 1), ("started_at", -1)])
             await db.play_history.create_index([("app", 1), ("started_at", -1)])
+            await db.play_history.create_index("last_at", name="history_ttl", expireAfterSeconds=HISTORY_TTL_SECS)
             if not await db.play_history.find_one({}, {"_id": 1}):
                 async for d in db.presence_sessions.find({}, {"_id": 0}):
                     await _keep_history(db, d, d.get("last_heartbeat_at") or _now(), d.get("started_at"))
@@ -316,7 +317,7 @@ async def _name_for_box(db: AsyncIOMotorDatabase, label: str, device_id: str, ip
 # Endpoints — client-facing
 # ---------------------------------------------------------------------------
 async def _keep_history(db: AsyncIOMotorDatabase, f: Dict[str, Any], now: datetime, started: Optional[datetime] = None) -> None:
-    """Permanent record of everything played: one row per session and title. Never expires."""
+    """Everything played: one row per session and title. Kept for 7 days, like the sessions."""
     if _is_browsing(f) or not (f.get("content_title") or "").strip() or not f.get("username"):
         return
     await db.play_history.update_one(
@@ -543,11 +544,11 @@ def _iso(dt: Any) -> Optional[str]:
 @router.get("/admin/history")
 async def admin_history(
     q: str = "", username: str = "", app: str = "all",
-    days: int = Query(default=0, ge=0, le=3650),
+    days: int = Query(default=7, ge=0, le=7),
     skip: int = Query(default=0, ge=0), limit: int = Query(default=100, ge=1, le=500),
     x_admin_key: Optional[str] = Header(default=None, alias="X-Admin-Key"),
 ):
-    """Everything customers have played, newest first. days=0 means all time."""
+    """Everything customers have played in the last 7 days, newest first."""
     _require_admin(x_admin_key)
     db = _require_db()
     f = _history_filter(app, days, q, username)
@@ -567,7 +568,7 @@ async def admin_history(
 
 @router.get("/admin/popular")
 async def admin_popular(
-    app: str = "all", days: int = Query(default=30, ge=0, le=3650),
+    app: str = "all", days: int = Query(default=7, ge=0, le=7),
     limit: int = Query(default=50, ge=1, le=200),
     x_admin_key: Optional[str] = Header(default=None, alias="X-Admin-Key"),
 ):

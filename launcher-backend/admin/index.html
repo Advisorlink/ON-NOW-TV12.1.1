@@ -1119,7 +1119,7 @@
         <h3 class="sub" style="margin-top:44px;">What customers are playing most</h3>
         <div class="hx-bar">
             <select id="hxPopApp" data-testid="popular-app"><option value="all">All apps</option><option value="movies">Movies</option><option value="livetv">Live TV</option><option value="tunes">Music</option><option value="gamesnight">Games Night</option><option value="kids">Kids</option><option value="fta">FTA</option></select>
-            <select id="hxPopDays" data-testid="popular-days"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option><option value="0">All time</option></select>
+            <select id="hxPopDays" data-testid="popular-days"><option value="1">Today and yesterday</option><option value="7" selected>Last 7 days</option></select>
         </div>
         <div id="hxApps" class="hx-apps" data-testid="popular-apps"></div>
         <div class="live-table-wrap"><table class="live-table" data-testid="popular-table">
@@ -1132,7 +1132,7 @@
         <div class="hx-bar">
             <input id="hxQ" type="search" placeholder="Search a customer or a title" autocomplete="off" data-testid="history-search">
             <select id="hxApp" data-testid="history-app"><option value="all">All apps</option><option value="movies">Movies</option><option value="livetv">Live TV</option><option value="tunes">Music</option><option value="gamesnight">Games Night</option><option value="kids">Kids</option><option value="fta">FTA</option></select>
-            <select id="hxDays" data-testid="history-days"><option value="1">Today and yesterday</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="0" selected>All time</option></select>
+            <select id="hxDays" data-testid="history-days"><option value="1">Today and yesterday</option><option value="7" selected>Last 7 days</option></select>
             <span id="hxCount" class="live-updated" data-testid="history-count"></span>
         </div>
         <div class="live-table-wrap"><table class="live-table" data-testid="history-table">
@@ -1147,7 +1147,7 @@
         <div class="live-modal">
             <button class="live-modal-close" id="liveHistoryClose" data-testid="live-history-close" aria-label="Close">&times;</button>
             <div class="live-modal-head">
-                <div class="live-modal-eyebrow">Account · boxes and places from the last 7 days · full play history below</div>
+                <div class="live-modal-eyebrow">Account · last 7 days</div>
                 <h3 id="liveHistoryUser">&nbsp;</h3>
                 <div id="liveHistorySummary" class="live-modal-summary">&nbsp;</div>
             </div>
@@ -1550,14 +1550,14 @@
         let modalRows = [], modalName = '';
         async function loadUserHistory(more) {
             if (!more) modalRows = [];
-            const r = await fetch('../api/admin/presence/history?username=' + encodeURIComponent(modalName) + '&days=0&limit=200&skip=' + modalRows.length, { credentials: 'include' });
+            const r = await fetch('../api/admin/presence/history?username=' + encodeURIComponent(modalName) + '&days=7&limit=200&skip=' + modalRows.length, { credentials: 'include' });
             if (!r.ok) throw new Error('HTTP ' + r.status);
             const d = await r.json();
             modalRows = modalRows.concat(d.rows || []);
             modalBody.innerHTML = modalRows.length
-                ? '<div style="font-size:12px;opacity:.65;margin-bottom:8px;" data-testid="live-history-total">' + d.total + ' thing' + (d.total === 1 ? '' : 's') + ' played in total</div>' + historyDays(modalRows) +
+                ? '<div style="font-size:12px;opacity:.65;margin-bottom:8px;" data-testid="live-history-total">' + d.total + ' thing' + (d.total === 1 ? '' : 's') + ' played in the last 7 days</div>' + historyDays(modalRows) +
                   (modalRows.length < d.total ? '<button type="button" class="ghost" id="liveHistoryMore" data-testid="live-history-more" style="margin-top:12px;">Show more</button>' : '')
-                : '<div class="live-modal-empty">Nothing played yet.</div>';
+                : '<div class="live-modal-empty">Nothing played in the last 7 days.</div>';
             const m = $('#liveHistoryMore');
             if (m) m.addEventListener('click', () => loadUserHistory(true));
         }
@@ -1608,7 +1608,7 @@
                 const d = await r.json();
                 hxRows = hxRows.concat(d.rows || []);
                 $('#hxCount').textContent = d.total + ' in total';
-                $('#hxSince').textContent = d.since ? 'Kept permanently. Records start ' + fmtDay(d.since) + '.' : 'Kept permanently from now on.';
+                $('#hxSince').textContent = 'Shows the last 7 days. Older records are removed automatically.';
                 hxBody.innerHTML = hxRows.length ? hxRows.map(x =>
                     '<tr data-testid="history-row"><td class="live-relative">' + esc(fmtWhen(x.started_at)) + '</td>' +
                     '<td><span class="hx-user" data-username="' + esc(x.username) + '">' + esc(x.username) + '</span></td>' +
